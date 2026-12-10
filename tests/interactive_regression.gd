@@ -1,7 +1,5 @@
 extends SceneTree
 
-const SaveManager = preload("res://systems/save_manager.gd")
-
 var game: Node2D
 var failures: Array[String] = []
 
@@ -158,7 +156,6 @@ func _run() -> void:
 	game.call("_layout_editor_action", "cancel")
 	_expect(str(game.get("title").text).contains("系统设置"), "layout editor cancel returns to settings")
 	_click_card("backup_create")
-	print("MANUAL BACKUP RESULT: " + str(game.get("info").text) + " / " + str(SaveManager.last_error) + " / profile_exists=" + str(FileAccess.file_exists("user://profile.json")) + " / backup_dir=" + str(DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("user://backups"))))
 	_expect(str(game.get("info").text).begins_with("备份已创建："), "manual backup action creates a verified backup")
 	_click_card("backup_restore")
 	_expect(str(game.get("title").text).contains("备份"), "backup list opens")
