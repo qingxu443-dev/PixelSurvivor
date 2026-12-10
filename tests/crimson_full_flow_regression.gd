@@ -21,6 +21,8 @@ func _run() -> void:
 	await process_frame
 	SaveManager.write_protected = true
 	game.set("profile", SaveManager.defaults())
+	var crimson_sounds: Dictionary = game.get("sfx_streams")
+	expect(crimson_sounds.has("crimson_node") and crimson_sounds.has("crimson_warning") and crimson_sounds.has("crimson_boss") and crimson_sounds.has("crimson_unlock"), "challenge-specific sound cues are prepared")
 	game.set("mode_id", "challenge")
 	game.set("challenge_id", "crimson_circulation")
 	game.set("hero", "semmelweis")
@@ -146,6 +148,7 @@ func _run() -> void:
 	SaveManager.write_protected = false
 	clear_game.call("choose", {"id":"retry_semmelweis_unlock"})
 	expect(HeroUnlocks.is_unlocked(clear_game.get("profile"), "semmelweis"), "retry action grants the unlock after profile storage recovers")
+	expect(float(clear_game.get("crimson_unlock_flash")) > 0.0, "successful durable unlock triggers the visual reveal")
 
 	# Remove the just-written profile to verify the next-launch recovery path
 	# from the durable challenge record independently of the retry button.
