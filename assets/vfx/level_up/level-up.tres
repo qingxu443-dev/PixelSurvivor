@@ -169,3 +169,5 @@ animations = [{
 "name": &"level-up",
 "speed": 14.285714285714286
 }]
+metadata/pvfx_pivot = Vector2(32, 88)
+metadata/pvfx_source_size = Vector2(64, 96)

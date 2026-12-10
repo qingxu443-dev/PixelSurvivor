@@ -108,6 +108,12 @@ static func import_manifest(manifest_path: String) -> SpriteFrames:
 		var frame_ms := float(dur["numerator_ms"]) / maxf(1.0, float(dur["denominator"]))
 		sf.add_frame(anim_name, atlas, frame_ms / base_ms)
 
+	# Local change (not in the upstream drop-in): record the anchor so a
+	# runtime that draws the sheet by hand can place the pivot without
+	# re-reading manifest.json, which Godot does not pack on export.
+	sf.set_meta("pvfx_pivot", Vector2(float(pivot[0]), float(pivot[1])))
+	sf.set_meta("pvfx_source_size", Vector2(src_w, src_h))
+
 	var out_path := dir.path_join("%s.tres" % String(anim_name))
 	var err := ResourceSaver.save(sf, out_path)
 	if err != OK:

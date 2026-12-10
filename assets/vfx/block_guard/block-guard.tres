@@ -1,0 +1,93 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/vfx/block_guard/sprite-sheet.png" id="1_j8dt8"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_b1hx0"]
+atlas = ExtResource("1_j8dt8")
+region = Rect2(0, 0, 48, 60)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ulfxb"]
+atlas = ExtResource("1_j8dt8")
+region = Rect2(48, 0, 48, 60)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_oq0vg"]
+atlas = ExtResource("1_j8dt8")
+region = Rect2(96, 0, 48, 60)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_d8gf1"]
+atlas = ExtResource("1_j8dt8")
+region = Rect2(144, 0, 48, 60)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_h72m0"]
+atlas = ExtResource("1_j8dt8")
+region = Rect2(192, 0, 48, 60)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6me1x"]
+atlas = ExtResource("1_j8dt8")
+region = Rect2(240, 0, 48, 60)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_da8yl"]
+atlas = ExtResource("1_j8dt8")
+region = Rect2(288, 0, 48, 60)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_l53us"]
+atlas = ExtResource("1_j8dt8")
+region = Rect2(336, 0, 48, 60)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wu51d"]
+atlas = ExtResource("1_j8dt8")
+region = Rect2(0, 60, 48, 60)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bjwii"]
+atlas = ExtResource("1_j8dt8")
+region = Rect2(48, 60, 48, 60)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_b1hx0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ulfxb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_oq0vg")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_d8gf1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_h72m0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6me1x")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_da8yl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_l53us")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wu51d")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bjwii")
+}],
+"loop": 0,
+"name": &"block-guard",
+"speed": 16.666666666666668
+}]
+metadata/pvfx_pivot = Vector2(22, 26)
+metadata/pvfx_source_size = Vector2(48, 60)

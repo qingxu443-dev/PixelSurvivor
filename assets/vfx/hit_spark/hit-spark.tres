@@ -73,3 +73,5 @@ animations = [{
 "name": &"hit-spark",
 "speed": 12.5
 }]
+metadata/pvfx_pivot = Vector2(32, 32)
+metadata/pvfx_source_size = Vector2(64, 64)

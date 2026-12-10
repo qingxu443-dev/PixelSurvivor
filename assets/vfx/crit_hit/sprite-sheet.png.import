@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://s7pfek6fa12q"
-path="res://.godot/imported/sprite-sheet.png-ae66308805ac2de29d92a1e9e7f06d7a.ctex"
+uid="uid://dl8uqcn1ky56v"
+path="res://.godot/imported/sprite-sheet.png-0f14e71472ee1ebeba704ee238809d78.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vfx/aoe_circle_warn/sprite-sheet.png"
-dest_files=["res://.godot/imported/sprite-sheet.png-ae66308805ac2de29d92a1e9e7f06d7a.ctex"]
+source_file="res://assets/vfx/crit_hit/sprite-sheet.png"
+dest_files=["res://.godot/imported/sprite-sheet.png-0f14e71472ee1ebeba704ee238809d78.ctex"]
 
 [params]
 

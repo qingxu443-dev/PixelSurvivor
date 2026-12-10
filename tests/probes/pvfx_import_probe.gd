@@ -9,7 +9,6 @@ const IMPORT_SCRIPT := "res://tools/pvfx_import.gd"
 const TARGETS := [
 	"res://assets/vfx/hit_spark/manifest.json",
 	"res://assets/vfx/level_up/manifest.json",
-	"res://assets/vfx/aoe_circle_warn/manifest.json",
 ]
 
 func _initialize() -> void:
