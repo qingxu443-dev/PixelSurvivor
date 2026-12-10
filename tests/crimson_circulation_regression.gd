@@ -219,6 +219,15 @@ func _run() -> void:
 			surge_found = true
 			expect(absf(float(attack.get("warning", 0.0)) - 1.1) < 0.01, "Blood Surge has its own 1.1-second warning")
 	expect(surge_found, "Pulseless Core schedules Blood Surge separately from Vessel Sever")
+	if not runner.boss_attacks.is_empty():
+		var surge_attack: Dictionary = runner.boss_attacks[0]
+		game.set("pos", Vector2(surge_attack.pos))
+		game.set("hp", 20)
+		game.set("invincible", 0.0)
+		runner.update(1.0)
+		expect(int(game.get("hp")) == 20, "Blood Surge cannot damage the player during its warning window")
+		runner.update(0.2)
+		expect(int(game.get("hp")) < 20, "Blood Surge applies damage after its warning expires")
 	runner.boss_attacks.clear()
 
 	expect(int(runner.boss_interrupts) == 1, "interrupt is counted exactly once")
