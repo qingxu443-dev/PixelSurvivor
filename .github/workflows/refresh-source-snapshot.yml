@@ -29,6 +29,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           archive="artifacts/PixelSurvivor_0.9_source_snapshot.tar.xz"
+          zip_archive="artifacts/PixelSurvivor_0.9_complete_source.zip"
           for attempt in 1 2 3; do
             git fetch origin dev/0.9
             git reset --hard origin/dev/0.9
@@ -38,19 +39,25 @@ jobs:
               --exclude='./.godot' \
               --exclude="./$archive" \
               --exclude="./$archive.sha256" \
+              --exclude="./$zip_archive" \
+              --exclude="./$zip_archive.sha256" \
               .
+            zip -qr "$zip_archive" . -x "./.git/*" "./.godot/*" "./artifacts/*"
             sha256sum "$archive" > "$archive.sha256"
+            sha256sum "$zip_archive" > "$zip_archive.sha256"
             tar -tJf "$archive" >/dev/null
+            unzip -tq "$zip_archive"
             sha256sum -c "$archive.sha256"
-            git add "$archive" "$archive.sha256" SOURCE_SNAPSHOT.md
+            sha256sum -c "$zip_archive.sha256"
+            git add "$archive" "$archive.sha256" "$zip_archive" "$zip_archive.sha256" SOURCE_SNAPSHOT.md
             if git diff --cached --quiet; then
               echo "Snapshot is already current."
               exit 0
             fi
             git commit -m "ci: refresh 0.9 source snapshot"
             if git push origin HEAD:dev/0.9; then
-              ls -lh "$archive" "$archive.sha256"
-              cat "$archive.sha256"
+              ls -lh "$archive" "$archive.sha256" "$zip_archive" "$zip_archive.sha256"
+              cat "$archive.sha256" "$zip_archive.sha256"
               exit 0
             fi
             echo "Concurrent branch update detected; rebuilding snapshot from latest dev/0.9 (attempt $attempt)."
