@@ -4423,7 +4423,8 @@ func _finalize_run(success: bool, reason: String) -> void:
 			if semmelweis_unlock_granted and profile_saved:
 				info.text += "\n塞梅尔维斯已永久解锁！"
 			elif not HeroUnlocks.is_unlocked(profile, "semmelweis"):
-				info.text += "\n角色解锁存档未成功，请保留本次胜利结果并重试。"
+				info.text += "\n角色解锁存档未成功；胜利纪录保留后可在此重试。"
+				result_cards.append({"id":"retry_semmelweis_unlock","tag":"SAVE RETRY","name":"重试角色解锁存档","desc":"不重打挑战；从已保存的首通纪录恢复解锁","color":Color("a84a5c")})
 		elif success:
 			info.text += "\n奖励保存未确认，请保留本次结果并检查纪录文件。"
 		result_cards.append({"id":"retry_run","tag":"RETRY","name":"重新挑战","desc":"保留本关与当前难度；新局使用新的随机种子","color":Color("e8a800")})
@@ -4714,6 +4715,24 @@ func choose(offer: Dictionary) -> void:
 	if id == "cancel_restart":
 		restart_confirm_open = false; paused = true; title.text = "// 作战暂停"; show_pause_cards(); return
 	if id == "confirm_restart": finish_run(false,"主动撤离"); return
+	if id == "retry_semmelweis_unlock":
+		var durable_clear := HeroUnlocks.has_successful_trial_record(RecordStore.load_all())
+		if not bool(run_result.get("success", false)) or challenge_id != "crimson_circulation" or not durable_clear:
+			info.text = "未找到可恢复的有效首通纪录；请勿关闭本次结果页面。"
+			return
+		HeroUnlocks.grant_after_trial(profile, "semmelweis", "challenge", "crimson_circulation", true)
+		if _save_profile_checked():
+			info.text += "\n塞梅尔维斯已永久解锁！"
+			title.text = "// 角色解锁成功"
+			show_cards([{"id":"retry_run","tag":"REPLAY","name":"再次挑战","desc":"已解锁角色，可重玩本关","color":Color("a84a5c")},{"id":"back_challenge_list","tag":"CHALLENGES","name":"返回挑战列表","desc":"继续其他挑战","color":Color("b78bff")}])
+		else:
+			var unlock_section: Dictionary = profile.get("unlocks", {})
+			var unlocked_heroes: Array = unlock_section.get("heroes", [])
+			unlocked_heroes.erase("semmelweis")
+			unlock_section["heroes"] = unlocked_heroes
+			profile["unlocks"] = unlock_section
+			info.text += "\n仍未能写入角色解锁；已保存的胜利纪录不会丢失。"
+		return
 	if id == "retry_run":
 		var now_seconds := float(Time.get_ticks_msec()) / 1000.0
 		if now_seconds < retry_guard_until:
