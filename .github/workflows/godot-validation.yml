@@ -124,6 +124,39 @@ jobs:
             echo "Relic inventory regression reported failures."
             exit 1
           fi
+      - name: Run Phase Dodge challenge regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/phase_dodge_regression.gd 2>&1 | tee "$log"
+          grep -q "PHASE DODGE PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|PHASE DODGE FAILURE:|PHASE DODGE FAIL:' "$log"; then
+            echo "Phase Dodge regression reported failures."
+            exit 1
+          fi
+      - name: Run Flame Calamity challenge regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/flame_calamity_regression.gd 2>&1 | tee "$log"
+          grep -q "FLAME CALAMITY PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|FLAME CALAMITY FAILURE:|FLAME CALAMITY FAIL:' "$log"; then
+            echo "Flame Calamity regression reported failures."
+            exit 1
+          fi
+      - name: Run challenge content and boss regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/challenge_content_regression.gd 2>&1 | tee "$log"
+          grep -q "CHALLENGE CONTENT PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|CHALLENGE CONTENT FAILURE:|CHALLENGE CONTENT FAIL:' "$log"; then
+            echo "Challenge content regression reported failures."
+            exit 1
+          fi
       - name: Run source inventory and regression audits
         run: |
           python3 tests/source_audit.py
