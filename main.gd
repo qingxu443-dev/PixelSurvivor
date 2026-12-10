@@ -4679,7 +4679,7 @@ func show_cards(offers: Array) -> void:
 	var compact_cards = offers.size() <= 2 and (offers[0].id == "resume" or offers[0].id == "start_run" or offers[0].id == "confirm_restart")
 	var view_w := minf(540.0, maxf(280.0, get_viewport_rect().size.x - 56.0))
 	var card_gap := 6.0
-	var card_w := clampf((view_w - card_gap * float(maxi(offers.size() - 1, 0))) / float(maxi(offers.size(), 1)), 96.0, 124.0)
+	var card_w := clampf((view_w - card_gap * float(maxi(offers.size() - 1, 0))) / float(maxi(offers.size(), 1)), 100.0, 124.0)
 	# 先按最长的一条描述算出整排需要的高度，所有卡统一用这个值：
 	# 一是不会再有文字从底边掉出去，二是同一排不会高矮不齐。
 	# 描述长度只做粗估（10 px 汉字在 78 px 宽的卡里一行大约 7 个），
@@ -4687,7 +4687,7 @@ func show_cards(offers: Array) -> void:
 	var card_h := 104.0
 	for item in offers:
 		var desc_len := str(item.get("desc", "")).length()
-		var lines := clampi(int(ceil(float(desc_len) / 7.5)) + 1, 1, 6)
+		var lines := clampi(int(ceil(float(desc_len) / 8.0)) + 1, 1, 6)
 		card_h = maxf(card_h, float(lines) * 13.0 + (105.0 if item.has("icon") else 65.0))
 	# 滚动区跟着卡片长高，描述再长也不会被纵向裁掉；短卡则收窄，
 	# 主菜单不再有一大片空白。
