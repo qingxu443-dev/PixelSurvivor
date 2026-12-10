@@ -52,6 +52,20 @@ func _run() -> void:
 	expect(str(result.get("reason", "")) == "挑战超时", "timeout uses the canonical failure reason")
 	expect(not HeroUnlocks.is_unlocked(game.get("profile"), "semmelweis"), "timeout cannot unlock Semmelweis")
 
+	var death_game: Node2D = load("res://main.tscn").instantiate() as Node2D
+	root.add_child(death_game)
+	await process_frame
+	SaveManager.write_protected = true
+	death_game.set("profile", SaveManager.defaults())
+	death_game.set("mode_id", "challenge")
+	death_game.set("challenge_id", "crimson_circulation")
+	death_game.set("hero", "semmelweis")
+	death_game.set("map_id", "crimson_clinic")
+	death_game.set("difficulty_id", "normal")
+	death_game.call("start_new_run")
+	death_game.call("_finalize_run", false, "玩家阵亡")
+	expect(not HeroUnlocks.is_unlocked(death_game.get("profile"), "semmelweis"), "death cannot unlock Semmelweis")
+
 	SaveManager.write_protected = false
 	if failures.is_empty():
 		print("CRIMSON FULL FLOW REGRESSION PASS")
