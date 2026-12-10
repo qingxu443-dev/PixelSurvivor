@@ -1458,8 +1458,8 @@ func engineer_skills(delta: float) -> void:
 	# 开局自带哨戒炮
 	if ready_timer("turret", 5.0 * deployment_factor, delta):
 		deploy("gun", 1 + mini(int((lv("turret") + 1) / 2.0), 5), 18.0, 170.0)
-	if lv("guardian") > 0 and ready_timer("guardian", 16.0 * deployment_factor, delta):
-		deploy("guardian", 1, 12.0, (145.0 + 8.0 * lv("guardian")) * area())
+	if lv("guardian") > 0 and ready_timer("guardian", 8.0 * deployment_factor, delta):
+		deploy("guardian", 1, 12.0, (150.0 + 8.0 * lv("guardian")) * area())
 		var guardian = turrets.back()
 		if skills.has("mc_guardian_fortress"):
 			guardian["radius"] *= 1.3
@@ -1508,7 +1508,7 @@ func update_turrets(delta: float) -> void:
 		match t.kind:
 			"guardian":
 				t.timer = 3.8
-				apply_guardian_taunt(t.pos, float(t.radius), 2.8, str(t.get("uid", "")))
+				apply_guardian_taunt(t.pos, float(t.radius), 2.5, str(t.get("uid", "")))
 				fx.append({"type":"ring", "pos":t.pos, "radius":float(t.radius), "life":0.18, "color":Color("f4d16b")})
 			"gun":
 				var target = nearest(t.pos, t.radius)
