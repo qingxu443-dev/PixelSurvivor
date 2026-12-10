@@ -150,7 +150,7 @@ static func apply_challenge_start(data: Dictionary, config: Dictionary) -> Dicti
 		while started_ids.size() > 20:
 			started_ids.pop_front()
 	total["started_run_ids"] = started_ids
-	totals[totals_key] = total
+	totals[key] = total
 	updated["challenge_totals"] = totals
 	return updated
 
@@ -191,7 +191,7 @@ static func apply_challenge_result(data: Dictionary, result: Dictionary) -> Dict
 	if bool(result.get("success", false)):
 		total["clears"] = int(total.get("clears", 0)) + 1
 	total["last_result"] = summary
-	totals[key] = total
+	totals[totals_key] = total
 	updated["challenge_totals"] = totals
 	var rewards: Dictionary = updated.get("challenge_rewards", {})
 	var unlocks: Dictionary = updated.get("challenge_unlocks", {})
