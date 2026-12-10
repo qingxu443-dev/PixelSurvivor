@@ -32,12 +32,12 @@ Last updated: 2026-12-10
 
 ## Not yet verified
 
-- Compatibility with the original intended Godot 4 minor version and manual editor inspection.
-- Full interactive runtime and manual UI navigation.
-- 15–30 minute standard run, 45–60 minute infinite run and all challenge modes.
-- Boss telegraph / projectile parity under live frame timing and touch input.
+- Compatibility with the original intended Godot 4 minor version and manual editor / visual inspection.
+- Physical touch gestures and visual QA across multiple Android aspect ratios; current interaction tests use scripted touch methods and real UI Button signals in headless Godot.
+- Full 15–30 minute standard and 45–60 minute infinite sessions for balance, performance and memory; CI currently verifies key time boundaries and stage transitions, not wall-clock-length sessions.
+- Boss telegraph / projectile parity across all three Boss/map combinations and real device frame timing.
 - Save corruption / power-loss fault injection on an actual device.
 - Android export, installation, lifecycle and device safe-area behavior.
 - Performance, memory and balance under a real Android workload.
 
-The CI runner installs Godot 4.4.1 for headless import and startup checks. The working environment still lacks an Android SDK, export templates and signing keystore. Headless startup is not a substitute for interactive playtesting or device validation.
+The CI runner installs Godot 4.4.1 and runs headless engine, scripted UI/gameplay, mode-transition and static regression suites. The working environment still lacks an Android SDK, export templates and signing keystore. These automated checks do not replace physical-device playtesting, visual QA or full-duration balance testing.
