@@ -195,7 +195,7 @@ func _run() -> void:
 	for attack in runner.boss_attacks:
 		if str(attack.get("kind", "")) == "surge":
 			surge_found = true
-			expect(absf(float(attack.get("warning", 0.0)) - 1.084) < 0.02, "Blood Surge has its own 1.1-second warning")
+			expect(absf(float(attack.get("warning", 0.0)) - 1.1) < 0.01, "Blood Surge has its own 1.1-second warning")
 	expect(surge_found, "Pulseless Core schedules Blood Surge separately from Vessel Sever")
 	runner.boss_attacks.clear()
 
