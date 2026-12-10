@@ -24,10 +24,10 @@ This document records source-level implementation status. A passing static check
 ## Outstanding implementation / verification work
 
 1. Confirm the original target Godot 4 minor version and inspect the project in that editor. CI currently passes headless import, script parsing and main-scene startup on Godot 4.4.1.
-2. Complete interactive testing of all menu, archive, settings, battle, upgrade, pause, result and backup navigation paths. Headless main-scene startup and 10 gameplay-start scenarios already pass in CI.
-3. Verify all 5 elite loops, all 5 event state machines, all 4 facilities, and all 3 bosses in live play.
+2. Scripted headless interactive regressions now cover menu and archive navigation, branch expansion, scrolling-container configuration, settings, touch movement/aim, combat, upgrade selection, pause/resume, relic chest selection, backup creation/list/cancel, Boss victory, events, facilities and result return. Physical gestures and visual QA remain outstanding.
+3. All five event state flows and four facility reward paths now have scripted state-machine coverage. Five elite archetypes are verified to instantiate; their full behavior loops and all three Boss/map combinations still need live play validation.
 4. Validate touch layout and safe-area behavior on multiple Android aspect ratios, including focus loss and resume.
-5. Run the standard, infinite and challenge balance / duration tests; adjust enemy pressure, event density, boss patterns and upgrade values from measured results.
+5. Scripted mode tests cover survival 20/30-minute boundaries, infinite stage 2/3 transitions, breakout boss trigger, five trial waves and machine timeout. Full-duration standard/infinite runs and challenge balance measurements remain outstanding.
 6. Complete Android export configuration only after the original engine version, package ID, SDK, templates and signing requirements are confirmed.
 
 ## Known constraints
