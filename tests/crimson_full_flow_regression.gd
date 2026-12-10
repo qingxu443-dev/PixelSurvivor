@@ -53,7 +53,7 @@ func _run() -> void:
 		var aim_center: Vector2 = game.call("stick_center")
 		var aim_bounds := Rect2(aim_center - Vector2(58, 58), Vector2(116, 116))
 		expect(not action_rect.intersects(aim_bounds), "touch action button does not overlap aim stick at %s" % str(test_size))
-		var move_right_edge := test_size.x * 0.5
+		var move_right_edge: float = test_size.x * 0.5
 		expect(action_rect.position.x >= move_right_edge - 1.0, "touch action button stays clear of left movement region at %s" % str(test_size))
 	viewport.size = original_viewport_size
 	await process_frame
