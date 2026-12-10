@@ -51,7 +51,7 @@ static func _paint_pixel_rect(image: Image, frame: int, x: int, y: int, w: int, 
 
 
 static func _build_semmelweis_sheet() -> ImageTexture:
-	# Five crisp 16x20 frames: idle A/B, cast, blood-domain, hit.
+	# Six crisp 16x20 frames: idle A/B, cast, blood-domain, hit and walk.
 	var image := Image.create(96, 20, false, Image.FORMAT_RGBA8)
 	image.fill(Color(0, 0, 0, 0))
 	var ink := Color("241725")
