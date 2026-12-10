@@ -27,7 +27,10 @@ The inventory is verified by `tests/source_audit.py`. Runtime behavior still req
 - Godot 4.4.1 headless editor import / script parse: passing in CI.
 - Godot 4.4.1 headless main-scene boot smoke test: passing in CI.
 - Godot gameplay start smoke: 10 scenarios passing in CI (six heroes, infinite mode, and three challenge templates).
+- Godot interactive regression: menu/archive/settings, touch movement/aim, combat, upgrades, pause, relic chest, backup flow, Boss victory, events, facilities and result navigation passing in CI.
+- Godot mode regression: survival time boundaries, infinite stage transitions, breakout trigger, five trial waves and machine timeout passing in CI.
+- Save regression: exact temporary-file validation, new profile creation, verified manual backup and backup list/cancel flow passing in CI.
 - Godot `tests/content_audit.gd`: passing in CI (`CONTENT AUDIT PASS`).
-- Android export / real-device test: not run.
+- Android export / real-device test: not run; physical touch, visual QA, full-duration balance/performance and device lifecycle remain outstanding.
 
 See `docs/IMPLEMENTATION_STATUS.md`, `TEST_REPORT.md` and `docs/RELEASE_BLOCKERS.md` for current scope and remaining work.
