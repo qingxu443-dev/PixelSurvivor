@@ -81,6 +81,9 @@ func clear() -> void:
 	boss_attacks.clear()
 	boss_reverse_cast_uid = -1
 
+func _node_name(node_id: String) -> String:
+	return {"heart":"心脏", "left_vessel":"左侧血管", "right_vessel":"右侧血管"}.get(node_id, node_id)
+
 func active_node_count() -> int:
 	var count := 0
 	for node in nodes:
@@ -344,7 +347,6 @@ func draw_world() -> void:
 	for node in nodes:
 		var at: Vector2 = Vector2(node.pos)
 		var radius := 27.0
-		draw_set_transform(Vector2.ZERO)
 		var ring := Color("a84a5c") if bool(node.active) else Color("69515a")
 		if float(node.get("disabled", 0.0)) > 0.0:
 			ring = Color("51444a")
