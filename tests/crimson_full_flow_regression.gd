@@ -28,6 +28,18 @@ func _run() -> void:
 	game.set("difficulty_id", "normal")
 	game.call("start_new_run")
 	await process_frame
+	var touch_press := InputEventScreenTouch.new()
+	touch_press.index = 42
+	touch_press.pressed = true
+	touch_press.position = game.call("_crimson_interact_rect").get_center()
+	game.call("_input", touch_press)
+	expect(bool(game.get_meta("cc_interact_pressed", false)), "touching the on-screen node action button holds interaction")
+	var touch_release := InputEventScreenTouch.new()
+	touch_release.index = 42
+	touch_release.pressed = false
+	touch_release.position = touch_press.position
+	game.call("_input", touch_release)
+	expect(not bool(game.get_meta("cc_interact_pressed", false)), "releasing the on-screen action button cancels interaction")
 	game.set_process(false)
 	game.set_physics_process(false)
 	game.set("hp", 9999)
