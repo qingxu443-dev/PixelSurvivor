@@ -468,6 +468,19 @@ func _run() -> void:
 	var gold_rewards: Array = game.call("build_challenge_reward_events", "gold")
 	_expect(gold_rewards.size() == 5, "gold rating generates clear, three badge tiers and one title reward")
 
+	# Machine challenge uses a separate six-branch pool and leaves the normal Engineer data untouched.
+	game.set("mode_id", "challenge")
+	game.set("challenge_id", "machine")
+	game.set("hero", "engineer")
+	var machine_pool: Dictionary = game.call("active_skill_data")
+	_expect(machine_pool.exclusive.size() == 6 and machine_pool.exclusive.has("guardian") and not machine_pool.exclusive.has("smg"), "machine challenge has six branches and replaces the normal-attack branch")
+	var machine_evolution_count := 0
+	for machine_branch in machine_pool.evolutions:
+		machine_evolution_count += machine_pool.evolutions[machine_branch].size()
+	_expect(machine_evolution_count == 12, "machine challenge has twelve isolated evolutions")
+	_expect(Data.CHARACTERS.engineer.exclusive.has("smg"), "normal Engineer retains the original SMG branch outside the challenge")
+	_expect(machine_pool.evolutions.guardian.has("mc_guardian_fortress") and machine_pool.evolutions.guardian.has("mc_guardian_emergency"), "guardian has two challenge-only evolutions")
+
 	# Phase-dodge segment intersection and performance-rating gates.
 	var crossing_attack := {"origin":Vector2(50, -50), "direction":Vector2(0, 1), "length":100.0, "width":20.0}
 	_expect(bool(game.call("phase_attack_path_intersects", Vector2(0, 0), Vector2(100, 0), crossing_attack)), "phase dash detects an interior segment crossing")
