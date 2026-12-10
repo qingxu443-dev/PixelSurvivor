@@ -13,6 +13,9 @@ func expect(value: bool, label: String) -> void:
 func _initialize() -> void:
 	var profile := SaveManager.defaults()
 	expect(not HeroUnlocks.is_unlocked(profile, "semmelweis"), "Semmelweis is locked in a fresh profile")
+	expect(HeroUnlocks.has_successful_trial_record({"challenge_best":{"crimson_circulation:normal:v2":{"success":true}}}), "successful trial record can recover a pending unlock")
+	expect(not HeroUnlocks.has_successful_trial_record({"challenge_best":{"crimson_circulation:normal:v2":{"success":false}}}), "failed trial record cannot recover an unlock")
+	expect(not HeroUnlocks.has_successful_trial_record({"challenge_best":{"phase_dodge:normal:v2":{"success":true}}}), "another challenge record cannot unlock Semmelweis")
 	expect(not HeroUnlocks.can_use(profile, "semmelweis", "survival", ""), "locked Semmelweis is denied in survival")
 	expect(not HeroUnlocks.can_use(profile, "semmelweis", "infinite", ""), "locked Semmelweis is denied in infinite")
 	expect(not HeroUnlocks.can_use(profile, "semmelweis", "challenge", "phase_dodge"), "locked Semmelweis is denied in other challenges")
