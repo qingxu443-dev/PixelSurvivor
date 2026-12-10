@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 data = (ROOT / 'data.gd').read_text(encoding='utf-8')
 main = (ROOT / 'main.gd').read_text(encoding='utf-8')
 mode_registry = (ROOT / 'core/mode_registry.gd').read_text(encoding='utf-8')
+challenge_skills = (ROOT / 'data/challenge_skills.gd').read_text(encoding='utf-8')
 save = (ROOT / 'systems/save_manager.gd').read_text(encoding='utf-8')
 records = (ROOT / 'systems/record_store.gd').read_text(encoding='utf-8')
 checks = []
@@ -23,6 +24,7 @@ check('challenge briefing and shared difficulty navigation are wired', 'func sho
 check('challenge setup enforces metadata role and fixed-map restrictions', 'var required_hero := str(challenge.get("hero_id", ""))' in main and 'bool(challenge.get("map_fixed", false))' in main)
 check('all three current challenges define objective, failure, role, map and HUD metadata', all(token in mode_registry for token in ['"breakout":', '"trial":', '"machine":', '"objective":', '"failure":', '"hero_id":', '"map_fixed":', '"hud":']))
 check('same-frame challenge outcome arbitration prioritizes death over timeout over victory', '_run_end_priority' in main and 'pending_run_result' in main and 'reason = "玩家阵亡"' in main)
+check('machine challenge has isolated six-branch and twelve-evolution pool', 'mc_guardian_fortress' in challenge_skills and 'mc_guardian_emergency' in challenge_skills and 'active_skill_data()' in main)
 check('six playable characters', len(re.findall(r'^\t"(?:mage|sniper|engineer|warden|knight|phase)": \{', data, re.M)) == 6)
 check('all current branches have two evolutions', '"evolutions": {' in data and data.count('"evo_') >= 68)
 check('sniper drone twin evolution exists', '"evo_twin"' in data)
