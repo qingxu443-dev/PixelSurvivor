@@ -7,6 +7,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 data = (ROOT / 'data.gd').read_text(encoding='utf-8')
 main = (ROOT / 'main.gd').read_text(encoding='utf-8')
+mode_registry = (ROOT / 'core/mode_registry.gd').read_text(encoding='utf-8')
 save = (ROOT / 'systems/save_manager.gd').read_text(encoding='utf-8')
 records = (ROOT / 'systems/record_store.gd').read_text(encoding='utf-8')
 checks = []
@@ -18,6 +19,9 @@ check('relic choice pool includes absent relics and eligible one-time reacquisit
 check('relic inventory display reports a count, not a capacity denominator', '已装配藏品 · %d 件' in main and '已装配藏品 · %d / %d' not in main)
 check('fully collected relic chest grants a direct ten-second shield without choice UI', 'chest_shields.append(10.0)' in main and 'func open_chest()' in main and 'if pool.is_empty():' in main)
 check('chest shield damage priority is above temporary health and HP', main.index('if not chest_shields.is_empty():', main.index('func hurt_player(')) < main.index('elif not temp_hearts.is_empty():', main.index('func hurt_player(')) < main.index('hp -= 1', main.index('func hurt_player(')))
+check('challenge briefing and shared difficulty navigation are wired', 'func show_challenge_detail()' in main and 'if mode_id == "survival" or mode_id == "challenge": show_difficulty_select()' in main and 'if id == "challenge_begin":' in main)
+check('challenge setup enforces metadata role and fixed-map restrictions', 'var required_hero := str(challenge.get("hero_id", ""))' in main and 'bool(challenge.get("map_fixed", false))' in main)
+check('all three current challenges define objective, failure, role, map and HUD metadata', all(token in mode_registry for token in ['"breakout":', '"trial":', '"machine":', '"objective":', '"failure":', '"hero_id":', '"map_fixed":', '"hud":']))
 check('six playable characters', len(re.findall(r'^\t"(?:mage|sniper|engineer|warden|knight|phase)": \{', data, re.M)) == 6)
 check('all current branches have two evolutions', '"evolutions": {' in data and data.count('"evo_') >= 68)
 check('sniper drone twin evolution exists', '"evo_twin"' in data)
