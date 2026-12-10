@@ -5,7 +5,7 @@ Last updated: 2026-12-10
 The project is not release-ready until the following are resolved:
 
 1. **Target-version / editor QA:** CI now passes Godot 4.4.1 headless project import, GDScript parsing and main-scene startup. The original target Godot 4 minor version is still unknown; verify compatibility with the selected release version and inspect the project in the editor.
-2. **Runtime validation:** run the main scene and exercise all UI routes and gameplay systems.
+2. **Interactive runtime validation:** 10 headless gameplay-start scenarios now pass across six heroes, infinite mode and three challenge templates. Still exercise all UI routes, player-controlled combat, upgrades, pause / resume, bosses, events, facilities and full run conclusions interactively.
 3. **Balance validation:** complete standard, infinite and challenge runs; measure event frequency, enemy pressure, boss readability and upgrade / relic power.
 4. **Android build environment:** install the matching Godot export templates and Android SDK / build tools.
 5. **Android signing:** configure a package identifier and signing credentials; do not commit private keystores or passwords.
