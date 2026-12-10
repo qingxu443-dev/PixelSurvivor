@@ -30,6 +30,15 @@ func _run() -> void:
 	game.set("difficulty_id", "normal")
 	game.call("start_new_run")
 	await process_frame
+	var initial_challenge_time := float(game.get("time"))
+	game.set("choosing", true)
+	game.call("_process", 1.0)
+	expect(absf(float(game.get("time")) - initial_challenge_time) < 0.01, "challenge timer freezes while an upgrade choice is open")
+	game.set("choosing", false)
+	game.set("paused", true)
+	game.call("_process", 1.0)
+	expect(absf(float(game.get("time")) - initial_challenge_time) < 0.01, "challenge timer freezes while paused")
+	game.set("paused", false)
 	var touch_press := InputEventScreenTouch.new()
 	touch_press.index = 42
 	touch_press.pressed = true
