@@ -102,6 +102,17 @@ jobs:
             echo "Mode regression reported failures."
             exit 1
           fi
+      - name: Run challenge record migration and idempotency regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/record_store_regression.gd 2>&1 | tee "$log"
+          grep -q "RECORD STORE REGRESSION PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|RECORD STORE REGRESSION FAILURE:|RECORD STORE REGRESSION FAILED:' "$log"; then
+            echo "RecordStore regression reported failures."
+            exit 1
+          fi
       - name: Run source inventory and regression audits
         run: |
           python3 tests/source_audit.py
