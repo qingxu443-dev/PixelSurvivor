@@ -30,6 +30,8 @@ Last updated: 2026-12-10
 - Lifetime maximum-level achievement logic, retry wording, save-write feedback, record-write feedback, Android focus-loss pause, safe-area touch placement and versioned multi-control touch layout are implemented.
 - Engine validation exposed and fixed missing gameplay state declarations, an invalid anchor damage reference, duplicate damage-source dictionary keys, weak type inference, and three over-width phase sprite rows. Per-run attack-cycle and slash-trail state is now reset.
 
+- Relic inventory is now uncapped. When every relic is owned and every available upgrade is exhausted, opening another chest bypasses the choice UI and grants a separate 10-second, one-hit shield. Damage priority is chest shield → temporary health → normal HP; the shield is displayed and counted in run shield metrics. Scripted regression covers the direct fallback, ten-second expiry and damage priority.
+
 ## Not yet verified
 
 - Compatibility with the original intended Godot 4 minor version and manual editor / visual inspection.
