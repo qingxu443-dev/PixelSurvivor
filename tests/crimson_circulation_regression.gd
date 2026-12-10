@@ -110,7 +110,7 @@ func _run() -> void:
 	if not runner.boss_attacks.is_empty():
 		expect(float(runner.boss_attacks[0].warning) > 0.0, "boss attack begins with a warning window")
 	runner.update(1.0)
-	var disabled_nodes := runner.nodes.filter(func(node): return float(node.get("disabled", 0.0)) > 0.0)
+	var disabled_nodes: Array = runner.nodes.filter(func(node): return float(node.get("disabled", 0.0)) > 0.0)
 	expect(not disabled_nodes.is_empty(), "Vessel Sever temporarily disables its targeted node")
 	if not disabled_nodes.is_empty():
 		var disabled_node: Dictionary = disabled_nodes[0]
