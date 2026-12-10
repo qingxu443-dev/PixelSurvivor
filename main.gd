@@ -2071,6 +2071,9 @@ func start_new_run() -> void:
 			show_difficulty_select()
 			return
 	run_config = RunConfig.create(mode_id,map_id,difficulty_id,challenge_id,hero,int(Time.get_unix_time_from_system()) + randi())
+	if mode_id == "challenge":
+		RecordStore.register_challenge_start(run_config)
+		if RecordStore.last_error != "": record_write_error = RecordStore.last_error
 	var rng = RandomNumberGenerator.new(); rng.seed = int(run_config.seed)
 	seed(rng.seed)
 	pos = MAP.size / 2
