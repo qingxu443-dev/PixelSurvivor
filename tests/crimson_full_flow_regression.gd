@@ -108,7 +108,14 @@ func _run() -> void:
 	clear_game.set("map_id", "crimson_clinic")
 	clear_game.set("difficulty_id", "normal")
 	clear_game.call("start_new_run")
-	SaveManager.write_protected = true
+	SaveManager.write_protected = false
+	var profile_tmp_absolute := ProjectSettings.globalize_path(SaveManager.PATH + ".tmp")
+	if DirAccess.dir_exists_absolute(profile_tmp_absolute):
+		DirAccess.remove_absolute(profile_tmp_absolute)
+	elif FileAccess.file_exists(SaveManager.PATH + ".tmp"):
+		DirAccess.remove_absolute(profile_tmp_absolute)
+	var temp_dir_result := DirAccess.make_dir_recursive_absolute(profile_tmp_absolute)
+	expect(temp_dir_result == OK, "test can create a blocking temp-path directory to inject a real write failure")
 	clear_game.set_process(false)
 	clear_game.set_physics_process(false)
 	clear_game.set("hp", 9999)
@@ -144,8 +151,8 @@ func _run() -> void:
 			retry_card_found = true
 	expect(retry_card_found, "failed profile save exposes an explicit unlock retry action")
 	clear_game.call("choose", {"id":"retry_semmelweis_unlock"})
-	expect(not HeroUnlocks.is_unlocked(clear_game.get("profile"), "semmelweis"), "retry action cannot bypass a still-blocked profile writer")
-	SaveManager.write_protected = false
+	expect(not HeroUnlocks.is_unlocked(clear_game.get("profile"), "semmelweis"), "retry action cannot bypass a real filesystem write failure")
+	DirAccess.remove_absolute(profile_tmp_absolute)
 	clear_game.call("choose", {"id":"retry_semmelweis_unlock"})
 	expect(HeroUnlocks.is_unlocked(clear_game.get("profile"), "semmelweis"), "retry action grants the unlock after profile storage recovers")
 	expect(float(clear_game.get("crimson_unlock_flash")) > 0.0, "successful durable unlock triggers the visual reveal")
