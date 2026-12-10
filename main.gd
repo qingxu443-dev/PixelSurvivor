@@ -1976,8 +1976,9 @@ func show_mode_select() -> void:
 	show_cards(offers)
 
 func show_challenge_select() -> void:
+	choosing = true
 	title.text = "// 选择挑战任务"
-	info.text = "挑战有独立规则、目标、失败条件与纪录。"
+	info.text = "先查看目标、失败条件与限制，再进入角色、地图和难度确认。"
 	var offers = []
 	for id in ModeRegistry.CHALLENGES:
 		var item = ModeRegistry.CHALLENGES[id]
@@ -1985,45 +1986,87 @@ func show_challenge_select() -> void:
 	offers.append({"id":"back_modes","tag":"BACK","name":"返回模式选择","desc":"","color":Color("697386")})
 	show_cards(offers)
 
+func show_challenge_detail() -> void:
+	choosing = true
+	var item: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
+	if item.is_empty():
+		show_challenge_select()
+		return
+	title.text = "// 挑战简报 · " + str(item.get("name", challenge_id))
+	var role_text := "自由选择角色" if str(item.get("hero_id", "")) == "" else "指定角色：" + str(Data.CHARACTERS.get(str(item.hero_id), {}).get("name", item.hero_id))
+	var map_text := "固定地图：" + str(ModeRegistry.MAPS.get(str(item.map_id), {}).get("name", item.map_id)) if bool(item.get("map_fixed", false)) else "地图可自行选择"
+	info.text = "主目标：" + str(item.get("objective", item.desc)) + "\n失败条件：" + str(item.get("failure", "玩家死亡")) + "\n" + role_text + " · " + map_text + "\n难度：普通 / 困难 / 极限（全部开放）"
+	show_cards([
+		{"id":"challenge_begin","tag":"BRIEFING","name":"确认并开始准备","desc":"继续角色、地图与难度设置","color":Color("b78bff")},
+		{"id":"back_challenges","tag":"BACK","name":"返回挑战列表","desc":"","color":Color("697386")}
+	])
+
 func show_heroes() -> void:
 	choosing = true
 	restart_confirm_open = false
+	if mode_id == "challenge":
+		var challenge: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
+		var forced_hero := str(challenge.get("hero_id", ""))
+		if forced_hero != "":
+			hero = forced_hero
+			show_map_select()
+			return
 	title.text = "// 星际远征：选择出战角色"
-	info.text = "机械军团挑战限定星舰工程师。" if mode_id == "challenge" and challenge_id == "machine" else "选择角色后继续选择战场。"
+	info.text = "选择角色后继续选择战场。"
 	var offers = []
 	for id in Data.CHARACTERS:
-		if mode_id == "challenge" and challenge_id == "machine" and id != "engineer":
-			continue
 		var c = Data.CHARACTERS[id]
 		offers.append({"id":"hero:"+id,"tag":c.code,"name":c.name,"desc":c.desc,"color":Color(c.color),"icon":id})
 	offers.append({"id":"back_challenges" if mode_id == "challenge" else "back_modes","tag":"BACK","name":"返回上一步","desc":"","color":Color("697386")})
 	show_cards(offers)
 
 func show_map_select() -> void:
+	if mode_id == "challenge":
+		var challenge: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
+		if bool(challenge.get("map_fixed", false)):
+			map_id = str(challenge.get("map_id", map_id))
+			show_difficulty_select()
+			return
 	title.text = "// 选择战场区域"
 	info.text = "地图规则会改变危险分布与事件权重。"
 	var offers = []
 	for id in ModeRegistry.MAPS:
 		var item = ModeRegistry.MAPS[id]
 		offers.append({"id":"map:"+id,"tag":"SECTOR","name":item.name,"desc":item.desc+"\n"+item.rule,"color":Color(item.color)})
-	offers.append({"id":"back_heroes","tag":"BACK","name":"返回角色选择","desc":"","color":Color("697386")})
+	var back_id := "back_challenge_detail" if mode_id == "challenge" and str(ModeRegistry.CHALLENGES.get(challenge_id, {}).get("hero_id", "")) != "" else "back_heroes"
+	offers.append({"id":back_id,"tag":"BACK","name":"返回上一步","desc":"","color":Color("697386")})
 	show_cards(offers)
 
 func show_difficulty_select() -> void:
-	title.text = "// 选择生存难度"
-	info.text = "难度影响敌人组合、生成压力与地图危险，不只增加生命值。"
+	choosing = true
+	title.text = "// 选择作战难度"
+	info.text = "所有挑战从一开始开放普通、困难、极限；沿用常规生存难度倍率。"
 	var offers = []
 	for id in ModeRegistry.DIFFICULTIES:
 		var item = ModeRegistry.DIFFICULTIES[id]
 		offers.append({"id":"difficulty:"+id,"tag":"THREAT","name":item.name,"desc":"生命 %.2fx · 接触伤害 %.2fx · 生成压力 %.2fx" % [item.hp,item.damage,item.pressure],"color":Color("65d6a6") if id == "normal" else (Color("e8a800") if id == "hard" else Color("e8434f"))})
-	offers.append({"id":"back_maps","tag":"BACK","name":"返回地图选择","desc":"","color":Color("697386")})
+	var back_id := "back_maps"
+	if mode_id == "challenge":
+		var challenge: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
+		if bool(challenge.get("map_fixed", false)):
+			back_id = "back_challenge_detail" if str(challenge.get("hero_id", "")) != "" else "back_heroes"
+		elif str(challenge.get("hero_id", "")) != "":
+			back_id = "back_maps"
+	offers.append({"id":back_id,"tag":"BACK","name":"返回上一步","desc":"","color":Color("697386")})
 	show_cards(offers)
 
 func start_new_run() -> void:
-	if mode_id == "challenge" and challenge_id == "machine" and hero != "engineer":
-		say("机械军团挑战仅允许星舰工程师。")
-		show_heroes()
-		return
+	if mode_id == "challenge":
+		var challenge: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
+		var required_hero := str(challenge.get("hero_id", ""))
+		if required_hero != "" and hero != required_hero:
+			say("本挑战限定角色：" + str(Data.CHARACTERS.get(required_hero, {}).get("name", required_hero)))
+			show_challenge_detail()
+			return
+		if bool(challenge.get("map_fixed", false)) and map_id != str(challenge.get("map_id", "")):
+			map_id = str(challenge.get("map_id", map_id))
+			show_difficulty_select()
+			return
 	run_config = RunConfig.create(mode_id,map_id,difficulty_id,challenge_id,hero,int(Time.get_unix_time_from_system()) + randi())
 	var rng = RandomNumberGenerator.new(); rng.seed = int(run_config.seed)
 	seed(rng.seed)
@@ -2994,8 +3037,23 @@ func choose(offer: Dictionary) -> void:
 	if id == "cancel_restore": pending_restore = ""; show_backup_list(); return
 	if id == "back_menu": show_main_menu(); return
 	if id == "back_modes": show_mode_select(); return
+	if id == "back_challenges": show_challenge_select(); return
+	if id == "back_challenge_detail": show_challenge_detail(); return
 	if id == "back_heroes": show_heroes(); return
 	if id == "back_maps": show_map_select(); return
+	if id == "back_setup":
+		if mode_id == "challenge": show_challenge_detail()
+		else: show_map_select()
+		return
+	if id == "challenge_begin":
+		var challenge: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
+		var required_hero := str(challenge.get("hero_id", ""))
+		if required_hero != "":
+			hero = required_hero
+			show_map_select()
+		else:
+			show_heroes()
+		return
 	if id == "back_achievements": show_achievements(); return
 	if id.begins_with("mode:"):
 		mode_id = id.trim_prefix("mode:")
@@ -3004,7 +3062,7 @@ func choose(offer: Dictionary) -> void:
 		else: show_heroes()
 		return
 	if id.begins_with("challenge:"):
-		challenge_id = id.trim_prefix("challenge:"); show_heroes(); return
+		challenge_id = id.trim_prefix("challenge:"); show_challenge_detail(); return
 	if id.begins_with("hero:"):
 		hero = id.trim_prefix("hero:")
 		if mode_id == "challenge" and challenge_id == "machine" and hero != "engineer":
@@ -3012,7 +3070,7 @@ func choose(offer: Dictionary) -> void:
 		show_map_select(); return
 	if id.begins_with("map:"):
 		map_id = id.trim_prefix("map:")
-		if mode_id == "survival": show_difficulty_select()
+		if mode_id == "survival" or mode_id == "challenge": show_difficulty_select()
 		else: start_new_run()
 		return
 	if id.begins_with("difficulty:"):
