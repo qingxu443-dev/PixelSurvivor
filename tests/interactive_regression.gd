@@ -171,8 +171,20 @@ func _run() -> void:
 			break
 	_expect(restore_id != "", "manual backup appears in restore list")
 	if restore_id != "":
-		game.call("choose", {"id":restore_id})
+		var saved_profile: Dictionary = game.get("profile").duplicate(true)
+		var original_sfx := bool(saved_profile.settings.sfx)
+		var changed_profile: Dictionary = game.get("profile").duplicate(true)
+		changed_profile.settings.sfx = not original_sfx
+		game.set("profile", changed_profile)
+		game.call("_save_profile_checked")
+		_expect(str(game.get("profile_write_error")) == "", "profile mutation before restore saves successfully")
+		_click_card(restore_id)
 		_expect(str(game.get("title").text).contains("确认恢复"), "backup restore requires confirmation")
+		_click_card("confirm_restore")
+		_expect(bool(game.get("profile").settings.sfx) == original_sfx, "confirmed backup restore reloads saved profile data")
+		_click_card("backup_restore")
+		_click_card(restore_id)
+		_expect(str(game.get("title").text).contains("确认恢复"), "second restore also requires confirmation")
 		_click_card("cancel_restore")
 		_expect(str(game.get("title").text).contains("备份"), "backup restore can be cancelled safely")
 
