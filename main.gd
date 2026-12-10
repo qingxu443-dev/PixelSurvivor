@@ -2169,6 +2169,13 @@ func spawn(delta: float) -> void:
 			count = maxi(1, int(count / 2.0))
 		var before_spawn := enemies.size()
 		for i in count:
+			if mode_id == "challenge" and challenge_id == "crimson_circulation" and boss_spawned:
+				var living_adds := 0
+				for existing in enemies:
+					if not bool(existing.get("boss", false)) and float(existing.get("hp", 0.0)) > 0.0:
+						living_adds += 1
+				if living_adds >= 6:
+					break
 			if enemies.size() < 180: spawn_enemy(pick_kind(),pos + Vector2.from_angle(randf()*TAU)*randf_range(340,440))
 		if mode_id == "challenge" and challenge_id == "phase_dodge" and not boss_spawned and enemies.size() > before_spawn:
 			# Stage roster: hounds first, lancers from 1:00, blockers from 3:00.
@@ -4090,6 +4097,13 @@ func spawn_boss() -> void:
 		boss.boss_name = "无脉之核"
 		boss.hp = 1350.0 * float(boss_difficulty.hp); boss.max_life = boss.hp
 		boss.speed = 20.0
+		var crimson_adds: Array = []
+		for candidate in enemies:
+			if int(candidate.get("uid", -1)) != int(boss.get("uid", -2)) and not bool(candidate.get("boss", false)) and float(candidate.get("hp", 0.0)) > 0.0:
+				crimson_adds.append(candidate)
+		crimson_adds.sort_custom(func(a, b): return Vector2(a.pos).distance_to(pos) < Vector2(b.pos).distance_to(pos))
+		while crimson_adds.size() > 6:
+			enemies.erase(crimson_adds.pop_back())
 	boss.boss_map = map_id
 	var encountered_bosses: Array = profile.get("codex", {}).get("bosses_encountered", [])
 	if not encountered_bosses.has(map_id):
@@ -4129,6 +4143,8 @@ func rating_metrics() -> Dictionary:
 		"mid_seeds": 0,
 		"gold_seeds": 0
 	}
+	if challenge_id == "crimson_circulation" and crimson_runner != null:
+		metrics.merge(crimson_runner.metrics(), true)
 	if challenge_id == "flame_calamity" and flame_runner != null:
 		metrics["extinguish_success"] = int(flame_runner.state.get("extinguish_success", 0))
 		metrics["env_hp"] = int(flame_runner.state.get("env_damage_taken", 0))
@@ -4339,6 +4355,8 @@ func _finalize_run(success: bool, reason: String) -> void:
 			info.text += "\n有效穿越 %d 次 · 破绽触发 %d 次" % [int(metrics.get("phase_effective_crossings", 0)), int(metrics.get("phase_exposure_count", 0))]
 		elif challenge_id == "flame_calamity" and flame_runner != null:
 			info.text += "\n火种 %d/3 · 环境火焰伤害 %d" % [flame_runner.seeds_destroyed(), int(flame_runner.state.get("env_damage_taken", 0))]
+		elif challenge_id == "crimson_circulation" and crimson_runner != null:
+			info.text += "\n循环节点 %d/3 · 节点失守 %d 次 · 污染伤害 %d · Boss 打断 %d 次" % [int(metrics.get("crimson_nodes_activated", 0)), int(metrics.get("crimson_node_breaks", 0)), int(metrics.get("crimson_contamination_damage", 0)), int(metrics.get("crimson_boss_interrupts", 0))]
 		if success and record_write_error == "":
 			info.text += "\n挑战记录与可解锁奖励已提交（重复奖励不会重复发放）"
 		if challenge_id == "crimson_circulation" and success:
