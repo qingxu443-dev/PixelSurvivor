@@ -2544,6 +2544,10 @@ func update_enemies(delta: float) -> void:
 			if float(e.taunt_time) <= 0.0:
 				taunted = false
 		var target_pos: Vector2 = e.get("taunt_pos", pos) if taunted else pos
+		if mode_id == "challenge" and challenge_id == "crimson_circulation" and crimson_runner != null and not taunted and not bool(e.get("elite", false)) and not bool(e.get("boss", false)):
+			var node_target: Vector2 = crimson_runner.target_position_for_enemy(e)
+			if node_target.x >= 0.0 and node_target.y >= 0.0:
+				target_pos = node_target
 		var distance = e.pos.distance_to(target_pos)
 		var toward = e.pos.direction_to(target_pos)
 		if e.get("boss",false):
