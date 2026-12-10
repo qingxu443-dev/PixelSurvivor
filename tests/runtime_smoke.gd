@@ -37,5 +37,10 @@ func _run_smoke() -> void:
 			push_error("runtime smoke clock did not advance: " + str(scenario))
 			quit(1)
 			return
+		var spawned_enemies: Array = game.get("enemies")
+		if spawned_enemies.is_empty():
+			push_error("runtime smoke did not spawn enemies: " + str(scenario))
+			quit(1)
+			return
 	print("RUNTIME SMOKE PASS: %d scenarios" % SCENARIOS.size())
 	quit(0)
