@@ -37,7 +37,91 @@ static func build() -> Dictionary:
 				elif c == "w": color = Color.WHITE
 				image.set_pixel(x, y, color)
 		textures[id] = ImageTexture.create_from_image(image)
+	var sem_sheet := _build_semmelweis_sheet()
+	textures["semmelweis_sheet"] = sem_sheet
+	textures["semmelweis_portrait"] = _build_semmelweis_portrait(sem_sheet)
 	return textures
+
+
+
+static func _paint_pixel_rect(image: Image, frame: int, x: int, y: int, w: int, h: int, color: Color) -> void:
+	for py in range(maxi(0, y), mini(20, y + h)):
+		for px in range(maxi(0, x), mini(16, x + w)):
+			image.set_pixel(frame * 16 + px, py, color)
+
+
+static func _build_semmelweis_sheet() -> ImageTexture:
+	# Five crisp 16x20 frames: idle A/B, cast, blood-domain, hit.
+	var image := Image.create(80, 20, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var ink := Color("241725")
+	var hair := Color("4a2038")
+	var hair_light := Color("8c3854")
+	var skin := Color("f0c6b4")
+	var skin_shadow := Color("bd7d83")
+	var coat := Color("eee7dc")
+	var coat_shadow := Color("a99aa4")
+	var red := Color("a72e4b")
+	var red_light := Color("ed657b")
+	var brass := Color("d9bd82")
+	var boot := Color("332638")
+	for frame in range(5):
+		_paint_pixel_rect(image, frame, 4, 1, 8, 7, ink)
+		_paint_pixel_rect(image, frame, 5, 1, 6, 3, hair)
+		_paint_pixel_rect(image, frame, 6, 3, 4, 5, skin)
+		_paint_pixel_rect(image, frame, 4, 3, 2, 6, hair)
+		_paint_pixel_rect(image, frame, 10, 3, 2, 6, hair)
+		_paint_pixel_rect(image, frame, 5, 2, 2, 2, hair_light)
+		_paint_pixel_rect(image, frame, 8, 2, 3, 1, hair_light)
+		_paint_pixel_rect(image, frame, 6, 4, 1, 1, skin_shadow)
+		_paint_pixel_rect(image, frame, 9, 4, 1, 1, skin_shadow)
+		_paint_pixel_rect(image, frame, 7, 5, 1, 1, ink)
+		_paint_pixel_rect(image, frame, 9, 5, 1, 1, ink)
+		_paint_pixel_rect(image, frame, 7, 7, 2, 2, skin)
+		_paint_pixel_rect(image, frame, 3, 8, 10, 10, ink)
+		_paint_pixel_rect(image, frame, 4, 8, 8, 9, coat)
+		_paint_pixel_rect(image, frame, 3, 9, 2, 7, coat_shadow)
+		_paint_pixel_rect(image, frame, 11, 9, 2, 7, coat_shadow)
+		_paint_pixel_rect(image, frame, 6, 9, 4, 8, red)
+		_paint_pixel_rect(image, frame, 7, 9, 2, 2, red_light)
+		_paint_pixel_rect(image, frame, 5, 11, 1, 5, coat)
+		_paint_pixel_rect(image, frame, 10, 11, 1, 5, coat)
+		_paint_pixel_rect(image, frame, 6, 17, 4, 1, brass)
+		_paint_pixel_rect(image, frame, 5, 18, 3, 2, boot)
+		_paint_pixel_rect(image, frame, 9, 18, 3, 2, boot)
+		_paint_pixel_rect(image, frame, 10, 11, 1, 1, red)
+		_paint_pixel_rect(image, frame, 10, 12, 1, 1, brass)
+		_paint_pixel_rect(image, frame, 7, 12, 1, 1, brass)
+		_paint_pixel_rect(image, frame, 8, 14, 1, 1, coat_shadow)
+		if frame == 1:
+			_paint_pixel_rect(image, frame, 5, 0, 3, 1, hair_light)
+			_paint_pixel_rect(image, frame, 11, 10, 1, 2, coat)
+		elif frame == 2:
+			_paint_pixel_rect(image, frame, 2, 6, 3, 3, ink)
+			_paint_pixel_rect(image, frame, 2, 5, 2, 3, coat)
+			_paint_pixel_rect(image, frame, 1, 4, 2, 2, skin)
+			_paint_pixel_rect(image, frame, 1, 2, 2, 1, red_light)
+			_paint_pixel_rect(image, frame, 2, 1, 1, 1, brass)
+		elif frame == 3:
+			_paint_pixel_rect(image, frame, 1, 10, 3, 3, ink)
+			_paint_pixel_rect(image, frame, 1, 9, 3, 3, coat)
+			_paint_pixel_rect(image, frame, 12, 10, 3, 3, ink)
+			_paint_pixel_rect(image, frame, 12, 9, 3, 3, coat)
+			_paint_pixel_rect(image, frame, 0, 8, 2, 2, red)
+			_paint_pixel_rect(image, frame, 14, 8, 2, 2, red)
+			_paint_pixel_rect(image, frame, 7, 10, 2, 2, red_light)
+		elif frame == 4:
+			_paint_pixel_rect(image, frame, 3, 10, 1, 3, red_light)
+			_paint_pixel_rect(image, frame, 12, 13, 1, 2, red_light)
+			_paint_pixel_rect(image, frame, 6, 3, 1, 1, red_light)
+	return ImageTexture.create_from_image(image)
+
+
+static func _build_semmelweis_portrait(sheet: ImageTexture) -> ImageTexture:
+	var image := Image.create(16, 20, false, Image.FORMAT_RGBA8)
+	image.blit_rect(sheet.get_image(), Rect2i(0, 0, 16, 20), Vector2i.ZERO)
+	image.resize(64, 80, Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(image)
 
 
 static func build_relic_icons() -> Dictionary:
