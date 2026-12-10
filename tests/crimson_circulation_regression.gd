@@ -54,6 +54,13 @@ func _run() -> void:
 	expect(float(game.get("sem_blood")) == 0.0, "first activation costs exactly 20 blood")
 	expect(absf(float(runner.adjust_blood_gain(2.0)) - 2.0) < 0.01, "heart-node multiplier rounds small blood gains down")
 	expect(absf(float(runner.adjust_blood_gain(10.0)) - 11.0) < 0.01, "heart-node multiplier applies rounded 15% to valid gains")
+	var node_attacker_one := {"uid":9101,"hp":20.0,"pos":Vector2(800,500),"boss":false,"elite":false}
+	var node_attacker_two := {"uid":9102,"hp":20.0,"pos":Vector2(800,520),"boss":false,"elite":false}
+	var node_attacker_three := {"uid":9103,"hp":20.0,"pos":Vector2(800,540),"boss":false,"elite":false}
+	(game.get("enemies") as Array).append_array([node_attacker_one, node_attacker_two, node_attacker_three])
+	expect(runner.target_position_for_enemy(node_attacker_one) == Vector2(runner.nodes[0].pos), "ordinary enemies can be assigned to an active node")
+	expect(runner.target_position_for_enemy(node_attacker_two) == Vector2(runner.nodes[0].pos), "node pressure allows a small group to attack each node")
+	expect(runner.target_position_for_enemy(node_attacker_three).x < 0.0, "node targeting caps assignments to two enemies per node")
 
 	# Active nodes can be attacked, then become recoverable after the disable timer.
 	var enemy := {"uid":901,"hp":20.0,"max_life":20.0,"pos":Vector2(800,336),"boss":false,"elite":false}
