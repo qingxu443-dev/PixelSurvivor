@@ -5,6 +5,10 @@ on:
     branches:
       - dev/0.9
 
+concurrency:
+  group: refresh-source-snapshot-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
