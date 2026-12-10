@@ -41,6 +41,15 @@ func _run() -> void:
 	expect(float(config.get("time", 0.0)) == 300.0, "challenge has a fixed 300-second timer")
 	expect(float(config.get("boss_at", 0.0)) == 240.0, "Pulseless Core is scheduled with one minute remaining")
 	expect(str(config.get("hero_id", "")) == "semmelweis" and bool(config.get("map_fixed", false)), "challenge forces Semmelweis and a fixed map")
+	var crimson_pool: Dictionary = game.call("active_skill_data")
+	expect(crimson_pool.get("exclusive", {}).has("cc_blood_return"), "challenge loads its isolated Semmelweis upgrade pool")
+	game.set("mode_id", "survival")
+	var normal_pool: Dictionary = game.call("active_skill_data")
+	expect(not normal_pool.get("exclusive", {}).has("cc_blood_return"), "challenge-only upgrades do not leak into survival")
+	game.set("mode_id", "challenge")
+	expect(int(game.call("_run_end_priority", false, "玩家阵亡")) > int(game.call("_run_end_priority", false, "挑战超时")), "death outranks timeout in same-frame arbitration")
+	expect(int(game.call("_run_end_priority", false, "挑战超时")) > int(game.call("_run_end_priority", true, "Boss defeated")), "timeout outranks a later same-frame victory event")
+	expect(int(game.call("_run_end_priority", true, "Boss defeated")) > int(game.call("_run_end_priority", false, "主动撤离")), "valid victory outranks voluntary exit")
 
 	# First activation costs 20 and completes only after the hold duration.
 	game.set("skills", {"cc_blood_return_mending":1})
