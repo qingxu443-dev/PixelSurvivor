@@ -77,6 +77,7 @@ var boss_defeated := false
 var challenge_wave := 0
 var challenge_success := false
 var breakout_kill_time := -1.0
+var phase_dodge_state: Dictionary = {}
 var run_result: Dictionary = {}
 var pending_run_result: Dictionary = {}
 var pending_restore := ""
@@ -714,6 +715,8 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
 		if attack_id == "" or not boss_attack_hit_ids.has(attack_id):
 			boss_attack_player_hits += 1
 			if attack_id != "": boss_attack_hit_ids.append(attack_id)
+if mode_id == "challenge" and challenge_id == "phase_dodge" and source_id == "phase_attack":
+		phase_dodge_state["attack_hits"] = int(phase_dodge_state.get("attack_hits", 0)) + 1
 	run_damage_taken += amount
 	if lv("guard") > 0:
 		for e in enemies:
@@ -887,6 +890,8 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 	if float(e.get("hp", 0.0)) <= 0.0: return 0.0
 	var hp_before := maxf(float(e.get("hp", 0.0)), 0.0)
 	if mode_id == "challenge" and challenge_id == "machine" and hero == "engineer": amount *= 1.35
+	if mode_id == "challenge" and challenge_id == "phase_dodge" and float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0 and int(e.get("uid", -1)) == int(phase_dodge_state.get("exposed_uid", -2)):
+		amount *= 1.20
 	var base_crit := 0.06 * mini(lv("crit"), 5)
 	var relic_crit := 0.0
 	if relics.has("prism"): relic_crit = 0.12 if int(relic_upgrades.get("prism",0)) == 0 else 0.15
@@ -1513,6 +1518,7 @@ func phase_dash(dir: Vector2) -> void:
 	var start = pos
 	var distance = 180.0 + 15.0 * lv("resonance")
 	var finish = (pos + dir * distance).clamp(Vector2(8, 8), MAP.size - Vector2(8, 8))
+	register_phase_dash_candidate(start, finish)
 	var hits = 0
 	var hunt_candidate: Dictionary = {}
 	for e in enemies:
@@ -1937,7 +1943,7 @@ func cleanup(delta: float) -> void:
 				profile.codex.bosses = discovered_bosses
 				profile.stats.boss_kills = int(profile.stats.get("boss_kills",0))+1
 				gems.append({"pos":e.pos,"value":30,"pulled":false})
-				if mode_id == "survival" or (mode_id == "challenge" and challenge_id in ["breakout","machine"]): finish_run(true,"终局目标已击败")
+				if mode_id == "survival" or (mode_id == "challenge" and challenge_id in ["breakout","machine","phase_dodge"]): finish_run(true,"终局目标已击败")
 				elif mode_id == "challenge" and challenge_id == "trial" and challenge_wave >= 5: finish_run(true,"五波精英试炼完成")
 			else: on_kill(e)
 			if skills.has("evo_shatter") and e.slow_time > 0 and shattered.size() < 6:
@@ -2093,7 +2099,7 @@ func start_new_run() -> void:
 	hp = 6; max_hp = 6; temp_hearts.clear(); chest_shields.clear(); invincible = 0.0; regen_timer = 0.0; shield_timer = 0.0; still_time = 0.0; freeze_time = 0.0
 	relics.clear(); relic_upgrades.clear(); pending_relic = ""; evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
 	for relic_id in Data.RELICS.keys(): damage_by_relic[relic_id] = 0.0
-	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); run_combo_triggers.clear(); phase_afterimages.clear(); phase_chain = 0; phase_chain_timer = 0.0
+	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); phase_chain = 0; phase_chain_timer = 0.0
 	xp = 0; xp_need = 3; xp_bank = 0.0; level = 1; skills.clear(); timers.clear(); shot_count = 0; blade_angle = 0.0
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); next_uid = 0
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
@@ -2508,6 +2514,127 @@ func show_backup_list() -> void:
 func format_time(value: float) -> String:
 	return "%02d:%02d" % [int(value)/60,int(value)%60]
 
+func phase_attack_path_intersects(start: Vector2, finish: Vector2, attack: Dictionary) -> bool:
+	var danger_start: Vector2 = attack.get("origin", Vector2.ZERO)
+	var danger_end: Vector2 = danger_start + attack.get("direction", Vector2.RIGHT) * float(attack.get("length", 0.0))
+	var a := Geometry2D.get_closest_point_to_segment(start, danger_start, danger_end)
+	var b := Geometry2D.get_closest_point_to_segment(finish, danger_start, danger_end)
+	var c := Geometry2D.get_closest_point_to_segment(danger_start, start, finish)
+	var d := Geometry2D.get_closest_point_to_segment(danger_end, start, finish)
+	var distance := minf(minf(a.distance_to(start), b.distance_to(finish)), minf(c.distance_to(danger_start), d.distance_to(danger_end)))
+	return distance <= float(attack.get("width", 0.0)) * 0.5 + 20.0
+
+func register_phase_dash_candidate(start: Vector2, finish: Vector2) -> void:
+	if mode_id != "challenge" or challenge_id != "phase_dodge" or float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0:
+		return
+	var attacks: Array = phase_dodge_state.get("attacks", [])
+	for attack in attacks:
+		if not bool(attack.get("active", false)) or bool(attack.get("hit", false)) or bool(attack.get("crossed", false)):
+			continue
+		var time_to_impact := float(attack.get("time_to_impact", 9.0))
+		if time_to_impact < -0.10 or time_to_impact > 0.30:
+			continue
+		if phase_attack_path_intersects(start, finish, attack):
+			attack["cross_candidate"] = true
+
+func award_phase_crossing(attack: Dictionary) -> void:
+	var attack_id := str(attack.get("id", ""))
+	var crossed_ids: Array = phase_dodge_state.get("crossed_attack_ids", [])
+	if attack_id == "" or crossed_ids.has(attack_id) or bool(attack.get("hit", false)):
+		return
+	crossed_ids.append(attack_id)
+	phase_dodge_state["crossed_attack_ids"] = crossed_ids
+	phase_dodge_state["effective_crossings"] = int(phase_dodge_state.get("effective_crossings", 0)) + 1
+	phase_dodge_state["meter"] = minf(100.0, float(phase_dodge_state.get("meter", 0.0)) + 25.0)
+	if float(phase_dodge_state.meter) >= 100.0 and float(phase_dodge_state.get("exposed_time", 0.0)) <= 0.0:
+		phase_dodge_state["pending_time"] = 8.0
+	say("精准相位穿越！破绽值 +25")
+	try_open_phase_exposure()
+
+func try_open_phase_exposure() -> void:
+	if float(phase_dodge_state.get("meter", 0.0)) < 100.0 or float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0:
+		return
+	var target: Dictionary = {}
+	for enemy in enemies:
+		if float(enemy.get("hp", 0.0)) <= 0.0:
+			continue
+		if bool(enemy.get("boss", false)):
+			target = enemy
+			break
+		if bool(enemy.get("elite", false)) and target.is_empty():
+			target = enemy
+	if target.is_empty():
+		return
+	phase_dodge_state["exposed_uid"] = int(target.get("uid", -1))
+	phase_dodge_state["exposed_time"] = 4.0
+	phase_dodge_state["pending_time"] = 0.0
+	phase_dodge_state["meter"] = 0.0
+	phase_dodge_state["exposure_count"] = int(phase_dodge_state.get("exposure_count", 0)) + 1
+	fx.append({"type":"ring", "pos":target.pos, "radius":64.0, "life":0.35, "color":Color("55d9e8")})
+	say("目标进入破绽窗口！伤害提高 20%")
+
+func update_phase_dodge_challenge(delta: float) -> void:
+	if phase_dodge_state.is_empty():
+		return
+	var exposed_time := float(phase_dodge_state.get("exposed_time", 0.0))
+	if exposed_time > 0.0:
+		var exposed_uid := int(phase_dodge_state.get("exposed_uid", -1))
+		var target_alive := enemies.any(func(enemy): return int(enemy.get("uid", -2)) == exposed_uid and float(enemy.get("hp", 0.0)) > 0.0)
+		if not target_alive:
+			phase_dodge_state["exposed_time"] = 0.0
+			phase_dodge_state["exposed_uid"] = -1
+			phase_dodge_state["meter"] = 0.0
+		else:
+			phase_dodge_state["exposed_time"] = maxf(0.0, exposed_time - delta)
+			if float(phase_dodge_state.exposed_time) <= 0.0:
+				phase_dodge_state["exposed_uid"] = -1
+				phase_dodge_state["meter"] = 0.0
+	var attacks: Array = phase_dodge_state.get("attacks", [])
+	for attack in attacks:
+		if float(attack.get("warn_remaining", 0.0)) > 0.0:
+			attack["warn_remaining"] = maxf(0.0, float(attack.warn_remaining) - delta)
+			if float(attack.warn_remaining) <= 0.0:
+				attack["active"] = true
+				attack["time_to_impact"] = 0.30
+		elif bool(attack.get("active", false)):
+			var time_to_impact := float(attack.get("time_to_impact", 0.0)) - delta
+			attack["time_to_impact"] = time_to_impact
+			if time_to_impact <= 0.0 and not bool(attack.get("resolved", false)):
+				var danger_end: Vector2 = attack.origin + attack.direction * float(attack.length)
+				var closest := Geometry2D.get_closest_point_to_segment(pos, attack.origin, danger_end)
+				if closest.distance_to(pos) <= float(attack.width) * 0.5 + 10.0:
+					attack["hit"] = true
+					hurt_player(1, "phase_attack", str(attack.id))
+				attack["resolved"] = true
+			if time_to_impact < -0.10:
+				if bool(attack.get("cross_candidate", false)) and not bool(attack.get("hit", false)):
+					attack["crossed"] = true
+					if float(phase_dodge_state.get("exposed_time", 0.0)) <= 0.0:
+						award_phase_crossing(attack)
+	attacks = attacks.filter(func(attack): return float(attack.get("time_to_impact", 9.0)) >= -0.10 or float(attack.get("warn_remaining", 0.0)) > 0.0)
+	phase_dodge_state["attacks"] = attacks
+	if float(phase_dodge_state.get("exposed_time", 0.0)) <= 0.0:
+		var pending_time := float(phase_dodge_state.get("pending_time", 0.0))
+		if pending_time > 0.0:
+			phase_dodge_state["pending_time"] = maxf(0.0, pending_time - delta)
+			try_open_phase_exposure()
+			if float(phase_dodge_state.get("pending_time", 0.0)) <= 0.0 and int(phase_dodge_state.get("exposed_uid", -1)) < 0:
+				phase_dodge_state["meter"] = maxf(0.0, float(phase_dodge_state.get("meter", 0.0)) - 20.0 * delta)
+		var attack_timer := float(phase_dodge_state.get("attack_timer", 0.0)) - delta
+		if attack_timer <= 0.0 and time < 390.0:
+			var angle := randf() * TAU
+			var origin := (pos + Vector2.from_angle(angle) * 260.0).clamp(Vector2(40, 40), MAP.size - Vector2(40, 40))
+			var seq := int(phase_dodge_state.get("attack_seq", 0)) + 1
+			phase_dodge_state["attack_seq"] = seq
+			var attack_id := str(run_config.get("run_id", "run")) + "-phase-" + str(seq)
+			attacks = phase_dodge_state.get("attacks", [])
+			attacks.append({"id":attack_id,"origin":origin,"direction":origin.direction_to(pos),"length":320.0,"width":34.0,"warn_remaining":1.2,"time_to_impact":0.30,"active":false,"resolved":false,"hit":false,"cross_candidate":false,"crossed":false})
+			phase_dodge_state["attacks"] = attacks
+			phase_dodge_state["attack_timer"] = 4.5
+		else:
+			phase_dodge_state["attack_timer"] = maxf(0.0, attack_timer)
+	try_open_phase_exposure()
+
 func update_mode_rules(delta: float) -> void:
 	if mode_id == "survival" and time >= 1200.0 and not boss_spawned:
 		spawn_boss(); boss_spawned = true; say("终局警报：地图 Boss 已进入战场！")
@@ -2532,6 +2659,12 @@ func update_mode_rules(delta: float) -> void:
 			if challenge_wave == 5 and not boss_spawned: spawn_boss(); boss_spawned = true
 		if challenge_id == "machine" and time >= 540.0 and not boss_spawned:
 			spawn_boss(); boss_spawned = true; say("机械军团核心已出现！")
+		if challenge_id == "phase_dodge":
+			update_phase_dodge_challenge(delta)
+			if time >= 390.0 and not boss_spawned:
+				spawn_boss()
+				boss_spawned = true
+				say("裂隙猎手已锁定目标！")
 	if mode_id == "survival" and time >= 1800.0 and not boss_defeated:
 		finish_run(false,"终局时间耗尽")
 	update_events(delta)
@@ -2759,6 +2892,8 @@ func spawn_boss() -> void:
 	var boss_difficulty = ModeRegistry.DIFFICULTIES[difficulty_id]
 	boss.hp = 1800.0 * float(boss_difficulty.hp); boss.max_life = boss.hp; boss.size = 46.0; boss.speed = 24.0
 	boss.boss_name = Catalog.BOSSES[map_id].name
+	if mode_id == "challenge" and challenge_id == "phase_dodge":
+		boss.boss_name = "裂隙猎手"
 	boss.boss_map = map_id
 	var encountered_bosses: Array = profile.get("codex", {}).get("bosses_encountered", [])
 	if not encountered_bosses.has(map_id):
@@ -2787,6 +2922,9 @@ func calculate_challenge_rating(success: bool) -> Dictionary:
 		"trial":
 			conditions.silver = boss_kill_time >= 0.0 and boss_kill_time <= 180.0
 			conditions.gold = boss_kill_time >= 0.0 and boss_kill_time <= 120.0 and boss_attack_player_hits <= 2
+		"phase_dodge":
+			conditions.silver = int(phase_dodge_state.get("effective_crossings", 0)) >= 10 and int(phase_dodge_state.get("exposure_count", 0)) >= 2
+			conditions.gold = int(phase_dodge_state.get("effective_crossings", 0)) >= 14 and int(phase_dodge_state.get("exposure_count", 0)) >= 3 and int(phase_dodge_state.get("attack_hits", 0)) <= 2
 		"machine":
 			conditions.silver = boss_kill_time >= 0.0 and boss_kill_time <= 120.0
 			conditions.gold = boss_kill_time >= 0.0 and boss_kill_time <= 90.0 and run_hp_damage <= 2
@@ -2819,7 +2957,10 @@ func challenge_result_metrics() -> Dictionary:
 		"boss_fight_time":boss_kill_time,
 		"boss_attack_player_hits":boss_attack_player_hits,
 		"hp_damage":run_hp_damage,
-		"trial_wave":challenge_wave
+		"trial_wave":challenge_wave,
+		"phase_effective_crossings":int(phase_dodge_state.get("effective_crossings", 0)),
+		"phase_exposure_count":int(phase_dodge_state.get("exposure_count", 0)),
+		"phase_attack_hits":int(phase_dodge_state.get("attack_hits", 0))
 	}
 
 func _run_end_priority(success: bool, reason: String) -> int:
@@ -3293,6 +3434,10 @@ func draw_hud() -> void:
 			hud.draw_texture_rect(relic_textures[id], Rect2(at + Vector2(4, 2), Vector2(22, 22)), false)
 		text_at(at + Vector2(-2, 36), state[0], 8, state[1], 34, HORIZONTAL_ALIGNMENT_CENTER)
 		index += 1
+	if mode_id == "challenge" and challenge_id == "phase_dodge":
+		hud.draw_rect(Rect2(8, 188, 112, 6), Color("26364b"))
+		hud.draw_rect(Rect2(8, 188, 112.0 * float(phase_dodge_state.get("meter", 0.0)) / 100.0, 6), Color("55d9e8"))
+		text_at(Vector2(8, 204), "破绽值 %d/100 · 穿越 %d · 窗口 %0.1fs" % [int(phase_dodge_state.get("meter", 0.0)), int(phase_dodge_state.get("effective_crossings", 0)), float(phase_dodge_state.get("exposed_time", 0.0))], 9, Color("a5f4ff"))
 	if hero == "phase":
 		hud.draw_rect(Rect2(8, 158, 112, 5), Color("26364b"))
 		hud.draw_rect(Rect2(8, 158, 112.0 * phase_charge / 280.0, 5), Color("55d9e8"))
@@ -3344,6 +3489,12 @@ func _draw() -> void:
 		var marker_radius := 180.0 if active_event == "storm" else (130.0 if active_event == "seal" else 24.0)
 		draw_circle(event_pos, marker_radius, Color(1.0,0.78,0.2,0.08)); draw_arc(event_pos,marker_radius,0,TAU,32,Color("ffc62e"),3)
 		if active_event == "fracture": draw_line(pos, event_pos, Color(0.55, 0.40, 1.0, 0.75), 4.0)
+	if mode_id == "challenge" and challenge_id == "phase_dodge":
+		for attack in phase_dodge_state.get("attacks", []):
+			var attack_end: Vector2 = attack.origin + attack.direction * float(attack.length)
+			var warning_color := Color("ffc62e") if float(attack.get("warn_remaining", 0.0)) > 0.0 else Color("ff5368")
+			draw_line(attack.origin, attack_end, Color(warning_color, 0.58), float(attack.width))
+			draw_line(attack.origin, attack_end, Color("fff0c2", 0.75), 2.0)
 	for facility in facility_nodes:
 		if not facility.used:
 			draw_rect(Rect2(facility.pos-Vector2(8,8),Vector2(16,16)),Color("55d9e8")); draw_arc(facility.pos,14,0,TAU,20,Color("55d9e8"),2)
