@@ -1,7 +1,13 @@
 .godot/
 .export/
 export.cfg
-export_presets.cfg
+# export_presets.cfg is tracked on purpose: it holds the package id, permissions
+# and architectures, no secrets. Godot 4 keeps keystore paths and passwords in
+# export_credentials.cfg, which is the file that must stay out of git.
+export_credentials.cfg
+*.keystore
+*.jks
+build/
 *.apk
 *.aab
 *.log
