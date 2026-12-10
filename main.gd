@@ -87,6 +87,7 @@ var phase_dodge_state: Dictionary = {}
 var flame_runner = null
 var flame_branches = null
 var crimson_runner = null
+var crimson_interact_finger := -1
 var flame_wall_speed_time := 0.0
 var delayed_zones: Array = []
 var boss_volley_queue: Array = []
@@ -474,6 +475,9 @@ func stick_center() -> Vector2:
 func release_sticks() -> void:
 	move_finger = -1
 	aim_finger = -1
+	crimson_interact_finger = -1
+	if crimson_runner != null and is_instance_valid(self):
+		set_meta("cc_interact_pressed", false)
 	move_stick = Vector2.ZERO
 	aim_stick = Vector2.ZERO
 
@@ -529,32 +533,60 @@ func _notification(what: int) -> void:
 		call_deferred("apply_touch_layout")
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
-			toggle_pause()
-		elif choosing:
-			if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
-				if not cards.is_empty():
-					choose(cards[0])
-			else:
-				var index = event.keycode - KEY_1
-				if index >= 0 and index < cards.size():
-					choose(cards[index])
+	if event is InputEventKey:
+		if event.keycode == KEY_E and mode_id == "challenge" and challenge_id == "crimson_circulation" and not choosing and not paused and not dead:
+			set_meta("cc_interact_pressed", event.pressed)
+		if event.pressed and not event.echo:
+			if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
+				toggle_pause()
+			elif choosing:
+				if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+					if not cards.is_empty():
+						choose(cards[0])
+				else:
+					var index = event.keycode - KEY_1
+					if index >= 0 and index < cards.size():
+						choose(cards[index])
 		return
 	if choosing or paused:
+		if crimson_interact_finger >= 0:
+			set_meta("cc_interact_pressed", false)
+			crimson_interact_finger = -1
 		return
 	if event is InputEventScreenTouch:
-		if event.pressed: press(event.index, event.position)
-		else: release(event.index)
+		if event.pressed:
+			if _crimson_interact_rect().has_point(event.position) and mode_id == "challenge" and challenge_id == "crimson_circulation":
+				crimson_interact_finger = event.index
+				set_meta("cc_interact_pressed", true)
+				return
+			press(event.index, event.position)
+		else:
+			if event.index == crimson_interact_finger:
+				crimson_interact_finger = -1
+				set_meta("cc_interact_pressed", false)
+			release(event.index)
 	elif event is InputEventScreenDrag:
 		drag(event.index, event.position)
 	elif event.device != -1:
-		# 电脑鼠标也能拖摇杆
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed: press(100, event.position)
-			else: release(100)
+			if event.pressed:
+				if _crimson_interact_rect().has_point(event.position) and mode_id == "challenge" and challenge_id == "crimson_circulation":
+					crimson_interact_finger = 100
+					set_meta("cc_interact_pressed", true)
+				else:
+					press(100, event.position)
+			else:
+				if crimson_interact_finger == 100:
+					crimson_interact_finger = -1
+					set_meta("cc_interact_pressed", false)
+				release(100)
 		elif event is InputEventMouseMotion:
 			drag(100, event.position)
+
+func _crimson_interact_rect() -> Rect2:
+	if not is_instance_valid(hud):
+		return Rect2()
+	return Rect2(Vector2(hud.size.x * 0.5 - 82.0, hud.size.y - 112.0), Vector2(164.0, 54.0))
 
 func show_pause_cards() -> void:
 	var cards: Array = [
@@ -4743,6 +4775,22 @@ func panel_shape(rect: Rect2) -> void:
 func text_at(at: Vector2, text: String, font_size: int, color: Color = Color.WHITE, width: float = -1, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	hud.draw_string(ThemeDB.fallback_font, at, text, align, width, font_size, color)
 
+func draw_crimson_interact_button() -> void:
+	var rect := _crimson_interact_rect()
+	var available := crimson_runner != null and crimson_runner.has_interactable_node()
+	var pressed := bool(get_meta("cc_interact_pressed", false))
+	var fill := Color("7d283d", 0.94) if available else Color("35323a", 0.72)
+	if pressed:
+		fill = Color("a83c56", 0.98)
+	hud.draw_rect(rect, fill, true)
+	hud.draw_rect(rect, Color("f2b5c1", 0.95) if available else Color("777078", 0.65), false, 2.0)
+	var label := "靠近循环节点"
+	if available:
+		label = "按住 · 激活节点" if not pressed else "保持按住…"
+		if crimson_runner.nearest_interactable_cost() > 0:
+			label += " · %d 血液" % crimson_runner.nearest_interactable_cost()
+	hud.draw_string(ThemeDB.fallback_font, rect.position + Vector2(8, 33), label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 16, 14, Color("fff0f3") if available else Color("aaa1a5"))
+
 func draw_hud() -> void:
 	if hero == "":
 		return
@@ -4812,6 +4860,8 @@ func draw_hud() -> void:
 		hud.draw_rect(Rect2(8, 188, 112, 6), Color("26364b"))
 		hud.draw_rect(Rect2(8, 188, 112.0 * float(phase_dodge_state.get("meter", 0.0)) / 100.0, 6), Color("55d9e8"))
 		text_at(Vector2(8, 204), "破绽值 %d/100 · 穿越 %d · 窗口 %0.1fs" % [int(phase_dodge_state.get("meter", 0.0)), int(phase_dodge_state.get("effective_crossings", 0)), float(phase_dodge_state.get("exposed_time", 0.0))], 9, Color("a5f4ff"))
+	if mode_id == "challenge" and challenge_id == "crimson_circulation":
+		draw_crimson_interact_button()
 	if mode_id == "challenge" and challenge_id == "flame_calamity" and flame_runner != null:
 		var seeds_done := int(flame_runner.seeds_destroyed())
 		hud.draw_rect(Rect2(8, 188, 112, 6), Color("392b3b"))
