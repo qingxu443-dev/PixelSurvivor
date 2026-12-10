@@ -2423,15 +2423,29 @@ func format_record_detail(result: Dictionary) -> String:
 
 func show_records() -> void:
 	title.text = "// 个人纪录"
-	var rec = RecordStore.load_all()
-	var offers = []
-	for mode in rec:
-		for key in rec[mode]:
-			var result = rec[mode][key]
-			offers.append({"id":"record_entry","tag":str(mode).to_upper(),"name":str(key),"desc":"%s · 击杀 %d · 等级 %d" % [format_time(float(result.get("time",0.0))),int(result.get("kills",0)),int(result.get("level",1))],"record_data":result.duplicate(true),"color":Color("55d9e8")})
-	info.text = "已保存纪录 %d 条。无限模式按最长生存时间比较；常规/挑战只更新成功成绩。" % offers.size()
-	if RecordStore.write_protected or record_write_error != "": info.text += "\n纪录文件写入异常：" + (record_write_error if record_write_error != "" else RecordStore.last_error)
-	if offers.is_empty(): offers.append({"id":"record_entry","tag":"EMPTY","name":"暂无纪录","desc":"完成一次远征后会在这里显示个人最佳。","color":Color("697386")})
+	var rec := RecordStore.load_all()
+	var offers: Array = []
+	for mode in ["survival", "infinite", "challenge_best"]:
+		var mode_records = rec.get(mode, {})
+		if not mode_records is Dictionary:
+			continue
+		for key in mode_records:
+			var result = mode_records[key]
+			if not result is Dictionary:
+				continue
+			var tag := "CHALLENGE" if mode == "challenge_best" else str(mode).to_upper()
+			var desc := "%s · 击杀 %d · 等级 %d" % [format_time(float(result.get("time",0.0))),int(result.get("kills",0)),int(result.get("level",1))]
+			if mode == "challenge_best":
+				desc += " · " + str({"clear":"通关","bronze":"铜章","silver":"银章","gold":"金章"}.get(str(result.get("rating_tier","clear")), "未评级"))
+			offers.append({"id":"record_entry","tag":tag,"name":str(key),"desc":desc,"record_data":result.duplicate(true),"color":Color("55d9e8")})
+	var legacy: Dictionary = rec.get("legacy_unclassified", {})
+	info.text = "已保存最佳纪录 %d 条。挑战最佳成绩按挑战、难度与规则版本分别保存。" % offers.size()
+	if not legacy.is_empty():
+		info.text += "\n另有 %d 条旧挑战纪录保留在待分类区，原始数据未删除。" % legacy.size()
+	if RecordStore.write_protected or record_write_error != "":
+		info.text += "\n纪录文件写入异常：" + (record_write_error if record_write_error != "" else RecordStore.last_error)
+	if offers.is_empty():
+		offers.append({"id":"record_entry","tag":"EMPTY","name":"暂无纪录","desc":"完成一次远征后会在这里显示个人最佳。","color":Color("697386")})
 	offers.append({"id":"back_achievements","tag":"BACK","name":"返回成就","desc":"","color":Color("697386")})
 	show_cards(offers)
 
