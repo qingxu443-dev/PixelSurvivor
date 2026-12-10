@@ -2817,12 +2817,14 @@ func challenge_result_metrics() -> Dictionary:
 	}
 
 func _run_end_priority(success: bool, reason: String) -> int:
-	if hp <= 0 or reason == "玩家阵亡":
+	if hp <= 0 or reason == "玩家阵亡" or reason.contains("关键目标失败"):
 		return 4
 	if reason == "主动撤离":
 		return 0
-	if reason.contains("超时") or reason.contains("失败"):
+	if reason.contains("超时") or reason.contains("耗尽"):
 		return 3
+	if reason.contains("失败"):
+		return 4
 	if success:
 		return 1
 	return 2
@@ -2830,6 +2832,9 @@ func _run_end_priority(success: bool, reason: String) -> int:
 func finish_run(success: bool, reason: String) -> void:
 	if dead:
 		return
+	if hp <= 0:
+		success = false
+		reason = "玩家阵亡"
 	var candidate := {"success":success, "reason":reason, "priority":_run_end_priority(success, reason)}
 	if pending_run_result.is_empty() or int(candidate.priority) > int(pending_run_result.get("priority", -1)):
 		pending_run_result = candidate
