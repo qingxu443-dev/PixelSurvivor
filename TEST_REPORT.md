@@ -26,7 +26,7 @@ Last updated: 2026-12-10
 - Infinite mode advances every five minutes, increases enemy weights and elite probability, and calls elite reinforcements without introducing an automatic boss clear.
 - First-appearance event schedule and event state machines cover drop, storm, seal, bounty and rift fracture. Facilities cover altar, shard-cost repair, timed seal defense, and warehouse supply / experience / guarded chest choices.
 - Damage, HP loss, temporary shield gained / absorbed / expired / overflow / remaining, control duration, skill and relic source contributions, and boss-specific metrics are stored in run records.
-- Save writes now validate the exact temporary file bytes and parsed schema; automated regression confirms new profile creation, verified manual backup, backup listing and safe cancellation of restore.
+- Save writes now validate the exact temporary file bytes and parsed schema; automated regression confirms new profile creation, verified manual backup, backup listing, confirmed restore of saved profile data and safe cancellation of a second restore.
 - Lifetime maximum-level achievement logic, retry wording, save-write feedback, record-write feedback, Android focus-loss pause, safe-area touch placement and versioned multi-control touch layout are implemented.
 - Engine validation exposed and fixed missing gameplay state declarations, an invalid anchor damage reference, duplicate damage-source dictionary keys, weak type inference, and three over-width phase sprite rows. Per-run attack-cycle and slash-trail state is now reset.
 
