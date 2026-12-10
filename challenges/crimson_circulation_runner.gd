@@ -238,7 +238,7 @@ func _update_boss(delta: float) -> void:
 				boss["shield_hp"] = float(boss.get("max_life", 1.0)) * 0.08
 				boss["shield_time"] = 4.0
 			boss_reverse_cast_uid = -1
-			boss_reverse_cast_interrupted = false
+			boss_reverse_interrupted = false
 		return
 	boss_attack_timer -= delta
 	if boss_attack_timer > 0.0:
