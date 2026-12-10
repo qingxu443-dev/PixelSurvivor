@@ -47,3 +47,9 @@ jobs:
             echo "Godot reported errors while booting the main scene."
             exit 1
           fi
+
+      - name: Run source inventory and regression audits
+        run: |
+          python3 tests/source_audit.py
+          python3 tests/regression_audit.py
+          python3 tests/gdscript_sanity.py
