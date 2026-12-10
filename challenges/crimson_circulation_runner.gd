@@ -51,6 +51,7 @@ var contamination_damage := 0
 var blood_spent_nodes := 0
 var announced_stage := 0
 var last_player_hp := -1
+var last_player_damage_taken := 0
 var mending_fraction := 0.0
 var mending_healed := 0
 
@@ -92,6 +93,7 @@ func setup(run_host: Node) -> void:
 	blood_spent_nodes = 0
 	announced_stage = 0
 	last_player_hp = int(host.get("hp"))
+	last_player_damage_taken = int(host.get("run_damage_taken"))
 	mending_fraction = 0.0
 	mending_healed = 0
 	host.call("say", "猩红循环：击败敌人获取血液，靠近循环节点并停留以激活。")
@@ -148,10 +150,12 @@ func update(delta: float) -> void:
 	if host == null or bool(host.get("dead")):
 		return
 	var current_hp := int(host.get("hp"))
-	if last_player_hp >= 0 and current_hp < last_player_hp:
+	var current_damage_taken := int(host.get("run_damage_taken"))
+	if (last_player_hp >= 0 and current_hp < last_player_hp) or current_damage_taken > last_player_damage_taken:
 		for node in nodes:
 			node["progress"] = 0.0
 	last_player_hp = current_hp
+	last_player_damage_taken = current_damage_taken
 	_update_nodes(delta)
 	var elapsed := float(host.get("time"))
 	var stage := 0 if elapsed < 70.0 else (1 if elapsed < 150.0 else (2 if elapsed < 240.0 else 3))
