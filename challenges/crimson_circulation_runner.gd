@@ -49,6 +49,7 @@ var node_breaks := 0
 var domain_cleanses := 0
 var contamination_damage := 0
 var blood_spent_nodes := 0
+var announced_stage := 0
 
 func setup(run_host: Node) -> void:
 	host = run_host
@@ -86,6 +87,8 @@ func setup(run_host: Node) -> void:
 	domain_cleanses = 0
 	contamination_damage = 0
 	blood_spent_nodes = 0
+	announced_stage = 0
+	host.call("say", "猩红循环：击败敌人获取血液，靠近循环节点并停留以激活。")
 
 func clear() -> void:
 	host = null
@@ -108,6 +111,14 @@ func update(delta: float) -> void:
 	if host == null or bool(host.get("dead")):
 		return
 	_update_nodes(delta)
+	var elapsed := float(host.get("time"))
+	var stage := 0 if elapsed < 70.0 else (1 if elapsed < 150.0 else (2 if elapsed < 240.0 else 3))
+	if stage > announced_stage:
+		announced_stage = stage
+		if stage == 1:
+			host.call("say", "循环节点受到敌群威胁！保护已激活的节点。")
+		elif stage == 2:
+			host.call("say", "血红污染开始扩散！血红之域可以清理危险区域。")
 	rune_chain_cooldown = maxf(0.0, rune_chain_cooldown - delta)
 	_update_blood_return(delta)
 	_update_contamination(delta)
