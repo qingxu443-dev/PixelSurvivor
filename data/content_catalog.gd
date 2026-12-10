@@ -1,0 +1,41 @@
+extends RefCounted
+
+const COMBO_EVOLUTIONS := {
+	"magma_burst":{"name":"熔核连爆","requires":["explode","burn"],"desc":"爆炎命中灼烧目标时，额外引爆一次；单目标 1.2 秒冷却。","budget":1.15},
+	"orbit_barrage":{"name":"环轨弹幕","requires":["multi","orbital"],"desc":"主炮命中后召唤轨道副弹，最多 3 枚；每轮攻击最多触发一次。","budget":1.10},
+	"prism_pierce":{"name":"棱镜贯穿","requires":["charge","multi"],"desc":"主炮贯穿后分裂两道衰减光束；每次主炮最多分裂一次。","budget":1.15},
+	"cooperative_mark":{"name":"协同标定","requires":["turret","drone"],"desc":"炮台命中目标后标记 2 秒，无人机优先攻击标记目标。","budget":1.10},
+	"electro_fire_net":{"name":"电磁火网","requires":["tesla","overload"],"desc":"电塔命中灼烧目标时扩散电弧，最多跳跃 3 次。","budget":1.15},
+	"frontline_maintenance":{"name":"前线维护","requires":["repair","turret"],"desc":"维修站周期性修复最近炮台；玩家在范围内时获得少量护盾。","budget":1.10},
+	"stasis_singularity":{"name":"迟滞奇点","requires":["chill","well"],"desc":"引力井对已减速目标额外牵引；每个目标每秒结算一次。","budget":1.15},
+	"rift_slash":{"name":"裂空斩","requires":["riftblade","afterimage"],"desc":"星刃斩击留下短暂裂隙，残影沿裂隙补斩一次。","budget":1.15}
+}
+
+const ELITES := {
+	"guardian":{"name":"守护型精英","behavior":"每 6 秒为半径 130 内普通敌人提供 3 秒、吸收 20% 最大生命的护盾。","counter":"优先击杀或离开保护范围。","hp":3.0,"speed":0.9},
+	"hunter":{"name":"猎杀型精英","behavior":"每 8 秒锁定玩家，预警 1 秒后冲刺 0.8 秒，结束后恢复 1.2 秒。","counter":"观察锁定方向并横向闪避。","hp":2.8,"speed":1.1},
+	"devourer":{"name":"吞噬型精英","behavior":"每 5 秒吞噬半径 90 内最多 3 个经验晶体，死亡返还已吞噬经验的 70%。","counter":"尽早击杀，避免资源损失。","hp":3.0,"speed":0.85},
+	"mirror":{"name":"镜像型精英","behavior":"每 7 秒复制玩家最近攻击方向，预警 1 秒后反击。","counter":"改变攻击方向和移动路线。","hp":2.7,"speed":1.0},
+	"disruptor":{"name":"干扰型精英","behavior":"每 6 秒标记半径 75 区域，1.2 秒预警后爆发并持续 2 秒。","counter":"离开标记区域。","hp":3.0,"speed":0.9}
+}
+
+const BOSSES := {
+	"industrial":{"name":"重构守门机","phases":["机械臂扇形扫击与矩形冲撞线","召唤两个供能节点，节点存活时减伤 35%","每 8 秒释放电网，预警安全通道并留下输出窗口"],"weakness":"摧毁供能节点，利用攻击后摇输出。","attack_pattern":"三道机械臂扫射；第三阶段扩展为五道交叉弹道。","weakness_nodes":2,"counter_window":1.4},
+	"wastes":{"name":"熔核巨兽","phases":["火线预警后喷发并留下灼烧地带","标记三枚陨石，落地留下可拾取冷却碎片","两轮方向不同的扇形火焰后进入冷却"],"weakness":"沿火线间隙移动，利用冷却窗口攻击。","attack_pattern":"七道扇形火线分段喷发；后期缩短间隔并提高弹速。","weakness_nodes":2,"counter_window":1.2},
+	"rift":{"name":"裂隙监察者","phases":["直线裂隙冲击并造成短暂减速","召唤两个空间锚点，存活时周期位移","交叉裂隙预警后暴露弱点窗口"],"weakness":"摧毁空间锚点，识别裂隙方向。","attack_pattern":"两组垂直裂隙弹幕；第三阶段增加交叉补射。","weakness_nodes":2,"counter_window":1.3}
+}
+
+const EVENTS := {
+	"drop":{"name":"空投补给","when":"3 分钟后","warning":"落点提前 4 秒标记","effect":"靠近领取保底补给；守卫精英出现时可争取高阶箱。","reward":"经验与临时生命；高阶箱提供藏品三选一。","failure":"45 秒后撤离，无额外惩罚。"},
+	"storm":{"name":"能量风暴","when":"6 分钟后","warning":"风暴边界提前 5 秒显示","effect":"持续 35 秒，敌人加速 15%，经验价值提高 20%。","reward":"存活至结束获得经验包。","failure":"可离开风暴区域，不额外惩罚。"},
+	"seal":{"name":"封印核心","when":"8 分钟后","warning":"核心位置与敌潮提前 5 秒显示","effect":"启动后 25 秒内抵御三波敌群。","reward":"史诗藏品三选一。","failure":"核心消失，无额外惩罚。"},
+	"bounty":{"name":"精英悬赏","when":"5 分钟后","warning":"目标位置显示 30 秒","effect":"标记精英主动追踪玩家。","reward":"击杀后宝箱三选一。","failure":"超时后目标撤离。"},
+	"fracture":{"name":"空间裂变","when":"相位遗迹优先","warning":"裂隙路径提前 3 秒显示","effect":"穿越裂隙触发经验奖励与伏击。","reward":"击败伏击精英提高机制藏品权重。","failure":"放弃无惩罚。"}
+}
+
+const FACILITIES := {
+	"altar":{"name":"强化祭坛","effect":"支付 1 HP（不会降至 1 HP 以下），获得 120 秒伤害 +12% 或范围 +15%。","limit":"每局一次。"},
+	"repair":{"name":"维修装置","effect":"消耗 1 能量碎片，回复 2 HP 或获得 2 点临时生命。","limit":"每个装置一次。"},
+	"seal":{"name":"封印核心","effect":"防守 20 秒，击退两波敌人和一名精英，获得藏品三选一。","limit":"每局一次。"},
+	"warehouse":{"name":"废弃仓库","effect":"预览补给/经验/风险宝箱类别后再确认；风险箱由守卫精英看守。","limit":"每局一次。"}
+}
