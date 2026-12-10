@@ -475,6 +475,12 @@ func metrics() -> Dictionary:
 func draw_world() -> void:
 	if host == null:
 		return
+	if nodes.size() >= 3:
+		var heart_pos: Vector2 = Vector2(nodes[0].pos)
+		for index in [1, 2]:
+			var node_pos: Vector2 = Vector2(nodes[index].pos)
+			var active_link := bool(nodes[0].get("active", false)) and bool(nodes[index].get("active", false))
+			host.draw_line(heart_pos, node_pos, Color("c34c66", 0.72) if active_link else Color("65414c", 0.5), 4.0 if active_link else 2.0)
 	for node in nodes:
 		var at: Vector2 = Vector2(node.pos)
 		var radius := 27.0
