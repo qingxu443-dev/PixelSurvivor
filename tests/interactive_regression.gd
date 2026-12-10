@@ -468,6 +468,20 @@ func _run() -> void:
 	var gold_rewards: Array = game.call("build_challenge_reward_events", "gold")
 	_expect(gold_rewards.size() == 5, "gold rating generates clear, three badge tiers and one title reward")
 
+	# Phase-dodge segment intersection and performance-rating gates.
+	var crossing_attack := {"origin":Vector2(50, -50), "direction":Vector2(0, 1), "length":100.0, "width":20.0}
+	_expect(bool(game.call("phase_attack_path_intersects", Vector2(0, 0), Vector2(100, 0), crossing_attack)), "phase dash detects an interior segment crossing")
+	var miss_attack := {"origin":Vector2(50, 40), "direction":Vector2(0, 1), "length":100.0, "width":10.0}
+	_expect(not bool(game.call("phase_attack_path_intersects", Vector2(0, 0), Vector2(100, 0), miss_attack)), "phase dash rejects a path outside the danger lane")
+	game.set("challenge_id", "phase_dodge")
+	game.set("phase_dodge_state", {"effective_crossings":6,"exposure_count":0,"attack_hits":4})
+	_expect(str(game.call("calculate_challenge_rating", true).tier) == "bronze", "phase dodge bronze requires six effective crossings")
+	game.set("phase_dodge_state", {"effective_crossings":10,"exposure_count":2,"attack_hits":3})
+	_expect(str(game.call("calculate_challenge_rating", true).tier) == "silver", "phase dodge silver requires ten crossings and two exposures")
+	game.set("phase_dodge_state", {"effective_crossings":14,"exposure_count":3,"attack_hits":2})
+	_expect(str(game.call("calculate_challenge_rating", true).tier) == "gold", "phase dodge gold requires fourteen crossings, three exposures and at most two hits")
+	_expect((game.call("build_challenge_reward_events", "clear") as Array).size() == 1, "a clear without bronze still unlocks the first-clear reward")
+
 	# Same-frame result arbitration: death > timeout > victory.
 	game.set("hp", 6)
 	game.set("pending_run_result", {})
