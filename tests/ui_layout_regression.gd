@@ -86,7 +86,7 @@ func _check_cards() -> void:
 		"five cards fit the visible row (%.1f <= %.1f)" % [row.size.x, scroll.size.x])
 	for i in range(buttons.size()):
 		_assert_fits(buttons[i], "level card %d" % (i + 1))
-		_expect(buttons[i].size.x >= 96.0, "level card %d not squeezed (%.1f)" % [i + 1, buttons[i].size.x])
+		_expect(buttons[i].size.x >= 100.0, "level card %d not squeezed (%.1f)" % [i + 1, buttons[i].size.x])
 
 	# 2. 七张角色卡：带图标，比文字卡高，同样不能有内容掉出去。
 	var hero_offers := []
