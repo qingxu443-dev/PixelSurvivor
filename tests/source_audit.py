@@ -100,11 +100,11 @@ data = (ROOT / "data.gd").read_text(encoding="utf-8")
 main = (ROOT / "main.gd").read_text(encoding="utf-8")
 catalog = (ROOT / "data/content_catalog.gd").read_text(encoding="utf-8")
 art = (ROOT / "art.gd").read_text(encoding="utf-8")
-shape_match = re.search(r"const SHAPES := \\{(.*?)\\n\\}", art, re.S)
+shape_match = re.search(r"const SHAPES := \{(.*?)\n\}", art, re.S)
 if not shape_match:
     errors.append("art.gd is missing the SHAPES dictionary")
 else:
-    shape_entries = re.findall(r'"([^"]+)"\\s*:\\s*\\[([^\\]]*)\\]', shape_match.group(1))
+    shape_entries = re.findall(r'"([^"]+)"\s*:\s*\[([^\]]*)\]', shape_match.group(1))
     for shape_id, row_block in shape_entries:
         rows = re.findall(r'"([^"]+)"', row_block)
         widths = sorted({len(row) for row in rows})
