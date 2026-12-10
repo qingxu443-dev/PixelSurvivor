@@ -251,7 +251,24 @@ func _update_boss(delta: float) -> void:
 			boss = enemy
 			break
 	if boss.is_empty():
+		boss_attacks.clear()
+		boss_reverse_cast_uid = -1
 		return
+	# Telegraphs advance every frame, independently of the next attack schedule.
+	for attack in boss_attacks:
+		attack["warning"] = maxf(0.0, float(attack.get("warning", 0.0)) - delta)
+		if float(attack.warning) <= 0.0 and float(attack.active) > 0.0:
+			if str(attack.get("kind", "")) == "sever" and not bool(attack.get("applied", false)):
+				var node_index := int(attack.get("node_index", -1))
+				if node_index >= 0 and node_index < nodes.size():
+					nodes[node_index]["active"] = false
+					nodes[node_index]["disabled"] = 5.0
+				attack["applied"] = true
+			if not bool(attack.hit) and Vector2(host.get("pos")).distance_to(Vector2(attack.pos)) <= float(attack.radius):
+				host.call("hurt_player", 1, "crimson_boss_" + str(attack.kind))
+				attack["hit"] = true
+			attack["active"] = maxf(0.0, float(attack.active) - delta)
+	boss_attacks = boss_attacks.filter(func(item): return float(item.get("warning", 0.0)) > 0.0 or float(item.get("active", 0.0)) > 0.0)
 	if boss_reverse_cast_uid >= 0:
 		boss_reverse_cast_timer -= delta
 		if boss_reverse_cast_timer <= 0.0:
@@ -293,20 +310,6 @@ func _update_boss(delta: float) -> void:
 	else:
 		var target: Vector2 = Vector2(host.get("pos"))
 		boss_attacks.append({"id":boss_attack_sequence, "pos":target, "warning":1.1, "radius":92.0, "active":0.25, "hit":false, "kind":"surge", "node_index":-1, "applied":false})
-	for attack in boss_attacks:
-		attack["warning"] = maxf(0.0, float(attack.get("warning", 0.0)) - delta)
-		if float(attack.warning) <= 0.0 and float(attack.active) > 0.0:
-			if str(attack.get("kind", "")) == "sever" and not bool(attack.get("applied", false)):
-				var node_index := int(attack.get("node_index", -1))
-				if node_index >= 0 and node_index < nodes.size():
-					nodes[node_index]["active"] = false
-					nodes[node_index]["disabled"] = 5.0
-				attack["applied"] = true
-			if not bool(attack.hit) and Vector2(host.get("pos")).distance_to(Vector2(attack.pos)) <= float(attack.radius):
-				host.call("hurt_player", 1, "crimson_boss_" + str(attack.kind))
-				attack["hit"] = true
-			attack["active"] = maxf(0.0, float(attack.active) - delta)
-	boss_attacks = boss_attacks.filter(func(item): return float(item.get("warning", 0.0)) > 0.0 or float(item.get("active", 0.0)) > 0.0)
 
 func interrupt_boss_cast(enemy: Dictionary) -> void:
 	if boss_reverse_cast_uid >= 0 and int(enemy.get("uid", -2)) == boss_reverse_cast_uid:
