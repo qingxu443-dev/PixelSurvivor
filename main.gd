@@ -5063,6 +5063,14 @@ func _draw() -> void:
 			box(e.pos, 4, Color("fff0c2"))
 		else:
 			sprite(e.kind, e.pos, e.size * 1.5, tint)
+		if str(e.get("boss_name", "")) == "无脉之核":
+			draw_circle(e.pos, e.size * 0.72, Color("351321"))
+			draw_circle(e.pos, e.size * 0.42, Color("a52c4c"))
+			draw_circle(e.pos + Vector2(0, -2), e.size * 0.18, Color("ff9eae"))
+			for vein_index in 6:
+				var vein_angle := TAU * float(vein_index) / 6.0
+				draw_line(e.pos + Vector2.from_angle(vein_angle) * e.size * 0.45, e.pos + Vector2.from_angle(vein_angle) * e.size * 1.12, Color("b83d5c", 0.9), 3.0)
+			draw_arc(e.pos, e.size + 9.0, 0.0, TAU, 36, Color("ff637e"), 3.0)
 	if hero != "":
 		draw_arc(pos, 14, 0, TAU, 24, Color(CHAR_COLOR(), 0.7), 1)
 		if invincible <= 0 or int(invincible * 12) % 2 == 0:
