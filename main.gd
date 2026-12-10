@@ -611,7 +611,11 @@ func _input(event: InputEvent) -> void:
 func _crimson_interact_rect() -> Rect2:
 	if not is_instance_valid(hud):
 		return Rect2()
-	return Rect2(Vector2(hud.size.x * 0.5 - 82.0, hud.size.y - 112.0), Vector2(164.0, 54.0))
+	var button_size := Vector2(148.0, 52.0)
+	var center := Vector2(hud.size.x * 0.68, hud.size.y * 0.5) if hud.size.x > hud.size.y * 1.25 else Vector2(hud.size.x * 0.75, hud.size.y * 0.5)
+	center.x = clampf(center.x, button_size.x * 0.5 + 4.0, hud.size.x - button_size.x * 0.5 - 4.0)
+	center.y = clampf(center.y, button_size.y * 0.5 + 4.0, hud.size.y - button_size.y * 0.5 - 4.0)
+	return Rect2(center - button_size * 0.5, button_size)
 
 func show_pause_cards() -> void:
 	var cards: Array = [
