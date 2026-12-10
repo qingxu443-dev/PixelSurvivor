@@ -4211,6 +4211,9 @@ func build_challenge_reward_events(rating_tier: String) -> Array:
 			rewards.append({"reward_id":prefix+":"+tier, "unlock_id":str(ids.get("badge", "badge_" + challenge_id)) + "_" + tier, "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":tier, "run_id":run_tag})
 	if rating_tier == "gold":
 		rewards.append({"reward_id":prefix+":gold_title", "unlock_id":str(ids.get("title", "title_" + challenge_id)), "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":"gold_title", "run_id":run_tag})
+	var hero_unlock_id := str(ids.get("hero_unlock", ""))
+	if hero_unlock_id != "":
+		rewards.append({"reward_id":prefix+":hero_unlock", "unlock_id":"hero:" + hero_unlock_id, "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":"clear", "run_id":run_tag})
 	return rewards
 
 func challenge_result_metrics() -> Dictionary:
