@@ -40,7 +40,7 @@ func _initialize() -> void:
 	_write(JSON.stringify(legacy))
 	print("RECORD STORE DISK: calling load_all for legacy migration")
 	var migrated: Dictionary = Store.load_all()
-	print("RECORD STORE DISK: legacy load_all returned")
+	print("RECORD STORE DISK: legacy load_all returned; write_protected=", Store.write_protected, " last_error=", Store.last_error)
 	_expect(not Store.write_protected, "valid legacy records are not write-protected")
 	_expect((migrated.challenge_best as Dictionary).has("breakout:hard:v1"), "on-disk legacy best migrates to difficulty key")
 	_expect((migrated.legacy_unclassified as Dictionary).has("trial:v1"), "on-disk legacy record without difficulty remains unclassified")
