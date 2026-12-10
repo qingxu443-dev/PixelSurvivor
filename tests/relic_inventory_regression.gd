@@ -19,7 +19,7 @@ func _initialize() -> void:
 		if relic_id == "phoenix" or added >= 7:
 			continue
 		relics[relic_id] = 0.0
-		upgrades[relic_id] = 0
+		upgrades[relic_id] = 1
 		added += 1
 	game.set("relics", relics)
 	game.set("relic_upgrades", upgrades)
@@ -62,7 +62,9 @@ func _initialize() -> void:
 
 	if failures.is_empty():
 		print("RELIC INVENTORY REGRESSION PASS: uncapped inventory, Phoenix reacquisition, shield fallback")
+		game.free()
 		quit(0)
 	else:
 		push_error("RELIC INVENTORY REGRESSION FAILED: %d checks" % failures.size())
+		game.free()
 		quit(1)
