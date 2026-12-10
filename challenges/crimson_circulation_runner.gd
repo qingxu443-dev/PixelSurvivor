@@ -60,6 +60,8 @@ func setup(run_host: Node) -> void:
 	host.set_meta("cc_blood_return_cd", 0.0)
 	host.set_meta("cc_runes", [])
 	host.set_meta("cc_rune_cooldowns", {})
+	host.set_meta("cc_interact_required", OS.has_feature("mobile"))
+	host.set_meta("cc_interact_pressed", false)
 	nodes = [
 		{"id":"heart", "pos":Vector2(800, 336), "active":false, "integrity":3, "progress":0.0, "disabled":0.0, "activation_count":0, "ever_activated":false, "attack_cooldowns":{}},
 		{"id":"left_vessel", "pos":Vector2(400, 780), "active":false, "integrity":3, "progress":0.0, "disabled":0.0, "attack_cooldowns":{}},
@@ -139,6 +141,20 @@ func target_position_for_enemy(enemy: Dictionary) -> Vector2:
 	enemy["crimson_node_target"] = str(best_node.id)
 	return Vector2(best_node.pos)
 
+func nearest_interactable_cost() -> int:
+	if host == null:
+		return 0
+	var player_pos: Vector2 = Vector2(host.get("pos"))
+	for node in nodes:
+		if bool(node.get("active", false)) or float(node.get("disabled", 0.0)) > 0.0:
+			continue
+		if player_pos.distance_to(Vector2(node.pos)) <= NODE_INTERACTION_RANGE:
+			return int(NODE_REPAIR_COST if int(node.get("activation_count", 0)) > 0 else NODE_COST)
+	return 0
+
+func has_interactable_node() -> bool:
+	return nearest_interactable_cost() > 0 and float(host.get("sem_blood")) >= float(nearest_interactable_cost())
+
 func active_node_count() -> int:
 	var count := 0
 	for node in nodes:
@@ -189,7 +205,8 @@ func _update_nodes(delta: float) -> void:
 		if disabled > 0.0:
 			continue
 		var cost := NODE_REPAIR_COST if int(node.get("activation_count", 0)) > 0 else NODE_COST
-		if player_pos.distance_to(Vector2(node.pos)) <= NODE_INTERACTION_RANGE and blood >= cost:
+		var interaction_held := not bool(host.get_meta("cc_interact_required", false)) or bool(host.get_meta("cc_interact_pressed", false))
+		if player_pos.distance_to(Vector2(node.pos)) <= NODE_INTERACTION_RANGE and blood >= cost and interaction_held:
 			var progress := float(node.get("progress", 0.0)) + delta
 			node["progress"] = progress
 			if progress >= NODE_INTERACTION_TIME:
