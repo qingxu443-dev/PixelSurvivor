@@ -1,5 +1,7 @@
 extends SceneTree
 
+const SaveManager = preload("res://systems/save_manager.gd")
+
 var game: Node2D
 var failures: Array[String] = []
 
@@ -109,10 +111,10 @@ func _run() -> void:
 			chest_choice = str(chest_offer.id)
 			break
 	if chest_choice != "":
-		game.call("choose", {"id":chest_choice})
+		_click_card(chest_choice)
 		_expect((game.get("relics") as Dictionary).size() >= 1, "relic chest selection equips a relic")
 	else:
-		game.call("choose", {"id":"skip_relic"})
+		_click_card("skip_relic")
 
 	# Archive categories, pinned back navigation and vertically scrollable hero details.
 	game.call("show_base")
@@ -156,7 +158,7 @@ func _run() -> void:
 	game.call("_layout_editor_action", "cancel")
 	_expect(str(game.get("title").text).contains("系统设置"), "layout editor cancel returns to settings")
 	_click_card("backup_create")
-	print("MANUAL BACKUP RESULT: " + str(game.get("info").text))
+	print("MANUAL BACKUP RESULT: " + str(game.get("info").text) + " / " + str(SaveManager.last_error) + " / profile_exists=" + str(FileAccess.file_exists("user://profile.json")) + " / backup_dir=" + str(DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("user://backups"))))
 	_expect(str(game.get("info").text).begins_with("备份已创建："), "manual backup action creates a verified backup")
 	_click_card("backup_restore")
 	_expect(str(game.get("title").text).contains("备份"), "backup list opens")
