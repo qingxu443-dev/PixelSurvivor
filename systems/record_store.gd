@@ -285,7 +285,7 @@ static func _save(data: Dictionary) -> bool:
 	file.flush()
 	file.close()
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(tmp))
-	if not parsed is Dictionary or parsed != candidate:
+	if not parsed is Dictionary or FileAccess.get_file_as_string(tmp) != serialized:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 		last_error = "纪录临时文件校验失败。"
 		return false
