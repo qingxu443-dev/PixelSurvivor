@@ -178,6 +178,17 @@ jobs:
             echo "Phase Dodge regression reported failures."
             exit 1
           fi
+      - name: Run Crimson Circulation challenge regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/crimson_circulation_regression.gd 2>&1 | tee "$log"
+          grep -q "CRIMSON CIRCULATION REGRESSION PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|CRIMSON CIRCULATION FAILURE:|CRIMSON CIRCULATION REGRESSION FAILED:' "$log"; then
+            echo "Crimson Circulation regression reported failures."
+            exit 1
+          fi
       - name: Run Flame Calamity challenge regression
         shell: bash
         run: |
