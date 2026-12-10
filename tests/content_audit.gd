@@ -4,10 +4,28 @@ const Data = preload("res://data.gd")
 const Modes = preload("res://core/mode_registry.gd")
 const Catalog = preload("res://data/content_catalog.gd")
 const SaveManager = preload("res://systems/save_manager.gd")
+const Art = preload("res://art.gd")
 
 func _initialize() -> void:
 	var errors: Array[String] = []
 	if Data.CHARACTERS.size() != 7: errors.append("expected 7 characters")
+	var art_textures: Dictionary = Art.build()
+	var sem_sheet = art_textures.get("semmelweis_sheet")
+	var sem_portrait = art_textures.get("semmelweis_portrait")
+	if sem_sheet == null:
+		errors.append("Semmelweis sprite atlas missing")
+	else:
+		if sem_sheet.get_width() != 96 or sem_sheet.get_height() != 20:
+			errors.append("Semmelweis atlas must contain six 16x20 frames")
+		var sem_pixels: Image = sem_sheet.get_image()
+		for frame in range(6):
+			var opaque := 0
+			for y in range(20):
+				for x in range(16):
+					if sem_pixels.get_pixel(frame * 16 + x, y).a > 0.0: opaque += 1
+			if opaque < 35: errors.append("Semmelweis pose frame %d is empty" % frame)
+	if sem_portrait == null or sem_portrait.get_width() != 64 or sem_portrait.get_height() != 80:
+		errors.append("Semmelweis 64x80 portrait missing or malformed")
 	var branch_total := 0
 	var evolution_total := 0
 	for hero_id in Data.CHARACTERS:
