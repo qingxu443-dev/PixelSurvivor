@@ -177,6 +177,19 @@ ends, which reads as a projectile without any of that.
 arc. `blink_dash` rotates the same way. Both were checked by rendering a frame with four
 effects pointing along the four diagonals (`tests/probes/vfx_skills_shot.gd`).
 
+### Why shockwaves are outline rings, not discs
+
+The `fx` entry named `ring` used to be drawn with `draw_circle` in a fully opaque colour.
+At 145-200 px that is a third of the 640-wide screen: Semmelweis' blood domain pulses once
+per second, so every pulse flashed a solid red disc over the player and the enemies. A
+screenshot is what caught it — no assertion would have called that a bug.
+
+`ring` is now an outline that expands from 45% to its declared radius and fades with
+`life / total`, and the two sites that genuinely mean "blast area" use a separate `flash`
+type capped at 45% alpha. The damage radius is unchanged; only the drawing is. New area
+effects should use `ring` (or `flash` when the covered area must be visible) and must not
+draw their own filled circle.
+
 ### Why `telegraphs/aoe-circle-warn` is not used
 
 The sheet is 96x64: the ring is an ellipse, drawn for a tilted top-down camera. This game
@@ -194,8 +207,9 @@ direction calls (which of the 496 sheets fits which hero) before they are worth 
 
 ### How this was checked
 
-`tests/probes/vfx_screenshot.gd`, `vfx_combat_shot.gd` and `vfx_skills_shot.gd` render a
-real frame under xvfb and write a PNG. The first parks the nine event effects on a ring;
+`tests/probes/vfx_screenshot.gd`, `vfx_combat_shot.gd`, `vfx_skills_shot.gd` and
+`fx_ring_shot.gd` render a real frame under xvfb and write a PNG. `ui_shot.gd` does the
+same for the menu, hero select, settings, in-run HUD and the level-up cards. The first parks the nine event effects on a ring;
 the second drops them on live enemies with the world frozen; the third points the four
 rotated effects along the four diagonals. All three were inspected by eye — they are not
 assertions, and nothing in CI runs them. Assertions live in `tests/vfx_sprites_regression.gd`

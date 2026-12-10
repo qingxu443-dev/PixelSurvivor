@@ -21,12 +21,13 @@ done
 
 ## GDScript 套件
 
-21 个套件，847 条断言。
+22 个套件，905 条断言。
 
 | 套件 | 断言 | 覆盖 |
 |---|---:|---|
 | `vfx_sprites_regression` | 136 | 九个 PVFX 素材的摊平、帧时长与轴心换算、缺素材降级、并发上限、视野裁剪、跨局节流清零、真实命中/击杀路径 |
 | `vfx_skills_regression` | 90 | 十一个第二批素材、七角色施法配置、朝向旋转、节流按角色独立、骑士挥砍、相位冲刺、血红之域、引力球爆点、火焰弹爆燃 |
+| `ui_layout_regression` | 58 | 五张升级卡与七张角色卡的内容不溢出卡片、卡高随描述自适应、紧凑卡不变形、冲击波是描边环、`total` 补齐、法师爆炸同时有贴图与范围环 |
 | `interactive_regression` | 129 | 真实 UI 按钮信号、导航、档案、滚动、触控移动与瞄准、战斗、升级、暂停、藏品箱、备份创建/列表/恢复、Boss 胜利、事件波次、设施奖励 |
 | `semmelweis_regression` | 78 | 血液经济、献血底线、护盾不可代付、同目标血液窗、六分支里程碑、十二进化、领域脉冲与结算 |
 | `crimson_circulation_regression` | 83 | 三节点建/修/损毁、污染轮换与清污、Boss 阶段与逆向施法、种子确定性、同帧仲裁 |
@@ -53,7 +54,7 @@ done
 |---|---|---|
 | `source_audit.py` | PASS | 源码盘点与必需的角色/分支/强化计数 |
 | `regression_audit.py` | 150/150 PASS | 源码级断言：模式、事件、设施、Boss、精英、纪录、存档、触控布局、UI 导航 |
-| `gdscript_sanity.py` | PASS | 45 个 GDScript 文件的结构与词法启发式检查 |
+| `gdscript_sanity.py` | PASS | 48 个 GDScript 文件的结构与词法启发式检查 |
 
 ## 这套测试没证明什么
 
