@@ -2,6 +2,7 @@ extends SceneTree
 
 const SaveManager = preload("res://systems/save_manager.gd")
 const HeroUnlocks = preload("res://core/hero_unlocks.gd")
+const RecordStore = preload("res://systems/record_store.gd")
 
 var game: Node2D
 var failures: Array[String] = []
@@ -66,6 +67,38 @@ func _run() -> void:
 	death_game.call("_finalize_run", false, "玩家阵亡")
 	expect(not HeroUnlocks.is_unlocked(death_game.get("profile"), "semmelweis"), "death cannot unlock Semmelweis")
 
+	# A real boss-death path must persist the clear record even when profile
+	# writes are blocked; startup can then recover the unlock from that record.
+	var clear_game: Node2D = load("res://main.tscn").instantiate() as Node2D
+	root.add_child(clear_game)
+	await process_frame
+	clear_game.set("profile", SaveManager.defaults())
+	clear_game.set("mode_id", "challenge")
+	clear_game.set("challenge_id", "crimson_circulation")
+	clear_game.set("hero", "semmelweis")
+	clear_game.set("map_id", "crimson_clinic")
+	clear_game.set("difficulty_id", "normal")
+	clear_game.call("start_new_run")
+	clear_game.set_process(false)
+	clear_game.set_physics_process(false)
+	clear_game.set("hp", 9999)
+	clear_game.set("time", 239.0)
+	clear_game.set("enemies", [])
+	clear_game.call("_process", 1.0)
+	var clear_boss: Dictionary = {}
+	for enemy in clear_game.get("enemies"):
+		if bool(enemy.get("boss", false)) and str(enemy.get("boss_name", "")) == "无脉之核":
+			clear_boss = enemy
+			break
+	expect(not clear_boss.is_empty(), "successful-clear scenario uses the real boss spawn")
+	if not clear_boss.is_empty():
+		clear_boss["hp"] = 0.0
+		clear_game.call("cleanup", 0.016)
+		clear_game.call("resolve_pending_run_end")
+	expect(bool(clear_game.get("run_result").get("success", false)), "defeating Pulseless Core finalizes a successful challenge")
+	expect(not HeroUnlocks.is_unlocked(clear_game.get("profile"), "semmelweis"), "profile write failure does not report an unsaved unlock")
+	var persisted_records: Dictionary = RecordStore.load_all()
+	expect(HeroUnlocks.has_successful_trial_record(persisted_records), "durable successful challenge record supports unlock recovery")
 	SaveManager.write_protected = false
 	if failures.is_empty():
 		print("CRIMSON FULL FLOW REGRESSION PASS")
