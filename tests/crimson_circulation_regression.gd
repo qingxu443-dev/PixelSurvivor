@@ -125,6 +125,14 @@ func _run() -> void:
 	runner.cleanse_with_domain()
 	expect(bool(runner.hazards[0].cleansed), "Blood Domain cleanses an active contamination zone")
 	expect(int(runner.domain_cleanses) == 1, "a zone is counted as cleansed once")
+	runner.hazards = [{"id":2,"pos":Vector2(800,600),"warning":0.0,"active":5.0,"cleansed":false}]
+	runner.hazard_grace = 0.0
+	runner.hazard_damage_accum = 0.0
+	runner.contamination_damage = 0
+	runner._apply_contamination_damage(0.5)
+	expect(runner.contamination_damage == 0, "contamination grants its half-second entry grace")
+	runner._apply_contamination_damage(1.5)
+	expect(runner.contamination_damage == 1, "contamination deals one damage event after the grace and interval")
 
 	# Stage announcements and hazard rotation are driven by elapsed run time.
 	game.set("time", 70.0)
@@ -179,6 +187,18 @@ func _run() -> void:
 	expect(absf(float(runner.boss_reverse_cast_timer) - 2.4) < 0.01, "three nodes extend the first Reverse Circulation warning")
 	expect(absf(float(runner.boss_reverse_shield_ratio) - 0.068) < 0.001, "three nodes weaken the first Reverse Circulation shield")
 	runner.interrupt_boss_cast(boss)
+	# Blood Surge is a distinct warned area attack.
+	runner.boss_attack_sequence = 1
+	runner.boss_attack_timer = 0.0
+	runner.update(0.016)
+	var surge_found := false
+	for attack in runner.boss_attacks:
+		if str(attack.get("kind", "")) == "surge":
+			surge_found = true
+			expect(absf(float(attack.get("warning", 0.0)) - 1.084) < 0.02, "Blood Surge has its own 1.1-second warning")
+	expect(surge_found, "Pulseless Core schedules Blood Surge separately from Vessel Sever")
+	runner.boss_attacks.clear()
+
 	expect(int(runner.boss_interrupts) == 1, "interrupt is counted exactly once")
 	expect(int(runner.boss_reverse_cast_uid) == -1, "interrupted cast is cancelled")
 
@@ -191,6 +211,36 @@ func _run() -> void:
 	expect(absf(runner.consume_pulse_expansion() - 1.0) < 0.001, "expanded pulse cannot stack or repeat without a new trigger")
 	expect(absf(runner.domain_duration_bonus() - 1.0) < 0.001, "left vessel extends Blood Domain by one second")
 	expect(absf(runner.rune_radius_multiplier() - 1.15) < 0.001, "right vessel expands rune radius by fifteen percent")
+	# Branch roots enforce cooldowns, exclusions and bounded rune creation.
+	game.set("skills", {"cc_blood_return":1})
+	game.set("sem_domain_time", 0.0)
+	game.set("sem_blood", 10.0)
+	game.set_meta("cc_blood_return_cd", 0.0)
+	runner.on_kill({"uid":9301,"hp":0.0,"elite":false,"boss":false})
+	expect(absf(float(game.get_meta("cc_blood_return_cd")) - 2.0) < 0.01, "Blood Return starts a two-second internal cooldown")
+	runner.on_kill({"uid":9302,"hp":0.0,"elite":true,"boss":false})
+	expect(absf(float(game.get_meta("cc_blood_return_cd")) - 2.0) < 0.01, "Blood Return excludes elite kills")
+	game.set_meta("cc_blood_return_cd", 0.0)
+	game.set("sem_domain_time", 1.0)
+	runner.on_kill({"uid":9303,"hp":0.0,"elite":false,"boss":false})
+	expect(absf(float(game.get_meta("cc_blood_return_cd")) - 0.0) < 0.01, "Blood Return is suppressed during Blood Domain")
+	game.set("sem_domain_time", 0.0)
+	game.set("skills", {"cc_rune_proliferation":1})
+	game.set_meta("cc_runes", [])
+	game.set_meta("cc_rune_cooldowns", {})
+	for bolt_index in range(160):
+		runner.on_bolt_landed({"uid":9400 + bolt_index,"pos":Vector2(100 + bolt_index, 100)})
+	var generated_runes: Array = game.get_meta("cc_runes", [])
+	expect(generated_runes.size() > 0 and generated_runes.size() <= 8, "Rune Proliferation creates temporary runes within the eight-rune cap")
+	var same_target_uid := 9901
+	game.set_meta("cc_rune_cooldowns", {str(same_target_uid):1.5})
+	runner.on_bolt_landed({"uid":same_target_uid,"pos":Vector2(200,200)})
+	expect((game.get_meta("cc_runes") as Array).size() == generated_runes.size(), "rune target cooldown prevents immediate duplicate rolls")
+	game.set("skills", {"cc_rune_chain":1})
+	game.set_meta("cc_runes", [{"uid":1,"pos":Vector2(100,100),"time":2.0,"tick":5.0},{"uid":2,"pos":Vector2(150,100),"time":2.0,"tick":5.0}])
+	runner.rune_chain_cooldown = 0.0
+	runner.update_runes(0.016)
+	expect(absf(runner.rune_chain_cooldown - 4.0) < 0.01, "two nearby runes trigger one chain burst with a four-second cooldown")
 	var metrics: Dictionary = runner.metrics()
 	expect(metrics.has("crimson_nodes_activated") and metrics.has("crimson_boss_interrupts"), "challenge metrics expose stable keys")
 
