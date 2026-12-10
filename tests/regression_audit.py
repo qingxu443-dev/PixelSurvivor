@@ -22,6 +22,7 @@ check('chest shield damage priority is above temporary health and HP', main.inde
 check('challenge briefing and shared difficulty navigation are wired', 'func show_challenge_detail()' in main and 'if mode_id == "survival" or mode_id == "challenge": show_difficulty_select()' in main and 'if id == "challenge_begin":' in main)
 check('challenge setup enforces metadata role and fixed-map restrictions', 'var required_hero := str(challenge.get("hero_id", ""))' in main and 'bool(challenge.get("map_fixed", false))' in main)
 check('all three current challenges define objective, failure, role, map and HUD metadata', all(token in mode_registry for token in ['"breakout":', '"trial":', '"machine":', '"objective":', '"failure":', '"hero_id":', '"map_fixed":', '"hud":']))
+check('same-frame challenge outcome arbitration prioritizes death over timeout over victory', '_run_end_priority' in main and 'pending_run_result' in main and 'reason = "玩家阵亡"' in main)
 check('six playable characters', len(re.findall(r'^\t"(?:mage|sniper|engineer|warden|knight|phase)": \{', data, re.M)) == 6)
 check('all current branches have two evolutions', '"evolutions": {' in data and data.count('"evo_') >= 68)
 check('sniper drone twin evolution exists', '"evo_twin"' in data)
