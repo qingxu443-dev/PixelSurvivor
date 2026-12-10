@@ -16,6 +16,8 @@
 
 屏幕方向不在这里，来自 `project.godot` 的 `display/window/handheld/orientation=4`（sensor landscape）。
 
+图标字段留空，导出会用 Godot 默认图标。上架前要补 192×192 的主图标和 432×432 的自适应前景/背景，否则商店页面会显示引擎图标。
+
 ## 已验证到哪一步
 
 在没有模板和 SDK 的环境里执行：
