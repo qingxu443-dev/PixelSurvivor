@@ -4079,7 +4079,7 @@ func spawn_boss() -> void:
 	boss.boss = true; boss.elite = true; boss.boss_phase = 1; boss.boss_timer = 2.0
 	var boss_difficulty = ModeRegistry.DIFFICULTIES[difficulty_id]
 	boss.hp = 1800.0 * float(boss_difficulty.hp); boss.max_life = boss.hp; boss.size = 46.0; boss.speed = 24.0
-	boss.boss_name = Catalog.BOSSES[map_id].name
+	boss.boss_name = Catalog.BOSSES.get(map_id, Catalog.BOSSES["industrial"]).name
 	if mode_id == "challenge" and challenge_id == "phase_dodge":
 		boss.boss_name = "裂隙猎手"
 	elif mode_id == "challenge" and challenge_id == "flame_calamity":
