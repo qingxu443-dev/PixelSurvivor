@@ -199,7 +199,7 @@ real frame under xvfb and write a PNG. The first parks the nine event effects on
 the second drops them on live enemies with the world frozen; the third points the four
 rotated effects along the four diagonals. All three were inspected by eye — they are not
 assertions, and nothing in CI runs them. Assertions live in `tests/vfx_sprites_regression.gd`
-(136) and `tests/vfx_skills_regression.gd` (89).
+(136) and `tests/vfx_skills_regression.gd` (90).
 
 The combat shot is the one that matters: it shows the impact stamp landing exactly on the
 enemy sprite, at roughly twice the enemy's width. The ring shot is what caught the
