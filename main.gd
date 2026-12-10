@@ -2946,7 +2946,7 @@ func show_challenge_detail() -> void:
 	var role_text := "自由选择角色" if str(item.get("hero_id", "")) == "" else "指定角色：" + str(Data.CHARACTERS.get(str(item.hero_id), {}).get("name", item.hero_id))
 	var map_text := "固定地图：" + str(ModeRegistry.MAPS.get(str(item.map_id), {}).get("name", item.map_id)) if bool(item.get("map_fixed", false)) else "地图可自行选择"
 	var minutes := int(float(item.get("time", -1.0)) / 60.0)
-	var time_text := ("预计 %d 分钟（估计值）" % minutes) if minutes > 0 else "无独立时间限制"
+	var time_text := ("固定 5 分钟" if challenge_id == "crimson_circulation" else ("预计 %d 分钟（估计值）" % minutes)) if minutes > 0 else "无独立时间限制"
 	var best_key := "%s:%s:v%d" % [str(challenge_id), difficulty_id, int(run_config.get("rules_version", 2))]
 	var best_record: Dictionary = RecordStore.load_all().get("challenge_best", {}).get(best_key, {})
 	var best_text := _challenge_rating_label(best_record)
@@ -2970,7 +2970,8 @@ const RATING_METRIC_LABEL := {
 	"breakout_kill_time":"清场用时", "time":"总用时", "boss_kill_time":"Boss 击杀用时",
 	"boss_attack_player_hits":"Boss 命中", "hp_damage":"生命损失",
 	"fast_seeds":"90 秒内火种", "mid_seeds":"75 秒内火种", "gold_seeds":"60 秒内火种",
-	"extinguish_success":"扑火成功", "env_hp":"环境伤害"
+	"extinguish_success":"扑火成功", "env_hp":"环境伤害",
+	"crimson_nodes_activated":"已激活节点", "crimson_contamination_damage":"污染伤害", "crimson_boss_interrupts":"Boss 打断"
 }
 const RATING_TIME_METRICS := ["breakout_kill_time", "time", "boss_kill_time"]
 
