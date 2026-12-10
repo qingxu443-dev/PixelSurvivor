@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Runner = preload("res://challenges/crimson_circulation_runner.gd")
+const Modes = preload("res://core/mode_registry.gd")
 
 var game: Node2D
 var runner
@@ -36,6 +37,10 @@ func _run() -> void:
 	expect(runner.nodes.size() == 3, "three deterministic circulation nodes are created")
 	expect(runner.active_node_count() == 0, "all nodes begin dormant")
 	expect(float(game.get("sem_blood")) == 0.0, "trial uses the existing Semmelweis blood pool")
+	var config: Dictionary = Modes.CHALLENGES.get("crimson_circulation", {})
+	expect(float(config.get("time", 0.0)) == 300.0, "challenge has a fixed 300-second timer")
+	expect(float(config.get("boss_at", 0.0)) == 240.0, "Pulseless Core is scheduled with one minute remaining")
+	expect(str(config.get("hero_id", "")) == "semmelweis" and bool(config.get("map_fixed", false)), "challenge forces Semmelweis and a fixed map")
 
 	# First activation costs 20 and completes only after the hold duration.
 	game.set("skills", {"cc_blood_return_mending":1})
@@ -87,6 +92,10 @@ func _run() -> void:
 	expect(bool(runner.hazards[0].cleansed), "Blood Domain cleanses an active contamination zone")
 	expect(int(runner.domain_cleanses) == 1, "a zone is counted as cleansed once")
 
+	# Stage announcements and hazard rotation are driven by elapsed run time.
+	game.set("time", 70.0)
+	runner.update(0.016)
+	expect(int(runner.announced_stage) == 1, "the 03:50 phase transition is announced")
 	# Deterministic hazard schedule starts at 2:30 elapsed.
 	game.set("time", 150.0)
 	runner.hazard_cycle_timer = 0.0
@@ -94,6 +103,11 @@ func _run() -> void:
 	runner.update(0.016)
 	expect(runner.hazards.size() == 1, "contamination begins at 150 seconds")
 	expect(float(runner.hazards[0].warning) > 0.0, "contamination has a visible warning phase")
+	var deterministic_runner = Runner.new()
+	deterministic_runner.setup(game)
+	deterministic_runner.update(0.016)
+	expect(deterministic_runner.hazards.size() == 1 and deterministic_runner.hazards[0].pos == runner.hazards[0].pos, "same run seed produces the same contamination sector")
+	deterministic_runner.clear()
 
 	# The challenge boss is recognized by its dedicated identity and telegraphs.
 	game.set("time", 240.0)
