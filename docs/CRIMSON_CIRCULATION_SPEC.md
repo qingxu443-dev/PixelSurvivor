@@ -1,6 +1,6 @@
 # Crimson Circulation — Implementation Specification
 
-Status: design specification prepared; implementation not started.
+Status: implemented on `dev/1.0`; automated regression coverage is active. Balance tuning and Android device acceptance remain pending.
 Target branch: `dev/1.0`
 Design source: Notion 1.0 plan, section 8.13.
 Challenge ID: `crimson_circulation`
