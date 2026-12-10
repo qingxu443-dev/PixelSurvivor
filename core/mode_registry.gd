@@ -105,7 +105,7 @@ const CHALLENGES := {
 const MAPS := {
 	"industrial": {"name":"废弃工业区", "desc":"机械精英活跃；周期性危险电区。", "rule":"电区会在地面预警后短暂放电。", "color":"68758c"},
 	"wastes": {"name":"灼热荒原", "desc":"灼烧地带与火焰事件；持续移动更安全。", "rule":"每隔一段时间出现灼热地带。", "color":"b66b3d"},
-	"rift": {"name":"相位遗迹", "desc":"空间裂隙改变战场位置与敌群路线。", "rule":"裂隙周期性牵引附近单位。", "color":"7863b5"}
+	"rift": {"name":"相位遗迹", "desc":"空间裂隙改变战场位置与敌群路线。", "rule":"裂隙周期性牵引附近单位。", "color":"7863b5"},
 	"crimson_clinic": {"name":"猩红医疗设施", "desc":"失控的血液循环实验场。", "rule":"激活循环节点，清理血红污染并击败无脉之核。", "color":"8e354c"}
 }
 const DIFFICULTIES := {
