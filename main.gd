@@ -715,7 +715,7 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
 		if attack_id == "" or not boss_attack_hit_ids.has(attack_id):
 			boss_attack_player_hits += 1
 			if attack_id != "": boss_attack_hit_ids.append(attack_id)
-if mode_id == "challenge" and challenge_id == "phase_dodge" and source_id == "phase_attack":
+	if mode_id == "challenge" and challenge_id == "phase_dodge" and source_id == "phase_attack":
 		phase_dodge_state["attack_hits"] = int(phase_dodge_state.get("attack_hits", 0)) + 1
 	run_damage_taken += amount
 	if lv("guard") > 0:
@@ -1732,7 +1732,11 @@ func update_enemies(delta: float) -> void:
 				e.boss_phase = phase; e.boss_phase_started_at = time; say("Boss 阶段 %d：%s" % [phase,e.boss_name]); e.boss_timer = 1.8
 				e.boss_warning = false
 				e.boss_attack_spec = []
-			e.boss_timer -= delta
+			var phase_exposed := mode_id == "challenge" and challenge_id == "phase_dodge" and int(phase_dodge_state.get("exposed_uid", -1)) == int(e.get("uid", -2)) and float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0
+			if phase_exposed and not bool(e.get("boss_warning", false)):
+				e.boss_timer = maxf(float(e.boss_timer), 1.2)
+			else:
+				e.boss_timer -= delta
 			e.pos += toward * e.speed * step * storm_speed * 0.28
 			if e.boss_timer <= 1.15 and not e.get("boss_warning",false):
 				e.boss_warning = true
