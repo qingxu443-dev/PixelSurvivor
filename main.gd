@@ -4,6 +4,7 @@ const Data = preload("res://data.gd")
 const Art = preload("res://art.gd")
 const ModeRegistry = preload("res://core/mode_registry.gd")
 const RunConfig = preload("res://core/run_config.gd")
+const ChallengeSkills = preload("res://data/challenge_skills.gd")
 const RecordStore = preload("res://systems/record_store.gd")
 const SaveManager = preload("res://systems/save_manager.gd")
 const Catalog = preload("res://data/content_catalog.gd")
@@ -601,8 +602,13 @@ func _process(delta: float) -> void:
 	hud.queue_redraw()
 	queue_redraw()
 
+func active_skill_data() -> Dictionary:
+	if mode_id == "challenge" and ChallengeSkills.POOLS.has(challenge_id):
+		return ChallengeSkills.POOLS[challenge_id]
+	return Data.CHARACTERS.get(hero, {})
+
 func lv(id: String) -> int:
-	return skills.get(id, 0)
+	return int(skills.get(id, 0))
 
 # 返回 true 表示该计时器到点了
 func ready_timer(id: String, interval: float, delta: float) -> bool:
@@ -3101,8 +3107,9 @@ func level_up() -> void:
 	choosing = true; choose_delay = 0.4; release_sticks()
 	title.text = "// 战术升级  Lv.%d" % level
 	info.text = "专属候选 2 项 + 通用候选 3 项；进化占用专属槽位。"
-	var exclusive = Data.CHARACTERS[hero].exclusive
-	var evolutions = Data.CHARACTERS[hero].evolutions
+	var skill_data := active_skill_data()
+	var exclusive = skill_data.get("exclusive", Data.CHARACTERS[hero].exclusive)
+	var evolutions = skill_data.get("evolutions", Data.CHARACTERS[hero].evolutions)
 	for delayed_branch in evolution_delay.keys(): evolution_delay[delayed_branch] = maxi(0,int(evolution_delay[delayed_branch])-1)
 	for branch in evolutions:
 		if lv(branch) >= 3 and not evos_owned(branch) and int(evolution_delay.get(branch,0)) <= 0 and not evolution_queue.has(branch): evolution_queue.append(branch)
@@ -3139,7 +3146,7 @@ func level_up() -> void:
 	show_cards(offers)
 
 func evos_owned(branch: String) -> bool:
-	var choices = Data.CHARACTERS[hero].evolutions.get(branch,{})
+	var choices = active_skill_data().get("evolutions", Data.CHARACTERS[hero].evolutions).get(branch,{})
 	for evo_id in choices:
 		if skills.has(evo_id): return true
 	return false
@@ -3374,7 +3381,7 @@ func choose(offer: Dictionary) -> void:
 	if choose_delay > 0.0 or not choosing: return
 	if id.begins_with("hero:"): return
 	if pending_evolution_branch != "":
-		var pending_choices = Data.CHARACTERS[hero].evolutions.get(pending_evolution_branch,{})
+		var pending_choices = active_skill_data().get("evolutions", Data.CHARACTERS[hero].evolutions).get(pending_evolution_branch,{})
 		if not pending_choices.has(id): evolution_delay[pending_evolution_branch] = 3
 		pending_evolution_branch = ""
 	if Catalog.COMBO_EVOLUTIONS.has(id):
