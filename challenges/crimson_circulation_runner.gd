@@ -97,6 +97,10 @@ func setup(run_host: Node) -> void:
 	host.call("say", "猩红循环：击败敌人获取血液，靠近循环节点并停留以激活。")
 
 func clear() -> void:
+	if host != null:
+		for key in ["cc_blood_return_cd", "cc_runes", "cc_rune_cooldowns"]:
+			if host.has_meta(key):
+				host.remove_meta(key)
 	host = null
 	nodes.clear()
 	hazards.clear()
