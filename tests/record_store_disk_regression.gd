@@ -67,8 +67,52 @@ func _initialize() -> void:
 	_expect(FileAccess.get_file_as_string(RECORDS_PATH) == future_text, "future-version records remain untouched")
 	_remove()
 
+	print("RECORD STORE DISK: forcing a replacement failure")
+	_write(JSON.stringify({"schema_version": 2, "sentinel": "keep"}))
+	var blocked_dir := ProjectSettings.globalize_path(RECORDS_PATH)
+	if FileAccess.file_exists(RECORDS_PATH):
+		DirAccess.remove_absolute(blocked_dir)
+	_expect(DirAccess.make_dir_recursive_absolute(blocked_dir) == OK, "blocking directory is created on the record path")
+	Store.write_protected = false
+	Store.last_error = ""
+	var blocked_saved := Store._save({"sentinel": "new"})
+	_expect(not blocked_saved, "save fails when the record path cannot be replaced")
+	_expect(Store.last_error != "", "a failed replacement reports an error")
+	_expect(DirAccess.dir_exists_absolute(blocked_dir), "failed replacement leaves the blocking entry intact")
+	_expect(not FileAccess.file_exists(RECORDS_PATH + ".tmp"), "failed replacement removes the temp file")
+
+	print("RECORD STORE DISK: reward write fails cleanly and recovers")
+	var reward_events: Array = []
+	for tier in ["clear", "bronze", "silver", "gold", "gold_title"]:
+		reward_events.append({
+			"reward_id": "phase_dodge:normal:" + str(tier),
+			"unlock_id": "unlock_phase_dodge_" + str(tier),
+			"challenge_id": "phase_dodge", "difficulty_id": "normal",
+			"tier": str(tier), "run_id": "disk-fail"
+		})
+	var disk_result := {
+		"mode_id": "challenge", "run_id": "disk-fail", "challenge_id": "phase_dodge",
+		"difficulty_id": "normal", "rules_version": 2, "success": true, "time": 200.0,
+		"rating_tier": "gold", "reward_events": reward_events
+	}
+	Store.last_error = ""
+	Store.submit(disk_result)
+	_expect(Store.last_error != "", "a failed reward write reports an error instead of silently dropping it")
+	_expect(DirAccess.dir_exists_absolute(blocked_dir), "failed reward write leaves the record path untouched")
+	DirAccess.remove_absolute(blocked_dir)
+	_expect(not DirAccess.dir_exists_absolute(blocked_dir), "blocking directory is cleaned up")
+	Store.last_error = ""
+	var recovered: Dictionary = Store.submit(disk_result)
+	_expect(Store.last_error == "", "the same write succeeds once the obstruction is gone")
+	_expect(int((recovered.get("challenge_rewards", {}) as Dictionary).size()) == 5, "retry keeps all five reward rows in memory")
+	var recovered_disk = JSON.parse_string(FileAccess.get_file_as_string(RECORDS_PATH))
+	_expect(recovered_disk is Dictionary, "recovered records file is valid json")
+	_expect(int((recovered_disk.get("challenge_rewards", {}) as Dictionary).size()) == 5, "all five reward rows reach disk after recovery")
+	_expect(int((recovered_disk.get("challenge_unlocks", {}) as Dictionary).size()) == 5, "all five unlocks reach disk after recovery")
+	_remove()
+
 	if failures.is_empty():
-		print("RECORD STORE DISK REGRESSION PASS: on-disk migration, legacy preservation, corrupt/future read-only protection")
+		print("RECORD STORE DISK REGRESSION PASS: on-disk migration, legacy preservation, corrupt/future read-only protection, replacement failure isolation, reward write recovery")
 		quit(0)
 	else:
 		print("RECORD STORE DISK REGRESSION FAIL: %d checks" % failures.size())
