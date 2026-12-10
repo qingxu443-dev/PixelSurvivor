@@ -76,6 +76,7 @@ var boss_spawned := false
 var boss_defeated := false
 var challenge_wave := 0
 var challenge_success := false
+var breakout_kill_time := -1.0
 var run_result: Dictionary = {}
 var pending_restore := ""
 var pos = MAP.size / 2
@@ -1871,6 +1872,8 @@ func update_pickups(delta: float) -> void:
 
 func on_kill(e: Dictionary) -> void:
 	kills += 1
+	if mode_id == "challenge" and challenge_id == "breakout" and kills >= 120 and breakout_kill_time < 0.0:
+		breakout_kill_time = time
 	if e.get("elite", false): energy_fragments += 1
 	elif kills % 20 == 0: energy_fragments += 1
 	if int(e.get("uid", -1)) == event_target_uid:
@@ -2074,7 +2077,7 @@ func start_new_run() -> void:
 	hp = 6; max_hp = 6; temp_hearts.clear(); chest_shields.clear(); invincible = 0.0; regen_timer = 0.0; shield_timer = 0.0; still_time = 0.0; freeze_time = 0.0
 	relics.clear(); relic_upgrades.clear(); pending_relic = ""; evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
 	for relic_id in Data.RELICS.keys(): damage_by_relic[relic_id] = 0.0
-	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; run_combo_triggers.clear(); phase_afterimages.clear(); phase_chain = 0; phase_chain_timer = 0.0
+	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; run_combo_triggers.clear(); phase_afterimages.clear(); phase_chain = 0; phase_chain_timer = 0.0
 	xp = 0; xp_need = 3; xp_bank = 0.0; level = 1; skills.clear(); timers.clear(); shot_count = 0; blade_angle = 0.0
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); next_uid = 0
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
@@ -2755,6 +2758,54 @@ func spawn_boss() -> void:
 	boss.boss_phase_started_at = time
 	boss_started_at = time
 
+func calculate_challenge_rating(success: bool) -> Dictionary:
+	if mode_id != "challenge":
+		return {"tier":"none", "conditions":{}}
+	if not success:
+		return {"tier":"failed", "conditions":{}}
+	var conditions := {"bronze":true, "silver":false, "gold":false}
+	match challenge_id:
+		"breakout":
+			conditions.silver = breakout_kill_time >= 0.0 and breakout_kill_time <= 480.0 and time <= 570.0
+			conditions.gold = breakout_kill_time >= 0.0 and breakout_kill_time <= 420.0 and time <= 510.0 and boss_attack_player_hits <= 2
+		"trial":
+			conditions.silver = boss_kill_time >= 0.0 and boss_kill_time <= 180.0
+			conditions.gold = boss_kill_time >= 0.0 and boss_kill_time <= 120.0 and boss_attack_player_hits <= 2
+		"machine":
+			conditions.silver = boss_kill_time >= 0.0 and boss_kill_time <= 120.0
+			conditions.gold = boss_kill_time >= 0.0 and boss_kill_time <= 90.0 and run_hp_damage <= 2
+	var tier := "bronze"
+	if bool(conditions.gold):
+		tier = "gold"
+	elif bool(conditions.silver):
+		tier = "silver"
+	return {"tier":tier, "conditions":conditions}
+
+func build_challenge_reward_events(rating_tier: String) -> Array:
+	var rank := {"bronze":1, "silver":2, "gold":3}
+	var current_rank := int(rank.get(rating_tier, 0))
+	var rewards: Array = []
+	if current_rank <= 0:
+		return rewards
+	var prefix := challenge_id + ":" + difficulty_id
+	rewards.append({"reward_id":prefix+":clear", "unlock_id":"challenge_archive_"+challenge_id, "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":"clear", "run_id":str(run_config.get("run_id", ""))})
+	for tier in ["bronze", "silver", "gold"]:
+		if int(rank[tier]) <= current_rank:
+			rewards.append({"reward_id":prefix+":"+tier, "unlock_id":"badge_"+challenge_id+"_"+tier, "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":tier, "run_id":str(run_config.get("run_id", ""))})
+	if rating_tier == "gold":
+		rewards.append({"reward_id":prefix+":gold_title", "unlock_id":"title_"+challenge_id, "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":"gold_title", "run_id":str(run_config.get("run_id", ""))})
+	return rewards
+
+func challenge_result_metrics() -> Dictionary:
+	return {
+		"breakout_kill_time":breakout_kill_time,
+		"boss_started_at":boss_started_at,
+		"boss_fight_time":boss_kill_time,
+		"boss_attack_player_hits":boss_attack_player_hits,
+		"hp_damage":run_hp_damage,
+		"trial_wave":challenge_wave
+	}
+
 func finish_run(success: bool, reason: String) -> void:
 	if dead: return
 	if boss_started_at >= 0.0 and boss_kill_time < 0.0:
@@ -2765,7 +2816,10 @@ func finish_run(success: bool, reason: String) -> void:
 				break
 	dead = true; choosing = true; paused = false; release_sticks()
 	challenge_success = success
-	run_result = {"run_id":run_config.get("run_id", ""),"mode_id":mode_id,"map_id":map_id,"difficulty_id":difficulty_id,"challenge_id":challenge_id,"hero_id":hero,"time":time,"kills":kills,"level":level,"healing":run_healing_total,"healing_by_source":healing_by_source.duplicate(true),"damage_dealt":run_damage_total,"damage_taken":run_damage_taken,"hp_damage":run_hp_damage,"shield_gained":run_shield_gained,"shield_absorbed":run_shield_absorbed,"shield_expired":run_shield_expired,"shield_overflow":run_shield_overflow,"shield_remaining":temp_hearts.size() + chest_shields.size(),"control_by_source":control_by_source.duplicate(true),"control_attempts":run_control_attempts,"control_effective":run_control_effective,"boss_phase_times":boss_phase_times.duplicate(true),"boss_weakpoint_break_times":boss_weakpoint_break_times.duplicate(true),"boss_attack_player_hits":boss_attack_player_hits,"boss_kill_time":boss_kill_time,"boss_spawned":boss_started_at >= 0.0,"damage_by_source":damage_by_source.duplicate(true),"damage_by_relic":damage_by_relic.duplicate(true),"relic_ids":relics.keys(),"relic_upgrades":relic_upgrades.duplicate(true),"combo_triggers":run_combo_triggers.duplicate(true),"success":success,"reason":reason,"seed":run_config.get("seed",0),"rules_version":run_config.get("rules_version",2),"started_at":run_config.get("started_at",0.0),"finished_at":Time.get_unix_time_from_system()}
+	var challenge_rating := calculate_challenge_rating(success)
+	var rating_tier := str(challenge_rating.get("tier", "none"))
+	var reward_events := build_challenge_reward_events(rating_tier)
+	run_result = {"rating_tier":rating_tier,"rating_conditions":challenge_rating.get("conditions", {}),"reward_events":reward_events,"challenge_metrics":challenge_result_metrics(),"run_id":run_config.get("run_id", ""),"mode_id":mode_id,"map_id":map_id,"difficulty_id":difficulty_id,"challenge_id":challenge_id,"hero_id":hero,"time":time,"kills":kills,"level":level,"healing":run_healing_total,"healing_by_source":healing_by_source.duplicate(true),"damage_dealt":run_damage_total,"damage_taken":run_damage_taken,"hp_damage":run_hp_damage,"shield_gained":run_shield_gained,"shield_absorbed":run_shield_absorbed,"shield_expired":run_shield_expired,"shield_overflow":run_shield_overflow,"shield_remaining":temp_hearts.size() + chest_shields.size(),"control_by_source":control_by_source.duplicate(true),"control_attempts":run_control_attempts,"control_effective":run_control_effective,"boss_phase_times":boss_phase_times.duplicate(true),"boss_weakpoint_break_times":boss_weakpoint_break_times.duplicate(true),"boss_attack_player_hits":boss_attack_player_hits,"boss_kill_time":boss_kill_time,"boss_spawned":boss_started_at >= 0.0,"damage_by_source":damage_by_source.duplicate(true),"damage_by_relic":damage_by_relic.duplicate(true),"relic_ids":relics.keys(),"relic_upgrades":relic_upgrades.duplicate(true),"combo_triggers":run_combo_triggers.duplicate(true),"success":success,"reason":reason,"seed":run_config.get("seed",0),"rules_version":run_config.get("rules_version",2),"started_at":run_config.get("started_at",0.0),"finished_at":Time.get_unix_time_from_system()}
 	RecordStore.submit(run_result)
 	if RecordStore.last_error != "": record_write_error = RecordStore.last_error
 	else: record_write_error = ""
@@ -2825,9 +2879,22 @@ func finish_run(success: bool, reason: String) -> void:
 	_save_profile_checked()
 	title.text = "// 远征完成" if success else "// 信号丢失"
 	info.text = "%s\n%s · %s · %s\n生存 %s · 等级 %d · 击杀 %d" % [reason,ModeRegistry.MODES[mode_id].name,ModeRegistry.MAPS[map_id].name,Data.CHARACTERS[hero].name,format_time(time),level,kills]
+	var result_cards := []
+	if mode_id == "challenge":
+		var rating_names := {"bronze":"铜章", "silver":"银章", "gold":"金章", "failed":"未评级"}
+		info.text += "\n挑战评级：" + str(rating_names.get(rating_tier, "未评级"))
+		if success and record_write_error == "":
+			info.text += "\n挑战记录与可解锁奖励已提交（重复奖励不会重复发放）"
+		elif success:
+			info.text += "\n奖励保存未确认，请保留本次结果并检查纪录文件。"
+		result_cards.append({"id":"retry_run","tag":"RETRY","name":"重新挑战","desc":"保留本关与当前难度；新局使用新的随机种子","color":Color("e8a800")})
+		result_cards.append({"id":"back_challenge_list","tag":"CHALLENGES","name":"返回挑战列表","desc":"查看其他挑战任务","color":Color("b78bff")})
+	else:
+		result_cards.append({"id":"retry_run","tag":"REDEPLOY","name":"再次出击","desc":"重新选择模式与角色","color":Color("e8a800")})
+		result_cards.append({"id":"back_menu","tag":"EXIT","name":"返回主菜单","desc":"查看基地与纪录","color":Color("697386")})
 	if profile_write_error != "": info.text += "\n档案写入失败：" + profile_write_error
 	if record_write_error != "": info.text += "\n纪录写入失败：" + record_write_error
-	show_cards([{"id":"retry_run","tag":"REDEPLOY","name":"再次出击","desc":"重新选择模式/挑战、地图与角色后开始新一局","color":Color("e8a800")},{"id":"back_menu","tag":"EXIT","name":"返回主菜单","desc":"查看基地与纪录","color":Color("697386")}])
+	show_cards(result_cards)
 
 func level_up() -> void:
 	xp -= xp_need
@@ -3097,8 +3164,11 @@ func choose(offer: Dictionary) -> void:
 		restart_confirm_open = false; paused = true; title.text = "// 作战暂停"; show_pause_cards(); return
 	if id == "confirm_restart": finish_run(false,"主动撤离"); return
 	if id == "retry_run":
-		if mode_id == "challenge": show_challenge_select()
+		if mode_id == "challenge": start_new_run()
 		else: show_mode_select()
+		return
+	if id == "back_challenge_list":
+		show_challenge_select()
 		return
 	if id == "resume": toggle_pause(); return
 	if id == "restart" and paused:
