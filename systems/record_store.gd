@@ -120,7 +120,7 @@ static func _migrate_legacy_challenges(data: Dictionary) -> bool:
 				unclassified[str(legacy_key)] = old_result.duplicate(true)
 				changed = true
 			continue
-		var normalized := old_result.duplicate(true)
+		var normalized: Dictionary = old_result.duplicate(true)
 		normalized["challenge_id"] = challenge_id
 		normalized["difficulty_id"] = difficulty_id
 		normalized["rules_version"] = int(normalized.get("rules_version", 1))
