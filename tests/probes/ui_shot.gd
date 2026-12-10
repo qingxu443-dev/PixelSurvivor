@@ -35,6 +35,20 @@ func _run() -> void:
 	game.call("show_hero_overview", "mage")
 	await _shot("overview_mage")
 
+	# 展开一条分支：图鉴里最需要看的就是这一屏。
+	game.set("codex_expanded_branch", "bullet")
+	game.call("show_hero_overview", "mage")
+	await _shot("overview_branch")
+
+	# 档案 → 角色列表：七张角色卡在同一屏里的排布。
+	game.call("show_hero_roster")
+	await _shot("codex_roster")
+
+	# 塞梅尔维斯用独立立绘，页头要走另一条贴图分支。
+	game.set("codex_expanded_branch", "")
+	game.call("show_hero_overview", "semmelweis")
+	await _shot("overview_semmelweis")
+
 	game.call("show_settings")
 	await _shot("settings")
 

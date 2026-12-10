@@ -14,6 +14,7 @@ const FlameBranches = preload("res://challenges/flame_branch_runtime.gd")
 const CrimsonRunner = preload("res://challenges/crimson_circulation_runner.gd")
 const DevLog = preload("res://systems/dev_log.gd")
 const VfxLibrary = preload("res://systems/vfx_library.gd")
+const SkillText = preload("res://data/skill_text.gd")
 
 ## 精灵特效总开关。设为 false 就退回纯程序化绘制，用来隔离渲染问题。
 const VFX_SPRITES := true
@@ -49,9 +50,13 @@ const RING_INTERVAL := 60.0
 const STICK_RADIUS := 36.0
 
 var textures = {}
+# 地面范围提示用的径向渐变贴图，懒加载一次、全场景共用（见 soft_disc）。
+var radial_soft_texture: GradientTexture2D = null
 var relic_textures = {}
 var sfx_players = []
 var sfx_streams = {}
+var bgm_player: AudioStreamPlayer = null
+var bgm_id := ""
 var stars = []
 
 var hero = ""
@@ -269,6 +274,8 @@ var detail_scroll: ScrollContainer
 var detail_list: VBoxContainer
 var codex_hero_id := ""
 var codex_expanded_branch := ""
+var codex_expanded_panel: Control = null
+var codex_expanded_row: Control = null
 var chest_open_pending := false
 var card_scroll: ScrollContainer
 var card_row: HBoxContainer
@@ -282,6 +289,7 @@ var restart_confirm_open := false
 func _ready() -> void:
 	textures = Art.build()
 	relic_textures = Art.build_relic_icons()
+	setup_ui_textures()
 	profile = SaveManager.load_profile()
 	if SaveManager.write_protected: profile_write_error = SaveManager.last_error
 	# Recover a clear whose RecordStore entry was durable but whose profile
@@ -377,9 +385,27 @@ func _ready() -> void:
 	frame.add_child(column)
 	title = make_label("", 18, Color("e7edf4"))
 	column.add_child(title)
+	# 标题与内容之间一条极淡的分隔线，页头不再和列表糊成一片。
+	var title_rule := ColorRect.new()
+	title_rule.color = Color(0.55, 0.68, 0.9, 0.18)
+	title_rule.custom_minimum_size = Vector2(0, 1)
+	title_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(title_rule)
 	pinned_back_button = Button.new()
-	pinned_back_button.text = "‹ 返回上一级"
-	pinned_back_button.custom_minimum_size = Vector2(0, 38)
+	pinned_back_button.text = "返回上一级"
+	pinned_back_button.icon = ui_tex.get("arrow_back")
+	pinned_back_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	pinned_back_button.expand_icon = false
+	pinned_back_button.add_theme_constant_override("icon_max_width", 11)
+	pinned_back_button.add_theme_font_size_override("font_size", 11)
+	pinned_back_button.add_theme_color_override("font_color", Color("b9c6da"))
+	pinned_back_button.add_theme_color_override("font_hover_color", Color.WHITE)
+	pinned_back_button.add_theme_color_override("font_pressed_color", Color("8fa2bb"))
+	pinned_back_button.add_theme_stylebox_override("normal", ui_button_style(Color(0.08, 0.10, 0.17), false, 10.0))
+	pinned_back_button.add_theme_stylebox_override("hover", ui_button_style(Color(0.13, 0.16, 0.26), false, 10.0))
+	pinned_back_button.add_theme_stylebox_override("pressed", ui_button_style(Color(0.06, 0.08, 0.13), false, 10.0))
+	pinned_back_button.custom_minimum_size = Vector2(0, 30)
+	pinned_back_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	pinned_back_button.focus_mode = Control.FOCUS_NONE
 	pinned_back_button.visible = false
 	pinned_back_button.pressed.connect(_on_pinned_back_pressed)
@@ -416,16 +442,18 @@ func _ready() -> void:
 	relic_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	relic_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	relic_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	style_scrollbar(relic_scroll, true)
 	column.add_child(relic_scroll)
 	relic_list = VBoxContainer.new()
 	relic_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	relic_scroll.add_child(relic_list)
 	relic_scroll.visible = false
 	detail_scroll = ScrollContainer.new()
-	detail_scroll.custom_minimum_size = Vector2(panel_width, 220)
+	detail_scroll.custom_minimum_size = Vector2(panel_width, 224)
 	detail_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	detail_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	style_scrollbar(detail_scroll, true)
 	detail_scroll.visible = false
 	column.add_child(detail_scroll)
 	detail_list = VBoxContainer.new()
@@ -433,21 +461,93 @@ func _ready() -> void:
 	detail_scroll.add_child(detail_list)
 	show_main_menu()
 
-# ================= 轻量音效 =================
+# ================= 音效与音乐 =================
+# 16 个音效来自 Open Game SFX Index（CC0 / OGA），BGM 来自 Juhani Junkala
+# 的 Retro Game Music Pack（CC0）。来源与许可见 docs/ASSET_SOURCES.md。
+# 键名是游戏里的用途，不是文件名 —— 换素材只改右边。
+const SFX_PATHS := {
+	"shot_mage": "res://assets/audio/sfx/shot_mage.ogg",
+	"shot_rail": "res://assets/audio/sfx/shot_rail.ogg",
+	"shot_smg": "res://assets/audio/sfx/shot_smg.ogg",
+	"swing": "res://assets/audio/sfx/swing.ogg",
+	"hit": "res://assets/audio/sfx/hit.ogg",
+	"explode": "res://assets/audio/sfx/explode.ogg",
+	"pickup": "res://assets/audio/sfx/pickup.ogg",
+	"level": "res://assets/audio/sfx/level.ogg",
+	"heal": "res://assets/audio/sfx/heal.ogg",
+	"hurt": "res://assets/audio/sfx/hurt.ogg",
+	"phase": "res://assets/audio/sfx/phase.ogg",
+	"boss": "res://assets/audio/sfx/boss.ogg",
+	"ui_click": "res://assets/audio/sfx/ui_click.ogg",
+	"ui_hover": "res://assets/audio/sfx/ui_hover.ogg",
+	"ui_confirm": "res://assets/audio/sfx/ui_confirm.ogg",
+	"ui_back": "res://assets/audio/sfx/ui_back.ogg",
+	"ui_error": "res://assets/audio/sfx/ui_error.ogg",
+}
+
+const BGM_PATHS := {
+	"title": "res://assets/audio/bgm/title.ogg",
+	"combat": "res://assets/audio/bgm/combat.ogg",
+	"ending": "res://assets/audio/bgm/ending.ogg",
+}
+
+# 每个角色的普攻音色。骑士是挥砍，用剑声而不是枪声。
+const HERO_SHOT_SFX := {
+	"mage": "shot_mage", "sniper": "shot_rail", "engineer": "shot_smg",
+	"warden": "shot_rail", "knight": "swing", "phase": "phase", "semmelweis": "shot_mage",
+}
+
 func setup_audio() -> void:
-	for i in 5:
+	# 8 个池位：三个特效音同时炸、再叠 UI 与拾取也不会互相截断。
+	for i in 8:
 		var player = AudioStreamPlayer.new()
 		player.volume_db = -9.0
 		add_child(player)
 		sfx_players.append(player)
-	var tones = {"shot": [520.0, 0.055], "hit": [180.0, 0.045], "pickup": [760.0, 0.09], "level": [920.0, 0.16], "hurt": [110.0, 0.12], "phase": [340.0, 0.18], "pause": [420.0, 0.07]}
-	for key in tones:
-		sfx_streams[key] = make_tone(tones[key][0], tones[key][1])
+	for key in SFX_PATHS:
+		var path: String = SFX_PATHS[key]
+		if not ResourceLoader.exists(path):
+			continue
+		var stream = load(path)
+		if stream != null:
+			sfx_streams[key] = stream
+	# 素材缺失时用一段合成音兜底，保证静默失败不会变成"按了没反应"。
+	if not sfx_streams.has("hit"):
+		sfx_streams["hit"] = make_tone(180.0, 0.045)
+	if not sfx_streams.has("pickup"):
+		sfx_streams["pickup"] = make_tone(760.0, 0.09)
+	if not sfx_streams.has("level"):
+		sfx_streams["level"] = make_tone(920.0, 0.16)
 	sfx_streams["crimson_node"] = make_sweep_tone(430.0, 760.0, 0.12)
 	sfx_streams["crimson_break"] = make_sweep_tone(220.0, 105.0, 0.20)
 	sfx_streams["crimson_warning"] = make_sweep_tone(620.0, 300.0, 0.18)
 	sfx_streams["crimson_boss"] = make_sweep_tone(145.0, 62.0, 0.42)
 	sfx_streams["crimson_unlock"] = make_sweep_tone(520.0, 1120.0, 0.48)
+	bgm_player = AudioStreamPlayer.new()
+	bgm_player.volume_db = -16.0
+	add_child(bgm_player)
+
+## 背景音乐切换。同一个 id 重复调用不会重启动，暂停恢复时不会跳回开头。
+func play_bgm(id: String) -> void:
+	if bgm_player == null or bgm_id == id:
+		return
+	bgm_id = id
+	if id == "" or not BGM_PATHS.has(id):
+		bgm_player.stop()
+		return
+	var path: String = BGM_PATHS[id]
+	if not ResourceLoader.exists(path):
+		bgm_player.stop()
+		return
+	var stream = load(path)
+	if stream == null:
+		bgm_player.stop()
+		return
+	if stream is AudioStreamOggVorbis:
+		# 导入时没勾循环，这里补上，否则 30 秒后整局静音。
+		stream.loop = true
+	bgm_player.stream = stream
+	bgm_player.play()
 
 func make_sweep_tone(start_frequency: float, end_frequency: float, duration: float) -> AudioStreamWAV:
 	var rate := 22050
@@ -489,8 +589,16 @@ func sfx(key: String) -> void:
 	for player in sfx_players:
 		if not player.playing:
 			player.stream = sfx_streams[key]
+			# 战斗音每次微变调：连续命中和连发不会听成一条直线。
+			# UI 音保持不变，否则"点击"会听起来发抖。
+			player.pitch_scale = 1.0 if key.begins_with("ui_") else randf_range(0.94, 1.06)
 			player.play()
 			return
+
+
+## 所有可点元素统一走的点击音，避免每个按钮各写一遍。
+func ui_click() -> void:
+	sfx("ui_click")
 
 # ================= 输入 =================
 func _default_touch_layout() -> Dictionary:
@@ -843,6 +951,10 @@ func heal(amount: int, source_id: String) -> void:
 	run_healing_total += actual
 	healing_by_source[source_id] = int(healing_by_source.get(source_id, 0)) + actual
 	vfx_throttle("heal_plus", pos + Vector2(0, -16), 0.25, 0.6, 1.6)
+	# 维修站与回血强化会连续触发，声音必须跟特效同一节流，否则一直"叮"。
+	if time - float(_vfx_cd.get("sfx_heal", -99.0)) > 0.35:
+		_vfx_cd["sfx_heal"] = time
+		sfx("heal")
 
 func add_temp(count: int) -> void:
 	for i in count:
@@ -1329,55 +1441,71 @@ func add_shot(from: Vector2, dir: Vector2, amount: float, extra: Dictionary, sou
 	s.merge(extra, true)
 	shots.append(s)
 
+
 func update_shots(delta: float) -> void:
 	for s in shots.duplicate():
-		s.pos += s.vel * delta
+		var from: Vector2 = s.pos
+		var to: Vector2 = s.pos + s.vel * delta
 		s.life -= delta
-		for e in enemies:
-			if e.hp <= 0.0 or s.done.has(e.uid): continue
-			var source_id := str(s.get("source_id", "projectile"))
-			var anchor_bonus := bool(s.get("anchor_bonus", false))
-			var allow_combo := bool(s.get("allow_combo_triggers", true))
-			var weak_node_hit := false
-			if e.get("boss", false) and int(e.get("weak_nodes", 0)) > 0:
-				for node in _boss_weak_node_positions(e):
-					if s.pos.distance_to(node.pos) < float(node.radius) + s.size / 2.0:
-						s.done[e.uid] = true
-						hit_weak_node(e, int(node.index), s.amount, source_id, anchor_bonus)
-						if hero == "semmelweis" and bool(s.get("sem_bolt", false)):
-							_sem_bolt_landed(e)
-						weak_node_hit = true
-						break
-			if weak_node_hit:
-				if s.slow > 0.0: slow(e, s.slow, 1.2, source_id)
-				s.pierce -= 1
-				if s.pierce <= 0: s.life = 0.0; break
-				continue
-			if s.pos.distance_to(e.pos) < e.size / 2.0 + s.size / 2.0:
-				s.done[e.uid] = true
-				if s.fire:
-					# 法师的火焰弹砸下去是一团爆燃，和普通命中的小火花分开；
-					# 多发火球同帧命中是常态，所以节流压到 80ms。
-					vfx_throttle("fireball_impact", s.pos, 0.08, 0.55, 1.7)
-					explode(s.pos, source_id + "_blast")
-				elif s.blast > 0.0:
-					# 引力球是现场唯一会"落地炸开"的弹体，用等离子爆点区分它和
-					# 普通命中的小火花；节流因为三连发可能同帧落在同一处。
-					if source_id.begins_with("warden_orbital"):
-						vfx_throttle("plasma_impact", s.pos, 0.12, clampf(s.blast * 2.0 / 88.0, 0.5, 1.3), 1.6)
-					hurt_area(s.pos, s.blast, s.amount, s.slow, 0.0, source_id + "_blast", anchor_bonus, allow_combo)
-				else:
-					hit(e, s.amount, source_id, anchor_bonus, allow_combo)
+		# 一帧走 5~14 px，比多数敌人的半径还大；只判终点会让火球"穿过"小目标，
+		# 扇形两侧几发在对群时全部打空。按 4 px 子步推进，每步判一次。
+		var steps := maxi(1, int(ceil(from.distance_to(to) / 4.0)))
+		for step in range(steps):
+			if s.life <= 0.0:
+				break
+			s.pos = from.lerp(to, float(step + 1) / float(steps))
+			_shot_collide(s)
+		if s.life > 0.0:
+			s.pos = to
+	shots = shots.filter(func(s): return s.life > 0.0)
+
+
+## 单步命中判定。拆出来是为了让 update_shots 能在一帧内多次调用。
+func _shot_collide(s: Dictionary) -> void:
+	for e in enemies:
+		if e.hp <= 0.0 or s.done.has(e.uid): continue
+		var source_id := str(s.get("source_id", "projectile"))
+		var anchor_bonus := bool(s.get("anchor_bonus", false))
+		var allow_combo := bool(s.get("allow_combo_triggers", true))
+		var weak_node_hit := false
+		if e.get("boss", false) and int(e.get("weak_nodes", 0)) > 0:
+			for node in _boss_weak_node_positions(e):
+				if s.pos.distance_to(node.pos) < float(node.radius) + s.size / 2.0:
+					s.done[e.uid] = true
+					hit_weak_node(e, int(node.index), s.amount, source_id, anchor_bonus)
 					if hero == "semmelweis" and bool(s.get("sem_bolt", false)):
 						_sem_bolt_landed(e)
-					if hero == "phase" and skills.has("evo_voidpierce"):
-						add_zone(s.pos, 22.0, bp("riftblade") * 0.18, 1.0, 0.0, 0.0, Color("55d9e8"), "phase_afterimage_zone")
-					if s.slow > 0.0: slow(e, s.slow, 1.2, source_id)
-				if skills.has("evo_freeze") and randf() < 0.12:
-					e.stun = 1.0; e.stun_source = source_id + "_freeze"; run_control_attempts += 1; run_control_effective += 1
-				s.pierce -= 1
-				if s.pierce <= 0: s.life = 0.0; break
-	shots = shots.filter(func(s): return s.life > 0.0)
+					weak_node_hit = true
+					break
+		if weak_node_hit:
+			if s.slow > 0.0: slow(e, s.slow, 1.2, source_id)
+			s.pierce -= 1
+			if s.pierce <= 0: s.life = 0.0; break
+			continue
+		if s.pos.distance_to(e.pos) < e.size / 2.0 + s.size / 2.0:
+			s.done[e.uid] = true
+			if s.fire:
+				# 法师的火焰弹砸下去是一团爆燃，和普通命中的小火花分开；
+				# 多发火球同帧命中是常态，所以节流压到 80ms。
+				vfx_throttle("fireball_impact", s.pos, 0.08, 0.55, 1.7)
+				explode(s.pos, source_id + "_blast")
+			elif s.blast > 0.0:
+				# 引力球是现场唯一会"落地炸开"的弹体，用等离子爆点区分它和
+				# 普通命中的小火花；节流因为三连发可能同帧落在同一处。
+				if source_id.begins_with("warden_orbital"):
+					vfx_throttle("plasma_impact", s.pos, 0.12, clampf(s.blast * 2.0 / 88.0, 0.5, 1.3), 1.6)
+				hurt_area(s.pos, s.blast, s.amount, s.slow, 0.0, source_id + "_blast", anchor_bonus, allow_combo)
+			else:
+				hit(e, s.amount, source_id, anchor_bonus, allow_combo)
+				if hero == "semmelweis" and bool(s.get("sem_bolt", false)):
+					_sem_bolt_landed(e)
+				if hero == "phase" and skills.has("evo_voidpierce"):
+					add_zone(s.pos, 22.0, bp("riftblade") * 0.18, 1.0, 0.0, 0.0, Color("55d9e8"), "phase_afterimage_zone")
+				if s.slow > 0.0: slow(e, s.slow, 1.2, source_id)
+			if skills.has("evo_freeze") and randf() < 0.12:
+				e.stun = 1.0; e.stun_source = source_id + "_freeze"; run_control_attempts += 1; run_control_effective += 1
+			s.pierce -= 1
+			if s.pierce <= 0: s.life = 0.0; break
 
 func _trigger_orbit_barrage(target: Dictionary, direction: Vector2, amount: float, anchor_bonus: bool, cycle: int) -> void:
 	if not skills.has("orbit_barrage") or orbit_barrage_used_cycles.has(cycle): return
@@ -1491,7 +1619,7 @@ func attack(delta: float) -> void:
 		vfx_cast(hero, dir)
 		main_attack(dir)
 		if hero == "semmelweis": sem_cast_time = 0.22
-		sfx("shot")
+		sfx(str(HERO_SHOT_SFX.get(hero, "shot_mage")))
 	match hero:
 		"mage": mage_skills(delta)
 		"sniper": sniper_skills(delta)
@@ -1526,7 +1654,11 @@ func main_attack(dir: Vector2) -> void:
 	if anchor_damage_active: anchor_ready = false; moving_charge = 0.0
 	match hero:
 		"mage":
-			for d in spread(dir, 1 + mini(lv("bullet"), 6), 0.18):
+			# 0.18 rad 的扇形在偶数发时没有任何一发对准目标：4 发时最内两发
+			# 各偏 5°，在 120 px 处就是 10.5 px，超过 8.5 px 的命中判定，
+			# 于是"升到 4 发反而打不中"。0.10 rad 让内两发只偏 2.9°，同时
+			# 7 发在 120 px 处仍能连成一片，对群覆盖没有变差。
+			for d in spread(dir, 1 + mini(lv("bullet"), 6), 0.10):
 				add_shot(pos, d, bp("bullet"), {"fire": true, "pierce": 3 if skills.has("evo_pierce") else 1, "color": Color("ffb03a")}, "mage_bullet")
 		"sniper":
 			var caliber = float(lv("caliber"))
@@ -1576,7 +1708,7 @@ func main_attack(dir: Vector2) -> void:
 			var speed_mult := 1.0
 			if lv("coagulation") >= 2: speed_mult += 0.10
 			if lv("coagulation") >= 6: speed_mult += 0.10
-			var bolt_damage := 0.85 * bp("coagulation")
+			var bolt_damage := 0.92 * bp("coagulation")
 			var bolt_pierce := 1
 			if skills.has("evo_deep_clot"):
 				bolt_pierce += 2
@@ -2022,13 +2154,13 @@ func _sem_try_open_domain() -> void:
 	vfx_play("blood_nova", pos, clampf(_sem_domain_radius() * 2.0 / 96.0, 0.8, 2.4), 1.1, 0.9, Color("ff8fa3"))
 
 func _sem_domain_duration() -> float:
-	var total := 8.0
+	var total := 8.5
 	if lv("red_domain") >= 5: total += 1.0
 	if lv("red_domain") >= 8: total += 1.0
 	if lv("red_domain") >= 10: total += 1.0
 	if crimson_runner != null:
 		total += crimson_runner.domain_duration_bonus()
-	return minf(total, 11.0)
+	return minf(total, 11.5)
 
 func _sem_pulse_interval() -> float:
 	return 0.9 if lv("red_domain") >= 9 else 1.0
@@ -2043,7 +2175,7 @@ func _sem_domain_radius() -> float:
 	return 145.0 * maxf(mult, 0.1) * area()
 
 func _sem_pulse_damage() -> float:
-	var amount := 0.40 * bp("red_domain")
+	var amount := 0.44 * bp("red_domain")
 	if skills.has("evo_broad_rite"): amount *= 0.90
 	if skills.has("evo_high_pulse"): amount *= 1.25
 	return amount * _sem_low_hp_bonus()
@@ -2052,8 +2184,8 @@ func _sem_low_hp_bonus() -> float:
 	if hp > 2:
 		return 1.0
 	var bonus := 0.0
-	if lv("sacrifice") >= 2: bonus += 0.08
-	if lv("sacrifice") >= 6: bonus += 0.05
+	if lv("sacrifice") >= 2: bonus += 0.10
+	if lv("sacrifice") >= 6: bonus += 0.06
 	if skills.has("evo_danger_bloom"): bonus += 0.20
 	return 1.0 + bonus
 
@@ -2079,7 +2211,7 @@ func _sem_close_domain() -> void:
 	if dead:
 		return
 	var radius := 150.0 * _sem_finale_area_mult() * area()
-	var amount := 2.0 * bp("finale")
+	var amount := 2.15 * bp("finale")
 	var kill_bonus := 0.0
 	if lv("finale") >= 7 and sem_domain_kills >= 10: kill_bonus += 0.10
 	if lv("finale") >= 9 and sem_domain_kills >= 20: kill_bonus += 0.10
@@ -3060,6 +3192,7 @@ func cleanup(delta: float) -> void:
 
 # ================= 弹窗 =================
 func show_main_menu() -> void:
+	play_bgm("title")
 	choosing = true
 	paused = false
 	dead = false
@@ -3316,6 +3449,7 @@ func start_new_run() -> void:
 	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); guardian_seq = 0; phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); pd_afterimages.clear(); pd_mark_uid = -1; pd_mark_time = 0.0; pd_guard_time = 0.0; pd_return_time = 0.0; pd_echo_cd = 0.0; pd_harvest_used = false; pd_execute_used = false; pd_guard_cd = 0.0; pd_last_cross_attack = ""; phase_chain = 0; phase_chain_timer = 0.0
 	sem_blood = 0.0; sem_cast_time = 0.0; sem_hit_time = 0.0; sem_bolt_cd.clear(); sem_domain_time = 0.0; sem_domain_total = 0.0; sem_domain_pulse = 0.0; sem_domain_kills = 0; sem_domain_clean = true; sem_rune_cd.clear(); sem_runes.clear(); sem_pools.clear(); sem_aftershocks.clear(); sem_rune_burst = 0; sem_rune_window = 0.0; sem_sacrifice_hp = 0; sem_domains_opened = 0; sem_first_domain_done = false; sem_domain_is_first = true; sem_extra_recover_used = false
 	xp = 0; xp_need = 3; xp_bank = 0.0; level = 1; skills.clear(); timers.clear(); shot_count = 0; blade_angle = 0.0
+	play_bgm("combat")
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0; _vfx_cd.clear()
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
 	event_timer = 180.0; active_event = ""; event_time = 0.0; event_pos = Vector2.ZERO; event_state = ""; event_wave_timer = 0.0; event_waves_spawned = 0; event_target_uid = -1; event_seen.clear(); storm_active = false; energy_fragments = 0; facility_guard_uid = -1; facility_guard_pos = Vector2.ZERO; facility_seal_active = false; facility_seal_timer = 0.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = Vector2.ZERO; pending_chest_relic_bonus = false; map_hazard_timer = 24.0; map_hazards.clear(); facility_nodes.clear(); nearby_facility = -1; active_facility = ""; temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0; temporary_bonus_time = 0.0
@@ -3372,10 +3506,13 @@ func set_pinned_back(action: String, label: String = "‹ 返回上一级") -> v
 	pinned_back_action = action
 	pinned_back_requested = true
 	if is_instance_valid(pinned_back_button):
-		pinned_back_button.text = label
+		# 图标已经是一个左箭头，文字里再带一个"‹"就重复了。
+		var text := label.trim_prefix("‹ ").trim_prefix("‹")
+		pinned_back_button.text = text
 		pinned_back_button.visible = true
 
 func _on_pinned_back_pressed() -> void:
+	sfx("ui_back")
 	if pinned_back_action != "":
 		choose({"id": pinned_back_action})
 
@@ -3444,40 +3581,210 @@ func show_hero_roster() -> void:
 func show_hero_overview(hero_id: String) -> void:
 	codex_hero_id = hero_id
 	var c = Data.CHARACTERS[hero_id]
-	title.text = "// %s  ·  角色总览" % c.code
-	info.text = "%s\n%s\n专属分支 %d 条 · 每条包含两个进化方向。点击分支展开详情。" % [c.name,c.desc,c.exclusive.size()]
+	var accent := Color(c.color)
+	title.text = "// %s · 角色总览" % c.code
+	info.text = "点开分支查看 10 级实际成长与两个进化方向。"
 	for child in detail_list.get_children():
 		detail_list.remove_child(child)
 		child.queue_free()
 	set_pinned_back("back_hero_roster", "‹ 返回角色列表")
-	if hero_id == "semmelweis" and textures.has("semmelweis_portrait"):
-		var portrait := TextureRect.new()
-		portrait.texture = textures["semmelweis_portrait"]
-		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		portrait.custom_minimum_size = Vector2(0, 104)
-		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		detail_list.add_child(portrait)
-	for branch in c.exclusive:
-		var row = Button.new()
-		row.custom_minimum_size = Vector2(0,54)
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.text = ("▾  " if codex_expanded_branch == branch else "›  ") + str(c.exclusive[branch][0]) + "    Lv.1–10"
-		row.pressed.connect(toggle_codex_branch.bind(hero_id,branch))
+	# 换角色/换分支都要从头看，沿用上一页的滚动位置会让页头直接消失。
+	detail_scroll.scroll_vertical = 0
+	detail_list.add_theme_constant_override("separation", 6)
+	detail_list.add_child(codex_hero_header(hero_id, accent))
+	var branch_ids: Array = c.exclusive.keys()
+	for index in branch_ids.size():
+		var branch := str(branch_ids[index])
+		var expanded: bool = codex_expanded_branch == branch
+		var row := codex_branch_row(hero_id, branch, index, accent, expanded)
 		detail_list.add_child(row)
-		if codex_expanded_branch == branch:
-			var summary = make_label(str(c.exclusive[branch][1]),12,Color("c6cfda"))
-			summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			detail_list.add_child(summary)
-			for evo_id in c.evolutions[branch]:
-				var evo = c.evolutions[branch][evo_id]
-				var evo_label = make_label("◇ %s\n%s" % [evo[0],evo[1]],11,Color("d5b56b"))
-				evo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-				detail_list.add_child(evo_label)
+		if expanded:
+			codex_expanded_row = row
+			codex_expanded_panel = codex_branch_detail(hero_id, branch, accent)
+			detail_list.add_child(codex_expanded_panel)
+			_scroll_codex_to_expanded(row)
+	var note := make_label("高亮的 3 / 5 / 10 级会改变机制，其余等级只提升数值。", 9, Color("7d8798"))
+	detail_list.add_child(note)
 	detail_scroll.visible = true
 	card_scroll.visible = false
 	relic_scroll.visible = false
 	overlay.visible = true
+	# 这一页不走 show_cards，所以要把"待消费"标记清掉：否则下一个卡片页会
+	# 沿用这里设的返回文案与动作，在设置页上点"返回"会跳去角色列表。
+	pinned_back_requested = false
+
+
+## 展开分支后把它滚进视野，否则展开的永远在折叠线以下，看着像没反应。
+## 容器要两帧才把子节点的 position 回填完，一帧就滚会滚到上一次布局的旧位置。
+## 锚点取分支行本身：只滚到详情面板的话，刚点开的标题会被顶出视野。
+func _scroll_codex_to_expanded(anchor: Control) -> void:
+	for _i in 2:
+		await get_tree().process_frame
+	if anchor == null or not is_instance_valid(anchor) or not detail_scroll.visible:
+		return
+	if codex_expanded_row != anchor:
+		return
+	detail_scroll.scroll_vertical = int(maxf(anchor.position.y - 4.0, 0.0))
+
+
+## 图鉴页头：左边一帧像素立绘，右边是代号、定位、规模数据。
+## 原来只有一行居中文字，整页读起来像一份没排过版的清单。
+func codex_hero_header(hero_id: String, accent: Color) -> PanelContainer:
+	var c = Data.CHARACTERS[hero_id]
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("121a2b")
+	style.border_color = Color(accent, 0.55)
+	style.border_width_left = 3
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 10.0
+	style.content_margin_right = 10.0
+	style.content_margin_top = 9.0
+	style.content_margin_bottom = 9.0
+	panel.add_theme_stylebox_override("panel", style)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	panel.add_child(row)
+	var frame := PanelContainer.new()
+	var frame_style := StyleBoxFlat.new()
+	frame_style.bg_color = Color(accent.r * 0.18, accent.g * 0.18, accent.b * 0.18, 0.95)
+	frame_style.border_color = Color(accent, 0.45)
+	frame_style.set_border_width_all(1)
+	frame_style.set_corner_radius_all(4)
+	frame_style.content_margin_left = 5.0
+	frame_style.content_margin_right = 5.0
+	frame_style.content_margin_top = 5.0
+	frame_style.content_margin_bottom = 5.0
+	frame.add_theme_stylebox_override("panel", frame_style)
+	var portrait := TextureRect.new()
+	var portrait_tex: Texture2D = null
+	if hero_id == "semmelweis" and textures.has("semmelweis_portrait"):
+		portrait_tex = textures["semmelweis_portrait"]
+	elif textures.has(hero_id):
+		portrait_tex = textures[hero_id]
+	portrait.texture = portrait_tex
+	portrait.custom_minimum_size = Vector2(46, 46)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(portrait)
+	row.add_child(frame)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 2)
+	row.add_child(col)
+	var code_label := make_label(str(c.code), 9, accent.lightened(0.3))
+	code_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(code_label)
+	var name_label := make_label(str(c.name), 18, Color.WHITE)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(name_label)
+	var desc_label := make_label(str(c.desc), 11, Color("c6cfda"))
+	desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(desc_label)
+	var evo_total := 0
+	for branch_id in c.evolutions:
+		evo_total += c.evolutions[branch_id].size()
+	var meta := make_label("专属分支 %d 条 · 进化 %d 种 · 基础射程 %d" % [c.exclusive.size(), evo_total, int(c.range)], 9, Color("8592a6"))
+	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(meta)
+	return panel
+
+
+## 一条技能分支的折叠行：序号、名称、10 级刻度、展开箭头。
+func codex_branch_row(hero_id: String, branch: String, index: int, accent: Color, expanded: bool) -> Button:
+	var c = Data.CHARACTERS[hero_id]
+	var row := Button.new()
+	row.focus_mode = Control.FOCUS_NONE
+	row.custom_minimum_size = Vector2(0, 40)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# 展开态用角色色压暗的底，收起态用中性冷灰：视线先落在"打开的那一条"。
+	var base_tint := Color(accent.r * 0.24, accent.g * 0.24, accent.b * 0.24, 0.95) if expanded else Color(0.075, 0.095, 0.155)
+	row.add_theme_stylebox_override("normal", ui_button_style(base_tint))
+	row.add_theme_stylebox_override("hover", ui_button_style(base_tint.lightened(0.12)))
+	row.add_theme_stylebox_override("pressed", ui_button_style(base_tint.darkened(0.15)))
+	row.pressed.connect(ui_click)
+	row.pressed.connect(toggle_codex_branch.bind(hero_id, branch))
+	var box := HBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 12
+	box.offset_right = -10
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 8)
+	row.add_child(box)
+	var number_label := make_label("%02d" % (index + 1), 9, accent.lightened(0.05))
+	number_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	number_label.custom_minimum_size = Vector2(16, 0)
+	number_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.add_child(number_label)
+	var branch_name := make_label(str(c.exclusive[branch][0]), 15, Color.WHITE)
+	branch_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	branch_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	branch_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.add_child(branch_name)
+	var pips := LevelPips.new()
+	pips.accent = accent
+	pips.custom_minimum_size = Vector2(86, 14)
+	pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(pips)
+	var chevron := make_label("▾" if expanded else "›", 14, accent.lightened(0.2))
+	chevron.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.add_child(chevron)
+	return row
+
+
+## 展开后的分支详情：机制说明 → 两个进化方向 → 每级实际变化。
+## 数值全部来自 SkillText，和 main.gd 里真正生效的公式同源，不会出现
+## "图鉴写 +2、实战只 +1" 这类对不上的情况。
+func codex_branch_detail(hero_id: String, branch: String, accent: Color) -> PanelContainer:
+	var c = Data.CHARACTERS[hero_id]
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", ui_inset_style(accent, 0.13))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 7)
+	panel.add_child(col)
+	var summary := make_label(str(c.exclusive[branch][1]), 11, Color("d3dbe7"))
+	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(summary)
+	col.add_child(ui_section_label("EVOLUTION · 进化方向（占用专属槽位）", accent))
+	var evo_row := HBoxContainer.new()
+	evo_row.add_theme_constant_override("separation", 6)
+	col.add_child(evo_row)
+	if c.evolutions.has(branch):
+		for evo_id in c.evolutions[branch]:
+			var evo = c.evolutions[branch][evo_id]
+			var chip := PanelContainer.new()
+			chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var chip_style := StyleBoxFlat.new()
+			chip_style.bg_color = Color(0.10, 0.12, 0.19, 0.92)
+			chip_style.border_color = Color("d5b56b", 0.35)
+			chip_style.set_border_width_all(1)
+			chip_style.set_corner_radius_all(3)
+			chip_style.content_margin_left = 8.0
+			chip_style.content_margin_right = 8.0
+			chip_style.content_margin_top = 6.0
+			chip_style.content_margin_bottom = 6.0
+			chip.add_theme_stylebox_override("panel", chip_style)
+			var chip_col := VBoxContainer.new()
+			chip_col.add_theme_constant_override("separation", 2)
+			chip.add_child(chip_col)
+			var evo_name := make_label("◈ " + str(evo[0]), 12, Color("ffd98a"))
+			evo_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			chip_col.add_child(evo_name)
+			var evo_desc := make_label(str(evo[1]), 10, Color("a9b5c6"))
+			evo_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			chip_col.add_child(evo_desc)
+			evo_row.add_child(chip)
+	col.add_child(ui_section_label("LEVEL CURVE · 每级实际变化", accent))
+	for level in range(1, 10):
+		var next_level := level + 1
+		var milestone := LevelPips.MILESTONES.has(next_level)
+		var line := make_label("Lv%d → %d    %s" % [level, next_level, SkillText.delta(branch, level)], 10, Color("8ee6a8") if milestone else Color("a4b2c4"))
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		col.add_child(line)
+	return panel
 
 func toggle_codex_branch(hero_id: String, branch: String) -> void:
 	codex_expanded_branch = "" if codex_expanded_branch == branch else branch
@@ -4261,6 +4568,7 @@ func spawn_elite(at: Vector2 = Vector2(-1.0, -1.0)) -> int:
 	return -1
 
 func spawn_boss() -> void:
+	sfx("boss")
 	var at = pos + Vector2(0,-340)
 	var before_count = enemies.size()
 	spawn_enemy("tank",at)
@@ -4413,6 +4721,7 @@ func _run_end_priority(success: bool, reason: String) -> int:
 func finish_run(success: bool, reason: String) -> void:
 	if dead:
 		return
+	play_bgm("ending")
 	if hp <= 0:
 		success = false
 		reason = "玩家阵亡"
@@ -4605,7 +4914,7 @@ func level_up() -> void:
 			if offers.size() >= 2: break
 			if not offers.any(func(o): return o.id == branch):
 				var upcoming = lv(branch)+1
-				offers.append({"id":branch,"tag":"专属·觉醒" if upcoming in [5,10] else "角色专属","name":"%s %d" % [exclusive[branch][0],upcoming],"desc":exclusive[branch][1],"color":CHAR_COLOR()})
+				offers.append({"id":branch,"tag":"专属·觉醒" if upcoming in [5,10] else "角色专属","name":"%s %d" % [exclusive[branch][0],upcoming],"desc":exclusive[branch][1],"delta":SkillText.delta(branch, lv(branch)),"color":CHAR_COLOR()})
 	for combo_id in Catalog.COMBO_EVOLUTIONS:
 		var combo = Catalog.COMBO_EVOLUTIONS[combo_id]
 		if skills.has(combo_id): continue
@@ -4629,6 +4938,129 @@ func evos_owned(branch: String) -> bool:
 	for evo_id in choices:
 		if skills.has(evo_id): return true
 	return false
+
+# ================= UI 素材与通用样式 =================
+# 按钮边框、箭头、星标、条形底纹取自 Kenney「UI Pack」(CC0)。这批贴图本身是
+# 灰白色，靠 modulate_color 染色，一套素材就能覆盖全游戏的强调色。
+# 来源与许可见 docs/ASSET_SOURCES.md。
+const UI_TEXTURE_PATHS := {
+	"btn_border": "res://assets/ui/button_rectangle_border.png",
+	"btn_depth": "res://assets/ui/button_rectangle_depth_border.png",
+	"btn_flat": "res://assets/ui/button_rectangle_flat.png",
+	"arrow_back": "res://assets/ui/arrow_back.png",
+	"arrow_next": "res://assets/ui/arrow_next.png",
+	"star": "res://assets/ui/star.png",
+	"bar": "res://assets/ui/bar.png",
+}
+
+var ui_tex := {}
+
+
+## 等级条：10 格对应 Lv.1–10，第 3/5/10 级是里程碑，画得更高更亮。
+## 图鉴里一眼能看出"这条分支还有几级、质变在哪一级"。
+class LevelPips extends Control:
+	const COUNT := 10
+	const MILESTONES := [3, 5, 10]
+	var accent: Color = Color.WHITE
+
+	func _draw() -> void:
+		var gap := 3.0
+		var pip_w := maxf((size.x - gap * float(COUNT - 1)) / float(COUNT), 1.0)
+		# 一条底线把 10 格连成"尺"，否则一排长短不一的色块读起来像噪点。
+		draw_line(Vector2(0.0, size.y - 1.0), Vector2(size.x, size.y - 1.0), Color(accent, 0.18), 1.0)
+		for i in COUNT:
+			var level := i + 1
+			var milestone := MILESTONES.has(level)
+			var pip_h := 10.0 if milestone else 5.0
+			var at := Vector2(float(i) * (pip_w + gap), size.y - 2.0 - pip_h)
+			draw_rect(Rect2(at, Vector2(pip_w, pip_h)), Color(accent, 0.85 if milestone else 0.26))
+
+
+func setup_ui_textures() -> void:
+	for key in UI_TEXTURE_PATHS:
+		var path: String = UI_TEXTURE_PATHS[key]
+		if ResourceLoader.exists(path):
+			ui_tex[key] = load(path)
+
+
+## Kenney 的按钮贴图是 192×64 的九宫格，四角约 14 px 不随尺寸拉伸。
+## 素材缺失时退回同尺寸的 StyleBoxFlat，界面照常能用。
+func ui_button_style(tint: Color, depth: bool = true, inset: float = 9.0) -> StyleBox:
+	var key := "btn_depth" if depth else "btn_border"
+	if not ui_tex.has(key):
+		var fallback := StyleBoxFlat.new()
+		fallback.bg_color = tint
+		fallback.border_color = tint.lightened(0.30)
+		fallback.set_border_width_all(1)
+		fallback.set_corner_radius_all(4)
+		fallback.content_margin_left = inset
+		fallback.content_margin_right = inset
+		fallback.content_margin_top = 4.0
+		fallback.content_margin_bottom = 4.0
+		return fallback
+	var box := StyleBoxTexture.new()
+	box.texture = ui_tex[key]
+	box.texture_margin_left = 14.0
+	box.texture_margin_right = 14.0
+	box.texture_margin_top = 8.0
+	box.texture_margin_bottom = 8.0
+	box.modulate_color = tint
+	box.content_margin_left = inset
+	box.content_margin_right = inset
+	box.content_margin_top = 4.0
+	box.content_margin_bottom = 4.0
+	return box
+
+
+## 细滚动条：默认主题那根 12 px 的亮灰长条，在 640×360 的弹窗里比内容还显眼。
+func style_scrollbar(scroll: ScrollContainer, vertical: bool = true) -> void:
+	var bar: ScrollBar = scroll.get_v_scroll_bar() if vertical else scroll.get_h_scroll_bar()
+	bar.custom_minimum_size = Vector2(3, 0) if vertical else Vector2(0, 3)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(1, 1, 1, 0.04)
+	track.set_corner_radius_all(2)
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = Color(0.62, 0.68, 0.85, 0.32)
+	grab.set_corner_radius_all(2)
+	bar.add_theme_stylebox_override("scroll", track)
+	bar.add_theme_stylebox_override("grabber", grab)
+	bar.add_theme_stylebox_override("grabber_highlight", grab)
+	bar.add_theme_stylebox_override("grabber_pressed", grab)
+
+
+## 小标题：左侧一条竖色条 + 全大写英文，用来分隔图鉴里的各个小节。
+func ui_section_label(text: String, accent: Color) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var tick := ColorRect.new()
+	tick.color = accent
+	tick.custom_minimum_size = Vector2(3, 10)
+	tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(tick)
+	var label := make_label(text, 9, accent.lightened(0.25))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	# HBox 里不给 EXPAND，Label 只拿到自己的最小宽度；加上自动换行就是
+	# 一列竖排的单字（"E/V/O/L/U/T/I/O/N"）。这里必须关换行并撑满。
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	return row
+
+
+## 嵌入式面板：比弹窗外框更暗一档，用于卡片内部的分区。
+func ui_inset_style(accent: Color, strength: float = 0.10) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(accent.r * strength, accent.g * strength, accent.b * strength, 0.55)
+	style.border_color = Color(accent, 0.22)
+	style.border_width_left = 2
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 9.0
+	style.content_margin_right = 9.0
+	style.content_margin_top = 7.0
+	style.content_margin_bottom = 7.0
+	return style
+
 
 func make_label(text: String, font_size: int, color: Color) -> Label:
 	var label = Label.new()
@@ -4686,9 +5118,19 @@ func show_cards(offers: Array) -> void:
 	# 多留一行余量 —— 比在 headless 里测字体度量可靠，那里可能没有中文字形。
 	var card_h := 104.0
 	for item in offers:
-		var desc_len := str(item.get("desc", "")).length()
-		var lines := clampi(int(ceil(float(desc_len) / 8.0)) + 1, 1, 6)
-		card_h = maxf(card_h, float(lines) * 13.0 + (105.0 if item.has("icon") else 65.0))
+		# 卡片内宽扣掉左右各 9 px 内边距。10 px 汉字一行放得下"内宽/10"个，
+		# 再乘 0.9 留出标点与西文混排的余量，否则估算偏乐观、最后一行被裁。
+		var inner_w := (118.0 if compact_cards else card_w) - 18.0
+		var per_line := maxf(floor(inner_w / 10.0 * 0.9), 5.0)
+		var desc_lines: float = clampf(ceil(float(str(item.get("desc", "")).length()) / per_line), 1.0, 7.0)
+		var delta_text := str(item.get("delta", ""))
+		# "→ " 前缀也占两个字符；不计进去，最后两三个字就会掉到卡片外面。
+		var delta_lines: float = ceil((float(delta_text.length()) + 2.0) / per_line) if delta_text != "" else 0.0
+		# 10 px / 9 px 字号的实际行高约 15 px（不是字号的 1.3 倍），
+		# 基数 70 覆盖标签行、名称行、行距与上下内边距。
+		# 基数里再留 6 px 余量：7 张角色卡被挤到最小宽度 100 px 时，描述会多折
+		# 一行，180 px 的卡高曾经把最后一行顶出底边（ui_layout 回归量到 183 px）。
+		card_h = maxf(card_h, (desc_lines + delta_lines) * 15.0 + (111.0 if item.has("icon") else 74.0))
 	# 滚动区跟着卡片长高，描述再长也不会被纵向裁掉；短卡则收窄，
 	# 主菜单不再有一大片空白。
 	card_scroll.custom_minimum_size.y = maxf(88.0, (78.0 if compact_cards else card_h) + 8.0)
@@ -4707,6 +5149,7 @@ func show_cards(offers: Array) -> void:
 		button.add_theme_stylebox_override("normal", card_style(offer.color, Color("151a33")))
 		button.add_theme_stylebox_override("hover", card_style(offer.color, Color("252d55")))
 		button.add_theme_stylebox_override("pressed", card_style(Color.WHITE, Color("353f72")))
+		button.pressed.connect(ui_click)
 		button.pressed.connect(choose.bind(offer))
 		card_row.add_child(button)
 		card_buttons.append(button)
@@ -4742,6 +5185,11 @@ func show_cards(offers: Array) -> void:
 		# 不用 clip_text：它会把 Label 的最小高度压成 1 px，文字直接消失。
 		desc_label.max_lines_visible = 4
 		layout.add_child(desc_label)
+		# "下一级"用一行绿字单独标出来：玩家不需要自己算这一级到底加了什么。
+		if str(offer.get("delta", "")) != "":
+			var delta_label := make_label("→ " + str(offer.delta), 9, Color("7fe0b4"))
+			delta_label.max_lines_visible = 2
+			layout.add_child(delta_label)
 	overlay.visible = true
 
 func choose(offer: Dictionary) -> void:
@@ -5191,15 +5639,39 @@ func sprite(id: String, center: Vector2, width: float, tint: Color = Color.WHITE
 	var size = Vector2(width, width * texture.get_height() / texture.get_width())
 	draw_texture_rect(texture, Rect2((center - size / 2).round(), size), false, tint)
 
+## 柔和圆盘：一张 128×128 的径向渐变贴图 + modulate 染色，一次绘制搞定。
+## 试过用多层同心圆模拟衰减，但相邻层的圆边会在暗背景上叠出一圈圈"靶心"，
+## 比原来的实心块还难看。渐变贴图边缘真正收到 0，中心浓度由 peak 控制。
+func soft_disc(center: Vector2, radius: float, tint: Color, peak: float = 0.18, _layers: int = 5) -> void:
+	if radius <= 0.5 or peak <= 0.001:
+		return
+	if radial_soft_texture == null:
+		var grad := Gradient.new()
+		# 线性 1→0 会在边缘留下一条可见的弧，这里把中段压下去做缓出。
+		grad.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
+		grad.colors = PackedColorArray([Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.78), Color(1, 1, 1, 0.36), Color(1, 1, 1, 0.0)])
+		var tex := GradientTexture2D.new()
+		tex.gradient = grad
+		tex.width = 128
+		tex.height = 128
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.5, 0.5)
+		tex.fill_to = Vector2(1.0, 0.5)
+		radial_soft_texture = tex
+	var box := Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
+	draw_texture_rect(radial_soft_texture, box, false, Color(tint, clampf(peak, 0.0, 1.0)))
+
+
 func draw_space() -> void:
 	var bg = Color("0b0d22")
 	if map_id == "wastes": bg = Color("21130f")
 	elif map_id == "rift": bg = Color("100f25")
 	elif map_id == "crimson_clinic": bg = Color("170b16")
 	draw_rect(MAP, bg)
+	# 星云原来是 4 层各 12% 的同心圆，叠到中心约 40% —— 在远景里就是一块
+	# 230 px 的纯紫膏药。改成同一套衰减，边缘几乎透明。
 	for n in [[Vector2(350, 300), 230.0, Color("3b1f6b")], [Vector2(1200, 850), 280.0, Color("0f4a66")], [Vector2(1150, 220), 170.0, Color("5c1f4a")]]:
-		for i in 4:
-			draw_circle(n[0], n[1] * (1.0 - i * 0.2), Color(n[2], 0.12))
+		soft_disc(n[0], n[1], n[2], 0.20, 6)
 	if map_id == "industrial":
 		for x in range(80,1600,160): draw_line(Vector2(x,0),Vector2(x,1200),Color(0.32,0.38,0.48,0.14),2)
 		for y in range(80,1200,160): draw_line(Vector2(0,y),Vector2(1600,y),Color(0.32,0.38,0.48,0.14),2)
@@ -5232,8 +5704,11 @@ func draw_space() -> void:
 		draw_rect(Rect2(s[0], Vector2(s[1], s[1])), Color(0.85, 0.9, 1.0, s[2]))
 	draw_circle(Vector2(1380, 360), 60, Color("2a3566"))
 	draw_circle(Vector2(1362, 345), 40, Color("364380"))
+	# 受光面：一颗纯色圆读起来像 UI 占位块，加一层偏移高光才有体积。
+	draw_circle(Vector2(1356, 340), 16, Color("4a5c9e", 0.55))
 	draw_arc(Vector2(1380, 360), 88, 0.2, 2.9, 32, Color("5a66a8"), 4)
 	draw_circle(Vector2(260, 940), 38, Color("5a3550"))
+	draw_circle(Vector2(250, 930), 12, Color("7a4c72", 0.55))
 	draw_rect(MAP, Color("4de1ff"), false, 4)
 
 
@@ -5244,7 +5719,7 @@ func _draw_flame_branches() -> void:
 		var ember_pos := Vector2(zone.pos)
 		var ember_radius := float(zone.radius)
 		# Ember reads as a cool, broken ring so it never looks like live fire.
-		draw_circle(ember_pos, ember_radius, Color(0.42, 0.20, 0.13, 0.24))
+		soft_disc(ember_pos, ember_radius, Color(0.42, 0.20, 0.13), 0.20, 4)
 		draw_arc(ember_pos, ember_radius, 0, TAU, 18, Color(0.58, 0.32, 0.22, 0.60), 2.0)
 		for speck in 3:
 			var angle := TAU * float(speck) / 3.0 + float(zone.life) * 0.8
@@ -5285,7 +5760,7 @@ func _draw_flame_nodes() -> void:
 				draw_line(node_pos - Vector2(6, 6), node_pos + Vector2(6, 6), Color("ffb03a"), 2.0)
 				draw_line(node_pos + Vector2(-6, 6), node_pos + Vector2(6, -6), Color("ffb03a"), 2.0)
 			2:
-				draw_circle(node_pos, radius, Color(1.0, 0.61, 0.27, 0.14))
+				soft_disc(node_pos, radius, Color(1.0, 0.61, 0.27), 0.16, 4)
 				draw_arc(node_pos, radius, 0, TAU, 28, Color("ff9c45"), 3.0)
 				draw_arc(node_pos, radius * 0.55, 0, TAU, 20, Color(1.0, 0.72, 0.32, 0.55), 2.0)
 			3:
@@ -5309,7 +5784,7 @@ func _draw() -> void:
 	draw_space()
 	if active_event != "":
 		var marker_radius := 180.0 if active_event == "storm" else (130.0 if active_event == "seal" else 24.0)
-		draw_circle(event_pos, marker_radius, Color(1.0,0.78,0.2,0.08)); draw_arc(event_pos,marker_radius,0,TAU,32,Color("ffc62e"),3)
+		soft_disc(event_pos, marker_radius, Color(1.0, 0.78, 0.2), 0.10, 4); draw_arc(event_pos,marker_radius,0,TAU,32,Color("ffc62e"),3)
 		if active_event == "fracture": draw_line(pos, event_pos, Color(0.55, 0.40, 1.0, 0.75), 4.0)
 	if mode_id == "challenge" and challenge_id == "crimson_circulation" and crimson_runner != null:
 		draw_rect(Rect2(Vector2.ZERO, MAP.size), Color(0.16, 0.025, 0.055, 0.22))
@@ -5345,7 +5820,7 @@ func _draw() -> void:
 			draw_line(zone_pos + Vector2(-6, 0), zone_pos + Vector2(6, 0), Color(zone_color, 0.70), 2.0)
 			draw_line(zone_pos + Vector2(0, -6), zone_pos + Vector2(0, 6), Color(zone_color, 0.70), 2.0)
 		else:
-			draw_circle(zone_pos, zone_radius, Color(zone_color, 0.35))
+			soft_disc(zone_pos, zone_radius, zone_color, 0.42, 4)
 			draw_arc(zone_pos, zone_radius, 0, TAU, 30, Color(zone_color, 0.90), 3.0)
 	if flame_runner != null:
 		_draw_flame_nodes()
@@ -5355,16 +5830,15 @@ func _draw() -> void:
 			draw_rect(Rect2(facility.pos-Vector2(8,8),Vector2(16,16)),Color("55d9e8")); draw_arc(facility.pos,14,0,TAU,20,Color("55d9e8"),2)
 	for hazard in map_hazards:
 		var hazard_color = Color("ff9c45") if map_id == "wastes" else (Color("55d9e8") if map_id == "rift" else Color("f4e45c"))
-		draw_circle(hazard.pos,hazard.radius,Color(hazard_color,0.12 if hazard.active else 0.05))
+		soft_disc(hazard.pos, hazard.radius, hazard_color, 0.14 if hazard.active else 0.06, 4)
 		draw_arc(hazard.pos,hazard.radius,0,TAU,28,hazard_color,3 if not hazard.active else 1)
 	if hero == "semmelweis":
 		if sem_domain_time > 0.0:
 			var domain_radius := _sem_domain_radius()
 			var domain_ratio := clampf(sem_domain_time / maxf(sem_domain_total, 0.001), 0.0, 1.0)
-			# 领域底色只做"站在血里"的提示，不能抢视野：外层 6% + 内层 4%
-			# 叠出一点层次，原来的单层 10% 在 640×360 上是一整块红纱。
-			draw_circle(pos, domain_radius, Color(0.79, 0.29, 0.39, 0.06))
-			draw_circle(pos, domain_radius * 0.72, Color(0.79, 0.29, 0.39, 0.04))
+			# 领域底色只做"站在血里"的提示，不能抢视野：多层同心圆叠出
+			# 由内到外的衰减，原来的单层 10% 在 640×360 上是一整块红纱。
+			soft_disc(pos, domain_radius, Color(0.79, 0.29, 0.39), 0.075, 6)
 			draw_arc(pos, domain_radius, 0, TAU, 48, Color("c94b63"), 3.0)
 			draw_arc(pos, domain_radius * domain_ratio, 0, TAU, 40, Color(1.0, 0.55, 0.62, 0.85), 2.0)
 			draw_arc(pos, domain_radius * 0.72, 0, TAU, 40, Color(0.86, 0.28, 0.40, 0.28), 1.5)
@@ -5379,10 +5853,23 @@ func _draw() -> void:
 				draw_line(Vector2(rune.pos) + Vector2(-5, 0), Vector2(rune.pos) + Vector2(5, 0), Color("f2a0ad", 0.8), 1.5)
 				draw_line(Vector2(rune.pos) + Vector2(0, -5), Vector2(rune.pos) + Vector2(0, 5), Color("f2a0ad", 0.8), 1.5)
 		for pool in sem_pools:
-			draw_circle(Vector2(pool.pos), float(pool.radius), Color(0.62, 0.13, 0.22, 0.28))
+			var pool_pos := Vector2(pool.pos)
+			var pool_radius := float(pool.radius)
+			var pool_fade := clampf(float(pool.time) / 1.5, 0.0, 1.0)
+			# 血池原来是一块 28% 不透明的实心暗红，半径 50+ 时直接把池里的敌人
+			# 糊掉。分层衰减 + 收缩水线 + 气泡，既保留"站上去掉血"的提示，
+			# 又能看见池里的东西。
+			soft_disc(pool_pos, pool_radius, Color(0.62, 0.13, 0.22), 0.26 * (0.45 + 0.55 * pool_fade))
+			draw_arc(pool_pos, pool_radius * (0.55 + 0.45 * pool_fade), 0, TAU, 22, Color(0.86, 0.30, 0.42, 0.45 * pool_fade), 2.0)
+			for bubble in 3:
+				var bubble_angle := TAU * float(bubble) / 3.0 + float(pool.time) * 1.6
+				var bubble_pos := pool_pos + Vector2.from_angle(bubble_angle) * pool_radius * (0.30 + 0.18 * float(bubble))
+				draw_rect(Rect2((bubble_pos - Vector2(1, 1)).round(), Vector2(2, 2)), Color(0.95, 0.45, 0.52, 0.55 * pool_fade))
 	for z in zones:
-		draw_circle(z.pos, z.radius, Color(z.color, 0.18))
-		draw_arc(z.pos, z.radius, 0, TAU, 24, Color(z.color, 0.6), 1)
+		var z_color: Color = z.color
+		var z_fade := clampf(float(z.life) / 1.2, 0.0, 1.0)
+		soft_disc(z.pos, z.radius, z_color, 0.20 * (0.5 + 0.5 * z_fade))
+		draw_arc(z.pos, z.radius, 0, TAU, 24, Color(z_color, 0.6), 1)
 	for trail in slash_trails:
 		var alpha := clampf(float(trail.life) / 0.7, 0.0, 1.0)
 		draw_line(trail.from, trail.to, Color(0.55, 0.42, 1.0, alpha * 0.65), float(trail.width))
@@ -5435,7 +5922,7 @@ func _draw() -> void:
 		var tint = Color(0.55, 0.75, 1.0) if e.slow_time > 0 or e.stun > 0 else Color.WHITE
 		if bool(e.get("seed", false)):
 			# Fire seed reads as a brazier, not a creature: hollow disc + core.
-			draw_circle(e.pos, e.size, Color(1.0, 0.61, 0.27, 0.16))
+			soft_disc(e.pos, e.size, Color(1.0, 0.61, 0.27), 0.16, 4)
 			draw_arc(e.pos, e.size, 0, TAU, 24, Color("ff9c45"), 2)
 			box(e.pos, 9, Color("ffb03a"))
 			box(e.pos, 4, Color("fff0c2"))
@@ -5467,7 +5954,7 @@ func _draw() -> void:
 		box(s.pos, 2, Color.WHITE)
 	for s in enemy_shots:
 		if str(s.get("type", "")) == "disruptor_zone":
-			draw_circle(s.pos, float(s.radius), Color(1.0, 0.38, 0.20, 0.12))
+			soft_disc(s.pos, float(s.radius), Color(1.0, 0.38, 0.20), 0.14, 4)
 			draw_arc(s.pos, float(s.radius), 0.0, TAU, 32, Color("ff875d"), 2.0)
 		else:
 			draw_circle(s.pos, 5, Color("b6ff5c"))
@@ -5528,7 +6015,8 @@ func _draw_fx_flash(f: Dictionary) -> void:
 		return
 	var col: Color = f.get("color", Color.WHITE)
 	var radius: float = float(f.get("radius", 0.0)) * (0.70 + 0.30 * (1.0 - k))
-	draw_circle(Vector2(f.get("pos", Vector2.ZERO)), radius, Color(col, col.a * k * 0.45))
+	# 覆盖面照样一眼可见，但边缘不再是硬切的一圈，收尾也不会"啪"地消失。
+	soft_disc(Vector2(f.get("pos", Vector2.ZERO)), radius, col, col.a * k * 0.45, 5)
 
 
 ## 画一帧精灵特效。任何一步拿不到数据就返回，绝不让 _draw 中断。

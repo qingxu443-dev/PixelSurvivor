@@ -78,7 +78,12 @@ const PHASE_DODGE := {
 }
 
 const FLAME_CALAMITY := {
+	# 池会替换角色表，术士本体的弹幕/爆炎必须在这里重新出现，否则
+	# lv("bullet") 恒为 0，普攻永远只有 1 发火球 —— 对群特化完全体现不出来。
+	# focus 把弹幕固定在每次升级的候选首位，保证主攻成长不被四条 fc_* 稀释。
+	"focus": "bullet",
 	"exclusive": {
+		"bullet": ["弹幕", "普攻同时发射多枚火球（最多 7 枚）；挑战里负责快速清掉灰烬群与吞焰者。"],
 		"fc_spread": ["燎原火种", "火焰攻击点燃敌人后传播给附近普通敌人；升级提高传播距离或目标数。"],
 		"fc_ember": ["灰烬余烬", "燃烧结束或目标死亡时留下短暂余烬，灼烧经过的敌人。"],
 		"fc_core": ["熔核引爆", "对持续燃烧目标再次施加火焰攻击时积累引爆值，满值后产生小范围爆燃。"],
@@ -87,6 +92,10 @@ const FLAME_CALAMITY := {
 		"fc_ritual": ["焚身仪式", "对精英/Boss 持续燃烧时积累仪式层数，满层后短暂提高对该目标的火焰伤害。"]
 	},
 	"evolutions": {
+		"bullet": {
+			"evo_pierce": ["贯穿", "火球穿透 3 个敌人，清群时不会在第一个目标上停下。"],
+			"evo_nova": ["新星", "每 2.5 秒向四周发射 12 枚火球，把包围圈直接打开。"]
+		},
 		"fc_spread": {
 			"fc_spread_chain": ["连环燎原", "燃烧敌人死亡时向附近敌人传播一次较弱燃烧。"],
 			"fc_spread_direct": ["定向蔓延", "火焰优先传播至灾厄火种相连区域内的敌人。"]
@@ -202,7 +211,9 @@ const FLAME_TUNING := {
 	"seed_other_ratio": 0.6,
 	"player_burn_per_second": 0.75,
 	"player_burn_grace": 0.5,
-	"enemy_burn_normal": 0.015,
+	# 弹幕占掉一个专属槽，普通敌人的环境燃烧补回一点；精英与 Boss 的
+	# 燃烧比例不动，避免缩短 Boss 战时长。
+	"enemy_burn_normal": 0.017,
 	"enemy_burn_elite": 0.008,
 	"enemy_burn_boss": 0.0035,
 	"boss_hp": 2000.0,

@@ -186,7 +186,14 @@ func _run() -> void:
 	_expect(not bool(game.get("card_scroll").visible), "hero details replace horizontal cards")
 	_expect((game.get("detail_list").get_child_count()) >= 6, "hero branches populate vertical detail list")
 	var branch_count_before: int = int(game.get("detail_list").get_child_count())
-	var first_branch_button: Button = game.get("detail_list").get_child(0)
+	# 图鉴页顶部现在是"页头面板"，第 0 个子节点不再是分支按钮，
+	# 必须按类型找第一个 Button，否则强转会拿到 null、emit 直接把协程打断。
+	var first_branch_button: Button = null
+	for child in game.get("detail_list").get_children():
+		if child is Button:
+			first_branch_button = child
+			break
+	_expect(first_branch_button != null, "hero branch rows are buttons")
 	first_branch_button.pressed.emit()
 	_expect(game.get("detail_list").get_child_count() > branch_count_before, "hero branch expands to show evolution details")
 	game.get("pinned_back_button").pressed.emit()

@@ -1,0 +1,326 @@
+extends RefCounted
+
+## 技能升级文本的唯一来源。
+##
+## 卡片上显示两段：`data.gd` 里的一句机制说明，加上这里算出的"下一级"增量。
+## 所有数字都从 main.gd 的公式抄过来，改数值时必须同步改这里 ——
+## tests/skill_text_regression.gd 会检查每个分支 1~10 级都有文本、
+## 关键阈值（3 级进化、5/10 级觉醒）不落在空串上。
+##
+## delta(id, lv) 描述的是"从 lv 级升到 lv+1 级"实际获得的东西。
+## lv 传 0 表示还没学，返回的是解锁时的效果。
+
+static func delta(id: String, lv: int) -> String:
+	var nxt := lv + 1
+	match id:
+		# ---------------- 爆炎术师 ----------------
+		"explode":
+			if nxt >= 10:
+				return "爆炸半径 +2，伤害 +12%"
+			return "爆炸半径 +%d，伤害 +12%%" % int(round(_explode_radius(nxt) - _explode_radius(lv)))
+		"bullet":
+			if nxt <= 7:
+				return "火球 %d→%d 发，单发伤害 +12%%" % [maxi(lv, 1), nxt]
+			return "单发伤害 +12%（已是 7 发）"
+		"blade":
+			if nxt <= 8:
+				return "环绕火球 %d→%d 颗，伤害 +12%%" % [maxi(lv, 0), nxt]
+			return "环伤 +12%（已是 8 颗）"
+		"thunder":
+			return "轰击间隔 %.2f→%.2fs，伤害 +12%%" % [_thunder_interval(lv), _thunder_interval(nxt)]
+		"burn":
+			if nxt <= 10:
+				return "火海半径 +3（%d），伤害 +12%%" % int(32.0 + minf(nxt * 3.0, 30.0))
+			return "火海伤害 +12%"
+		"corona":
+			if nxt <= 8:
+				return "热浪半径 +6（%d），伤害 +12%%" % int(65.0 + minf(nxt * 6.0, 50.0))
+			return "热浪伤害 +12%"
+		# ---------------- 轨道狙击手 ----------------
+		"charge":
+			return "主炮伤害 +12%（每 5 级额外 +20%）"
+		"caliber":
+			return "光束宽度 +%.1f，伤害 +8%%" % (_caliber_width(nxt) - _caliber_width(lv))
+		"multi":
+			if nxt <= 4:
+				return "副光束 %d→%d 道" % [mini(lv, 4), nxt]
+			return "副光束伤害 +10%"
+		"drone":
+			return "僚机间隔 %.2f→%.2fs，伤害 +12%%" % [_drone_interval(lv), _drone_interval(nxt)]
+		"mine":
+			return "地雷伤害 +12%，上限 12 枚"
+		"orbital":
+			return "卫星炮伤害 +12%，每 4 秒一次"
+		# ---------------- 星舰工程师 ----------------
+		"turret":
+			var have := _turret_count(lv)
+			var want := _turret_count(nxt)
+			if want > have:
+				return "炮台 %d→%d 门，伤害 +12%%" % [have, want]
+			return "炮台伤害 +12%"
+		"smg":
+			if nxt <= 4:
+				return "子弹 %d→%d 发，单发伤害 +12%%" % [maxi(lv, 0), nxt]
+			return "单发伤害 +12%（已是 4 发）"
+		"tesla":
+			var have_t := _tesla_count(lv)
+			var want_t := _tesla_count(nxt)
+			if want_t > have_t:
+				return "电塔 %d→%d 座，电场 +4" % [have_t, want_t]
+			return "电场半径 +4，伤害 +12%"
+		"repair":
+			return "维修间隔 -0.3s，站内持续回血"
+		"drone":
+			return "无人机伤害 +12%"
+		"overload":
+			return "过载伤害 +12%，每 4 秒触发"
+		# ---------------- 引力使 ----------------
+		"orb":
+			if nxt <= 9:
+				return "爆开半径 +4（%d），伤害 +12%%" % int(34.0 + minf(nxt * 4.0, 36.0))
+			return "爆开伤害 +12%"
+		"chill":
+			return "减速 +4 个百分点（上限 75%），持续 +0.2s"
+		"well":
+			if nxt <= 7:
+				return "引力井半径 +7（%d），伤害 +20%%" % int(55.0 + minf(nxt * 7.0, 50.0))
+			return "引力井伤害 +20%"
+		"ripple":
+			if nxt <= 9:
+				return "震波半径 +8（%d），伤害 +12%%" % int(90.0 + minf(nxt * 8.0, 70.0))
+			return "震波伤害 +12%"
+		"lance":
+			return "长矛宽度 +2，伤害 +12%"
+		"singularity":
+			return "奇点伤害 +12%，同时牵引"
+		# ---------------- 星刃卫士 ----------------
+		"slash":
+			return "斩击距离 +%d，伤害 +12%%" % int(round(_slash_reach(nxt) - _slash_reach(lv)))
+		"drain":
+			var need := maxi(42 - 3 * nxt, 24)
+			return "回血所需击杀 24~42，当前 %d 次" % need
+		"valor":
+			return "满血线以上伤害 +4 个百分点（当前 +%d%%）" % int(12 + 4 * nxt)
+		"wave":
+			if nxt <= 6:
+				return "剑气穿透 +1（当前 %d）" % (2 + nxt)
+			return "剑气伤害 +12%"
+		"dash":
+			return "突进伤害 +12%，每 4.5 秒一次"
+		"parry":
+			return "架势冷却 -0.5s（最低 6 秒）"
+		# ---------------- 相位行者 ----------------
+		"riftblade":
+			if nxt <= 3:
+				return "飞刃 %d→%d 枚" % [maxi(lv, 0) + 1, nxt + 1]
+			return "飞刃伤害 +12%"
+		"afterimage":
+			if nxt <= 2:
+				return "残影 %d→%d 道，伤害 +12%%" % [maxi(lv, 0), nxt]
+			return "残影伤害 +12%"
+		"rift":
+			return "裂隙半径 +5，伤害 +12%"
+		"resonance":
+			return "穿梭距离 +15，爆发伤害 +25 个百分点"
+		"phase_guard":
+			return "护壳时长 +0.04s（当前 %.2fs）" % (0.45 + 0.04 * nxt)
+		"dimension_hunt":
+			return "追猎伤害 +12%，优先标记精英与 Boss"
+		# ---------------- 塞梅尔维斯 ----------------
+		"coagulation":
+			if nxt == 2:
+				return "飞弹速度 +10%"
+			if nxt == 5:
+				return "每 5 发追加 1 枚侧向飞弹（65% 伤害）"
+			if nxt == 6:
+				return "飞弹速度再 +10%"
+			if nxt == 10:
+				return "侧射升级为每 4 发 2 枚"
+			return "飞弹伤害 +12%"
+		"red_domain":
+			if nxt in [2, 4, 7]:
+				return "领域半径 +5%，脉冲伤害 +12%"
+			if nxt in [5, 8, 10]:
+				return "领域持续 +1 秒，脉冲伤害 +12%"
+			if nxt == 9:
+				return "脉冲间隔 1.0→0.9 秒"
+			return "脉冲伤害 +12%"
+		"circulation":
+			if nxt == 1:
+				return "命中回血 2→3，单敌冷却 0.8s"
+			if nxt in [6, 9]:
+				return "单敌冷却 -0.1 秒（当前 %.1fs）" % (0.8 - (0.1 if nxt >= 6 else 0.0) - (0.1 if nxt >= 9 else 0.0))
+			if nxt == 5:
+				return "Boss 击杀额外 +5 血液"
+			return "击杀回血提高（+1~2）"
+		"sacrifice":
+			if nxt in [2, 6]:
+				return "低血时领域伤害 +10%、+6%"
+			if nxt in [4, 8]:
+				return "结束回血所需击杀 -3"
+			if nxt == 5:
+				return "领域内不受伤时回血需求再 -2"
+			if nxt == 7:
+				return "未回血时改为 +1 血液"
+			if nxt == 10:
+				return "首次领域 20 杀额外回 1 血"
+			return "献血后收益提高"
+		"spreading":
+			if nxt in [2, 6]:
+				return "术阵半径 +10%，伤害 +12%"
+			if nxt in [4, 7]:
+				return "术阵间隔 -0.1 秒"
+			if nxt in [9, 10]:
+				return "术阵上限 +6（当前 %d）" % (24 if nxt == 9 else 30)
+			return "术阵伤害 +12%"
+		"finale":
+			if nxt in [2, 4, 8]:
+				return "结束爆发半径 +5%，伤害 +12%"
+			if nxt == 5:
+				return "结束爆发对精英与 Boss +15%"
+			if nxt in [7, 9, 10]:
+				return "领域内击杀累积额外伤害（最多 +35%）"
+			return "结束爆发伤害 +12%"
+	return ""
+
+
+## 图鉴里展开一条分支时显示的一行，说明这一级实际在做什么。
+static func summary(id: String, lv: int) -> String:
+	if lv <= 0:
+		return "未学习 · " + delta(id, 0)
+	return "Lv.%d · %s" % [lv, _milestone_note(id, lv)]
+
+
+## 里程碑说明：把"每级小加成"和"关键等级"分开，玩家不用翻十张卡。
+static func _milestone_note(id: String, lv: int) -> String:
+	match id:
+		"explode":
+			return "爆炸半径 %.0f px" % _explode_radius(lv)
+		"bullet":
+			return "火球 %d 发" % (mini(lv, 6) + 1)
+		"blade":
+			return "环绕火球 %d 颗" % mini(lv, 8)
+		"thunder":
+			return "每 %.2f 秒轰击 1 次" % _thunder_interval(lv)
+		"burn":
+			return "火海半径 %.0f px" % (32.0 + minf(lv * 3.0, 30.0))
+		"corona":
+			return "热浪半径 %.0f px" % (65.0 + minf(lv * 6.0, 50.0))
+		"charge":
+			return "主炮伤害 +%d%%" % int(round((0.12 * maxi(lv - 1, 0) + 0.2 * int(lv / 5.0)) * 100.0))
+		"caliber":
+			return "光束宽度 %.1f px" % _caliber_width(lv)
+		"multi":
+			return "副光束 %d 道" % mini(lv, 4)
+		"drone":
+			return "僚机每 %.2f 秒一发" % _drone_interval(lv)
+		"mine":
+			return "地雷伤害 +%d%%" % int(12 * (lv - 1))
+		"orbital":
+			return "每次 %.0f 伤害" % (5.0 * (1.0 + 0.12 * maxi(lv - 1, 0)))
+		"turret":
+			return "炮台 %d 门" % _turret_count(lv)
+		"smg":
+			return "子弹 %d 发" % (mini(lv, 3) + 1)
+		"tesla":
+			return "电塔 %d 座 · 电场 %.0f px" % [_tesla_count(lv), 55.0 + minf(lv * 4.0, 35.0)]
+		"repair":
+			return "每 %.1f 秒维修一次" % maxf(5.0 - lv * 0.3, 2.0)
+		"overload":
+			return "每 4 秒一次协同打击"
+		"orb":
+			return "爆开半径 %.0f px" % (34.0 + minf(lv * 4.0, 36.0))
+		"chill":
+			return "减速 +%d%%，持续 +%.1fs" % [int(4 * lv), 0.2 * lv]
+		"well":
+			return "引力井半径 %.0f px" % (55.0 + minf(lv * 7.0, 50.0))
+		"ripple":
+			return "震波半径 %.0f px" % (90.0 + minf(lv * 8.0, 70.0))
+		"lance":
+			return "长矛宽度 %d px" % (12 + lv * 2)
+		"singularity":
+			return "每 7 秒牵引并灼烧 1 个目标"
+		"slash":
+			return "斩击距离 %.0f px" % _slash_reach(lv)
+		"drain":
+			return "每 %d 次击杀回 1 血" % maxi(42 - 3 * lv, 24)
+		"valor":
+			return "高血伤害 +%d%%" % int(12 + 4 * lv)
+		"wave":
+			return "剑气穿透 %d" % (2 + mini(lv, 6))
+		"dash":
+			return "每 4.5 秒突进一次"
+		"parry":
+			return "架势冷却 %.1f 秒" % (8.0 - minf(lv * 0.5, 2.0))
+		"riftblade":
+			return "飞刃 %d 枚" % (mini(lv, 2) + 1)
+		"afterimage":
+			return "残影 %d 道" % (mini(lv, 2) + 1)
+		"rift":
+			return "裂隙半径 %.0f px" % (54.0 + lv * 4.0)
+		"resonance":
+			return "穿梭 %.0f px · 爆发 +%d%%" % [180.0 + 15.0 * lv, int(25 * lv)]
+		"phase_guard":
+			return "护壳 %.2f 秒" % (0.45 + 0.04 * lv)
+		"dimension_hunt":
+			return "标记 4.5 秒 · 处决 %.0f" % (2.0 * (1.0 + 0.12 * maxi(lv - 1, 0)))
+		"coagulation":
+			return "飞弹 %.2f× 基础伤害" % (0.92 * (1.0 + 0.12 * maxi(lv - 1, 0) + 0.2 * int(lv / 5.0)))
+		"red_domain":
+			return "领域半径 %.0f px · %.1f 秒" % [_sem_domain_radius(lv), _sem_domain_duration(lv)]
+		"circulation":
+			return "命中回 %d 血 · 冷却 %.1fs" % [3 if lv >= 1 else 2, 0.8 - 0.1 * float(int(lv >= 6) + int(lv >= 9))]
+		"sacrifice":
+			return "回血需 %d 杀" % (8 if lv >= 5 else (10 if lv >= 8 else (12 if lv >= 4 else 15)))
+		"spreading":
+			return "术阵半径 %.0f px · 上限 %d" % [38.0 * (1.0 + 0.1 * float(int(lv >= 2) + int(lv >= 6))), 36 if lv >= 10 else (30 if lv >= 9 else 24)]
+		"finale":
+			return "结束爆发半径 %.0f px" % (150.0 * (1.0 + 0.05 * float(int(lv >= 2) + int(lv >= 4) + int(lv >= 8))))
+	return ""
+
+
+# ---- 与 main.gd 公式一一对应的辅助函数 -------------------------------------
+
+static func _explode_radius(lv: int) -> float:
+	var n := float(lv)
+	return 22.0 + 55.0 * n / (n + 5.0)
+
+static func _thunder_interval(lv: int) -> float:
+	if lv <= 0:
+		return 2.4
+	var n := float(lv)
+	return 2.4 - 1.5 * n / (n + 6.0)
+
+static func _caliber_width(lv: int) -> float:
+	var c := float(lv)
+	return 8.0 + 24.0 * c / (c + 6.0)
+
+static func _drone_interval(lv: int) -> float:
+	if lv <= 0:
+		return 1.8
+	var n := float(lv)
+	return 1.8 - 0.9 * n / (n + 6.0)
+
+static func _turret_count(lv: int) -> int:
+	return 1 + mini(int((lv + 1) / 2.0), 5)
+
+static func _tesla_count(lv: int) -> int:
+	return 1 + mini(int(lv / 3.0), 3)
+
+static func _slash_reach(lv: int) -> float:
+	var n := float(lv)
+	return 58.0 + 40.0 * n / (n + 5.0)
+
+static func _sem_domain_radius(lv: int) -> float:
+	var mult := 1.0
+	if lv >= 2: mult += 0.05
+	if lv >= 4: mult += 0.05
+	if lv >= 7: mult += 0.05
+	return 145.0 * mult
+
+static func _sem_domain_duration(lv: int) -> float:
+	var total := 8.5
+	if lv >= 5: total += 1.0
+	if lv >= 8: total += 1.0
+	if lv >= 10: total += 1.0
+	return total

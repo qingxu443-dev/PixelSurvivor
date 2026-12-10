@@ -135,12 +135,13 @@ func _run() -> void:
 	_expect(float(game.get("sem_blood")) == before_blood, "domain-time hits and kills grant no blood")
 	_expect(int(game.get("sem_domain_kills")) == 1, "domain kills are counted for the finale")
 
-	# SEM-009: duration milestones and the 11-second cap.
-	_expect(is_equal_approx(float(game.call("_sem_domain_duration")), 8.0), "base duration is 8 seconds")
+	# SEM-009: 8.5 s baseline, +1 s at Lv5/8/10, hard cap 11.5 s.
+	# 1.0 版本把基础时长从 8.0 提到 8.5（上限 11.5），用于补足她在长局里的压制力。
+	_expect(is_equal_approx(float(game.call("_sem_domain_duration")), 8.5), "base duration is 8.5 seconds")
 	game.set("skills", {"red_domain": 5})
-	_expect(is_equal_approx(float(game.call("_sem_domain_duration")), 9.0), "Lv5 adds one second")
+	_expect(is_equal_approx(float(game.call("_sem_domain_duration")), 9.5), "Lv5 adds one second")
 	game.set("skills", {"red_domain": 10})
-	_expect(is_equal_approx(float(game.call("_sem_domain_duration")), 11.0), "Lv10 caps at 11 seconds")
+	_expect(is_equal_approx(float(game.call("_sem_domain_duration")), 11.5), "Lv10 caps at 11.5 seconds")
 	_expect(is_equal_approx(float(game.call("_sem_pulse_interval")), 0.9), "Lv9 shortens the pulse interval")
 	game.set("skills", {})
 	_expect(is_equal_approx(float(game.call("_sem_pulse_interval")), 1.0), "base pulse interval is 1 second")
@@ -190,11 +191,11 @@ func _run() -> void:
 
 	game.set("skills", {"sacrifice": 2})
 	game.set("hp", 2)
-	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.08), "sacrifice Lv2 adds 8 percent at low HP")
+	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.10), "sacrifice Lv2 adds 10 percent at low HP")
 	game.set("skills", {"sacrifice": 6})
-	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.13), "sacrifice Lv6 stacks to 13 percent")
+	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.16), "sacrifice Lv6 stacks to 16 percent")
 	game.set("skills", {"sacrifice": 6, "evo_danger_bloom": 1})
-	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.33), "danger bloom adds 20 percent")
+	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.36), "danger bloom adds 20 percent")
 	game.set("hp", 5)
 	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.0), "the low-HP bonus is inert above 2 HP")
 
