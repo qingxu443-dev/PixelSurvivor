@@ -5,7 +5,7 @@ Last updated: 2026-12-10
 The project is not release-ready until the following are resolved:
 
 1. **Target-version / visual QA:** CI passes Godot 4.4.1 headless import, parsing, startup and scripted UI/gameplay regressions. The original target Godot 4 minor version remains unknown; open the project in the chosen release editor and inspect typography, layout, scrolling, effects and all visual states.
-2. **Physical-device interaction:** Headless tests now exercise menu navigation, touch-input methods, combat, upgrades, pause / resume, Boss telegraphs and defeat, all five event state flows, all four facility types, backup creation/list/cancel and victory settlement. Real touch gestures, visual feedback, Android lifecycle and device safe-area behavior remain unverified.
+2. **Physical-device interaction:** Headless tests now exercise menu navigation, touch-input methods, combat, upgrades, pause / resume, Boss telegraphs and defeat, all five event state flows, all four facility types, backup creation/list/confirmed restore/cancel and victory settlement. Real touch gestures, visual feedback, Android lifecycle and device safe-area behavior remain unverified.
 3. **Long-session balance / performance:** scripted tests cover the survival 20/30-minute boundaries, infinite stage 2/3 transitions, breakout target, five trial waves and machine timeout. Full 15–30 minute survival and 45–60 minute infinite sessions are still needed to measure enemy pressure, event density, boss readability, upgrade/relic power, frame time and memory.
 4. **Android build environment:** install the matching Godot export templates and Android SDK / build tools.
 5. **Android signing:** configure a package identifier and signing credentials; do not commit private keystores or passwords.
