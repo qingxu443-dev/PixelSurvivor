@@ -26,6 +26,7 @@ The inventory is verified by `tests/source_audit.py`. Runtime behavior still req
 - Lightweight GDScript sanity checks: passing.
 - Godot 4.4.1 headless editor import / script parse: passing in CI.
 - Godot 4.4.1 headless main-scene boot smoke test: passing in CI.
+- Godot gameplay start smoke: 10 scenarios passing in CI (six heroes, infinite mode, and three challenge templates).
 - Godot `tests/content_audit.gd`: passing in CI (`CONTENT AUDIT PASS`).
 - Android export / real-device test: not run.
 
