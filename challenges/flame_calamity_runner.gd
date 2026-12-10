@@ -368,6 +368,16 @@ func _apply_environment_damage(delta: float) -> void:
 		host.hit(enemy, float(enemy.get("max_life", 1.0)) * ratio * delta, "flame_environment", false, false)
 
 
+## True when a burning node is within `reach` of the point. Used by the
+## fc_spread_direct / fc_resonance_seed branches to reward fighting inside
+## the connected fire field.
+func burning_near(point: Vector2, reach: float = 40.0) -> bool:
+	for node in nodes:
+		if int(node.status) == NODE_BURNING and point.distance_to(Vector2(node.pos)) <= float(node.radius) + reach:
+			return true
+	return false
+
+
 func _point_in_burning(point: Vector2) -> bool:
 	for node in nodes:
 		if int(node.status) == NODE_BURNING and point.distance_to(Vector2(node.pos)) <= float(node.radius):

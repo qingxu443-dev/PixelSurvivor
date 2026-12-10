@@ -9,6 +9,8 @@ const RecordStore = preload("res://systems/record_store.gd")
 const SaveManager = preload("res://systems/save_manager.gd")
 const Catalog = preload("res://data/content_catalog.gd")
 const FlameRunner = preload("res://challenges/flame_calamity_runner.gd")
+const FlameBranches = preload("res://challenges/flame_branch_runtime.gd")
+const DevLog = preload("res://systems/dev_log.gd")
 
 const MAP := Rect2(0, 0, 1600, 1200)
 const HP_CAP := 10
@@ -81,6 +83,11 @@ var challenge_success := false
 var breakout_kill_time := -1.0
 var phase_dodge_state: Dictionary = {}
 var flame_runner = null
+var flame_branches = null
+var flame_wall_speed_time := 0.0
+var delayed_zones: Array = []
+var boss_volley_queue: Array = []
+var retry_guard_until := 0.0
 var flame_burst_chaining := false
 var guardian_seq := 0
 var run_result: Dictionary = {}
@@ -125,6 +132,10 @@ var pd_guard_time := 0.0
 var pd_return_time := 0.0
 var pd_echo_cd := 0.0
 var pd_harvest_used := false
+var pd_execute_used := false
+var pd_guard_cd := 0.0
+var pd_last_cross_attack := ""
+var pd_mark_strength := 0.0
 var phase_mark_timer := 0.0
 var healing_by_source: Dictionary = {}
 var run_healing_total := 0
@@ -568,6 +579,7 @@ func _process(delta: float) -> void:
 		if phase_mark_timer <= 0.0: phase_mark_uid = -1
 		time += delta
 		message_time -= delta
+		flame_wall_speed_time = maxf(0.0, flame_wall_speed_time - delta)
 		update_mode_rules(delta)
 		update_map_hazards(delta)
 		update_facilities(delta)
@@ -590,6 +602,8 @@ func _process(delta: float) -> void:
 		else:
 			update_enemies(delta)
 			update_enemy_shots(delta)
+			update_delayed_zones(delta)
+			update_boss_volleys(delta)
 		separate_enemies()
 		update_pickups(delta)
 		cleanup(delta)
@@ -641,7 +655,8 @@ func move_player(delta: float) -> void:
 	if dir == Vector2.ZERO:
 		dir = move_stick
 	still_time = still_time + delta if dir == Vector2.ZERO else 0.0
-	var movement = dir.limit_length(1.0) * 110.0 * (1.0 + 0.08 * mini(lv("speed"),5)) * delta
+	var wall_walk := 1.15 if flame_wall_speed_time > 0.0 else 1.0
+	var movement = dir.limit_length(1.0) * 110.0 * (1.0 + 0.08 * mini(lv("speed"),5)) * wall_walk * delta
 	pos += movement
 	if hero == "phase" and movement.length() > 0.1:
 		phase_charge = minf(phase_charge + movement.length() * (1.0 + 0.12 * lv("resonance")), 280.0)
@@ -933,6 +948,8 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 			amount *= float(ChallengeSkills.FLAME_TUNING.seed_other_ratio)
 	if float(e.get("overload_time", 0.0)) > 0.0 and is_fire_source(source_id):
 		amount *= 1.0 + float(ChallengeSkills.FLAME_TUNING.overload_bonus)
+	if flame_branches != null and is_fire_source(source_id):
+		amount *= flame_branches.damage_multiplier(e, true)
 	if mode_id == "challenge" and challenge_id == "flame_calamity" and bool(e.get("boss", false)) and flame_runner != null:
 		amount *= flame_runner.boss_damage_multiplier()
 	if mode_id == "challenge" and challenge_id == "phase_dodge":
@@ -942,7 +959,14 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 				pd_harvest_used = true
 				amount += bp("pd_harvest") * float(ChallengeSkills.PHASE_TUNING.harvest_bonus)
 		if lv("pd_mark") > 0 and pd_mark_time > 0.0 and int(e.get("uid", -1)) == pd_mark_uid:
-			amount *= 1.0 + float(ChallengeSkills.PHASE_TUNING.mark_bonus)
+			amount *= 1.0 + (pd_mark_strength if pd_mark_strength > 0.0 else float(ChallengeSkills.PHASE_TUNING.mark_bonus))
+		# 定点折返: the reinforced attack builds meter whenever it lands on an
+		# elite or boss, marked or not.
+		if skills.has("pd_counter_focus") and pd_return_time > 0.0 and (bool(e.get("elite", false)) or bool(e.get("boss", false))):
+			phase_dodge_state["meter"] = minf(100.0, float(phase_dodge_state.get("meter", 0.0)) + 8.0)
+		if lv("pd_harvest") > 0 and skills.has("pd_harvest_execute") and not pd_execute_used and float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0 and int(e.get("uid", -1)) == int(phase_dodge_state.get("exposed_uid", -2)):
+			pd_execute_used = true
+			amount += bp("pd_harvest") * 0.5
 	var base_crit := 0.06 * mini(lv("crit"), 5)
 	var relic_crit := 0.0
 	if relics.has("prism"): relic_crit = 0.12 if int(relic_upgrades.get("prism",0)) == 0 else 0.15
@@ -987,6 +1011,8 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 		fx.append({"type": "ring", "pos": e.pos, "radius": 24.0, "life": 0.16, "color": Color("f0d27a")})
 	if flame_runner != null and not bool(e.get("seed", false)) and is_fire_source(source_id):
 		flame_runner.ignite_at(Vector2(e.pos))
+	if allow_combo_triggers and flame_branches != null and is_fire_source(source_id):
+		flame_branches.on_fire_hit(e, source_id, amount)
 	e.hp -= amount
 	if mode_id == "challenge" and challenge_id == "flame_calamity" and bool(e.get("boss", false)) and flame_runner != null and flame_runner.boss_locked():
 		# The Ember Heart cannot die while a seed still powers it.
@@ -1339,14 +1365,17 @@ func main_attack(dir: Vector2) -> void:
 			knight_slash(dir)
 		"phase":
 			var return_bonus := 1.0
-			if lv("pd_return") > 0 and pd_return_time > 0.0:
+			if lv("pd_counter") > 0 and pd_return_time > 0.0:
 				return_bonus = 1.0 + float(ChallengeSkills.PHASE_TUNING.return_bonus)
 				pd_return_time = 0.0
 			if phase_charge >= 280.0:
 				phase_dash(dir)
 			else:
 				for d in spread(dir, 1 + mini(lv("riftblade"), 2), 0.12):
-					add_shot(pos, d, bp("riftblade") * 0.8 * return_bonus, {"pierce": 999 if skills.has("evo_voidpierce") else 1, "color": Color("75e9ff")}, "phase_riftblade")
+					var blade_pierce := 999 if skills.has("evo_voidpierce") else 1
+					if skills.has("pd_counter_pierce") and return_bonus > 1.0:
+						blade_pierce = 999 if blade_pierce >= 999 else blade_pierce + 2
+					add_shot(pos, d, bp("riftblade") * 0.8 * return_bonus, {"pierce": blade_pierce, "color": Color("75e9ff")}, "phase_riftblade")
 				if skills.has("evo_dualphase"):
 					add_shot(pos, -dir, bp("riftblade") * 0.55, {"color": Color("b18cff")}, "phase_riftblade_back")
 	if hero == "phase" and skills.has("rift_slash") and phase_charge >= 280.0:
@@ -1730,13 +1759,24 @@ func spawn(delta: float) -> void:
 			# Final hunt: ordinary enemies drop to support pressure so they never
 			# cover the boss warning lanes.
 			count = maxi(1, int(count / 2.0))
+		var before_spawn := enemies.size()
 		for i in count:
 			if enemies.size() < 180: spawn_enemy(pick_kind(),pos + Vector2.from_angle(randf()*TAU)*randf_range(340,440))
+		if mode_id == "challenge" and challenge_id == "phase_dodge" and not boss_spawned and enemies.size() > before_spawn:
+			# Stage roster: hounds first, lancers from 1:00, blockers from 3:00.
+			var role := _phase_role_for_time()
+			if role != "":
+				enemies[-1]["phase_role"] = role
 		if flame_runner != null and randf() < 0.35:
 			_spawn_flame_special()
-		if mode_id == "challenge" and challenge_id == "phase_dodge" and not boss_spawned and randf() < 0.06:
+		if mode_id == "challenge" and challenge_id == "phase_dodge" and not boss_spawned and randf() < (0.10 if time >= 180.0 else 0.05):
 			# Pursuit elites give the player a real target to prioritise.
+			var before_elite := enemies.size()
 			spawn_elite()
+			if enemies.size() > before_elite and time >= 180.0:
+				enemies[-1]["phase_role"] = "blocker"
+				enemies[-1]["hp"] *= 1.35
+				enemies[-1]["max_life"] = enemies[-1]["hp"]
 	ring_timer -= delta
 	if ring_timer <= 0.0 and mode_id != "challenge":
 		ring_timer = RING_INTERVAL / pressure
@@ -1883,6 +1923,163 @@ func _build_boss_attack_spec(boss_map: String, phase: int, toward: Vector2, weak
 				spec.append({"direction": Vector2.from_angle(angle), "speed": 150.0, "life": 3.0, "damage": 1})
 	return spec
 
+
+func update_delayed_zones(delta: float) -> void:
+	var alive: Array = []
+	for zone in delayed_zones:
+		zone["warn"] = float(zone.get("warn", 0.0)) - delta
+		if float(zone.warn) <= 0.0 and not bool(zone.get("detonated", false)):
+			zone["detonated"] = true
+			var center := Vector2(zone.pos)
+			var radius := float(zone.get("radius", 50.0))
+			if pos.distance_to(center) <= radius + 8.0:
+				hurt_player(int(zone.get("damage", 1)), "boss_zone")
+			fx.append({"type":"ring", "pos": center, "radius": radius, "life": 0.30, "color": Color(str(zone.get("color", "b07cff")))})
+			zone["life"] = 0.35
+		if bool(zone.get("detonated", false)):
+			zone["life"] = float(zone.get("life", 0.35)) - delta
+			if float(zone.life) <= 0.0:
+				continue
+		alive.append(zone)
+	delayed_zones = alive
+
+func update_boss_volleys(delta: float) -> void:
+	if boss_volley_queue.is_empty():
+		return
+	var alive: Array = []
+	for entry in boss_volley_queue:
+		entry["delay"] = float(entry.get("delay", 0.0)) - delta
+		if float(entry.delay) > 0.0:
+			alive.append(entry)
+			continue
+		var spec: Dictionary = entry.get("spec", {})
+		var origin: Vector2 = Vector2(entry.get("origin", pos))
+		enemy_shots.append({
+			"pos": origin,
+			"vel": Vector2(spec.get("direction", Vector2.DOWN)) * float(spec.get("speed", 200.0)),
+			"life": float(spec.get("life", 1.5)),
+			"damage": int(spec.get("damage", 1)),
+			"attack_id": str(entry.get("attack_id", "")),
+			"source_id": "boss_attack"
+		})
+	boss_volley_queue = alive
+
+func _hunter_spec(phase: int, toward: Vector2) -> Array:
+	var spec: Array = []
+	var aim := toward.normalized()
+	if aim.length() < 0.1:
+		aim = Vector2.DOWN
+	var angle := aim.angle()
+	if phase == 1:
+		# 追猎: a single charge alternates with a readable fan slash.
+		if int(phase_dodge_state.get("attack_seq", 0)) % 2 == 0:
+			spec.append({"direction": aim, "speed": 300.0, "life": 1.2, "damage": 1})
+		else:
+			for i in 3:
+				spec.append({"direction": Vector2.from_angle(angle + (float(i) - 1.0) * 0.20), "speed": 200.0, "life": 1.5, "damage": 1})
+	elif phase == 2:
+		# 封锁: charge plus two delayed rifts that leave a gap to walk through.
+		spec.append({"direction": aim, "speed": 300.0, "life": 1.2, "damage": 1})
+		for i in 2:
+			var offset := Vector2.from_angle(angle + (0.55 if i == 0 else -0.55)) * 150.0
+			spec.append({"kind":"zone", "pos": pos + offset, "radius": 56.0, "warn": 0.85, "damage": 1, "color":"b07cff"})
+		for i in 2:
+			spec.append({"direction": Vector2.from_angle(angle + (float(i) - 0.5) * 0.30), "speed": 210.0, "life": 1.4, "damage": 1})
+	else:
+		# 终结: charge plus a second volley with its own separate warning.
+		spec.append({"direction": aim, "speed": 320.0, "life": 1.1, "damage": 1})
+		spec.append({"kind":"zone", "pos": pos + Vector2.from_angle(angle + 0.7) * 140.0, "radius": 52.0, "warn": 0.80, "damage": 1, "color":"b07cff"})
+		for i in 3:
+			spec.append({"kind":"volley", "delay": 0.50, "direction": Vector2.from_angle(angle + (float(i) - 1.0) * 0.24), "speed": 230.0, "life": 1.3, "damage": 1})
+	return spec
+
+func _ember_heart_spec(phase: int, toward: Vector2) -> Array:
+	var spec: Array = []
+	var aim := toward.normalized()
+	if aim.length() < 0.1:
+		aim = Vector2.DOWN
+	var angle := aim.angle()
+	# 余烬苏醒: one telegraphed column plus a fan of flame.
+	spec.append({"kind":"zone", "pos": pos + aim * 90.0, "radius": 54.0, "warn": 1.00, "damage": 1, "color":"ff9c45"})
+	var lanes := 5 if phase == 1 else (6 if phase == 2 else 7)
+	for i in lanes:
+		spec.append({"direction": Vector2.from_angle(angle + (float(i) - float(lanes - 1) * 0.5) * 0.18), "speed": 110.0 + 15.0 * float(phase), "life": 3.0, "damage": 1})
+	if phase >= 2:
+		# 熔流扩张: linked patches that travel along the boss facing, never on
+		# the player's feet.
+		for i in 3:
+			spec.append({"kind":"zone", "pos": pos + aim * (110.0 + 70.0 * float(i)), "radius": 46.0, "warn": 1.20 + 0.15 * float(i), "damage": 1, "color":"c9642e"})
+	if phase >= 3:
+		# 核心过载: a slow, large delayed burst with its own countdown ring.
+		spec.append({"kind":"zone", "pos": pos, "radius": 70.0, "warn": 1.35, "damage": 1, "color":"ffb03a"})
+	return spec
+
+func _phase_role_for_time() -> String:
+	if time < 60.0:
+		return "hound"
+	if time < 180.0:
+		return "hound" if randf() < 0.62 else "lancer"
+	if time < 390.0:
+		var roll := randf()
+		return "hound" if roll < 0.48 else ("lancer" if roll < 0.84 else "hound")
+	return "hound" if randf() < 0.55 else "lancer"
+
+func _update_phase_enemy(e: Dictionary, delta: float, step: float, toward: Vector2, distance: float, storm_speed: float) -> void:
+	var role := str(e.get("phase_role", ""))
+	e.timer -= delta
+	match role:
+		"hound":
+			# 锁定猎犬: lock a lane, then commit to a straight dash.
+			if int(e.state) == 0:
+				e.pos += toward * e.speed * step * storm_speed
+				if distance < 240.0 and float(e.timer) <= 0.0:
+					e.state = 1
+					e.timer = 0.9
+					e.aim = toward
+					fx.append({"type":"beam", "pos": e.pos, "to": e.pos + e.aim * 280.0, "width": 5.0, "life": 0.9, "color": Color("b07cff")})
+			elif int(e.state) == 1:
+				if float(e.timer) <= 0.0:
+					e.state = 2
+					e.timer = 0.34
+			elif int(e.state) == 2:
+				e.pos += e.aim * 300.0 * step * storm_speed
+				if distance < e.size + 16.0:
+					hurt_player(1, "hound_dash")
+				if float(e.timer) <= 0.0:
+					e.state = 3
+					e.timer = 1.4
+			else:
+				if float(e.timer) <= 0.0:
+					e.state = 0
+					e.timer = 0.0
+		"lancer":
+			# 裂隙射手: hold a ray, then fire a straight line.
+			if int(e.state) == 0:
+				e.pos += toward * e.speed * step * storm_speed
+				if distance < 300.0 and float(e.timer) <= 0.0:
+					e.state = 1
+					e.timer = 1.0
+					e.aim = toward
+					fx.append({"type":"beam", "pos": e.pos, "to": e.pos + e.aim * 340.0, "width": 4.0, "life": 1.0, "color": Color("8fe3ff")})
+			else:
+				if float(e.timer) <= 0.0:
+					enemy_shots.append({"pos": e.pos, "vel": e.aim * 170.0, "life": 2.4, "damage": 1})
+					e.state = 0
+					e.timer = 2.4
+		"blocker":
+			# 封锁者: telegraph two pockets, then expose itself.
+			if int(e.state) == 0:
+				e.pos += toward * e.speed * step * storm_speed * 0.6
+				if distance < 320.0 and float(e.timer) <= 0.0:
+					e.state = 1
+					e.timer = 1.0
+					for i in 2:
+						delayed_zones.append({"pos": pos + Vector2.from_angle(randf() * TAU) * 80.0, "radius": 46.0, "warn": 0.85, "warn_total": 0.85, "damage": 1, "life": 0.4, "color": "b07cff", "detonated": false})
+			else:
+				if float(e.timer) <= 0.0:
+					e.state = 0
+					e.timer = 4.5
+
 func update_enemies(delta: float) -> void:
 	for e in enemies:
 		if float(e.get("hp", 0.0)) <= 0.0:
@@ -1919,7 +2116,9 @@ func update_enemies(delta: float) -> void:
 		var distance = e.pos.distance_to(target_pos)
 		var toward = e.pos.direction_to(target_pos)
 		if e.get("boss",false):
-			var phase = 1 if e.hp > e.max_life*0.68 else (2 if e.hp > e.max_life*0.32 else 3)
+			var high_cut := 0.70 if (mode_id == "challenge" and challenge_id in ["phase_dodge","flame_calamity"]) else 0.68
+			var low_cut := 0.35 if (mode_id == "challenge" and challenge_id in ["phase_dodge","flame_calamity"]) else 0.32
+			var phase = 1 if e.hp > e.max_life*high_cut else (2 if e.hp > e.max_life*low_cut else 3)
 			if phase != e.boss_phase:
 				if int(e.boss_phase) > 0:
 					var phase_key := str(int(e.boss_phase))
@@ -1940,11 +2139,36 @@ func update_enemies(delta: float) -> void:
 				e.boss_attack_seq = int(e.get("boss_attack_seq", 0)) + 1
 				e.boss_attack_id = "%s-%d" % [str(e.uid), int(e.boss_attack_seq)]
 				e.boss_attack_started_at = time
-				e.boss_attack_spec = _build_boss_attack_spec(map_id, phase, toward, e.boss_attack_weak_nodes)
+				if mode_id == "challenge" and challenge_id == "phase_dodge":
+					e.boss_attack_spec = _hunter_spec(phase, toward)
+				elif mode_id == "challenge" and challenge_id == "flame_calamity":
+					e.boss_attack_spec = _ember_heart_spec(phase, toward)
+				else:
+					e.boss_attack_spec = _build_boss_attack_spec(map_id, phase, toward, e.boss_attack_weak_nodes)
 			if e.boss_timer <= 0.0:
 				e.boss_warning = false
 				for shot_spec in e.get("boss_attack_spec", []):
-					enemy_shots.append({"pos":e.boss_attack_origin,"vel":shot_spec.direction * shot_spec.speed,"life":shot_spec.life,"damage":shot_spec.damage,"attack_id":e.boss_attack_id,"source_id":"boss_attack"})
+					var spec_kind := str(shot_spec.get("kind", "shot"))
+					if spec_kind == "zone":
+						delayed_zones.append({
+							"pos": Vector2(shot_spec.get("pos", e.boss_attack_origin)),
+							"radius": float(shot_spec.get("radius", 50.0)),
+							"warn": float(shot_spec.get("warn", 1.0)),
+							"warn_total": float(shot_spec.get("warn", 1.0)),
+							"damage": int(shot_spec.get("damage", 1)),
+							"life": 0.40,
+							"color": str(shot_spec.get("color", "b07cff")),
+							"detonated": false
+						})
+					elif spec_kind == "volley":
+						boss_volley_queue.append({
+							"delay": float(shot_spec.get("delay", 0.5)),
+							"spec": shot_spec,
+							"attack_id": str(e.boss_attack_id) + "-b",
+							"origin": Vector2(e.boss_attack_origin)
+						})
+					else:
+						enemy_shots.append({"pos":e.boss_attack_origin,"vel":shot_spec.direction * shot_spec.speed,"life":shot_spec.life,"damage":shot_spec.damage,"attack_id":e.boss_attack_id,"source_id":"boss_attack"})
 				e.boss_attack_spec = []
 				e.boss_timer = (4.8 if phase == 1 else 3.9 if phase == 2 else 3.0) if map_id != "wastes" else (5.0 if phase == 1 else 3.8 if phase == 2 else 2.9)
 			if distance < e.size/2+10: hurt_player(2, "boss_contact")
@@ -1998,6 +2222,8 @@ func update_enemies(delta: float) -> void:
 						e.state = 0; e.timer = 2.8
 		if taunted:
 			e.pos += toward * e.speed * step * storm_speed
+		elif str(e.get("phase_role", "")) != "":
+			_update_phase_enemy(e, delta, step, toward, distance, storm_speed)
 		else:
 			match e.kind:
 				"shooter":
@@ -2100,11 +2326,43 @@ func update_pickups(delta: float) -> void:
 				sfx("level")
 				break
 
+
+func _apply_phase_on_kill(e: Dictionary) -> void:
+	var uid := int(e.get("uid", -1))
+	if skills.has("pd_mark_spread") and uid == pd_mark_uid and not bool(e.get("elite", false)) and not bool(e.get("boss", false)):
+		# 扩散印记: pass a weaker mark to the nearest ordinary enemy.
+		var next_uid := -1
+		var best := 90.0
+		for other in enemies:
+			if other == e or float(other.get("hp", 0.0)) <= 0.0:
+				continue
+			if bool(other.get("elite", false)) or bool(other.get("boss", false)):
+				continue
+			var dist: float = Vector2(other.pos).distance_to(Vector2(e.pos))
+			if dist < best:
+				best = dist
+				next_uid = int(other.get("uid", -1))
+		if next_uid >= 0:
+			pd_mark_uid = next_uid
+			pd_mark_time = maxf(pd_mark_time, 1.4)
+			fx.append({"type":"ring", "pos": e.pos, "radius": 30.0, "life": 0.25, "color": Color("b07cff")})
+	if skills.has("pd_harvest_chain") and float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0 and not bool(e.get("elite", false)) and not bool(e.get("boss", false)):
+		# 连锁收割: an execution inside the window splashes nearby ordinary enemies.
+		for other in enemies:
+			if other == e or float(other.get("hp", 0.0)) <= 0.0 or bool(other.get("boss", false)):
+				continue
+			if Vector2(other.pos).distance_to(Vector2(e.pos)) <= 90.0:
+				hit(other, bp("pd_harvest") * 0.4, "pd_harvest_chain", false, false)
+
 func on_kill(e: Dictionary) -> void:
+	if flame_branches != null and not bool(e.get("seed", false)):
+		flame_branches.on_kill(e)
 	if bool(e.get("seed", false)):
 		if flame_runner != null:
 			flame_runner.on_seed_killed(e)
 		return
+	if mode_id == "challenge" and challenge_id == "phase_dodge":
+		_apply_phase_on_kill(e)
 	if str(e.get("flame_role", "")) == "burster" and not flame_burst_chaining:
 		# One-shot burst. The guard flag stops burster-to-burster chains.
 		flame_burst_chaining = true
@@ -2231,11 +2489,25 @@ func show_challenge_select() -> void:
 	title.text = "// 选择挑战任务"
 	info.text = "先查看目标、失败条件与限制，再进入角色、地图和难度确认。"
 	var offers = []
+	var best_map: Dictionary = RecordStore.load_all().get("challenge_best", {})
+	var reward_map: Dictionary = RecordStore.load_all().get("challenge_rewards", {})
 	for id in ModeRegistry.CHALLENGES:
 		var item = ModeRegistry.CHALLENGES[id]
 		if not bool(item.get("available", true)):
 			continue
-		offers.append({"id":"challenge:"+id,"tag":"CHALLENGE","name":item.name,"desc":item.desc,"color":Color("b78bff")})
+		var hero_key := str(item.get("hero_id", ""))
+		var role_text := "自由角色" if hero_key == "" else ("限定 " + str(Data.CHARACTERS.get(hero_key, {}).get("name", hero_key)))
+		var minutes := int(float(item.get("time", -1.0)) / 60.0)
+		var time_text := ("限时 %d 分" % minutes) if minutes > 0 else "无时限"
+		var best_key := "%s:%s:v%d" % [str(id), difficulty_id, int(run_config.get("rules_version", 2))]
+		var rating_text := _challenge_rating_label(best_map.get(best_key, {}))
+		var pending := false
+		for tier in ["clear", "bronze", "silver", "gold"]:
+			if not reward_map.has("%s:%s:%s" % [str(id), difficulty_id, tier]):
+				pending = true
+				break
+		var desc := "%s · %s · 最佳 %s%s\n%s" % [role_text, time_text, rating_text, (" · 有未领奖励" if pending else ""), str(item.desc)]
+		offers.append({"id":"challenge:"+id,"tag":"CHALLENGE","name":item.name,"desc":desc,"color":Color("b78bff")})
 	offers.append({"id":"back_modes","tag":"BACK","name":"返回模式选择","desc":"","color":Color("697386")})
 	show_cards(offers)
 
@@ -2248,11 +2520,68 @@ func show_challenge_detail() -> void:
 	title.text = "// 挑战简报 · " + str(item.get("name", challenge_id))
 	var role_text := "自由选择角色" if str(item.get("hero_id", "")) == "" else "指定角色：" + str(Data.CHARACTERS.get(str(item.hero_id), {}).get("name", item.hero_id))
 	var map_text := "固定地图：" + str(ModeRegistry.MAPS.get(str(item.map_id), {}).get("name", item.map_id)) if bool(item.get("map_fixed", false)) else "地图可自行选择"
-	info.text = "主目标：" + str(item.get("objective", item.desc)) + "\n失败条件：" + str(item.get("failure", "玩家死亡")) + "\n" + role_text + " · " + map_text + "\n难度：普通 / 困难 / 极限（全部开放）"
+	var minutes := int(float(item.get("time", -1.0)) / 60.0)
+	var time_text := ("预计 %d 分钟（估计值）" % minutes) if minutes > 0 else "无独立时间限制"
+	var best_key := "%s:%s:v%d" % [str(challenge_id), difficulty_id, int(run_config.get("rules_version", 2))]
+	var best_record: Dictionary = RecordStore.load_all().get("challenge_best", {}).get(best_key, {})
+	var best_text := _challenge_rating_label(best_record)
+	if not best_record.is_empty() and bool(best_record.get("success", false)):
+		best_text += " · " + format_time(float(best_record.get("time", 0.0)))
+	info.text = "主目标：" + str(item.get("objective", item.desc)) + "\n核心规则：" + str(item.get("desc", "")) + "\n失败条件：" + str(item.get("failure", "玩家死亡")) + "\n" + role_text + " · " + map_text + "\n" + time_text + " · 当前难度：" + str(ModeRegistry.DIFFICULTIES[difficulty_id].name) + "\n评级：" + _rating_conditions_text(str(challenge_id)) + "\n本难度纪录：" + best_text + "（切换难度后同步更新）"
 	show_cards([
 		{"id":"challenge_begin","tag":"BRIEFING","name":"确认并开始准备","desc":"继续角色、地图与难度设置","color":Color("b78bff")},
 		{"id":"back_challenges","tag":"BACK","name":"返回挑战列表","desc":"","color":Color("697386")}
 	])
+
+
+func _challenge_rating_label(record: Dictionary) -> String:
+	if record.is_empty() or not bool(record.get("success", false)):
+		return "未通关"
+	var names := {"clear":"通关", "bronze":"铜章", "silver":"银章", "gold":"金章"}
+	return str(names.get(str(record.get("rating_tier", "clear")), "通关"))
+
+func _rating_conditions_text(id: String) -> String:
+	match id:
+		"phase_dodge":
+			return "铜章 有效穿越≥6 · 银章 ≥10 且破绽≥2 · 金章 ≥14 且破绽≥3 且中招≤2"
+		"flame_calamity":
+			return "铜章 1 火种≤90s/扑火≤2 · 银章 2 火种≤75s/扑火≤1 · 金章 3 火种≤60s/扑火=0/环境伤害≤3"
+		"breakout":
+			return "铜章 完成 · 银章 8:00 前清场 · 金章 7:00 前清场且中招≤2"
+		"trial":
+			return "铜章 完成 · 银章 3:00 内击败 Boss · 金章 2:00 内且中招≤2"
+		"machine":
+			return "铜章 完成 · 银章 2:00 内击败核心 · 金章 1:30 内且生命伤害≤2"
+	return "完成主目标"
+
+func show_challenge_archive() -> void:
+	choosing = true
+	title.text = "// 挑战档案"
+	var data: Dictionary = RecordStore.load_all()
+	var best: Dictionary = data.get("challenge_best", {})
+	var unlocks: Dictionary = data.get("challenge_unlocks", {})
+	var totals: Dictionary = data.get("challenge_totals", {})
+	var lines: Array = []
+	for id in ModeRegistry.CHALLENGES:
+		var item: Dictionary = ModeRegistry.CHALLENGES[id]
+		var parts: Array = []
+		for diff in ["normal", "hard", "extreme"]:
+			var key := "%s:%s:v%d" % [str(id), str(diff), 2]
+			var record: Dictionary = best.get(key, {})
+			var label := _challenge_rating_label(record)
+			if not record.is_empty() and bool(record.get("success", false)):
+				label += " " + format_time(float(record.get("time", 0.0)))
+			parts.append("%s %s" % [str(ModeRegistry.DIFFICULTIES[diff].name), label])
+		var total: Dictionary = totals.get("%s:%s" % [str(id), difficulty_id], {})
+		var badge := "无"
+		for tier in ["gold", "silver", "bronze"]:
+			if unlocks.has("badge_%s_%s" % [str(id), tier]):
+				badge = {"gold":"金章徽记", "silver":"银章徽记", "bronze":"铜章徽记"}[tier]
+				break
+		var title_text := "称号：" + ("已解锁" if unlocks.has("title_" + str(id)) else "未解锁")
+		lines.append("%s\n  %s\n  徽记 %s · %s · 挑战 %d 次" % [str(item.get("name", id)), " · ".join(parts), badge, title_text, int(total.get("starts", 0))])
+	info.text = "当前难度：" + str(ModeRegistry.DIFFICULTIES[difficulty_id].name) + " · 徽记与称号只做展示，不提供属性。\n\n" + "\n".join(lines)
+	show_cards([{"id":"back_base","tag":"BACK","name":"返回指挥中心","desc":"","color":Color("697386")}])
 
 func show_heroes() -> void:
 	choosing = true
@@ -2334,9 +2663,9 @@ func start_new_run() -> void:
 	hp = 6; max_hp = 6; temp_hearts.clear(); chest_shields.clear(); invincible = 0.0; regen_timer = 0.0; shield_timer = 0.0; still_time = 0.0; freeze_time = 0.0
 	relics.clear(); relic_upgrades.clear(); pending_relic = ""; evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
 	for relic_id in Data.RELICS.keys(): damage_by_relic[relic_id] = 0.0
-	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); guardian_seq = 0; phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); pd_afterimages.clear(); pd_mark_uid = -1; pd_mark_time = 0.0; pd_guard_time = 0.0; pd_return_time = 0.0; pd_echo_cd = 0.0; pd_harvest_used = false; phase_chain = 0; phase_chain_timer = 0.0
+	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); guardian_seq = 0; phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); pd_afterimages.clear(); pd_mark_uid = -1; pd_mark_time = 0.0; pd_guard_time = 0.0; pd_return_time = 0.0; pd_echo_cd = 0.0; pd_harvest_used = false; pd_execute_used = false; pd_guard_cd = 0.0; pd_last_cross_attack = ""; phase_chain = 0; phase_chain_timer = 0.0
 	xp = 0; xp_need = 3; xp_bank = 0.0; level = 1; skills.clear(); timers.clear(); shot_count = 0; blade_angle = 0.0
-	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); next_uid = 0
+	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
 	event_timer = 180.0; active_event = ""; event_time = 0.0; event_pos = Vector2.ZERO; event_state = ""; event_wave_timer = 0.0; event_waves_spawned = 0; event_target_uid = -1; event_seen.clear(); storm_active = false; energy_fragments = 0; facility_guard_uid = -1; facility_guard_pos = Vector2.ZERO; facility_seal_active = false; facility_seal_timer = 0.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = Vector2.ZERO; pending_chest_relic_bonus = false; map_hazard_timer = 24.0; map_hazards.clear(); facility_nodes.clear(); nearby_facility = -1; active_facility = ""; temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0; temporary_bonus_time = 0.0
 	for facility_id in Catalog.FACILITIES:
@@ -2347,9 +2676,14 @@ func start_new_run() -> void:
 	if flame_runner != null:
 		flame_runner.clear()
 		flame_runner = null
+	if flame_branches != null:
+		flame_branches.reset()
+		flame_branches = null
+	flame_wall_speed_time = 0.0
 	if mode_id == "challenge" and challenge_id == "flame_calamity" and hero == "mage":
 		flame_runner = FlameRunner.new()
 		flame_runner.setup(self)
+		flame_branches = FlameBranches.new(self)
 	info.text = ""
 	overlay.visible = false
 	release_sticks()
@@ -2363,7 +2697,7 @@ func show_base() -> void:
 	title.text = "// 远征基地"
 	var stats = profile.get("stats", {})
 	info.text = "出击次数 %d · 胜利 %d · 累计击杀 %d\n基地目前提供内容查看与存档状态；不提供永久战斗属性加成。" % [int(stats.get("runs",0)),int(stats.get("wins",0)),int(stats.get("kills",0))]
-	show_cards([{"id":"codex","tag":"ARCHIVE","name":"内容档案","desc":"查看已发现内容", "color":Color("55d9e8")},{"id":"achievements","tag":"RECORD","name":"成就与纪录","desc":"查看远征成果", "color":Color("ffd23f")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
+	show_cards([{"id":"codex","tag":"ARCHIVE","name":"内容档案","desc":"查看已发现内容", "color":Color("55d9e8")},{"id":"achievements","tag":"RECORD","name":"成就与纪录","desc":"查看远征成果", "color":Color("ffd23f")},{"id":"challenge_archive","tag":"CHALLENGES","name":"挑战档案","desc":"各挑战各难度的评级与徽记", "color":Color("b78bff")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
 
 func show_codex() -> void:
 	title.text = "// 战术档案"
@@ -2801,49 +3135,72 @@ func award_phase_crossing(attack: Dictionary) -> void:
 		return
 	crossed_ids.append(attack_id)
 	phase_dodge_state["crossed_attack_ids"] = crossed_ids
+	phase_dodge_state["last_crossed_id"] = attack_id
 	phase_dodge_state["effective_crossings"] = int(phase_dodge_state.get("effective_crossings", 0)) + 1
-	phase_dodge_state["meter"] = minf(100.0, float(phase_dodge_state.get("meter", 0.0)) + 25.0)
+	var crossing_gain := 25.0
+	if lv("pd_echo") > 0 and skills.has("pd_echo_charge"):
+		crossing_gain += 10.0
+	phase_dodge_state["meter"] = minf(100.0, float(phase_dodge_state.get("meter", 0.0)) + crossing_gain)
 	if float(phase_dodge_state.meter) >= 100.0 and float(phase_dodge_state.get("exposed_time", 0.0)) <= 0.0:
 		phase_dodge_state["pending_time"] = 8.0
-	say("精准相位穿越！破绽值 +25")
+	say("精准相位穿越！破绽值 +%d" % int(crossing_gain))
 	_apply_phase_branch_on_crossing()
 	try_open_phase_exposure()
 
 func _apply_phase_branch_on_crossing() -> void:
 	var tuning: Dictionary = ChallengeSkills.PHASE_TUNING
 	if lv("pd_afterimage") > 0:
-		var count := 2 if skills.has("pd_double_echo") else 1
+		var count := 2 if skills.has("pd_afterimage_double") else 1
 		for index in count:
 			pd_afterimages.append({
 				"pos": pos,
 				"wait": float(tuning.afterimage_delay) + 0.12 * float(index),
 				"damage": bp("pd_afterimage") * float(tuning.afterimage_damage),
-				"lure": bool(skills.has("pd_lure_counter") and index == count - 1)
+				"lure": bool(skills.has("pd_afterimage_lure") and index == count - 1)
 			})
 	if lv("pd_mark") > 0:
 		var mark_target := int(phase_dodge_state.get("exposed_uid", -1))
 		if mark_target < 0:
+			# Priority is boss > elite > ordinary, matching the level spec, so a
+			# mark always lands on something the player can actually fight.
 			var nearest_elite := -1
+			var nearest_any := -1
 			var best := 99999.0
+			var best_any := 99999.0
 			for enemy in enemies:
 				if float(enemy.get("hp", 0.0)) <= 0.0:
 					continue
-				if not (bool(enemy.get("boss", false)) or bool(enemy.get("elite", false))):
-					continue
 				var dist: float = Vector2(enemy.pos).distance_to(pos)
-				if dist < best:
-					best = dist
-					nearest_elite = int(enemy.get("uid", -1))
-			mark_target = nearest_elite
+				if bool(enemy.get("boss", false)) or bool(enemy.get("elite", false)):
+					if dist < best:
+						best = dist
+						nearest_elite = int(enemy.get("uid", -1))
+				elif dist < best_any:
+					best_any = dist
+					nearest_any = int(enemy.get("uid", -1))
+			mark_target = nearest_elite if nearest_elite >= 0 else nearest_any
 		if mark_target >= 0:
 			pd_mark_uid = mark_target
-			pd_mark_time = float(tuning.mark_time)
+			# 追猎印记: stronger but shorter; the base mark keeps its duration.
+			var hunt_mark := skills.has("pd_mark_hunt")
+			pd_mark_time = float(tuning.mark_time) * (0.7 if hunt_mark else 1.0)
+			pd_mark_strength = 0.10 if hunt_mark else float(tuning.mark_bonus)
 	if lv("pd_guard") > 0:
-		pd_guard_time = float(tuning.guard_time) + (0.5 if skills.has("pd_dusk_layer") else 0.0)
+		pd_guard_time = float(tuning.guard_time) + (0.5 if skills.has("pd_guard_dusk") else 0.0)
+		# 临界偏移: independent cooldown, only under 35% HP.
+		if skills.has("pd_guard_critical") and hp <= int(ceil(float(max_hp) * 0.35)) and pd_guard_cd <= 0.0:
+			pd_guard_time += float(tuning.guard_time)
+			pd_guard_cd = 8.0
 	if lv("pd_echo") > 0 and pd_echo_cd <= 0.0:
-		phase_charge = minf(280.0, phase_charge + float(tuning.echo_refund))
+		var refund := float(tuning.echo_refund)
+		# 连续相位: chaining a different attack instance refunds a little more.
+		var this_attack := str(phase_dodge_state.get("last_crossed_id", ""))
+		if skills.has("pd_echo_chain") and this_attack != "" and this_attack != pd_last_cross_attack:
+			refund += 6.0
+		pd_last_cross_attack = this_attack
+		phase_charge = minf(280.0, phase_charge + refund)
 		pd_echo_cd = float(tuning.echo_cd)
-	if lv("pd_return") > 0:
+	if lv("pd_counter") > 0:
 		pd_return_time = float(tuning.return_window)
 
 func _update_pd_afterimages(delta: float) -> void:
@@ -2872,7 +3229,7 @@ func _update_pd_afterimages(delta: float) -> void:
 				if float(enemy.get("hp", 0.0)) <= 0.0 or bool(enemy.get("boss", false)):
 					continue
 				if Vector2(enemy.pos).distance_to(center) <= radius + 12.0:
-					hit(enemy, bp("pd_afterimage") * 0.5, "pd_lure_counter", false, false)
+					hit(enemy, bp("pd_afterimage") * 0.5, "pd_afterimage_lure", false, false)
 		fx.append({"type": "ring", "pos": center, "radius": radius, "life": 0.22, "color": Color("9b7bff")})
 	# Hard cap so a long fight cannot accumulate ghosts.
 	while remaining.size() > 12:
@@ -2899,6 +3256,7 @@ func try_open_phase_exposure() -> void:
 	phase_dodge_state["meter"] = 0.0
 	phase_dodge_state["exposure_count"] = int(phase_dodge_state.get("exposure_count", 0)) + 1
 	pd_harvest_used = false
+	pd_execute_used = false
 	fx.append({"type":"ring", "pos":target.pos, "radius":64.0, "life":0.35, "color":Color("55d9e8")})
 	say("目标进入破绽窗口！伤害提高 20%")
 
@@ -2906,6 +3264,7 @@ func update_phase_dodge_challenge(delta: float) -> void:
 	if phase_dodge_state.is_empty():
 		return
 	pd_echo_cd = maxf(0.0, pd_echo_cd - delta)
+	pd_guard_cd = maxf(0.0, pd_guard_cd - delta)
 	pd_mark_time = maxf(0.0, pd_mark_time - delta)
 	pd_guard_time = maxf(0.0, pd_guard_time - delta)
 	pd_return_time = maxf(0.0, pd_return_time - delta)
@@ -3002,6 +3361,8 @@ func update_mode_rules(delta: float) -> void:
 		if challenge_id == "flame_calamity":
 			if flame_runner != null:
 				flame_runner.update(delta)
+			if flame_branches != null:
+				flame_branches.update(delta)
 			if time >= 420.0 and not boss_spawned:
 				spawn_boss()
 				boss_spawned = true
@@ -3363,6 +3724,20 @@ func finish_run(success: bool, reason: String) -> void:
 	if pending_run_result.is_empty() or int(candidate.priority) > int(pending_run_result.get("priority", -1)):
 		pending_run_result = candidate
 
+
+func _reason_id_for(success: bool, reason: String) -> String:
+	if success:
+		return "cleared"
+	if reason.contains("主动撤离"):
+		return "aborted_by_player"
+	if reason.contains("阵亡") or reason.contains("死亡"):
+		return "player_dead"
+	if mode_id == "challenge" and boss_started_at >= 0.0 and boss_kill_time < 0.0:
+		return "boss_alive_at_deadline"
+	if reason.contains("时间") or reason.contains("超时") or reason.contains("耗尽") or reason.contains("倒计时"):
+		return "time_expired"
+	return "objective_failed"
+
 func _finalize_run(success: bool, reason: String) -> void:
 	if dead: return
 	if boss_started_at >= 0.0 and boss_kill_time < 0.0:
@@ -3378,13 +3753,14 @@ func _finalize_run(success: bool, reason: String) -> void:
 		challenge_rating = {"tier":"none", "conditions":{}}
 	var rating_tier := str(challenge_rating.get("tier", "none"))
 	var reward_events := build_challenge_reward_events(rating_tier)
-	run_result = {"rating_tier":rating_tier,"rating_conditions":challenge_rating.get("conditions", {}),"reward_events":reward_events,"challenge_metrics":challenge_result_metrics(),"run_id":run_config.get("run_id", ""),"mode_id":mode_id,"map_id":map_id,"difficulty_id":difficulty_id,"challenge_id":challenge_id,"hero_id":hero,"time":time,"kills":kills,"level":level,"healing":run_healing_total,"healing_by_source":healing_by_source.duplicate(true),"damage_dealt":run_damage_total,"damage_taken":run_damage_taken,"hp_damage":run_hp_damage,"shield_gained":run_shield_gained,"shield_absorbed":run_shield_absorbed,"shield_expired":run_shield_expired,"shield_overflow":run_shield_overflow,"shield_remaining":temp_hearts.size() + chest_shields.size(),"control_by_source":control_by_source.duplicate(true),"control_attempts":run_control_attempts,"control_effective":run_control_effective,"boss_phase_times":boss_phase_times.duplicate(true),"boss_weakpoint_break_times":boss_weakpoint_break_times.duplicate(true),"boss_attack_player_hits":boss_attack_player_hits,"boss_kill_time":boss_kill_time,"boss_spawned":boss_started_at >= 0.0,"damage_by_source":damage_by_source.duplicate(true),"damage_by_relic":damage_by_relic.duplicate(true),"relic_ids":relics.keys(),"relic_upgrades":relic_upgrades.duplicate(true),"combo_triggers":run_combo_triggers.duplicate(true),"success":success,"reason":reason,"seed":run_config.get("seed",0),"rules_version":run_config.get("rules_version",2),"started_at":run_config.get("started_at",0.0),"finished_at":Time.get_unix_time_from_system()}
+	run_result = {"rating_tier":rating_tier,"rating_conditions":challenge_rating.get("conditions", {}),"reward_events":reward_events,"challenge_metrics":challenge_result_metrics(),"run_id":run_config.get("run_id", ""),"mode_id":mode_id,"map_id":map_id,"difficulty_id":difficulty_id,"challenge_id":challenge_id,"hero_id":hero,"time":time,"kills":kills,"level":level,"healing":run_healing_total,"healing_by_source":healing_by_source.duplicate(true),"damage_dealt":run_damage_total,"damage_taken":run_damage_taken,"hp_damage":run_hp_damage,"shield_gained":run_shield_gained,"shield_absorbed":run_shield_absorbed,"shield_expired":run_shield_expired,"shield_overflow":run_shield_overflow,"shield_remaining":temp_hearts.size() + chest_shields.size(),"control_by_source":control_by_source.duplicate(true),"control_attempts":run_control_attempts,"control_effective":run_control_effective,"boss_phase_times":boss_phase_times.duplicate(true),"boss_weakpoint_break_times":boss_weakpoint_break_times.duplicate(true),"boss_attack_player_hits":boss_attack_player_hits,"boss_kill_time":boss_kill_time,"boss_spawned":boss_started_at >= 0.0,"damage_by_source":damage_by_source.duplicate(true),"damage_by_relic":damage_by_relic.duplicate(true),"relic_ids":relics.keys(),"relic_upgrades":relic_upgrades.duplicate(true),"combo_triggers":run_combo_triggers.duplicate(true),"success":success,"reason":reason,"reason_id":_reason_id_for(success, reason),"seed":run_config.get("seed",0),"rules_version":run_config.get("rules_version",2),"started_at":run_config.get("started_at",0.0),"finished_at":Time.get_unix_time_from_system()}
 	if mode_id == "challenge" and reason == "主动撤离":
 		RecordStore.register_challenge_abandon(run_result)
 	else:
 		RecordStore.submit(run_result)
 	if RecordStore.last_error != "": record_write_error = RecordStore.last_error
 	else: record_write_error = ""
+	DevLog.write_run(run_result)
 	profile.stats.kills = int(profile.stats.get("kills",0)) + kills
 	profile.stats.healing = int(profile.stats.get("healing",0)) + run_healing_total
 	profile.stats.damage_dealt = float(profile.stats.get("damage_dealt", 0.0)) + run_damage_total
@@ -3445,6 +3821,10 @@ func _finalize_run(success: bool, reason: String) -> void:
 	if mode_id == "challenge":
 		var rating_names := {"clear":"通关", "bronze":"铜章", "silver":"银章", "gold":"金章", "failed":"未评级", "none":"未评级"}
 		info.text += "\n挑战评级：" + str(rating_names.get(rating_tier, "未评级"))
+		var best_key := "%s:%s:v%d" % [str(challenge_id), str(difficulty_id), int(run_config.get("rules_version", 2))]
+		var best_record: Dictionary = RecordStore.load_all().get("challenge_best", {}).get(best_key, {})
+		if not best_record.is_empty() and bool(best_record.get("success", false)):
+			info.text += "\n历史最佳：" + str(rating_names.get(best_record.get("rating_tier", "clear"), "通关")) + " · " + format_time(float(best_record.get("time", 0.0)))
 		var rating_conditions: Dictionary = run_result.get("rating_conditions", {})
 		if not rating_conditions.is_empty():
 			var marks: Array = []
@@ -3623,6 +4003,7 @@ func choose(offer: Dictionary) -> void:
 	if id == "codex_entry" or id == "achievement_entry":
 		info.text = str(offer.get("desc","")); return
 	if id == "achievements": show_achievements(); return
+	if id == "challenge_archive": show_challenge_archive(); return
 	if id == "records": show_records(); return
 	if id == "settings": show_settings(); return
 	if id == "layout_editor": show_layout_editor(); return
@@ -3740,6 +4121,11 @@ func choose(offer: Dictionary) -> void:
 		restart_confirm_open = false; paused = true; title.text = "// 作战暂停"; show_pause_cards(); return
 	if id == "confirm_restart": finish_run(false,"主动撤离"); return
 	if id == "retry_run":
+		var now_seconds := float(Time.get_ticks_msec()) / 1000.0
+		if now_seconds < retry_guard_until:
+			# Single-tap only: ignore repeats until the new run is initialised.
+			return
+		retry_guard_until = now_seconds + 1.0
 		if mode_id == "challenge": start_new_run()
 		else: show_mode_select()
 		return
@@ -3889,6 +4275,31 @@ func draw_space() -> void:
 	draw_circle(Vector2(260, 940), 38, Color("5a3550"))
 	draw_rect(MAP, Color("4de1ff"), false, 4)
 
+
+func _draw_flame_branches() -> void:
+	if flame_branches == null:
+		return
+	for zone in flame_branches.embers:
+		var ember_pos := Vector2(zone.pos)
+		var ember_radius := float(zone.radius)
+		# Ember reads as a cool, broken ring so it never looks like live fire.
+		draw_circle(ember_pos, ember_radius, Color(0.42, 0.20, 0.13, 0.24))
+		draw_arc(ember_pos, ember_radius, 0, TAU, 18, Color(0.58, 0.32, 0.22, 0.60), 2.0)
+		for speck in 3:
+			var angle := TAU * float(speck) / 3.0 + float(zone.life) * 0.8
+			draw_rect(Rect2(ember_pos + Vector2.from_angle(angle) * ember_radius * 0.5 - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color("c98a5a"))
+	for wall in flame_branches.walls:
+		var wall_pos := Vector2(wall.pos)
+		var fading := clampf(float(wall.life) / 2.5, 0.0, 1.0)
+		if str(wall.get("kind", "line")) == "ring":
+			draw_arc(wall_pos, float(wall.radius), 0, TAU, 26, Color(1.0, 0.61, 0.27, 0.70), 4.0)
+			draw_arc(wall_pos, float(wall.radius) - 4.0, 0, TAU, 26, Color(1.0, 0.85, 0.55, 0.55 * fading), 2.0)
+		else:
+			var direction := Vector2(wall.dir).normalized()
+			var half := direction * float(wall.length) * 0.5
+			draw_line(wall_pos - half, wall_pos + half, Color(1.0, 0.61, 0.27, 0.70), 5.0)
+			draw_line(wall_pos - half, wall_pos + half, Color(1.0, 0.85, 0.55, 0.85 * fading), 2.0)
+
 func _draw_flame_nodes() -> void:
 	# Edges first so node discs sit on top of their connections.
 	for node in flame_runner.nodes:
@@ -3949,8 +4360,25 @@ func _draw() -> void:
 		var ghost := Vector2(image.pos)
 		draw_circle(ghost, 16.0, Color(0.60, 0.45, 1.0, 0.18))
 		draw_arc(ghost, 16.0, 0, TAU, 16, Color(0.70, 0.58, 1.0, 0.65), 2.0)
+	for zone in delayed_zones:
+		var zone_pos := Vector2(zone.pos)
+		var zone_radius := float(zone.get("radius", 50.0))
+		var zone_color := Color(str(zone.get("color", "b07cff")))
+		if not bool(zone.get("detonated", false)):
+			var warn_left := maxf(float(zone.get("warn", 0.0)), 0.0)
+			var warn_total := maxf(float(zone.get("warn_total", warn_left)), 0.001)
+			var ratio := clampf(warn_left / warn_total, 0.0, 1.0)
+			draw_arc(zone_pos, zone_radius, 0, TAU, 30, Color(zone_color, 0.50), 3.0)
+			# Shrinking ring + cross: timing stays readable without relying on colour.
+			draw_arc(zone_pos, zone_radius * ratio, 0, TAU, 26, Color(zone_color, 0.90), 2.0)
+			draw_line(zone_pos + Vector2(-6, 0), zone_pos + Vector2(6, 0), Color(zone_color, 0.70), 2.0)
+			draw_line(zone_pos + Vector2(0, -6), zone_pos + Vector2(0, 6), Color(zone_color, 0.70), 2.0)
+		else:
+			draw_circle(zone_pos, zone_radius, Color(zone_color, 0.35))
+			draw_arc(zone_pos, zone_radius, 0, TAU, 30, Color(zone_color, 0.90), 3.0)
 	if flame_runner != null:
 		_draw_flame_nodes()
+		_draw_flame_branches()
 	for facility in facility_nodes:
 		if not facility.used:
 			draw_rect(Rect2(facility.pos-Vector2(8,8),Vector2(16,16)),Color("55d9e8")); draw_arc(facility.pos,14,0,TAU,20,Color("55d9e8"),2)

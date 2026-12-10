@@ -78,7 +78,7 @@ func _run() -> void:
 	_expect(exposed_damage > 119.0 and exposed_damage < 121.0, "exposure applies +20%% (got %.1f)" % exposed_damage)
 
 	# --- six challenge branches each register an effect ----------------------
-	var branch_skills := {"pd_afterimage": 1, "pd_mark": 1, "pd_guard": 1, "pd_echo": 1, "pd_return": 1, "pd_harvest": 1}
+	var branch_skills := {"pd_afterimage": 1, "pd_mark": 1, "pd_guard": 1, "pd_echo": 1, "pd_counter": 1, "pd_harvest": 1}
 	game.set("skills", branch_skills)
 	game.set("phase_charge", 100.0)
 	game.call("_apply_phase_branch_on_crossing")
