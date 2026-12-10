@@ -50,6 +50,9 @@ var domain_cleanses := 0
 var contamination_damage := 0
 var blood_spent_nodes := 0
 var announced_stage := 0
+var last_player_hp := -1
+var mending_fraction := 0.0
+var mending_healed := 0
 
 func setup(run_host: Node) -> void:
 	host = run_host
@@ -88,6 +91,9 @@ func setup(run_host: Node) -> void:
 	contamination_damage = 0
 	blood_spent_nodes = 0
 	announced_stage = 0
+	last_player_hp = int(host.get("hp"))
+	mending_fraction = 0.0
+	mending_healed = 0
 	host.call("say", "猩红循环：击败敌人获取血液，靠近循环节点并停留以激活。")
 
 func clear() -> void:
@@ -110,6 +116,11 @@ func active_node_count() -> int:
 func update(delta: float) -> void:
 	if host == null or bool(host.get("dead")):
 		return
+	var current_hp := int(host.get("hp"))
+	if last_player_hp >= 0 and current_hp < last_player_hp:
+		for node in nodes:
+			node["progress"] = 0.0
+	last_player_hp = current_hp
 	_update_nodes(delta)
 	var elapsed := float(host.get("time"))
 	var stage := 0 if elapsed < 70.0 else (1 if elapsed < 150.0 else (2 if elapsed < 240.0 else 3))
@@ -156,6 +167,13 @@ func _update_nodes(delta: float) -> void:
 				if not bool(node.get("ever_activated", false)):
 					node["ever_activated"] = true
 					unique_nodes_activated += 1
+					if int(host.call("lv", "cc_blood_return_mending")) > 0:
+						mending_fraction += float(host.get("max_hp")) * 0.03
+						var target_heal := roundi(mending_fraction)
+						var heal_amount := maxi(0, target_heal - mending_healed)
+						if heal_amount > 0:
+							host.call("heal", heal_amount, "crimson_node_mending")
+							mending_healed += heal_amount
 				host.call("say", "循环节点已激活：%s" % _node_name(str(node.id)))
 		else:
 			node["progress"] = 0.0
