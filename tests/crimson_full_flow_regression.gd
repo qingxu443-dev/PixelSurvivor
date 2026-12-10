@@ -40,6 +40,21 @@ func _run() -> void:
 	touch_release.position = touch_press.position
 	game.call("_input", touch_release)
 	expect(not bool(game.get_meta("cc_interact_pressed", false)), "releasing the on-screen action button cancels interaction")
+	var viewport: Viewport = game.get_viewport()
+	var original_viewport_size: Vector2 = viewport.size
+	for test_size in [Vector2(360, 640), Vector2(640, 360), Vector2(1280, 720)]:
+		viewport.size = test_size
+		await process_frame
+		var action_rect: Rect2 = game.call("_crimson_interact_rect")
+		var hud_control: Control = game.get("hud")
+		expect(action_rect.position.x >= 0.0 and action_rect.position.y >= 0.0 and action_rect.end.x <= hud_control.size.x + 1.0 and action_rect.end.y <= hud_control.size.y + 1.0, "touch action button remains inside viewport at %s" % str(test_size))
+		var aim_center: Vector2 = game.call("stick_center")
+		var aim_bounds := Rect2(aim_center - Vector2(58, 58), Vector2(116, 116))
+		expect(not action_rect.intersects(aim_bounds), "touch action button does not overlap aim stick at %s" % str(test_size))
+		var move_right_edge := test_size.x * 0.5
+		expect(action_rect.position.x >= move_right_edge - 1.0, "touch action button stays clear of left movement region at %s" % str(test_size))
+	viewport.size = original_viewport_size
+	await process_frame
 	game.set_process(false)
 	game.set_physics_process(false)
 	game.set("hp", 9999)
