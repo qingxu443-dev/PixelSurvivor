@@ -134,6 +134,17 @@ jobs:
             echo "On-disk RecordStore regression reported failures."
             exit 1
           fi
+      - name: Run hero unlock policy regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/hero_unlock_regression.gd 2>&1 | tee "$log"
+          grep -q "HERO UNLOCK REGRESSION PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|HERO UNLOCK FAILURE:|HERO UNLOCK REGRESSION FAILED:' "$log"; then
+            echo "Hero unlock regression reported failures."
+            exit 1
+          fi
       - name: Run on-disk profile migration and protection regression
         shell: bash
         run: |
