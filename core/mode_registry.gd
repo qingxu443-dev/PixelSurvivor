@@ -73,6 +73,20 @@ const CHALLENGES := {
 		},
 		"rewards":{"archive":"challenge_archive_phase_dodge","badge":"badge_phase_dodge","title":"title_phase_dodge"}
 	},
+	"crimson_circulation": {
+		"available":true, "name":"猩红循环",
+		"desc":"塞梅尔维斯专属五分钟角色解锁试炼；重建血液循环并击败无脉之核。",
+		"objective":"在 5:00 倒计时结束前击败无脉之核；首次通关永久解锁塞梅尔维斯。",
+		"failure":"玩家死亡，或 05:00 倒计时结束时无脉之核仍存活。",
+		"time":300.0, "boss_at":240.0, "hero_id":"semmelweis", "map_id":"crimson_clinic", "map_fixed":true, "hud":"crimson",
+		"pool":"crimson_circulation",
+		"rating":{
+			"bronze":[],
+			"silver":[{"m":"crimson_nodes_activated","op":">=","v":2},{"m":"crimson_contamination_damage","op":"<=","v":8}],
+			"gold":[{"m":"crimson_nodes_activated","op":">=","v":3},{"m":"crimson_boss_interrupts","op":">=","v":1},{"m":"crimson_contamination_damage","op":"<=","v":4}]
+		},
+		"rewards":{"archive":"challenge_archive_crimson_circulation","badge":"badge_crimson_circulation","title":"title_crimson_circulation","hero_unlock":"semmelweis"}
+	},
 	"flame_calamity": {
 		"available":true, "name":"火焰灾厄",
 		"desc":"爆炎术师专属；摧毁三处灾厄火种并击败烬灾之心。",
@@ -92,6 +106,7 @@ const MAPS := {
 	"industrial": {"name":"废弃工业区", "desc":"机械精英活跃；周期性危险电区。", "rule":"电区会在地面预警后短暂放电。", "color":"68758c"},
 	"wastes": {"name":"灼热荒原", "desc":"灼烧地带与火焰事件；持续移动更安全。", "rule":"每隔一段时间出现灼热地带。", "color":"b66b3d"},
 	"rift": {"name":"相位遗迹", "desc":"空间裂隙改变战场位置与敌群路线。", "rule":"裂隙周期性牵引附近单位。", "color":"7863b5"}
+	"crimson_clinic": {"name":"猩红医疗设施", "desc":"失控的血液循环实验场。", "rule":"激活循环节点，清理血红污染并击败无脉之核。", "color":"8e354c"}
 }
 const DIFFICULTIES := {
 	"normal": {"name":"普通", "hp":1.0, "damage":1.0, "pressure":1.0},
