@@ -74,9 +74,17 @@ static func _write_dictionary(path: String, value: Dictionary, keep_backup: bool
 	file.store_string(serialized)
 	file.flush()
 	file.close()
-	var tmp_parsed = JSON.parse_string(FileAccess.get_file_as_string(tmp))
-	# Compare parsed data semantically, not serialized key order / numeric formatting.
-	if not tmp_parsed is Dictionary or tmp_parsed != value:
+	var tmp_text := FileAccess.get_file_as_string(tmp)
+	var tmp_parsed = JSON.parse_string(tmp_text)
+	# Verify exact bytes were written, then verify the file is valid JSON with the expected schema.
+	var tmp_valid := tmp_text == serialized and tmp_parsed is Dictionary
+	if tmp_valid:
+		tmp_valid = int(tmp_parsed.get("schema_version", -1)) == SCHEMA_VERSION
+		for section in ["settings", "unlocks", "codex", "stats"]:
+			if not tmp_parsed.get(section) is Dictionary:
+				tmp_valid = false
+				break
+	if not tmp_valid:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 		last_error = "临时档案校验失败；原档案未更改。"
 		return false
