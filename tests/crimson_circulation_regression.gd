@@ -38,6 +38,7 @@ func _run() -> void:
 	expect(float(game.get("sem_blood")) == 0.0, "trial uses the existing Semmelweis blood pool")
 
 	# First activation costs 20 and completes only after the hold duration.
+	game.set("skills", {"cc_blood_return_mending":1})
 	game.set("pos", Vector2(800, 336))
 	game.set("sem_blood", 20.0)
 	runner.update(0.74)
@@ -53,13 +54,30 @@ func _run() -> void:
 	runner.update(1.6)
 	expect(int(runner.nodes[0].integrity) == 2, "an enemy damages an active node once per cooldown")
 
+	# Activate the second node through the same proximity/hold path.
+	game.set("pos", Vector2(400, 780))
+	game.set("sem_blood", 20.0)
+	runner.update(0.75)
+	expect(bool(runner.nodes[1].active), "second node activates through the normal interaction")
+	expect(absf(float(runner.mending_fraction) - 0.36) < 0.01, "node mending accumulates 3% max HP per first activation")
+
 	# Two active nodes enable a capped scripted blood return.
-	runner.nodes[1]["active"] = true
 	runner.blood_return_timer = 0.01
 	game.set("sem_blood", 0.0)
 	runner.update(0.02)
 	expect(float(game.get("sem_blood")) == 2.0, "two active nodes return 2 blood")
 	expect(float(runner.blood_returned) == 2.0, "blood return is tracked against the per-run cap")
+	game.set("pos", Vector2(1200, 780))
+	game.set("sem_blood", 20.0)
+	game.set("hp", 4)
+	runner.update(0.75)
+	expect(bool(runner.nodes[2].active), "third node activates through the normal interaction")
+	expect(int(game.get("hp")) == 5, "node mending rounds its accumulated fractional healing once")
+	runner.blood_returned = 18.0
+	runner.blood_return_timer = 0.01
+	game.set("sem_blood", 0.0)
+	runner.update(0.02)
+	expect(float(runner.blood_returned) == 20.0, "node blood return stops at the 20-point run cap")
 
 	# Domain clears a current contamination zone once, not future cycles.
 	game.set("pos", Vector2(800,600))
@@ -91,12 +109,27 @@ func _run() -> void:
 	expect(not runner.boss_attacks.is_empty(), "Pulseless Core schedules a telegraphed attack")
 	if not runner.boss_attacks.is_empty():
 		expect(float(runner.boss_attacks[0].warning) > 0.0, "boss attack begins with a warning window")
+	runner.update(1.0)
+	var disabled_nodes := runner.nodes.filter(func(node): return float(node.get("disabled", 0.0)) > 0.0)
+	expect(not disabled_nodes.is_empty(), "Vessel Sever temporarily disables its targeted node")
+	if not disabled_nodes.is_empty():
+		var disabled_node: Dictionary = disabled_nodes[0]
+		runner.update(5.1)
+		expect(float(disabled_node.get("disabled", 0.0)) <= 0.0, "severed node returns after its disable timer")
+		game.set("pos", Vector2(disabled_node.pos))
+		game.set("sem_blood", 15.0)
+		runner.update(0.75)
+		expect(bool(disabled_node.get("active", false)), "disabled node can be reactivated at the 15 blood repair cost")
 
-	# A valid Semmelweis hit interrupts Reverse Circulation.
+	# Three active nodes improve the first Reverse Circulation cast.
+	for node in runner.nodes:
+		node["active"] = true
 	runner.boss_attack_sequence = 2
 	runner.boss_attack_timer = 0.0
 	runner.update(0.016)
 	expect(int(runner.boss_reverse_cast_uid) >= 0, "Reverse Circulation begins a cast")
+	expect(absf(float(runner.boss_reverse_cast_timer) - 2.4) < 0.01, "three nodes extend the first Reverse Circulation warning")
+	expect(absf(float(runner.boss_reverse_shield_ratio) - 0.068) < 0.001, "three nodes weaken the first Reverse Circulation shield")
 	runner.interrupt_boss_cast(boss)
 	expect(int(runner.boss_interrupts) == 1, "interrupt is counted exactly once")
 	expect(int(runner.boss_reverse_cast_uid) == -1, "interrupted cast is cancelled")
