@@ -7,7 +7,7 @@ const SaveManager = preload("res://systems/save_manager.gd")
 
 func _initialize() -> void:
 	var errors: Array[String] = []
-	if Data.CHARACTERS.size() != 6: errors.append("expected 6 characters")
+	if Data.CHARACTERS.size() != 7: errors.append("expected 7 characters")
 	var branch_total := 0
 	var evolution_total := 0
 	for hero_id in Data.CHARACTERS:
@@ -17,8 +17,8 @@ func _initialize() -> void:
 			var choices: Dictionary = hero_data.evolutions.get(branch_id, {})
 			if choices.size() != 2: errors.append("expected two evolutions for %s.%s" % [hero_id, branch_id])
 			evolution_total += choices.size()
-	if branch_total != 36: errors.append("expected 36 exclusive branches; found %d" % branch_total)
-	if evolution_total != 72: errors.append("expected 72 evolution candidates; found %d" % evolution_total)
+	if branch_total != 42: errors.append("expected 42 exclusive branches; found %d" % branch_total)
+	if evolution_total != 84: errors.append("expected 84 evolution candidates; found %d" % evolution_total)
 	if Data.RELICS.size() != 13: errors.append("expected 13 relics")
 	if SaveManager.SCHEMA_VERSION != 2: errors.append("expected save schema v2")
 	for key in ["enemies_encountered", "elites_encountered", "bosses_encountered"]:

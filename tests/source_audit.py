@@ -134,9 +134,9 @@ for hero in hero_names:
             errors.append(f"{hero}.{branch}: expected 2 evolution candidates, found {n}")
     candidate_total += per_hero_candidates
     print(f"  {hero}: branches={len(branches)} evolutions={per_hero_candidates}")
-print(f"skill_totals={branch_total} branches/{candidate_total} evolution_candidates (0.9 target 36/72)")
-if branch_total != 36: errors.append(f"0.9 target is 36 branches; source has {branch_total}")
-if candidate_total != 72: errors.append(f"0.9 target is 72 candidates; source has {candidate_total}")
+print(f"skill_totals={branch_total} branches/{candidate_total} evolution_candidates (1.0 target 42/84)")
+if branch_total != 42: errors.append(f"1.0 target is 42 branches; source has {branch_total}")
+if candidate_total != 84: errors.append(f"1.0 target is 84 candidates; source has {candidate_total}")
 
 for const_name, source, expected in [
     ("COMMON", data, 14), ("RELICS", data, 13),

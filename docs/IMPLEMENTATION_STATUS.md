@@ -8,7 +8,7 @@ This document records source-level implementation status. A passing static check
 
 | Area | Current source status |
 |---|---|
-| Character and upgrade catalog | 6 characters, 36 branches, 72 candidates present; source inventory audit passes |
+| Character and upgrade catalog | 7 characters, 42 branches, 84 candidates present; source inventory audit passes |
 | Standard / infinite / challenge modes | Mode separation present; infinite stage escalation and challenge-specific rules implemented |
 | Bosses | Frozen warning / execution spec, spatial weakpoints, armor, phase and encounter statistics implemented |
 | Elites | Five archetypes with independent behavior loops implemented |

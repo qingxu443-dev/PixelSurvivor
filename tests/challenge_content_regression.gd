@@ -184,6 +184,9 @@ func _run() -> void:
 	game.set("skills", {"pd_mark": 1, "pd_mark_spread": 1})
 	var carrier := _add_enemy(Vector2(900, 900), 50.0)
 	var receiver := _add_enemy(Vector2(930, 900), 50.0)
+	# Isolate the pair: an earlier test enemy drifting into range would win the
+	# nearest-neighbour pick and break the assertion for the wrong reason.
+	game.set("enemies", [carrier, receiver])
 	game.set("pd_mark_uid", int(carrier.uid))
 	game.set("pd_mark_time", 0.0)
 	game.call("_apply_phase_on_kill", carrier)

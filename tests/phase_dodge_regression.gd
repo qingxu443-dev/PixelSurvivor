@@ -55,6 +55,9 @@ func _run() -> void:
 	_expect(int(state.get("meter", 0)) == 25, "the same attack instance cannot be farmed")
 
 	# --- four crossings fill the meter and open the window -------------------
+	# Keep the field empty so the fourth crossing cannot auto-open against a
+	# spawned elite; the window is opened explicitly further down.
+	game.set("enemies", [])
 	for index in 3:
 		game.call("award_phase_crossing", {"id": "run-phase-extra-%d" % index, "hit": false})
 	state = game.get("phase_dodge_state")

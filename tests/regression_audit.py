@@ -123,7 +123,7 @@ check('mechanical legion is engineer-only at UI and run start', 'var forced_hero
 check('sniper side beams cap at four but keep over-cap damage scaling', 'mini(lv("multi"), 4)' in main and 'maxi(lv("multi") - 4, 0)' in main)
 check('sniper drone levels continue improving interval and damage', '1.8 - 0.9 * n / (n + 6.0)' in main and 'bp("drone") * 1.5' in main and 'evo_twin' in main)
 # Every declared exclusive branch must be connected to a level/damage calculation.
-for hero_id in ["mage", "sniper", "engineer", "warden", "knight", "phase"]:
+for hero_id in ["mage", "sniper", "engineer", "warden", "knight", "phase", "semmelweis"]:
     hero_match = re.search(r'"' + hero_id + r'"\s*:\s*\{.*?"exclusive"\s*:\s*\{(.*?)\n\s*\},\n\s*"evolutions"', data, re.S)
     branch_ids = re.findall(r'"([a-z_]+)"\s*:', hero_match.group(1)) if hero_match else []
     for branch_id in branch_ids:
