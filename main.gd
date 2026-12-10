@@ -403,6 +403,30 @@ func setup_audio() -> void:
 	var tones = {"shot": [520.0, 0.055], "hit": [180.0, 0.045], "pickup": [760.0, 0.09], "level": [920.0, 0.16], "hurt": [110.0, 0.12], "phase": [340.0, 0.18], "pause": [420.0, 0.07]}
 	for key in tones:
 		sfx_streams[key] = make_tone(tones[key][0], tones[key][1])
+	sfx_streams["crimson_node"] = make_sweep_tone(430.0, 760.0, 0.12)
+	sfx_streams["crimson_break"] = make_sweep_tone(220.0, 105.0, 0.20)
+	sfx_streams["crimson_warning"] = make_sweep_tone(620.0, 300.0, 0.18)
+	sfx_streams["crimson_boss"] = make_sweep_tone(145.0, 62.0, 0.42)
+	sfx_streams["crimson_unlock"] = make_sweep_tone(520.0, 1120.0, 0.48)
+
+func make_sweep_tone(start_frequency: float, end_frequency: float, duration: float) -> AudioStreamWAV:
+	var rate := 22050
+	var samples := int(rate * duration)
+	var bytes := PackedByteArray()
+	bytes.resize(samples * 2)
+	var phase := 0.0
+	for i in samples:
+		var progress := float(i) / float(maxi(1, samples))
+		var frequency := lerpf(start_frequency, end_frequency, progress)
+		phase += TAU * frequency / float(rate)
+		var envelope := pow(1.0 - progress, 1.35)
+		var sample := (sin(phase) * 0.18 + sin(phase * 2.0) * 0.045) * envelope
+		bytes.encode_s16(i * 2, int(clampf(sample, -1.0, 1.0) * 32767.0))
+	var stream := AudioStreamWAV.new()
+	stream.mix_rate = rate
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.data = bytes
+	return stream
 
 func make_tone(frequency: float, duration: float) -> AudioStreamWAV:
 	var rate = 22050
