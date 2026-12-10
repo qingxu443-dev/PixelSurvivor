@@ -52,6 +52,8 @@ func _run() -> void:
 	runner.update(0.02)
 	expect(bool(runner.nodes[0].active), "node activates after the interaction hold")
 	expect(float(game.get("sem_blood")) == 0.0, "first activation costs exactly 20 blood")
+	expect(absf(float(runner.adjust_blood_gain(2.0)) - 2.0) < 0.01, "heart-node multiplier rounds small blood gains down")
+	expect(absf(float(runner.adjust_blood_gain(10.0)) - 11.0) < 0.01, "heart-node multiplier applies rounded 15% to valid gains")
 
 	# Active nodes can be attacked, then become recoverable after the disable timer.
 	var enemy := {"uid":901,"hp":20.0,"max_life":20.0,"pos":Vector2(800,336),"boss":false,"elite":false}
