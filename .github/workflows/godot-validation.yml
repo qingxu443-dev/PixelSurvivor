@@ -49,6 +49,17 @@ jobs:
             exit 1
           fi
 
+      - name: Run Godot content audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/content_audit.gd 2>&1 | tee "$log"
+          grep -q "CONTENT AUDIT PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$log"; then
+            echo "Godot content audit reported engine errors."
+            exit 1
+          fi
       - name: Run source inventory and regression audits
         run: |
           python3 tests/source_audit.py
