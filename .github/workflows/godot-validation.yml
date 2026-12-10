@@ -145,6 +145,17 @@ jobs:
             echo "Hero unlock regression reported failures."
             exit 1
           fi
+      - name: Run Semmelweis unlock flow regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/semmelweis_unlock_flow_regression.gd 2>&1 | tee "$log"
+          grep -q "SEMMELWEIS UNLOCK FLOW REGRESSION PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|SEMMELWEIS UNLOCK FLOW FAILURE:|SEMMELWEIS UNLOCK FLOW REGRESSION FAILED:' "$log"; then
+            echo "Semmelweis unlock flow regression reported failures."
+            exit 1
+          fi
       - name: Run on-disk profile migration and protection regression
         shell: bash
         run: |
