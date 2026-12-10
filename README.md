@@ -2,21 +2,24 @@
 
 Godot 4 mobile roguelite survival game.
 
-## 当前远端状态
+## 0.9 源码恢复快照
 
-本分支正在恢复 0.9 工程。当前已入库的基础文件包括：
-- Godot 工程配置与主场景入口（`project.godot`、`main.tscn`）
-- 模式、挑战、地图和难度注册（`core/`）
-- 0.9 组合进化、精英、Boss、事件和设施内容目录（`data/content_catalog.gd`）
+完整恢复工程已入库：[`artifacts/PixelSurvivor_0.9_source_snapshot.tar.xz`](artifacts/PixelSurvivor_0.9_source_snapshot.tar.xz)
 
-**重要：本分支当前仍未包含完整运行源码。** `main.gd`、`data.gd`、`art.gd`、存档/纪录系统和完整测试目录尚待从本地恢复工程同步。请勿将当前远端分支当作可运行构建。
+- 格式：XZ 压缩 TAR
+- SHA-256：`1a5393659183d653fae75b28700376ee740c20f33258569e3319ea92949d586c`
+- 内容：完整 Godot 工程源码、存档/纪录系统、0.9 内容目录、测试脚本和审计文档。
+- 解压：`tar -xJf PixelSurvivor_0.9_source_snapshot.tar.xz`
 
-## 恢复基线与开发要求
+这是可恢复源码快照，不是 Android 发布包。Godot 引擎解析、主场景运行、Android 导出和真机测试仍需实际引擎环境完成。
 
-原始恢复基线为 `PixelSurvivor_v0.8.1_藏品卡死修复版.zip`。0.9 开发以该基线和 Notion《0.9 版本更新预案｜机制完整化与可验证性》为依据。
+## 当前分支
 
 - `main`：稳定基线与已验收成果。
 - `dev/0.9`：0.9 开发分支。
-- 每个功能模块实现后，直接提交实际源码到本分支。
-- 最终交付前必须通过 Godot 4 引擎解析、主场景启动、Android 导出与真机测试；静态脚本审计不能代替运行测试。
+- 每个后续功能模块应直接修改并提交对应源码文件，不以压缩包或进度文档替代源码提交。
 - 最终只生成一个完整交付 ZIP，不频繁生成中间包。
+
+## 0.9 验证边界
+
+静态审计包括内容库存、回归断言和 GDScript 词法/缩进检查。静态检查不等同于 Godot 引擎解析或实际运行。
