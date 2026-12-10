@@ -257,6 +257,16 @@ func _ready() -> void:
 	relic_textures = Art.build_relic_icons()
 	profile = SaveManager.load_profile()
 	if SaveManager.write_protected: profile_write_error = SaveManager.last_error
+	# Recover a clear whose RecordStore entry was durable but whose profile
+	# unlock write failed during the previous session.
+	if not HeroUnlocks.is_unlocked(profile, "semmelweis") and HeroUnlocks.has_successful_trial_record(RecordStore.load_all()):
+		HeroUnlocks.grant_after_trial(profile, "semmelweis", "challenge", "crimson_circulation", true)
+		if not _save_profile_checked():
+			var recovery_unlocks: Dictionary = profile.get("unlocks", {})
+			var recovery_heroes: Array = recovery_unlocks.get("heroes", [])
+			recovery_heroes.erase("semmelweis")
+			recovery_unlocks["heroes"] = recovery_heroes
+			profile["unlocks"] = recovery_unlocks
 	settings_sfx = bool(profile.get("settings", {}).get("sfx", true))
 	settings_vibration = bool(profile.get("settings", {}).get("vibration", true))
 	joystick_scale = clampf(float(profile.get("settings", {}).get("joystick_scale",1.0)),0.75,1.35)
