@@ -4992,11 +4992,22 @@ elif map_id == "crimson_clinic": bg = Color("170b16")
 			draw_line(Vector2(x, 0), Vector2(x, 1200), Color("a13b55", 0.08), 1.0)
 		for y in range(80, 1200, 80):
 			draw_line(Vector2(0, y), Vector2(1600, y), Color("a13b55", 0.08), 1.0)
-		for panel_pos in [Vector2(160, 240), Vector2(1440, 240), Vector2(160, 960), Vector2(1440, 960)]:
-			draw_rect(Rect2(panel_pos - Vector2(42, 26), Vector2(84, 52)), Color("2a1420"))
-			draw_rect(Rect2(panel_pos - Vector2(42, 26), Vector2(84, 52)), Color("874052", 0.55), false, 2.0)
-			draw_rect(Rect2(panel_pos - Vector2(6, 18), Vector2(12, 36)), Color("bd526c", 0.65))
-			draw_rect(Rect2(panel_pos - Vector2(18, 6), Vector2(36, 12)), Color("bd526c", 0.65))
+		draw_rect(Rect2(118, 214, 84, 52), Color("2a1420"))
+		draw_rect(Rect2(118, 214, 84, 52), Color("874052", 0.55), false, 2.0)
+		draw_rect(Rect2(154, 222, 12, 36), Color("bd526c", 0.65))
+		draw_rect(Rect2(142, 234, 36, 12), Color("bd526c", 0.65))
+		draw_rect(Rect2(1398, 214, 84, 52), Color("2a1420"))
+		draw_rect(Rect2(1398, 214, 84, 52), Color("874052", 0.55), false, 2.0)
+		draw_rect(Rect2(1434, 222, 12, 36), Color("bd526c", 0.65))
+		draw_rect(Rect2(1422, 234, 36, 12), Color("bd526c", 0.65))
+		draw_rect(Rect2(118, 934, 84, 52), Color("2a1420"))
+		draw_rect(Rect2(118, 934, 84, 52), Color("874052", 0.55), false, 2.0)
+		draw_rect(Rect2(154, 942, 12, 36), Color("bd526c", 0.65))
+		draw_rect(Rect2(142, 954, 36, 12), Color("bd526c", 0.65))
+		draw_rect(Rect2(1398, 934, 84, 52), Color("2a1420"))
+		draw_rect(Rect2(1398, 934, 84, 52), Color("874052", 0.55), false, 2.0)
+		draw_rect(Rect2(1434, 942, 12, 36), Color("bd526c", 0.65))
+		draw_rect(Rect2(1422, 954, 36, 12), Color("bd526c", 0.65))
 	else:
 		for i in range(10): draw_arc(Vector2(800,600),90+i*52,0,TAU,64,Color(0.48,0.4,0.9,0.10),2)
 	for s in stars:
@@ -5207,33 +5218,20 @@ func _draw() -> void:
 		else:
 			sprite(e.kind, e.pos, e.size * 1.5, tint)
 		if str(e.get("boss_name", "")) == "无脉之核":
-			# Chunky 7x7 pixel silhouette: dark tissue, crimson vessels and a pale core.
-			var boss_pixels: Array[String] = [
-				"..RRR..",
-				".RKKKR.",
-				"RKKPKKR",
-				"RKKCKKR",
-				"RKKPKKR",
-				".RKKKR.",
-				"..RRR.."
-			]
-			var pixel_size: float = maxf(5.0, e.size * 0.17)
-			for py in range(boss_pixels.size()):
-				for px in range(boss_pixels[py].length()):
-					var cell: String = boss_pixels[py].substr(px, 1)
-					if cell == ".":
-						continue
-					var pixel_color: Color = Color("351321")
-					if cell == "R": pixel_color = Color("b83d5c")
-					elif cell == "P": pixel_color = Color("a52c4c")
-					elif cell == "C": pixel_color = Color("ffb6c4")
-					var pixel_at: Vector2 = e.pos + Vector2((float(px) - 3.5) * pixel_size, (float(py) - 3.5) * pixel_size)
-					draw_rect(Rect2(pixel_at.round(), Vector2(pixel_size, pixel_size)), pixel_color)
-			for vein_index in 4:
-				var vein_angle: float = TAU * float(vein_index) / 4.0 + PI * 0.25
-				var vein_at: Vector2 = e.pos + Vector2.from_angle(vein_angle) * e.size * 0.92
-				draw_rect(Rect2((vein_at - Vector2(4, 4)).round(), Vector2(8, 8)), Color("c34c66"))
-			draw_rect(Rect2((e.pos - Vector2(4, e.size + 10)).round(), Vector2(8, 5)), Color("ff637e"))
+			# Hand-authored chunky pixel silhouette; no smooth vector dependency.
+			draw_rect(Rect2(e.pos + Vector2(-20, -20), Vector2(40, 40)), Color("351321"))
+			draw_rect(Rect2(e.pos + Vector2(-12, -28), Vector2(24, 8)), Color("b83d5c"))
+			draw_rect(Rect2(e.pos + Vector2(-28, -12), Vector2(8, 24)), Color("b83d5c"))
+			draw_rect(Rect2(e.pos + Vector2(20, -12), Vector2(8, 24)), Color("b83d5c"))
+			draw_rect(Rect2(e.pos + Vector2(-12, 20), Vector2(24, 8)), Color("b83d5c"))
+			draw_rect(Rect2(e.pos + Vector2(-12, -12), Vector2(24, 24)), Color("a52c4c"))
+			draw_rect(Rect2(e.pos + Vector2(-4, -8), Vector2(8, 16)), Color("ffb6c4"))
+			draw_rect(Rect2(e.pos + Vector2(-8, -4), Vector2(16, 8)), Color("ffb6c4"))
+			draw_rect(Rect2(e.pos + Vector2(-32, -32), Vector2(8, 8)), Color("c34c66"))
+			draw_rect(Rect2(e.pos + Vector2(24, -32), Vector2(8, 8)), Color("c34c66"))
+			draw_rect(Rect2(e.pos + Vector2(-32, 24), Vector2(8, 8)), Color("c34c66"))
+			draw_rect(Rect2(e.pos + Vector2(24, 24), Vector2(8, 8)), Color("c34c66"))
+
 	if hero != "":
 		draw_arc(pos, 14, 0, TAU, 24, Color(CHAR_COLOR(), 0.7), 1)
 		if invincible <= 0 or int(invincible * 12) % 2 == 0:
