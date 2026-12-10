@@ -25,6 +25,8 @@ func _run() -> void:
 	game.set("difficulty_id", "normal")
 	game.call("start_new_run")
 	await process_frame
+	game.set_process(false)
+	game.set_physics_process(false)
 	runner = game.get("crimson_runner")
 	expect(runner != null, "trial creates an isolated runner")
 	if runner == null:
