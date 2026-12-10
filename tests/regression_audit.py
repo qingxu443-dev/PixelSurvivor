@@ -12,6 +12,9 @@ records = (ROOT / 'systems/record_store.gd').read_text(encoding='utf-8')
 checks = []
 def check(name, ok): checks.append((name, bool(ok)))
 
+check('relic inventory has no six-item cap or replacement flow', 'relics.size() >= 6' not in main and '最多携带 6 件藏品' not in main and 'replace_relic:' not in main)
+check('fully collected relic chest grants a direct ten-second shield', 'chest_shields.append(10.0)' in main and 'func open_chest()' in main)
+check('chest shield damage priority is above temporary health and HP', main.index('if not chest_shields.is_empty():', main.index('func hurt_player(')) < main.index('elif not temp_hearts.is_empty():', main.index('func hurt_player(')) < main.index('hp -= 1', main.index('func hurt_player(')))
 check('six playable characters', len(re.findall(r'^\t"(?:mage|sniper|engineer|warden|knight|phase)": \{', data, re.M)) == 6)
 check('all current branches have two evolutions', '"evolutions": {' in data and data.count('"evo_') >= 68)
 check('sniper drone twin evolution exists', '"evo_twin"' in data)
