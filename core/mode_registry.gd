@@ -6,9 +6,9 @@ const MODES := {
 	"challenge": {"name":"挑战模式", "desc":"选择特殊规则与明确目标，独立结算。", "target":-1.0}
 }
 const CHALLENGES := {
-	"breakout": {"name":"限时突围", "desc":"10 分钟内击败 120 名敌人并击败悬赏精英。", "time":600.0, "kills":120, "elite":true},
-	"trial": {"name":"精英试炼", "desc":"完成 5 波精英攻势并击败试炼核心。", "time":-1.0, "waves":5},
-	"machine": {"name":"机械军团", "desc":"工程师召唤物强化，主攻击受限；12 分钟内击败核心。", "time":720.0, "kills":-1, "engineer_only":true}
+	"breakout": {"name":"限时突围", "desc":"10 分钟内击败 120 名敌人，并击败随后出现的悬赏 Boss。", "objective":"在 10 分钟内累计击败 120 名敌人，并击败悬赏 Boss。", "failure":"玩家死亡或 10:00 倒计时结束。", "time":600.0, "kills":120, "elite":true, "hero_id":"", "map_id":"", "map_fixed":false, "hud":"timer"},
+	"trial": {"name":"精英试炼", "desc":"完成五波精英攻势，并击败第五波后出现的最终 Boss。", "objective":"依次完成五波精英攻势（每波敌人数递增），击败最终 Boss。", "failure":"玩家死亡；无独立时间限制。", "time":-1.0, "waves":5, "hero_id":"", "map_id":"", "map_fixed":false, "hud":"waves"},
+	"machine": {"name":"机械军团", "desc":"仅限工程师；部署召唤物并在 12 分钟内击败机械核心。", "objective":"工程师无法使用常规主攻击，依靠召唤物完成战斗；机械核心于 9:00 出现。", "failure":"玩家死亡或 12:00 倒计时结束。", "time":720.0, "kills":-1, "engineer_only":true, "hero_id":"engineer", "map_id":"", "map_fixed":false, "hud":"timer"}
 }
 const MAPS := {
 	"industrial": {"name":"废弃工业区", "desc":"机械精英活跃；周期性危险电区。", "rule":"电区会在地面预警后短暂放电。", "color":"68758c"},
