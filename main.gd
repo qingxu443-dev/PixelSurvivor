@@ -1877,6 +1877,8 @@ func _sem_domain_duration() -> float:
 	if lv("red_domain") >= 5: total += 1.0
 	if lv("red_domain") >= 8: total += 1.0
 	if lv("red_domain") >= 10: total += 1.0
+	if crimson_runner != null:
+		total += crimson_runner.domain_duration_bonus()
 	return minf(total, 11.0)
 
 func _sem_pulse_interval() -> float:
@@ -1908,12 +1910,18 @@ func _sem_low_hp_bonus() -> float:
 
 func _sem_domain_pulse_hit() -> void:
 	var radius := _sem_domain_radius()
+	if crimson_runner != null:
+		radius *= crimson_runner.consume_pulse_expansion()
 	var amount := _sem_pulse_damage()
+	var pulse_hits := 0
 	for e in enemies:
 		if float(e.get("hp", 0.0)) <= 0.0:
 			continue
 		if Vector2(e.pos).distance_to(pos) <= radius + float(e.get("size", 12.0)) / 2.0:
 			hit(e, amount, "sem_domain_pulse")
+			pulse_hits += 1
+	if crimson_runner != null:
+		crimson_runner.on_domain_pulse_hit(pulse_hits)
 	fx.append({"type": "ring", "pos": pos, "radius": radius, "life": 0.22, "color": Color("d8435c")})
 
 func _sem_close_domain() -> void:
@@ -2003,6 +2011,8 @@ func _sem_rune_radius() -> float:
 	var mult := 1.0
 	if lv("spreading") >= 2: mult += 0.10
 	if lv("spreading") >= 6: mult += 0.10
+	if crimson_runner != null:
+		mult *= crimson_runner.rune_radius_multiplier()
 	return 38.0 * mult * area()
 
 func _sem_spawn_rune(enemy: Dictionary) -> void:
@@ -2115,7 +2125,10 @@ func _sem_add_blood(value: float) -> void:
 	# Blood never accrues while the domain is open, and never from healing.
 	if sem_domain_time > 0.0:
 		return
-	sem_blood = clampf(sem_blood + value, 0.0, SEM_BLOOD_MAX)
+	var adjusted := value
+	if crimson_runner != null:
+		adjusted *= crimson_runner.blood_gain_multiplier()
+	sem_blood = clampf(sem_blood + adjusted, 0.0, SEM_BLOOD_MAX)
 
 func _sem_on_kill(e: Dictionary) -> void:
 	if hero != "semmelweis":
