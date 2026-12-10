@@ -5182,7 +5182,7 @@ func _draw() -> void:
 			sprite(e.kind, e.pos, e.size * 1.5, tint)
 		if str(e.get("boss_name", "")) == "无脉之核":
 			# Chunky 7x7 pixel silhouette: dark tissue, crimson vessels and a pale core.
-			var boss_pixels := [
+			var boss_pixels: Array[String] = [
 				"..RRR..",
 				".RKKKR.",
 				"RKKPKKR",
@@ -5191,21 +5191,21 @@ func _draw() -> void:
 				".RKKKR.",
 				"..RRR.."
 			]
-			var pixel_size := maxf(5.0, e.size * 0.17)
+			var pixel_size: float = maxf(5.0, e.size * 0.17)
 			for py in range(boss_pixels.size()):
 				for px in range(boss_pixels[py].length()):
-					var cell := boss_pixels[py].substr(px, 1)
+					var cell: String = boss_pixels[py].substr(px, 1)
 					if cell == ".":
 						continue
-					var pixel_color := Color("351321")
+					var pixel_color: Color = Color("351321")
 					if cell == "R": pixel_color = Color("b83d5c")
 					elif cell == "P": pixel_color = Color("a52c4c")
 					elif cell == "C": pixel_color = Color("ffb6c4")
-				var pixel_at := e.pos + Vector2((float(px) - 3.5) * pixel_size, (float(py) - 3.5) * pixel_size)
-				draw_rect(Rect2(pixel_at.round(), Vector2(pixel_size, pixel_size)), pixel_color)
+					var pixel_at: Vector2 = e.pos + Vector2((float(px) - 3.5) * pixel_size, (float(py) - 3.5) * pixel_size)
+					draw_rect(Rect2(pixel_at.round(), Vector2(pixel_size, pixel_size)), pixel_color)
 			for vein_index in 4:
-				var vein_angle := TAU * float(vein_index) / 4.0 + PI * 0.25
-				var vein_at := e.pos + Vector2.from_angle(vein_angle) * e.size * 0.92
+				var vein_angle: float = TAU * float(vein_index) / 4.0 + PI * 0.25
+				var vein_at: Vector2 = e.pos + Vector2.from_angle(vein_angle) * e.size * 0.92
 				draw_rect(Rect2((vein_at - Vector2(4, 4)).round(), Vector2(8, 8)), Color("c34c66"))
 			draw_rect(Rect2((e.pos - Vector2(4, e.size + 10)).round(), Vector2(8, 5)), Color("ff637e"))
 	if hero != "":
