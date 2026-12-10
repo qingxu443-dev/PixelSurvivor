@@ -54,6 +54,7 @@ var last_player_hp := -1
 var last_player_damage_taken := 0
 var mending_fraction := 0.0
 var mending_healed := 0
+var boss_intro_played := false
 
 func setup(run_host: Node) -> void:
 	host = run_host
@@ -98,6 +99,7 @@ func setup(run_host: Node) -> void:
 	last_player_damage_taken = int(host.get("run_damage_taken"))
 	mending_fraction = 0.0
 	mending_healed = 0
+	boss_intro_played = false
 	host.call("say", "猩红循环：击败敌人获取血液，靠近循环节点并停留以激活。")
 
 func clear() -> void:
@@ -226,6 +228,7 @@ func _update_nodes(delta: float) -> void:
 						if heal_amount > 0:
 							host.call("heal", heal_amount, "crimson_node_mending")
 							mending_healed += heal_amount
+				host.call("sfx", "crimson_node")
 				host.call("say", "循环节点已激活：%s" % _node_name(str(node.id)))
 		else:
 			node["progress"] = 0.0
@@ -248,6 +251,7 @@ func _update_node_attacks(node: Dictionary, delta: float) -> void:
 				node["active"] = false
 				node["disabled"] = NODE_DISABLED_TIME
 				node_breaks += 1
+				host.call("sfx", "crimson_break")
 				host.call("say", "循环节点遭到破坏，8 秒后可重新激活。")
 				break
 		else:
@@ -336,6 +340,9 @@ func _update_boss(delta: float) -> void:
 		boss_attacks.clear()
 		boss_reverse_cast_uid = -1
 		return
+	if not boss_intro_played:
+		boss_intro_played = true
+		host.call("sfx", "crimson_boss")
 	# Telegraphs advance every frame, independently of the next attack schedule.
 	for attack in boss_attacks:
 		attack["warning"] = maxf(0.0, float(attack.get("warning", 0.0)) - delta)
