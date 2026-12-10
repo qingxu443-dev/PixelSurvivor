@@ -312,10 +312,13 @@ static func _save(data: Dictionary) -> bool:
 	return true
 
 static func _backup_current() -> bool:
-	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(BACKUP_DIR)) != OK:
-		return false
+	var backup_dir_absolute := ProjectSettings.globalize_path(BACKUP_DIR)
+	if not DirAccess.dir_exists_absolute(backup_dir_absolute):
+		var make_dir_result := DirAccess.make_dir_recursive_absolute(backup_dir_absolute)
+		if make_dir_result != OK and not DirAccess.dir_exists_absolute(backup_dir_absolute):
+			return false
 	var original := FileAccess.get_file_as_bytes(PATH)
-	var name := str(Time.get_unix_time_from_system()) + "_records.json"
+	var name := str(Time.get_unix_time_from_system()) + "_" + str(Time.get_ticks_usec()) + "_records.json"
 	var backup_path := BACKUP_DIR.path_join(name)
 	var file := FileAccess.open(backup_path, FileAccess.WRITE)
 	if file == null:
