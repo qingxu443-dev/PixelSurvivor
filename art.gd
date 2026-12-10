@@ -52,7 +52,7 @@ static func _paint_pixel_rect(image: Image, frame: int, x: int, y: int, w: int, 
 
 static func _build_semmelweis_sheet() -> ImageTexture:
 	# Five crisp 16x20 frames: idle A/B, cast, blood-domain, hit.
-	var image := Image.create(80, 20, false, Image.FORMAT_RGBA8)
+	var image := Image.create(96, 20, false, Image.FORMAT_RGBA8)
 	image.fill(Color(0, 0, 0, 0))
 	var ink := Color("241725")
 	var hair := Color("4a2038")
@@ -65,7 +65,7 @@ static func _build_semmelweis_sheet() -> ImageTexture:
 	var red_light := Color("ed657b")
 	var brass := Color("d9bd82")
 	var boot := Color("332638")
-	for frame in range(5):
+	for frame in range(6):
 		_paint_pixel_rect(image, frame, 4, 1, 8, 7, ink)
 		_paint_pixel_rect(image, frame, 5, 1, 6, 3, hair)
 		_paint_pixel_rect(image, frame, 6, 3, 4, 5, skin)
@@ -114,6 +114,12 @@ static func _build_semmelweis_sheet() -> ImageTexture:
 			_paint_pixel_rect(image, frame, 3, 10, 1, 3, red_light)
 			_paint_pixel_rect(image, frame, 12, 13, 1, 2, red_light)
 			_paint_pixel_rect(image, frame, 6, 3, 1, 1, red_light)
+		elif frame == 5:
+			# Walking stride: asymmetric boots and a moving coat hem.
+			_paint_pixel_rect(image, frame, 4, 18, 4, 2, boot)
+			_paint_pixel_rect(image, frame, 9, 17, 4, 2, boot)
+			_paint_pixel_rect(image, frame, 3, 12, 2, 3, coat)
+			_paint_pixel_rect(image, frame, 11, 10, 2, 4, coat)
 	return ImageTexture.create_from_image(image)
 
 
