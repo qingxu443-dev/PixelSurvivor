@@ -1,0 +1,48 @@
+name: Refresh PixelSurvivor 0.9 source snapshot
+
+on:
+  push:
+    branches:
+      - dev/0.9
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    if: "!contains(github.event.head_commit.message, 'ci: refresh 0.9 source snapshot')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: dev/0.9
+          fetch-depth: 0
+      - name: Package current source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          archive="artifacts/PixelSurvivor_0.9_source_snapshot.tar.xz"
+          tar -cJf "$archive" \
+            --exclude='./.git' \
+            --exclude='./.godot' \
+            --exclude="./$archive" \
+            --exclude="./$archive.sha256" \
+            .
+          sha256sum "$archive" > "$archive.sha256"
+          ls -lh "$archive" "$archive.sha256"
+          cat "$archive.sha256"
+      - name: Commit refreshed snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add artifacts/PixelSurvivor_0.9_source_snapshot.tar.xz artifacts/PixelSurvivor_0.9_source_snapshot.tar.xz.sha256 SOURCE_SNAPSHOT.md
+          if git diff --cached --quiet; then
+            echo "Snapshot is already current."
+          else
+            git commit -m "ci: refresh 0.9 source snapshot"
+            git push origin HEAD:dev/0.9
+          fi
