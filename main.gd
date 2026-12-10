@@ -82,6 +82,7 @@ var pos = MAP.size / 2
 var hp = 6
 var max_hp = 6
 var temp_hearts = []
+var chest_shields: Array[float] = [] # 宝箱兜底护盾：每层吸收 1 次伤害，持续 10 秒
 var invincible = 0.0
 var regen_timer = 0.0
 var shield_timer = 0.0
@@ -625,6 +626,11 @@ func move_player(delta: float) -> void:
 
 func update_health(delta: float) -> void:
 	invincible -= delta
+	for i in chest_shields.size():
+		chest_shields[i] -= delta
+	var chest_shield_count_before := chest_shields.size()
+	chest_shields = chest_shields.filter(func(t): return t > 0.0)
+	run_shield_expired += chest_shield_count_before - chest_shields.size()
 	for i in temp_hearts.size():
 		temp_hearts[i] -= delta
 	var shield_count_before := temp_hearts.size()
@@ -710,7 +716,10 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
 		freeze_time = 1.5
 		say("时停！")
 	for i in amount:
-		if not temp_hearts.is_empty():
+		if not chest_shields.is_empty():
+			chest_shields.pop_front()
+			run_shield_absorbed += 1
+		elif not temp_hearts.is_empty():
 			temp_hearts.sort()
 			temp_hearts.pop_front()
 			run_shield_absorbed += 1
@@ -736,12 +745,10 @@ func open_chest() -> void:
 	pending_chest_relic_bonus = false
 	var pool = Data.RELICS.keys().filter(func(k): return not relics.has(k) or int(relic_upgrades.get(k,0)) < 1)
 	if pool.is_empty():
-		show_cards([
-			{"id":"chest_heal","tag":"SUPPLY","name":"应急恢复","desc":"回复 2 点生命", "color":Color("65d6a6")},
-			{"id":"chest_shield","tag":"SUPPLY","name":"临时护盾","desc":"获得 2 点限时生命", "color":Color("55d9e8")},
-			{"id":"chest_refresh","tag":"SUPPLY","name":"战术刷新","desc":"回复 1 点生命并获得 1 点限时生命", "color":Color("ffd23f")}
-		])
-		choosing = true; title.text = "// 补给箱：选择一项"; return
+		chest_shields.append(10.0)
+		run_shield_gained += 1
+		say("所有藏品均已收集：获得 10 秒护盾")
+		return
 	var weighted_pool: Array = pool.duplicate()
 	if bonus_relic_roll:
 		for relic_id in pool:
@@ -755,7 +762,7 @@ func open_chest() -> void:
 	for id in selected_relics:
 		offers.append({"id":"relic:"+id,"tag":"藏品 · "+str(Data.RELICS[id].type),"name":Data.RELICS[id].name,"desc":Data.RELICS[id].desc,"color":Color("b78bff"),"icon":id})
 	if offers.size() < 3: offers.append({"id":"skip_relic","tag":"DECLINE","name":"暂时放弃","desc":"保留当前构筑", "color":Color("697386")})
-	choosing = true; title.text = "// 补给箱：三选一"; info.text = "最多携带 6 件藏品；满仓时需要主动替换。"; show_cards(offers)
+	choosing = true; title.text = "// 补给箱：三选一"; info.text = "藏品数量没有上限；重复获取可强化已有藏品。"; show_cards(offers)
 
 func grant_relic(id: String) -> void:
 	if relics.has(id):
@@ -765,13 +772,6 @@ func grant_relic(id: String) -> void:
 			say("藏品「%s」获得一次有限强化。" % Data.RELICS[id].name)
 		else: add_temp(1)
 		overlay.visible = false; choosing = false; release_sticks(); return
-	if relics.size() >= 6:
-		pending_relic = id
-		var offers = []
-		for old_id in relics:
-			offers.append({"id":"replace_relic:"+old_id,"tag":"替换","name":Data.RELICS[old_id].name,"desc":"替换为「%s」" % Data.RELICS[id].name,"color":Color("e8434f")})
-		offers.append({"id":"skip_relic","tag":"DECLINE","name":"放弃藏品","desc":"不改变当前仓库","color":Color("697386")})
-		title.text = "// 仓库已满：选择替换"; show_cards(offers); return
 	relics[id] = 0.0; relic_upgrades[id] = 0
 	var discovered_relics: Array = profile.get("codex",{}).get("relics",[])
 	if not discovered_relics.has(id): discovered_relics.append(id)
@@ -2028,7 +2028,7 @@ func start_new_run() -> void:
 	var rng = RandomNumberGenerator.new(); rng.seed = int(run_config.seed)
 	seed(rng.seed)
 	pos = MAP.size / 2
-	hp = 6; max_hp = 6; temp_hearts.clear(); invincible = 0.0; regen_timer = 0.0; shield_timer = 0.0; still_time = 0.0; freeze_time = 0.0
+	hp = 6; max_hp = 6; temp_hearts.clear(); chest_shields.clear(); invincible = 0.0; regen_timer = 0.0; shield_timer = 0.0; still_time = 0.0; freeze_time = 0.0
 	relics.clear(); relic_upgrades.clear(); pending_relic = ""; evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
 	for relic_id in Data.RELICS.keys(): damage_by_relic[relic_id] = 0.0
 	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; run_combo_triggers.clear(); phase_afterimages.clear(); phase_chain = 0; phase_chain_timer = 0.0
@@ -2722,7 +2722,7 @@ func finish_run(success: bool, reason: String) -> void:
 				break
 	dead = true; choosing = true; paused = false; release_sticks()
 	challenge_success = success
-	run_result = {"mode_id":mode_id,"map_id":map_id,"difficulty_id":difficulty_id,"challenge_id":challenge_id,"hero_id":hero,"time":time,"kills":kills,"level":level,"healing":run_healing_total,"healing_by_source":healing_by_source.duplicate(true),"damage_dealt":run_damage_total,"damage_taken":run_damage_taken,"hp_damage":run_hp_damage,"shield_gained":run_shield_gained,"shield_absorbed":run_shield_absorbed,"shield_expired":run_shield_expired,"shield_overflow":run_shield_overflow,"shield_remaining":temp_hearts.size(),"control_by_source":control_by_source.duplicate(true),"control_attempts":run_control_attempts,"control_effective":run_control_effective,"boss_phase_times":boss_phase_times.duplicate(true),"boss_weakpoint_break_times":boss_weakpoint_break_times.duplicate(true),"boss_attack_player_hits":boss_attack_player_hits,"boss_kill_time":boss_kill_time,"boss_spawned":boss_started_at >= 0.0,"damage_by_source":damage_by_source.duplicate(true),"damage_by_relic":damage_by_relic.duplicate(true),"relic_ids":relics.keys(),"relic_upgrades":relic_upgrades.duplicate(true),"combo_triggers":run_combo_triggers.duplicate(true),"success":success,"reason":reason,"seed":run_config.get("seed",0),"rules_version":run_config.get("rules_version",1)}
+	run_result = {"mode_id":mode_id,"map_id":map_id,"difficulty_id":difficulty_id,"challenge_id":challenge_id,"hero_id":hero,"time":time,"kills":kills,"level":level,"healing":run_healing_total,"healing_by_source":healing_by_source.duplicate(true),"damage_dealt":run_damage_total,"damage_taken":run_damage_taken,"hp_damage":run_hp_damage,"shield_gained":run_shield_gained,"shield_absorbed":run_shield_absorbed,"shield_expired":run_shield_expired,"shield_overflow":run_shield_overflow,"shield_remaining":temp_hearts.size() + chest_shields.size(),"control_by_source":control_by_source.duplicate(true),"control_attempts":run_control_attempts,"control_effective":run_control_effective,"boss_phase_times":boss_phase_times.duplicate(true),"boss_weakpoint_break_times":boss_weakpoint_break_times.duplicate(true),"boss_attack_player_hits":boss_attack_player_hits,"boss_kill_time":boss_kill_time,"boss_spawned":boss_started_at >= 0.0,"damage_by_source":damage_by_source.duplicate(true),"damage_by_relic":damage_by_relic.duplicate(true),"relic_ids":relics.keys(),"relic_upgrades":relic_upgrades.duplicate(true),"combo_triggers":run_combo_triggers.duplicate(true),"success":success,"reason":reason,"seed":run_config.get("seed",0),"rules_version":run_config.get("rules_version",1)}
 	RecordStore.submit(run_result)
 	if RecordStore.last_error != "": record_write_error = RecordStore.last_error
 	else: record_write_error = ""
@@ -3096,8 +3096,11 @@ func draw_hud() -> void:
 	text_at(Vector2(16, 23), "%s  Lv.%d" % [Data.CHARACTERS[hero].name, level], 11)
 	for i in max_hp:
 		hud.draw_rect(Rect2(16 + i * 12, 30, 10, 12), Color("ff5468") if i < hp else Color("3a3f5c"))
+	for i in chest_shields.size():
+		hud.draw_rect(Rect2(16 + i * 12, 46, 10, 6), Color("55d9e8"))
+		hud.draw_rect(Rect2(16 + i * 12, 53, 10.0 * chest_shields[i] / 10.0, 2), Color("55d9e8"))
 	for i in temp_hearts.size():
-		hud.draw_rect(Rect2(16 + i * 12, 55, 10, 8), Color("ffc62e"))
+		hud.draw_rect(Rect2(16 + i * 12, 61, 10, 8), Color("ffc62e"))
 		hud.draw_rect(Rect2(16 + i * 12, 65, 10.0 * temp_hearts[i] / TEMP_TIME, 2), Color("ffc62e"))
 	panel_shape(Rect2(width / 2 - 50, 10, 100, 30))
 	text_at(Vector2(width / 2 - 50, 32), "%02d:%02d" % [int(time) / 60, int(time) % 60], 20, Color.WHITE, 100, HORIZONTAL_ALIGNMENT_CENTER)
