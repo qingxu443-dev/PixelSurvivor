@@ -3027,10 +3027,6 @@ func choose(offer: Dictionary) -> void:
 		heal(2, "resource_supply"); add_temp(1); overlay.visible = false; choosing = false; release_sticks(); return
 	if id.begins_with("relic:"):
 		grant_relic(id.trim_prefix("relic:")); return
-	if id.begins_with("replace_relic:"):
-		var old_id = id.trim_prefix("replace_relic:")
-		relics.erase(old_id); relic_upgrades.erase(old_id)
-		var new_id = pending_relic; pending_relic = ""; grant_relic(new_id); return
 	if id == "skip_relic":
 		pending_relic = ""; overlay.visible = false; choosing = false; release_sticks(); return
 	if id.begins_with("chest_"):
