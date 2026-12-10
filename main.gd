@@ -47,6 +47,21 @@ var codex_seen: Dictionary = {}
 var event_timer := 180.0
 var active_event := ""
 var event_pos := Vector2.ZERO
+var event_state := ""
+var event_wave_timer := 0.0
+var event_waves_spawned := 0
+var event_target_uid := -1
+var event_seen: Dictionary = {}
+var storm_active := false
+var energy_fragments := 0
+var facility_guard_uid := -1
+var facility_guard_pos := Vector2.ZERO
+var facility_seal_active := false
+var facility_seal_timer := 0.0
+var facility_seal_wave_timer := 0.0
+var facility_seal_waves := 0
+var facility_seal_pos := Vector2.ZERO
+var pending_chest_relic_bonus := false
 var map_hazard_timer := 24.0
 var map_hazards: Array = []
 var facility_nodes: Array = []
@@ -80,6 +95,12 @@ var evolution_delay: Dictionary = {}
 var pending_evolution_branch := ""
 var moving_charge := 0.0
 var anchor_ready := false
+var anchor_damage_active := false
+var attack_cycle_id := 0
+var last_attack_direction := Vector2.ZERO
+var orbit_barrage_used_cycles: Array[int] = []
+var prism_pierce_used_cycles: Array[int] = []
+var slash_trails: Array[Dictionary] = []
 var drain_count = 0
 var med_count = 0
 var phase_charge = 0.0
@@ -711,7 +732,7 @@ func say(text: String) -> void:
 
 # ================= 藏品 =================
 func open_chest() -> void:
-	var bonus_relic_roll := pending_chest_relic_bonus
+	var bonus_relic_roll: bool = pending_chest_relic_bonus
 	pending_chest_relic_bonus = false
 	var pool = Data.RELICS.keys().filter(func(k): return not relics.has(k) or int(relic_upgrades.get(k,0)) < 1)
 	if pool.is_empty():
@@ -797,7 +818,7 @@ func update_relics(delta: float) -> void:
 func power() -> float:
 	var value = 12.0 * (1.0 + 0.10 * mini(lv("damage"),5))
 	if relics.has("pact") and not temp_hearts.is_empty(): value *= 1.2 if int(relic_upgrades.get("pact",0)) == 0 else 1.25
-	if relics.has("anchor") and anchor_bonus: value *= 1.2 if int(relic_upgrades.get("anchor",0)) == 0 else 1.25
+	if relics.has("anchor") and anchor_damage_active: value *= 1.2 if int(relic_upgrades.get("anchor",0)) == 0 else 1.25
 	if temporary_bonus_time > 0.0: value *= 1.12 if temporary_damage_bonus > 0.0 else 1.0
 	if relics.has("redgiant") and hp <= 2: value *= 1.35 if int(relic_upgrades.get("redgiant",0)) == 0 else 1.4
 	if hero == "knight" and hp >= max_hp * 0.8: value *= 1.12 + 0.04 * lv("valor")
@@ -1622,7 +1643,7 @@ func spawn_enemy(kind: String, at: Vector2, force_elite: bool = false, forced_el
 	var elite_multiplier := 2.0 if force_elite else (3.0 if elite else 1.0)
 	var life = 12.0 * data.hp * growth * float(difficulty.hp) * elite_multiplier
 	next_uid += 1
-	var elite_type := forced_elite_type if force_elite and forced_elite_type != "" else (Catalog.ELITES.keys().pick_random() if elite else "")
+	var elite_type: String = forced_elite_type if force_elite and forced_elite_type != "" else (str(Catalog.ELITES.keys().pick_random()) if elite else "")
 	enemies.append({"uid": next_uid, "kind": kind, "pos": p, "hp": life, "max_life": life, "elite": elite,
 		"speed": data.speed + minf(time * 0.06, 28.0), "size": data.size * (1.5 if elite else 1.0),
 		"blade_cd": 0.0, "seen": false, "aim": Vector2.ZERO, "timer": 0.0, "state": 0,
@@ -1873,7 +1894,7 @@ func on_kill(e: Dictionary) -> void:
 	if not discovered_enemies.has(e.kind): discovered_enemies.append(e.kind)
 	profile.codex.enemies = discovered_enemies
 	if e.get("elite",false): profile.stats.elite_kills = int(profile.stats.get("elite_kills",0)) + 1
-	var xp_value := Data.KINDS[e.kind].xp * (4 if e.elite else 1)
+	var xp_value: int = int(Data.KINDS[e.kind].xp) * (4 if bool(e.elite) else 1)
 	if storm_active and e.pos.distance_to(event_pos) < 180.0: xp_value = int(ceil(float(xp_value) * 1.20))
 	gems.append({"pos": e.pos, "value": xp_value, "pulled": false})
 	if randf() < 0.008 + 0.003 * lv("luck"):
@@ -2091,7 +2112,7 @@ func show_codex_category(category: String) -> void:
 				var encountered_bosses: Array = profile.get("codex",{}).get("bosses_encountered", [])
 				var encountered_boss := encountered_bosses.has(id) or defeated_bosses.has(id)
 				var defeated_boss := defeated_bosses.has(id)
-				var boss_desc := ("阶段："+str(boss.phases)+"\n弱点："+boss.weakness+"\n战斗提示：击破两个弱点节点可解除大部分装甲减伤。") if defeated_boss else ("已遭遇；击败该目标后解锁完整阶段与反制资料。" if encountered_boss else "首次遭遇对应地图终局目标后解锁资料。")
+				var boss_desc: String = ("阶段："+str(boss.phases)+"\n弱点："+boss.weakness+"\n战斗提示：击破两个弱点节点可解除大部分装甲减伤。") if defeated_boss else ("已遭遇；击败该目标后解锁完整阶段与反制资料。" if encountered_boss else "首次遭遇对应地图终局目标后解锁资料。")
 				offers.append({"id":"codex_entry","tag":ModeRegistry.MAPS[id].name+(" · 已击破" if defeated_boss else (" · 已遭遇" if encountered_boss else " · 未遭遇")),"name":boss.name if encountered_boss else "未识别目标","desc":boss_desc,"color":Color("d58b68") if encountered_boss else Color("596273")})
 		"world":
 			title.text = "// 战场档案"
@@ -2198,7 +2219,7 @@ func format_record_detail(result: Dictionary) -> String:
 	else:
 		var source_ids = sources.keys()
 		source_ids.sort_custom(func(a, b): return float(sources[a]) > float(sources[b]))
-		var source_names := {"sniper_main":"狙击主炮", "sniper_side_beam":"狙击副光束", "sniper_back":"背射光束", "sniper_trail":"灼痕光束", "sniper_drone":"狙击僚机", "sniper_orbital":"卫星炮", "sniper_mine":"磁轨雷", "engineer_drone":"工程无人机", "engineer_drone_pulse":"无人机脉冲", "engineer_turret":"哨戒炮", "engineer_tesla":"电塔", "engineer_overload":"超载打击", "mage_blade":"环绕火刃", "mage_thunder":"雷击", "mage_thunder_blast":"雷暴范围", "mage_explosion":"爆炸", "mage_cluster":"连锁爆炸", "mage_corona":"日冕热浪", "warden_well":"引力井", "warden_ripple":"震荡波", "knight_slash":"骑士斩击", "knight_dash":"骑士冲锋", "knight_lance":"骑士长枪", "phase_dash":"相位穿梭", "phase_resonance":"共振爆发", "phase_rift_collapse":"裂隙坍缩", "phase_final_resonance":"终末共振", "dimension_hunt_fold_execute":"折跃处决", "electro_fire_net_arc":"电磁火网", "continuous_zone":"持续区域", "projectile":"投射物", "projectile_blast":"弹体爆炸", "area_skill":"范围技能", "mage_bullet":"法师火球", "mage_ember_ring":"余烬环", "engineer_smg":"工程冲锋弹", "warden_orbital":"守望轨道炮", "warden_orbital_zone":"轨道轰炸区", "engineer_turret":"哨戒炮", "warden_wave":"震荡波", "warden_well":"引力井", "knight_singularity":"奇点", "knight_singularity_combo":"迟滞奇点", "phase_riftblade":"相位星刃", "phase_riftblade_back":"星刃回旋", "phase_afterimage":"相位残影", "phase_afterimage_zone":"残影裂隙", "phase_rift":"空间裂隙", "phase_rift_network":"裂隙网络", "magma_burst":"熔核连爆"}
+		var source_names := {"sniper_main":"狙击主炮", "sniper_side_beam":"狙击副光束", "sniper_back":"背射光束", "sniper_trail":"灼痕光束", "sniper_drone":"狙击僚机", "sniper_orbital":"卫星炮", "sniper_mine":"磁轨雷", "engineer_drone":"工程无人机", "engineer_drone_pulse":"无人机脉冲", "engineer_turret":"哨戒炮", "engineer_tesla":"电塔", "engineer_overload":"超载打击", "mage_blade":"环绕火刃", "mage_thunder":"雷击", "mage_thunder_blast":"雷暴范围", "mage_explosion":"爆炸", "mage_cluster":"连锁爆炸", "mage_corona":"日冕热浪", "warden_well":"引力井", "warden_ripple":"震荡波", "knight_slash":"骑士斩击", "knight_dash":"骑士冲锋", "knight_lance":"骑士长枪", "phase_dash":"相位穿梭", "phase_resonance":"共振爆发", "phase_rift_collapse":"裂隙坍缩", "phase_final_resonance":"终末共振", "dimension_hunt_fold_execute":"折跃处决", "electro_fire_net_arc":"电磁火网", "continuous_zone":"持续区域", "projectile":"投射物", "projectile_blast":"弹体爆炸", "area_skill":"范围技能", "mage_bullet":"法师火球", "mage_ember_ring":"余烬环", "engineer_smg":"工程冲锋弹", "warden_orbital":"守望轨道炮", "warden_orbital_zone":"轨道轰炸区", "warden_wave":"震荡波", "knight_singularity":"奇点", "knight_singularity_combo":"迟滞奇点", "phase_riftblade":"相位星刃", "phase_riftblade_back":"星刃回旋", "phase_afterimage":"相位残影", "phase_afterimage_zone":"残影裂隙", "phase_rift":"空间裂隙", "phase_rift_network":"裂隙网络", "magma_burst":"熔核连爆"}
 		var source_lines: Array[String] = []
 		for source_id in source_ids.slice(0, 4):
 			source_lines.append("%s %.0f" % [str(source_names.get(source_id, source_id)), float(sources[source_id])])
