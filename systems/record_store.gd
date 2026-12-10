@@ -67,6 +67,9 @@ static func _challenge_key(result: Dictionary) -> String:
 		int(result.get("rules_version", 1))
 	]
 
+static func _challenge_totals_key(result: Dictionary) -> String:
+	return "%s:%s" % [str(result.get("challenge_id", "unknown")), str(result.get("difficulty_id", "normal"))]
+
 static func _rating_rank(result: Dictionary) -> int:
 	return int(RATING_ORDER.get(str(result.get("rating_tier", "clear")), 0))
 
@@ -132,7 +135,7 @@ static func _migrate_legacy_challenges(data: Dictionary) -> bool:
 
 static func apply_challenge_start(data: Dictionary, config: Dictionary) -> Dictionary:
 	var updated := data.duplicate(true)
-	var key := _challenge_key(config)
+	var key := _challenge_totals_key(config)
 	var totals: Dictionary = updated.get("challenge_totals", {})
 	var total: Dictionary = totals.get(key, {"starts":0, "attempts":0, "clears":0, "last_result":{}})
 	var run_id := str(config.get("run_id", ""))
@@ -147,7 +150,7 @@ static func apply_challenge_start(data: Dictionary, config: Dictionary) -> Dicti
 		while started_ids.size() > 20:
 			started_ids.pop_front()
 	total["started_run_ids"] = started_ids
-	totals[key] = total
+	totals[totals_key] = total
 	updated["challenge_totals"] = totals
 	return updated
 
@@ -182,7 +185,8 @@ static func apply_challenge_result(data: Dictionary, result: Dictionary) -> Dict
 		best[key] = result.duplicate(true)
 	updated["challenge_best"] = best
 	var totals: Dictionary = updated.get("challenge_totals", {})
-	var total: Dictionary = totals.get(key, {"starts": 0, "attempts": 0, "clears": 0, "last_result": {}})
+	var totals_key := _challenge_totals_key(result)
+	var total: Dictionary = totals.get(totals_key, {"starts": 0, "attempts": 0, "clears": 0, "last_result": {}})
 	total["attempts"] = int(total.get("attempts", 0)) + 1
 	if bool(result.get("success", false)):
 		total["clears"] = int(total.get("clears", 0)) + 1
@@ -209,7 +213,7 @@ static func apply_challenge_result(data: Dictionary, result: Dictionary) -> Dict
 
 static func apply_challenge_abandon(data: Dictionary, result: Dictionary) -> Dictionary:
 	var updated := data.duplicate(true)
-	var key := _challenge_key(result)
+	var key := _challenge_totals_key(result)
 	var totals: Dictionary = updated.get("challenge_totals", {})
 	var total: Dictionary = totals.get(key, {"starts":0, "attempts":0, "clears":0, "abandons":0, "last_result":{}})
 	var run_id := str(result.get("run_id", ""))
