@@ -385,9 +385,23 @@ func _ready() -> void:
 	pinned_back_button.pressed.connect(_on_pinned_back_pressed)
 	column.add_child(pinned_back_button)
 	card_scroll = ScrollContainer.new()
-	card_scroll.custom_minimum_size = Vector2(minf(540.0, maxf(280.0, get_viewport_rect().size.x - 56.0)), 164)
+	card_scroll.custom_minimum_size = Vector2(minf(540.0, maxf(280.0, get_viewport_rect().size.x - 56.0)), 176)
 	card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# 默认主题的滚动条是一根 12 px 的亮灰长条，横在卡片下面非常抢眼。
+	# 压到 3 px 并降透明度：它只需要提示"还能往右滑"，不需要被看见。
+	var card_hbar := card_scroll.get_h_scroll_bar()
+	card_hbar.custom_minimum_size = Vector2(0, 3)
+	var bar_track := StyleBoxFlat.new()
+	bar_track.bg_color = Color(1, 1, 1, 0.04)
+	bar_track.set_corner_radius_all(2)
+	var bar_grab := StyleBoxFlat.new()
+	bar_grab.bg_color = Color(0.62, 0.68, 0.85, 0.32)
+	bar_grab.set_corner_radius_all(2)
+	card_hbar.add_theme_stylebox_override("scroll", bar_track)
+	card_hbar.add_theme_stylebox_override("grabber", bar_grab)
+	card_hbar.add_theme_stylebox_override("grabber_highlight", bar_grab)
+	card_hbar.add_theme_stylebox_override("grabber_pressed", bar_grab)
 	column.add_child(card_scroll)
 	card_row = HBoxContainer.new()
 	card_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1139,7 +1153,7 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 	if allow_combo_triggers and skills.has("magma_burst") and hero == "mage" and float(e.get("burn_time", 0.0)) > 0.0 and float(e.get("combo_cd", 0.0)) <= 0.0:
 		e.combo_cd = 1.2
 		_record_combo_trigger("magma_burst")
-		fx.append({"type":"ring", "pos":e.pos, "radius":42.0, "life":0.24, "color":Color("ff8b43")})
+		fx.append({"type":"flash", "pos":e.pos, "radius":42.0, "life":0.24, "color":Color("ff8b43")})
 		var chain_targets = enemies.filter(func(other): return other != e and other.hp > 0.0 and other.pos.distance_to(e.pos) < 52.0)
 		chain_targets.sort_custom(func(a, b): return a.pos.distance_to(e.pos) < b.pos.distance_to(e.pos))
 		for chain_index in mini(3, chain_targets.size()):
@@ -1390,6 +1404,9 @@ func explode(center: Vector2, source_id: String) -> void:
 	var amount = bp("explode") * (1.6 if skills.has("evo_inferno") else 1.0)
 	var n = float(lv("explode"))
 	var radius = 22.0 + 55.0 * n / (n + 5.0)
+	# 火焰弹命中点已经调过一次，这里覆盖连锁爆炸和其它走 explode() 的来源；
+	# 80 ms 节流让同帧的两条路径只放一张图，不会叠成一片橘色。
+	vfx_throttle("fireball_impact", center, 0.08, clampf(radius * 2.0 / 96.0, 0.55, 1.5), 1.7)
 	hurt_area(center, radius, amount, 0.0, 0.0, source_id)
 	if skills.has("evo_cluster"):
 		for i in 4:
@@ -2934,7 +2951,7 @@ func on_kill(e: Dictionary) -> void:
 		flame_burst_chaining = true
 		var burst_center: Vector2 = e.pos
 		var burst_radius := float(ChallengeSkills.FLAME_TUNING.burst_radius)
-		fx.append({"type": "ring", "pos": burst_center, "radius": burst_radius, "life": 0.35, "color": Color("ff8a3d")})
+		fx.append({"type": "flash", "pos": burst_center, "radius": burst_radius, "life": 0.35, "color": Color("ff8a3d")})
 		if pos.distance_to(burst_center) <= burst_radius:
 			hurt_player(1, "flame_burst")
 		for other in enemies:
@@ -3027,6 +3044,11 @@ func cleanup(delta: float) -> void:
 	if hearts.size() > 20:
 		hearts.pop_front()
 	for f in fx:
+		# ring / flash 靠 life 与 total 的比例做淡出。早期只有 vfx_play() 写
+		# total，三十多处直接 append 的冲击波没有；第一次见到时补上，后面
+		# 就能按真实寿命归一化，不用去改每一个调用点。
+		if not f.has("total"):
+			f["total"] = maxf(float(f.life), 0.001)
 		f.life -= delta
 	fx = fx.filter(func(f): return f.life > 0)
 	if fx.size() > VFX_MAX_LIVE:
@@ -4613,7 +4635,9 @@ func make_label(text: String, font_size: int, color: Color) -> Label:
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if font_size < 18:
-		label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		# WORD_SMART 会按字形断中文，并且不让逗号、句号落在行首；ARBITRARY
+		# 是纯按宽度切，五字卡里经常出现"），之后加伤"这种以标点开头的行。
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
@@ -4649,12 +4673,35 @@ func show_cards(offers: Array) -> void:
 		child.queue_free()
 	card_buttons.clear()
 	cards = offers
+	# 卡片宽度按可视区等分：640 宽下 5 张升级卡刚好排满一行，不会再有
+	# 第五张被切掉一半、描述文字掉到卡片外面。6 张以上仍可横滑，但每张
+	# 不会窄于 96 px，中文不至于挤成竖排。
+	var compact_cards = offers.size() <= 2 and (offers[0].id == "resume" or offers[0].id == "start_run" or offers[0].id == "confirm_restart")
+	var view_w := minf(540.0, maxf(280.0, get_viewport_rect().size.x - 56.0))
+	var card_gap := 6.0
+	var card_w := clampf((view_w - card_gap * float(maxi(offers.size() - 1, 0))) / float(maxi(offers.size(), 1)), 96.0, 124.0)
+	# 先按最长的一条描述算出整排需要的高度，所有卡统一用这个值：
+	# 一是不会再有文字从底边掉出去，二是同一排不会高矮不齐。
+	# 描述长度只做粗估（10 px 汉字在 78 px 宽的卡里一行大约 7 个），
+	# 多留一行余量 —— 比在 headless 里测字体度量可靠，那里可能没有中文字形。
+	var card_h := 104.0
+	for item in offers:
+		var desc_len := str(item.get("desc", "")).length()
+		var lines := clampi(int(ceil(float(desc_len) / 7.5)) + 1, 1, 6)
+		card_h = maxf(card_h, float(lines) * 13.0 + (105.0 if item.has("icon") else 65.0))
+	# 滚动区跟着卡片长高，描述再长也不会被纵向裁掉；短卡则收窄，
+	# 主菜单不再有一大片空白。
+	card_scroll.custom_minimum_size.y = maxf(88.0, (78.0 if compact_cards else card_h) + 8.0)
+	# 内容比可视区窄时把行撑满，ALIGNMENT_CENTER 才会真的居中；
+	# 否则三张卡贴在左边、右边留一大块空。
+	var used_w := 118.0 if compact_cards else card_w
+	var row_w := used_w * float(offers.size()) + card_gap * float(maxi(offers.size() - 1, 0))
+	card_row.custom_minimum_size.x = maxf(row_w, view_w)
 	for i in offers.size():
 		var offer = offers[i]
 		var button = Button.new()
 		button.focus_mode = Control.FOCUS_NONE
-		var compact_cards = offers.size() <= 2 and (offers[0].id == "resume" or offers[0].id == "start_run" or offers[0].id == "confirm_restart")
-		button.custom_minimum_size = Vector2(118, 78 if compact_cards else 132)
+		button.custom_minimum_size = Vector2(118, 78) if compact_cards else Vector2(card_w, card_h)
 		button.disabled = choose_delay > 0.0
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		button.add_theme_stylebox_override("normal", card_style(offer.color, Color("151a33")))
@@ -4665,14 +4712,14 @@ func show_cards(offers: Array) -> void:
 		card_buttons.append(button)
 		var layout = VBoxContainer.new()
 		layout.set_anchors_preset(Control.PRESET_FULL_RECT)
-		layout.offset_left = 7
-		layout.offset_right = -7
-		layout.offset_top = 14
-		layout.offset_bottom = -6
+		layout.offset_left = 9
+		layout.offset_right = -9
+		layout.offset_top = 10
+		layout.offset_bottom = -8
 		layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		layout.add_theme_constant_override("separation", 8)
+		layout.add_theme_constant_override("separation", 6)
 		button.add_child(layout)
-		layout.add_child(make_label(offer.tag, 10, offer.color.lightened(0.35)))
+		layout.add_child(make_label(offer.tag, 9, offer.color.lightened(0.35)))
 		if offer.has("icon"):
 			var picture = TextureRect.new()
 			# 角色/敌人图标与藏品图标由不同字典提供；宝箱卡片必须优先查藏品图标，
@@ -4686,11 +4733,15 @@ func show_cards(offers: Array) -> void:
 				picture.visible = false
 			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			picture.custom_minimum_size = Vector2(0, 48)
+			picture.custom_minimum_size = Vector2(0, 40)
 			picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			layout.add_child(picture)
-		layout.add_child(make_label(offer.name, 15, Color.WHITE))
-		layout.add_child(make_label(offer.desc, 11, Color("aab0d0")))
+		layout.add_child(make_label(offer.name, 14, Color.WHITE))
+		var desc_label := make_label(offer.desc, 10, Color("aab0d0"))
+		# 三行是常态；最长的一条（塞梅尔维斯）四行，卡片高度已经留出余量。
+		# 不用 clip_text：它会把 Label 的最小高度压成 1 px，文字直接消失。
+		desc_label.max_lines_visible = 4
+		layout.add_child(desc_label)
 	overlay.visible = true
 
 func choose(offer: Dictionary) -> void:
@@ -5310,7 +5361,10 @@ func _draw() -> void:
 		if sem_domain_time > 0.0:
 			var domain_radius := _sem_domain_radius()
 			var domain_ratio := clampf(sem_domain_time / maxf(sem_domain_total, 0.001), 0.0, 1.0)
-			draw_circle(pos, domain_radius, Color(0.79, 0.29, 0.39, 0.10))
+			# 领域底色只做"站在血里"的提示，不能抢视野：外层 6% + 内层 4%
+			# 叠出一点层次，原来的单层 10% 在 640×360 上是一整块红纱。
+			draw_circle(pos, domain_radius, Color(0.79, 0.29, 0.39, 0.06))
+			draw_circle(pos, domain_radius * 0.72, Color(0.79, 0.29, 0.39, 0.04))
 			draw_arc(pos, domain_radius, 0, TAU, 48, Color("c94b63"), 3.0)
 			draw_arc(pos, domain_radius * domain_ratio, 0, TAU, 40, Color(1.0, 0.55, 0.62, 0.85), 2.0)
 			draw_arc(pos, domain_radius * 0.72, 0, TAU, 40, Color(0.86, 0.28, 0.40, 0.28), 1.5)
@@ -5435,7 +5489,9 @@ func _draw() -> void:
 	for f in fx:
 		match f.type:
 			"ring":
-				draw_circle(f.pos, f.radius, f.color)
+				_draw_fx_ring(f)
+			"flash":
+				_draw_fx_flash(f)
 			"beam":
 				draw_line(f.pos, f.to, Color(0.3, 0.85, 1.0, 0.6), f.width)
 				draw_line(f.pos, f.to, Color.WHITE, 2)
@@ -5445,6 +5501,34 @@ func _draw() -> void:
 				draw_arc(f.pos, f.radius * 0.8, f.angle - f.half, f.angle + f.half, 24, Color(0.5, 1.0, 0.75, 0.8), 8)
 			"sprite":
 				_draw_vfx_sprite(f)
+
+
+## 冲击波：一圈从中心扩到声明半径、边扩边淡的描边环。
+## 以前这里画的是实心圆，还是完全不透明的队伍色；血红之域每次脉冲都甩出
+## 一张 145–200 px 的纯红大盘，法师爆炸是一张 100 px 的橙盘 —— 屏幕被糊住
+## 就是这么来的。环的伤害判定仍按声明的 radius，视觉上不会骗人。
+func _draw_fx_ring(f: Dictionary) -> void:
+	var total := maxf(float(f.get("total", 1.0)), 0.001)
+	var k := clampf(float(f.get("life", 0.0)) / total, 0.0, 1.0)
+	if k <= 0.0:
+		return
+	var col: Color = f.get("color", Color.WHITE)
+	var grow := 1.0 - k
+	# 前 60% 把环推到最大，剩下时间只淡出，读起来像一次冲击而不是呼吸。
+	var radius: float = float(f.get("radius", 0.0)) * (0.45 + 0.55 * minf(grow / 0.6, 1.0))
+	draw_arc(Vector2(f.get("pos", Vector2.ZERO)), radius, 0.0, TAU, 32, Color(col, col.a * k), 1.5 + 1.5 * k)
+
+
+## 实心爆闪：只给"爆炸范围"这类需要一眼看出覆盖面的效果用，上限压到 45%
+## 不透明度，并随寿命一起收掉，不会像以前那样瞬间出现一块纯色。
+func _draw_fx_flash(f: Dictionary) -> void:
+	var total := maxf(float(f.get("total", 1.0)), 0.001)
+	var k := clampf(float(f.get("life", 0.0)) / total, 0.0, 1.0)
+	if k <= 0.0:
+		return
+	var col: Color = f.get("color", Color.WHITE)
+	var radius: float = float(f.get("radius", 0.0)) * (0.70 + 0.30 * (1.0 - k))
+	draw_circle(Vector2(f.get("pos", Vector2.ZERO)), radius, Color(col, col.a * k * 0.45))
 
 
 ## 画一帧精灵特效。任何一步拿不到数据就返回，绝不让 _draw 中断。
