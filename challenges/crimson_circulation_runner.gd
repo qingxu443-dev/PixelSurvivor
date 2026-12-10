@@ -40,6 +40,7 @@ var boss_reverse_cast_timer := 0.0
 var boss_reverse_interrupted := false
 var boss_interrupts := 0
 var nodes_activated := 0
+var unique_nodes_activated := 0
 var node_breaks := 0
 var domain_cleanses := 0
 var contamination_damage := 0
@@ -47,8 +48,11 @@ var blood_spent_nodes := 0
 
 func setup(run_host: Node) -> void:
 	host = run_host
+	host.set_meta("cc_blood_return_cd", 0.0)
+	host.set_meta("cc_runes", [])
+	host.set_meta("cc_rune_cooldowns", {})
 	nodes = [
-		{"id":"heart", "pos":Vector2(800, 336), "active":false, "integrity":3, "progress":0.0, "disabled":0.0, "attack_cooldowns":{}},
+		{"id":"heart", "pos":Vector2(800, 336), "active":false, "integrity":3, "progress":0.0, "disabled":0.0, "activation_count":0, "ever_activated":false, "attack_cooldowns":{}},
 		{"id":"left_vessel", "pos":Vector2(400, 780), "active":false, "integrity":3, "progress":0.0, "disabled":0.0, "attack_cooldowns":{}},
 		{"id":"right_vessel", "pos":Vector2(1200, 780), "active":false, "integrity":3, "progress":0.0, "disabled":0.0, "attack_cooldowns":{}}
 	]
@@ -69,6 +73,7 @@ func setup(run_host: Node) -> void:
 	boss_reverse_interrupted = false
 	boss_interrupts = 0
 	nodes_activated = 0
+	unique_nodes_activated = 0
 	node_breaks = 0
 	domain_cleanses = 0
 	contamination_damage = 0
@@ -97,6 +102,7 @@ func update(delta: float) -> void:
 	_update_nodes(delta)
 	_update_blood_return(delta)
 	_update_contamination(delta)
+	cleanse_with_domain()
 	_update_boss(delta)
 
 func _update_nodes(delta: float) -> void:
@@ -112,6 +118,7 @@ func _update_nodes(delta: float) -> void:
 				node["active"] = false
 		if bool(node.get("active", false)):
 			node["progress"] = 0.0
+			_update_node_attacks(node, delta)
 			continue
 		if disabled > 0.0:
 			continue
@@ -126,10 +133,12 @@ func _update_nodes(delta: float) -> void:
 				node["progress"] = 0.0
 				node["activation_count"] = int(node.get("activation_count", 0)) + 1
 				nodes_activated += 1
+				if not bool(node.get("ever_activated", false)):
+					node["ever_activated"] = true
+					unique_nodes_activated += 1
 				host.call("say", "循环节点已激活：%s" % _node_name(str(node.id)))
 		else:
 			node["progress"] = 0.0
-		_update_node_attacks(node, delta)
 
 func _update_node_attacks(node: Dictionary, delta: float) -> void:
 	if not bool(node.get("active", false)):
@@ -332,7 +341,7 @@ func update_runes(delta: float) -> void:
 
 func metrics() -> Dictionary:
 	return {
-		"crimson_nodes_activated": nodes_activated,
+		"crimson_nodes_activated": unique_nodes_activated,
 		"crimson_node_breaks": node_breaks,
 		"crimson_blood_spent_nodes": blood_spent_nodes,
 		"crimson_blood_returned": int(blood_returned),
