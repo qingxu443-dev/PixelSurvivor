@@ -79,6 +79,17 @@ jobs:
             echo "Runtime smoke scenarios reported engine errors."
             exit 1
           fi
+      - name: Run interactive UI and gameplay regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/interactive_regression.gd 2>&1 | tee "$log"
+          grep -q "INTERACTIVE REGRESSION PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|REGRESSION FAILURE:|INTERACTIVE REGRESSION FAILED:' "$log"; then
+            echo "Interactive regression reported failures."
+            exit 1
+          fi
       - name: Run source inventory and regression audits
         run: |
           python3 tests/source_audit.py
