@@ -1,21 +1,22 @@
-# PixelSurvivor
+# PixelSurvivor 0.9 — 重建开发版
 
 Godot 4 mobile roguelite survival game.
 
-## Repository status
+## 恢复基线
 
-This repository is being re-established from the recoverable `v0.8.1` source archive. The previous conversation's complete `0.9` working directory could not be recovered, so historical progress notes are not treated as present source code.
+本仓库以 `PixelSurvivor_v0.8.1_藏品卡死修复版.zip` 为可恢复源码基线。旧会话中的完整 0.9 临时工作目录未能恢复；历史进展摘要仅作为需求线索，不代表相应代码仍存在。
 
-The source baseline and audit notes are being organized locally before the full project tree is committed. The 0.9 implementation will be rebuilt from the approved update plan and committed in reviewable increments.
+## 静态盘点
 
-## Project structure
+当前源码：6 名角色、34 条专属分支、68 个进化候选、14 项通用强化、13 件藏品、8 组组合进化、5 类精英、3 名 Boss、5 类事件、4 类设施。0.9 目标为 36 条分支和 72 个进化候选，相位行者缺少 2 条分支及 4 个候选。
 
-- `project.godot` — Godot project entry
-- `main.gd`, `main.tscn` — main game logic and scene
-- `core/`, `systems/`, `data/` — gameplay systems and content
-- `tests/` — static/source audits
-- `docs/` — version plans, audit notes, and test matrix
+## 验证边界
 
-## Validation boundary
+`tests/source_audit.py` 是源码静态检查，不等同于 Godot 解析或运行。当前环境没有 Godot 4 可执行文件；引擎解析、主场景启动、Android 导出和真机测试均未完成。
 
-Do not treat static source checks as Godot runtime or Android device validation. Engine parsing, scene execution, Android export, and device testing must be reported separately.
+## 分支与交付
+
+- `main`：稳定基线与已验收成果。
+- `dev/0.9`：0.9 重建开发分支。
+- 独立机制和修复分批提交。
+- 最终交付时再生成一个完整 ZIP，不频繁生成中间包。
