@@ -32,7 +32,7 @@ This document records source-level implementation status. A passing static check
 
 ## Known constraints
 
-- No Godot executable in the current environment.
+- The local working environment has no Godot executable; CI installs Godot 4.4.1 for headless validation.
 - Original Godot minor version remains unknown.
 - Android SDK, export templates and signing keystore are unavailable here.
 - No real-device playtest has been performed in this environment.
