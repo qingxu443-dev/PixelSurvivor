@@ -141,6 +141,17 @@ rotation and length matching that the current `fx` entries cannot express.
 
 ### Not yet wired
 
+### How this was checked
+
+`tests/probes/vfx_screenshot.gd` and `tests/probes/vfx_combat_shot.gd` render a real frame
+under xvfb and write a PNG: the first parks all nine effects on a ring around the player,
+the second drops them on live enemies with the world frozen. Both were inspected by eye —
+they are not assertions, and nothing in CI runs them.
+
+The combat shot is the one that matters: it shows the impact stamp landing exactly on the
+enemy sprite, at roughly twice the enemy's width. The ring shot is what caught the
+ellipse problem, which no assertion would have flagged.
+
 `docs/VFX_RESOURCE_SELECTION_AND_INTEGRATION.md` still lists projectile, muzzle and
 per-hero attack effects as P0. Those need per-projectile lifetime binding rather than a
 one-shot at a point, which is a different mechanism. The nine above are the ones that
