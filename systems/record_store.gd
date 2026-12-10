@@ -30,7 +30,11 @@ static func load_all() -> Dictionary:
 	write_protected = false
 	if not FileAccess.file_exists(PATH):
 		return defaults()
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	var parser := JSON.new()
+	var parse_error := parser.parse(FileAccess.get_file_as_string(PATH))
+	var parsed = parser.data
+	if parse_error != OK:
+		parsed = null
 	if not parsed is Dictionary:
 		write_protected = true
 		last_error = "纪录文件损坏；原文件已保留，拒绝覆盖。"
