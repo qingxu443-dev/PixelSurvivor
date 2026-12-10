@@ -96,6 +96,21 @@ func _run() -> void:
 	death_game.call("_finalize_run", false, "玩家阵亡")
 	expect(not HeroUnlocks.is_unlocked(death_game.get("profile"), "semmelweis"), "death cannot unlock Semmelweis")
 
+	var exit_game: Node2D = load("res://main.tscn").instantiate() as Node2D
+	root.add_child(exit_game)
+	await process_frame
+	SaveManager.write_protected = true
+	exit_game.set("profile", SaveManager.defaults())
+	exit_game.set("mode_id", "challenge")
+	exit_game.set("challenge_id", "crimson_circulation")
+	exit_game.set("hero", "semmelweis")
+	exit_game.set("map_id", "crimson_clinic")
+	exit_game.set("difficulty_id", "normal")
+	exit_game.call("start_new_run")
+	exit_game.call("_finalize_run", false, "主动撤离")
+	expect(not HeroUnlocks.is_unlocked(exit_game.get("profile"), "semmelweis"), "voluntary extraction cannot unlock Semmelweis")
+	expect(not HeroUnlocks.has_successful_trial_record(RecordStore.load_all()) or not bool(exit_game.get("run_result").get("success", false)), "voluntary extraction is not recorded as a successful trial")
+
 	# A real boss-death path must persist the clear record even when profile
 	# writes are blocked; startup can then recover the unlock from that record.
 	var clear_game: Node2D = load("res://main.tscn").instantiate() as Node2D
