@@ -109,7 +109,7 @@ func _run() -> void:
 	exit_game.call("start_new_run")
 	exit_game.call("_finalize_run", false, "主动撤离")
 	expect(not HeroUnlocks.is_unlocked(exit_game.get("profile"), "semmelweis"), "voluntary extraction cannot unlock Semmelweis")
-	expect(not HeroUnlocks.has_successful_trial_record(RecordStore.load_all()) or not bool(exit_game.get("run_result").get("success", false)), "voluntary extraction is not recorded as a successful trial")
+	expect(not bool(exit_game.get("run_result").get("success", true)), "voluntary extraction finalizes as a failed run")
 
 	# A real boss-death path must persist the clear record even when profile
 	# writes are blocked; startup can then recover the unlock from that record.
