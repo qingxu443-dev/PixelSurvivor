@@ -1,5 +1,8 @@
 extends SceneTree
 
+const ChallengeSkills = preload("res://data/challenge_skills.gd")
+const Data = preload("res://data.gd")
+
 var game: Node2D
 var failures: Array[String] = []
 
