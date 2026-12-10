@@ -17,6 +17,8 @@ godot --headless --path . --script res://tests/probes/long_session_perf.gd -- 36
 godot --headless --path . --script res://tests/probes/long_session_perf.gd -- 3600 nosfx
 ```
 
+跑完会把逐分钟采样写到 `/workspace/long_session.csv`（列名与下面的表一致），方便在外面画曲线。
+
 探针实例化 `main.tscn`，用手动 `_process(0.05)` 推进游戏时钟——headless 的帧长不是 1/60，按帧数等待会测到另一段时间。玩家血量设为 99999 并绕圈移动，升级卡自动选第一张，所以 30 分钟里技能会真的长满。
 
 ## 采样内容

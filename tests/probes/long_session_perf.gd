@@ -164,6 +164,20 @@ func _window_mean(from_t: float, to_t: float) -> float:
 		count += 1
 	return total / maxf(1.0, float(count))
 
+## 把采样写成 CSV，方便在外面画曲线。写不出来不影响判定。
+func _dump_csv() -> void:
+	var f := FileAccess.open("/workspace/long_session.csv", FileAccess.WRITE)
+	if f == null:
+		return
+	var keys: Array = samples[0].keys() if not samples.is_empty() else []
+	f.store_csv_line(PackedStringArray(keys))
+	for row in samples:
+		var line := PackedStringArray()
+		for k in keys:
+			line.append(str(row[k]))
+		f.store_csv_line(line)
+	f.close()
+
 func _judge() -> void:
 	var caps := {
 		"fx": 48, "gems": 400, "hearts": 20, "enemies": 180,
@@ -217,6 +231,8 @@ func _judge() -> void:
 	# against a real runaway.
 	if last_mem > 256.0:
 		failures.append("static memory reached %.1f MB" % last_mem)
+
+	_dump_csv()
 
 	print("")
 	if failures.is_empty():
