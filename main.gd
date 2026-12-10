@@ -4445,6 +4445,7 @@ func _finalize_run(success: bool, reason: String) -> void:
 			info.text += "\n挑战记录与可解锁奖励已提交（重复奖励不会重复发放）"
 		if challenge_id == "crimson_circulation" and success:
 			if semmelweis_unlock_granted and profile_saved:
+				sfx("crimson_unlock")
 				info.text += "\n塞梅尔维斯已永久解锁！"
 			elif not HeroUnlocks.is_unlocked(profile, "semmelweis"):
 				info.text += "\n角色解锁存档未成功；胜利纪录保留后可在此重试。"
@@ -4746,6 +4747,7 @@ func choose(offer: Dictionary) -> void:
 			return
 		HeroUnlocks.grant_after_trial(profile, "semmelweis", "challenge", "crimson_circulation", true)
 		if _save_profile_checked():
+			sfx("crimson_unlock")
 			info.text += "\n塞梅尔维斯已永久解锁！"
 			title.text = "// 角色解锁成功"
 			show_cards([{"id":"retry_run","tag":"REPLAY","name":"再次挑战","desc":"已解锁角色，可重玩本关","color":Color("a84a5c")},{"id":"back_challenge_list","tag":"CHALLENGES","name":"返回挑战列表","desc":"继续其他挑战","color":Color("b78bff")}])
