@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - dev/0.9
+      - dev/1.0
     paths:
       - '**/*.gd'
       - '**/*.py'
