@@ -38,29 +38,30 @@ func _initialize() -> void:
 	}
 	var data := Store.apply_challenge_result(Store.defaults(), result)
 	var key := "breakout:normal:v2"
+	var totals_key := "breakout:normal"
 	_expect((data.challenge_best as Dictionary).has(key), "challenge best is dimensioned by challenge, difficulty and rules")
 	_expect((data.challenge_recent as Dictionary).get(key, []).size() == 1, "first result enters recent history")
-	_expect(int((data.challenge_totals as Dictionary)[key].attempts) == 1, "first result increments attempts once")
+	_expect(int((data.challenge_totals as Dictionary)[totals_key].attempts) == 1, "first result increments attempts once")
 	_expect((data.challenge_rewards as Dictionary).has("breakout:normal:silver"), "rating reward is recorded by unique reward id")
 	_expect((data.challenge_unlocks as Dictionary).has("badge_breakout_silver"), "global badge unlock is recorded independently from per-difficulty rewards")
 
 	# Challenge starts are counted once per unique run ID.
 	var started := Store.apply_challenge_start(Store.defaults(), {"run_id":"start-a","challenge_id":"breakout","difficulty_id":"normal","rules_version":2,"started_at":100.0})
 	started = Store.apply_challenge_start(started, {"run_id":"start-a","challenge_id":"breakout","difficulty_id":"normal","rules_version":2,"started_at":100.0})
-	_expect(int((started.challenge_totals as Dictionary)[key].starts) == 1, "duplicate start event does not increment starts")
+	_expect(int((started.challenge_totals as Dictionary)[totals_key].starts) == 1, "duplicate start event does not increment starts")
 	_expect((started.challenge_totals as Dictionary)[key].started_run_ids.size() == 1, "start idempotency keeps one run identity")
 
 	# Abandoning a challenge is tracked separately and never counts as a finished attempt.
 	var abandoned := Store.apply_challenge_abandon(Store.defaults(), {"run_id":"abandon-a","challenge_id":"breakout","difficulty_id":"normal","rules_version":2,"success":false,"reason":"主动撤离"})
 	abandoned = Store.apply_challenge_abandon(abandoned, {"run_id":"abandon-a","challenge_id":"breakout","difficulty_id":"normal","rules_version":2,"success":false,"reason":"主动撤离"})
-	_expect(int((abandoned.challenge_totals as Dictionary)[key].abandons) == 1, "abandon is counted separately and idempotently")
+	_expect(int((abandoned.challenge_totals as Dictionary)[totals_key].abandons) == 1, "abandon is counted separately and idempotently")
 	_expect(int((abandoned.challenge_totals as Dictionary)[key].get("attempts", 0)) == 0, "abandon does not count as a finished attempt")
 	_expect((abandoned.challenge_recent as Dictionary).get(key, []).is_empty(), "abandon does not enter the recent finished-run history")
 
 	# Re-submitting the same run ID must not duplicate attempts, recent entries or rewards.
 	var duplicate := Store.apply_challenge_result(data, result)
 	_expect((duplicate.challenge_recent as Dictionary).get(key, []).size() == 1, "duplicate run does not duplicate recent history")
-	_expect(int((duplicate.challenge_totals as Dictionary)[key].attempts) == 1, "duplicate run does not increment attempts")
+	_expect(int((duplicate.challenge_totals as Dictionary)[totals_key].attempts) == 1, "duplicate run does not increment attempts")
 	_expect((duplicate.challenge_rewards as Dictionary).size() == 1, "duplicate run does not duplicate reward unlocks")
 
 	# Higher rating replaces the best; a separate difficulty remains independent.
