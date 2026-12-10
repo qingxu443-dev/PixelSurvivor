@@ -86,11 +86,33 @@ func _run() -> void:
 	game.call("_process", 0.01)
 	_expect(int(game.get("level")) >= 2, "experience opens level-up flow")
 	_expect((game.get("cards") as Array).size() == 5, "level-up presents five choices")
+	var exclusive_count := 0
+	var common_count := 0
+	for upgrade_offer in game.get("cards"):
+		if str(upgrade_offer.get("tag", "")).begins_with("专属") or str(upgrade_offer.get("tag", "")).begins_with("角色专属"):
+			exclusive_count += 1
+		elif str(upgrade_offer.get("tag", "")) == "通用强化":
+			common_count += 1
+	_expect(exclusive_count == 2 and common_count == 3, "upgrade pool preserves two exclusive plus three common choices")
 	game.set("choose_delay", 0.0)
 	var before_skills: Dictionary = game.get("skills").duplicate(true)
 	var upgrade_cards: Array = game.get("cards")
 	game.call("choose", upgrade_cards[0])
 	_expect((game.get("skills") as Dictionary).size() >= before_skills.size(), "upgrade choice resolves")
+	game.call("open_chest")
+	_expect(bool(game.get("choosing")) and bool(game.get("overlay").visible), "relic chest opens a visible choice overlay")
+	var chest_cards: Array = game.get("cards")
+	_expect(chest_cards.size() >= 2, "relic chest presents choices")
+	var chest_choice := ""
+	for chest_offer in chest_cards:
+		if str(chest_offer.get("id", "")).begins_with("relic:"):
+			chest_choice = str(chest_offer.id)
+			break
+	if chest_choice != "":
+		game.call("choose", {"id":chest_choice})
+		_expect((game.get("relics") as Dictionary).size() >= 1, "relic chest selection equips a relic")
+	else:
+		game.call("choose", {"id":"skip_relic"})
 
 	# Archive categories, pinned back navigation and vertically scrollable hero details.
 	game.call("show_base")
