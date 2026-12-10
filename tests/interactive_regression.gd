@@ -129,7 +129,7 @@ func _run() -> void:
 	_expect(int(game.get("detail_scroll").vertical_scroll_mode) == ScrollContainer.SCROLL_MODE_AUTO, "hero details support vertical scrolling")
 	_expect(not bool(game.get("card_scroll").visible), "hero details replace horizontal cards")
 	_expect((game.get("detail_list").get_child_count()) >= 6, "hero branches populate vertical detail list")
-	var branch_count_before := game.get("detail_list").get_child_count()
+	var branch_count_before: int = int(game.get("detail_list").get_child_count())
 	var first_branch_button: Button = game.get("detail_list").get_child(0)
 	first_branch_button.pressed.emit()
 	_expect(game.get("detail_list").get_child_count() > branch_count_before, "hero branch expands to show evolution details")
