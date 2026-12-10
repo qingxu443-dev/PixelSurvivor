@@ -416,8 +416,33 @@ func _run() -> void:
 	_click_card("back_menu")
 	_expect(str(game.get("title").text).contains("PIXEL SURVIVOR"), "result screen returns to main menu")
 
+	# Unified challenge briefing, forced-role confirmation, map rules and shared difficulty flow.
+	game.call("show_mode_select")
+	_click_card("mode:challenge")
+	_click_card("challenge:machine")
+	_expect(str(game.get("title").text).contains("挑战简报"), "challenge selection opens a briefing before setup")
+	_expect(str(game.get("info").text).contains("12:00"), "machine briefing states its failure deadline")
+	_click_card("challenge_begin")
+	_expect(str(game.get("hero")) == "engineer" and str(game.get("title").text).contains("选择战场区域"), "forced Engineer is locked without a role-pick screen")
+	_click_card("map:rift")
+	_expect(str(game.get("title").text).contains("选择作战难度"), "challenge map selection proceeds to shared difficulty")
+	_expect((game.get("cards") as Array).size() == 4, "all three shared difficulties are available immediately")
+	_click_card("difficulty:hard")
+	_expect(str(game.get("hero")) == "engineer" and str(game.get("map_id")) == "rift" and str(game.get("difficulty_id")) == "hard" and not bool(game.get("choosing")), "machine setup starts with selected map and difficulty")
+
+	# Free-role challenge keeps the role and map choices before the same difficulty screen.
+	game.call("show_challenge_select")
+	_click_card("challenge:breakout")
+	_click_card("challenge_begin")
+	_expect(str(game.get("title").text).contains("选择出战角色"), "free-role challenge offers character selection")
+	_click_card("hero:sniper")
+	_click_card("map:industrial")
+	_expect(str(game.get("title").text).contains("选择作战难度"), "free-role challenge reaches shared difficulty after map")
+	_click_card("difficulty:extreme")
+	_expect(str(game.get("hero")) == "sniper" and str(game.get("difficulty_id")) == "extreme" and not bool(game.get("choosing")), "free-role challenge starts with chosen extreme difficulty")
+
 	if failures.is_empty():
-		print("INTERACTIVE REGRESSION PASS: menu, archive, settings, touch, combat, upgrades, pause, boss, events, facilities, result")
+		print("INTERACTIVE REGRESSION PASS: menu, archive, settings, touch, combat, upgrades, pause, challenge setup, boss, events, facilities, result")
 		quit(0)
 	else:
 		push_error("INTERACTIVE REGRESSION FAILED: %d checks" % failures.size())
