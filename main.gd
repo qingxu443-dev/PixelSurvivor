@@ -1414,7 +1414,7 @@ func engineer_skills(delta: float) -> void:
 		deploy("tesla", 1 + mini(int(lv("tesla") / 3.0), 3), 16.0, (55.0 + minf(lv("tesla") * 4.0, 35.0)) * area())
 	if lv("repair") > 0 and ready_timer("repair", 14.0 * deployment_factor, delta):
 		deploy("repair", 1, 12.0, 45.0 * area())
-	if lv("drone") > 0 and ready_timer("drone", 1.0 * deployment_factor, delta):
+	if lv("drone") > 0 and ready_timer("drone", maxf(0.60, 1.0 - 0.04 * lv("drone")) * deployment_factor, delta):
 		var drone_target = nearest(pos, 230.0)
 		if skills.has("cooperative_mark"):
 			var marked_targets = enemies.filter(func(e): return e.hp > 0.0 and float(e.get("cooperative_mark_time", 0.0)) > 0.0)
@@ -1427,7 +1427,7 @@ func engineer_skills(delta: float) -> void:
 				beam(origin, origin.direction_to(drone_target.pos), 5.0, bp("drone") * 0.8, "engineer_drone")
 				if skills.has("evo_pulse"):
 					hurt_area(drone_target.pos, 28.0, bp("drone") * 0.35, 0.0, 0.0, "engineer_drone_pulse")
-	if lv("overload") > 0 and ready_timer("overload", 4.0 * deployment_factor, delta):
+	if lv("overload") > 0 and ready_timer("overload", maxf(2.4, 4.0 - 0.16 * lv("overload")) * deployment_factor, delta):
 		var overload_target = nearest(pos, 260.0)
 		if overload_target != null:
 			var damage = bp("overload") * 1.8
@@ -1459,18 +1459,20 @@ func update_turrets(delta: float) -> void:
 			"gun":
 				var target = nearest(t.pos, t.radius)
 				if target != null:
-					t.timer = 0.32 if skills.has("evo_gatling") else 0.48
+					var turret_overcap := maxi(0, lv("turret") - 9)
+					t.timer = (0.32 if skills.has("evo_gatling") else 0.48) * (1.0 - 0.10 * turret_overcap)
 					if skills.has("cooperative_mark"):
 						target.cooperative_mark_time = 2.0
 						_record_combo_trigger("cooperative_mark")
-					add_shot(t.pos, t.pos.direction_to(target.pos), bp("turret") * 0.9, {"blast": 28.0 if skills.has("evo_rocket") else 0.0}, "engineer_turret")
+					add_shot(t.pos, t.pos.direction_to(target.pos), bp("turret") * 0.9 * (1.0 + 0.15 * turret_overcap), {"blast": 28.0 if skills.has("evo_rocket") else 0.0}, "engineer_turret")
 					if skills.has("evo_feedback"):
 						timers["overload"] = minf(timers.get("overload", 0.0), 0.5)
 			"tesla":
 				t.timer = 0.6
-				var amount = bp("tesla") * (1.5 if skills.has("evo_highv") else 0.95)
+				var tesla_overcap := maxi(0, lv("tesla") - 9)
+				var amount = bp("tesla") * (1.5 if skills.has("evo_highv") else 0.95) * (1.0 + 0.12 * tesla_overcap)
 				for e in enemies:
-					if e.pos.distance_to(t.pos) < t.radius:
+					if e.pos.distance_to(t.pos) < t.radius * (1.0 + 0.10 * tesla_overcap):
 						if skills.has("cooperative_mark"):
 							e.cooperative_mark_time = 2.0
 							_record_combo_trigger("cooperative_mark")
