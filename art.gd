@@ -7,7 +7,7 @@ const SHAPES := {
 	"engineer": ["...aaaaa...", "..aabbbaa..", ".aaaaaaaaa.", "..obbbbbo..", "..obwbwbo..", "ddooooooodd", "ddaaawaaadd", "ddaawwwaadd", "..aaaaaaa..", "...aa.aa...", "..dd...dd.."],
 	"warden": ["....www....", "..ww...ww..", ".w..ooo..w.", "w..oaaao..w", "...awawa...", "...oaaao...", "..aabbbaa..", ".aaabwbaaa.", "..aaabaaa..", ".aaaaaaaaa.", "aaa.aaa.aaa"],
 	"knight":[".....w....b","...ooooo..b","..oaaaaao.b","..obbbbbo.b","..oaaaaao.b",".aaooooaaab","aaaawwaaaww","aaaawwaaa.d","..aaaaaaa..","...aa.aa...","..dd...dd.."],
-	"phase":["....ww.....","...wbbbw...","..wbaaabw..",".wbaaooabw.","wbaaaaaaabw",".wbaababw..","..wbaaabw..","...wbbbw...","....w.w.....","...a...a....","..dd...dd..."],
+	"phase":["....ww.....","...wbbbw...","..wbaaabw..",".wbaaooabw.","wbaaaaaaabw",".wbaababw..","..wbaaabw..","...wbbbw...","....w.w....","...a...a...","..dd...dd.."],
 	"grunt": ["a.......a", ".a.....a.", "..aaaaa..", ".aaaaaaa.", "aawoaowaa", "aaaaaaaaa", ".adwdwda.", "..aaaaa..", ".a.a.a.a."],
 	"runner": ["....a....", "...aba...", "...aaa...", "d.awawa.d", "ddaaaaadd", "d..aaa..d", "...ada...", "....d....", "....d...."],
 	"shooter": [".....ooo.....", "....obbbo....", "...obwwwbo...", "...obbbbbo...", ".aaaaaaaaaaa.", "aawaawaawaawa", ".ddddddddddd.", "...d.....d..."],
