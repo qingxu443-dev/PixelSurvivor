@@ -56,4 +56,4 @@ jobs:
             echo "Concurrent branch update detected; rebuilding snapshot from latest dev/0.9 (attempt $attempt)."
           done
           echo "Could not publish source snapshot after three attempts."
-          exit 1          fi
+          exit 1
