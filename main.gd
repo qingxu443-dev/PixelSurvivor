@@ -88,6 +88,7 @@ var flame_runner = null
 var flame_branches = null
 var crimson_runner = null
 var crimson_interact_finger := -1
+var crimson_unlock_flash := 0.0
 var flame_wall_speed_time := 0.0
 var delayed_zones: Array = []
 var boss_volley_queue: Array = []
@@ -662,6 +663,7 @@ func toggle_pause() -> void:
 
 # ================= 主循环 =================
 func _process(delta: float) -> void:
+	crimson_unlock_flash = maxf(0.0, crimson_unlock_flash - delta)
 	choose_delay = maxf(0.0, choose_delay - delta)
 	if choose_delay <= 0.0:
 		for card_button in card_buttons:
@@ -4448,6 +4450,7 @@ func _finalize_run(success: bool, reason: String) -> void:
 		if challenge_id == "crimson_circulation" and success:
 			if semmelweis_unlock_granted and profile_saved:
 				sfx("crimson_unlock")
+				crimson_unlock_flash = 2.0
 				info.text += "\n塞梅尔维斯已永久解锁！"
 				result_cards.append({"id":"codex_hero:semmelweis","tag":"NEW HERO","name":"查看塞梅尔维斯档案","desc":"新角色已加入可用角色名单","color":Color("c34c66")})
 			elif not HeroUnlocks.is_unlocked(profile, "semmelweis"):
@@ -4751,6 +4754,7 @@ func choose(offer: Dictionary) -> void:
 		HeroUnlocks.grant_after_trial(profile, "semmelweis", "challenge", "crimson_circulation", true)
 		if _save_profile_checked():
 			sfx("crimson_unlock")
+			crimson_unlock_flash = 2.0
 			info.text += "\n塞梅尔维斯已永久解锁！"
 			title.text = "// 角色解锁成功"
 			show_cards([{"id":"retry_run","tag":"REPLAY","name":"再次挑战","desc":"已解锁角色，可重玩本关","color":Color("a84a5c")},{"id":"back_challenge_list","tag":"CHALLENGES","name":"返回挑战列表","desc":"继续其他挑战","color":Color("b78bff")}])
@@ -4944,6 +4948,14 @@ func draw_hud() -> void:
 	text_at(c + Vector2(-40, 50), "手动瞄准" if aim_finger >= 0 else "自动瞄准", 10, Color("c8cbe0"), 80, HORIZONTAL_ALIGNMENT_CENTER)
 	if message_time > 0:
 		text_at(Vector2(0, hud.size.y - 14), message, 12, Color("ffc62e"), width, HORIZONTAL_ALIGNMENT_CENTER)
+	if crimson_unlock_flash > 0.0:
+		var reveal_ratio := clampf(crimson_unlock_flash / 2.0, 0.0, 1.0)
+		var reveal_center := Vector2(width * 0.5, hud.size.y * 0.42)
+		hud.draw_rect(Rect2(Vector2.ZERO, hud.size), Color(0.48, 0.035, 0.12, 0.10 * reveal_ratio), true)
+		hud.draw_arc(reveal_center, 38.0 + (1.0 - reveal_ratio) * 70.0, 0.0, TAU, 48, Color("ffb8c6", reveal_ratio), 4.0)
+		hud.draw_rect(Rect2(reveal_center - Vector2(5, 20), Vector2(10, 40)), Color("ffd6df", reveal_ratio))
+		hud.draw_rect(Rect2(reveal_center - Vector2(20, 5), Vector2(40, 10)), Color("ffd6df", reveal_ratio))
+		text_at(reveal_center + Vector2(-130, 54), "塞梅尔维斯 · 永久解锁", 15, Color("fff0f3", reveal_ratio), 260, HORIZONTAL_ALIGNMENT_CENTER)
 
 # ================= 场景绘制 =================
 func box(center: Vector2, size: float, color: Color) -> void:
