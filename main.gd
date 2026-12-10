@@ -4230,6 +4230,20 @@ func draw_hud() -> void:
 		hud.draw_rect(Rect2(8, 188, 112, 6), Color("392b3b"))
 		hud.draw_rect(Rect2(8, 188, 112.0 * float(seeds_done) / 3.0, 6), Color("ff9c45"))
 		text_at(Vector2(8, 204), "灾厄火种 %d/3 · 核心防护 %d 层" % [seeds_done, 3 - seeds_done], 9, Color("ffb07a"))
+		if flame_branches != null:
+			var branch_line := ""
+			if lv("fc_resonance") > 0:
+				branch_line = "共鸣 %d/100" % int(flame_branches.charge)
+			if lv("fc_ritual") > 0:
+				var top_stacks := 0.0
+				for uid in flame_branches.ritual:
+					var ritual_entry: Dictionary = flame_branches.ritual[uid]
+					top_stacks = maxf(top_stacks, float(ritual_entry.get("stacks", 0.0)))
+				if branch_line != "":
+					branch_line += " · "
+				branch_line += "仪式 %d" % int(top_stacks)
+			if branch_line != "":
+				text_at(Vector2(8, 220), branch_line, 9, Color("ffd9a8"))
 	if hero == "phase":
 		hud.draw_rect(Rect2(8, 158, 112, 5), Color("26364b"))
 		hud.draw_rect(Rect2(8, 158, 112.0 * phase_charge / 280.0, 5), Color("55d9e8"))
