@@ -14,7 +14,7 @@ This document records source-level implementation status. A passing static check
 | Elites | Five archetypes with independent behavior loops implemented |
 | Events | Scheduled first appearances plus repeat pool; five event state machines implemented |
 | Facilities | Altar, shard-cost repair, seal defense and warehouse reward choices implemented |
-| Relics / combinations | Relic inventory, replacement, combination triggers and damage attribution present; further balance testing required |
+| Relics / combinations | Uncapped relic inventory, repeatable one-time relic reacquisition after consumption, no-relic chest fallback shield, combination triggers and damage attribution present; further balance testing required |
 | Run records | Damage sources, relic contributions, healing sources, shields, control duration and boss metrics recorded |
 | Archive / achievements | Encounter and defeat state, skill discovery, lifetime maximum-level achievement and fixed archive navigation present |
 | Persistence | Profile schema validation, verified backups, guarded restore and write-failure feedback present |
@@ -24,7 +24,7 @@ This document records source-level implementation status. A passing static check
 ## Outstanding implementation / verification work
 
 1. Confirm the original target Godot 4 minor version and inspect the project in that editor. CI currently passes headless import, script parsing and main-scene startup on Godot 4.4.1.
-2. Scripted headless interactive regressions now cover menu and archive navigation, branch expansion, scrolling-container configuration, settings, touch movement/aim, combat, upgrade selection, pause/resume, relic chest selection, backup creation/list/cancel, Boss victory, events, facilities and result return. Physical gestures and visual QA remain outstanding.
+2. Scripted headless interactive regressions now cover menu and archive navigation, branch expansion, scrolling-container configuration, settings, touch movement/aim, combat, upgrade selection, pause/resume, relic chest selection, unlimited relic inventory, exhausted-pool 10-second shield fallback and shield → temporary HP → HP damage priority, backup creation/list/cancel, Boss victory, events, facilities and result return. Physical gestures and visual QA remain outstanding.
 3. All five event state flows and four facility reward paths now have scripted state-machine coverage. Five elite archetypes are verified to instantiate; their full behavior loops and all three Boss/map combinations still need live play validation.
 4. Validate touch layout and safe-area behavior on multiple Android aspect ratios, including focus loss and resume.
 5. Scripted mode tests cover survival 20/30-minute boundaries, infinite stage 2/3 transitions, breakout boss trigger, five trial waves and machine timeout. Full-duration standard/infinite runs and challenge balance measurements remain outstanding.
