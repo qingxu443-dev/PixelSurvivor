@@ -12,8 +12,11 @@ records = (ROOT / 'systems/record_store.gd').read_text(encoding='utf-8')
 checks = []
 def check(name, ok): checks.append((name, bool(ok)))
 
-check('relic inventory has no six-item cap or replacement flow', 'relics.size() >= 6' not in main and '最多携带 6 件藏品' not in main and 'replace_relic:' not in main)
-check('fully collected relic chest grants a direct ten-second shield', 'chest_shields.append(10.0)' in main and 'func open_chest()' in main)
+check('relic inventory has no six-item cap or replacement flow', 'relics.size() >= 6' not in main and '最多携带 6 件藏品' not in main and 'replace_relic:' not in main and '替换一件藏品' not in main)
+check('relic grant always adds a new valid relic without checking inventory capacity', 'func grant_relic(id: String) -> void:' in main and 'relics[id] = 0.0; relic_upgrades[id] = 0' in main and 'relics.size()' not in main[main.index('func grant_relic(id: String) -> void:'):main.index('# [状态文字', main.index('func grant_relic(id: String) -> void:')])
+check('relic choice pool includes absent relics and eligible one-time reacquisition', 'not relics.has(k) or int(relic_upgrades.get(k,0)) < 1' in main)
+check('relic inventory display reports a count, not a capacity denominator', '已装配藏品 · %d 件' in main and '已装配藏品 · %d / %d' not in main)
+check('fully collected relic chest grants a direct ten-second shield without choice UI', 'chest_shields.append(10.0)' in main and 'func open_chest()' in main and 'if pool.is_empty():' in main)
 check('chest shield damage priority is above temporary health and HP', main.index('if not chest_shields.is_empty():', main.index('func hurt_player(')) < main.index('elif not temp_hearts.is_empty():', main.index('func hurt_player(')) < main.index('hp -= 1', main.index('func hurt_player(')))
 check('six playable characters', len(re.findall(r'^\t"(?:mage|sniper|engineer|warden|knight|phase)": \{', data, re.M)) == 6)
 check('all current branches have two evolutions', '"evolutions": {' in data and data.count('"evo_') >= 68)
