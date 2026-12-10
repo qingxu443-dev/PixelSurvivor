@@ -256,8 +256,14 @@ func _run() -> void:
 	_click_card("facility:warehouse_experience")
 	_expect(int(game.get("xp")) >= 12, "warehouse experience option grants experience")
 
-	# A complete result flow persists a run result and returns to the main menu.
-	game.call("finish_run", true, "自动化回归胜利")
+	# Defeating the actual boss through hit() and cleanup() must trigger the victory result.
+	await _new_run("survival", "mage")
+	game.call("spawn_boss")
+	game.set("boss_spawned", true)
+	var final_boss: Dictionary = (game.get("enemies") as Array).back()
+	final_boss.hp = 1.0
+	game.call("hit", final_boss, 100.0, "runtime_smoke")
+	game.call("cleanup", 0.1)
 	_expect(bool(game.get("dead")), "run conclusion enters result state")
 	_expect(bool((game.get("run_result") as Dictionary).get("success", false)), "run result records victory")
 	_expect(str(game.get("title").text).contains("远征完成"), "victory result screen appears")
