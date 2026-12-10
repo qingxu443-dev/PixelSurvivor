@@ -114,10 +114,30 @@ const FLAME_CALAMITY := {
 	}
 }
 
+const CRIMSON_CIRCULATION := {
+	"exclusive": {
+		"cc_blood_return": ["血液回流", "普通敌人击杀有概率返还少量血液；进阶后首次激活循环节点可恢复生命。"],
+		"cc_domain_resonance": ["血域共鸣", "血红之域脉冲强化节点附近的输出；进阶后命中多个敌人可扩大下一次脉冲。"],
+		"cc_rune_proliferation": ["术阵增殖", "血液飞弹命中时有概率生成临时术阵；进阶后术阵可触发受限连锁爆发。"]
+	},
+	"evolutions": {
+		"cc_blood_return": {
+			"cc_blood_return_mending": ["节点愈合", "每个循环节点首次激活时恢复 3% 最大生命；单局最多恢复 9%。"]
+		},
+		"cc_domain_resonance": {
+			"cc_domain_expansion": ["脉冲扩张", "领域脉冲命中至少 3 名敌人后，下一次脉冲范围提高 15%；最多储存一次。"]
+		},
+		"cc_rune_proliferation": {
+			"cc_rune_chain": ["连锁爆发", "两个以上术阵命中同一敌群时触发额外爆发；对 Boss 有独立冷却和伤害上限。"]
+		}
+	}
+}
+
 const POOLS := {
 	"machine": MACHINE,
 	"phase_dodge": PHASE_DODGE,
-	"flame_calamity": FLAME_CALAMITY
+	"flame_calamity": FLAME_CALAMITY,
+	"crimson_circulation": CRIMSON_CIRCULATION
 }
 
 # A challenge pool may only load when mode, challenge and character all match.
@@ -126,7 +146,8 @@ const POOLS := {
 const POOL_HERO := {
 	"machine": "engineer",
 	"phase_dodge": "phase",
-	"flame_calamity": "mage"
+	"flame_calamity": "mage",
+	"crimson_circulation": "semmelweis"
 }
 
 # Frozen tuning from the 1.0 design decision section 5.1.5. Values are the
