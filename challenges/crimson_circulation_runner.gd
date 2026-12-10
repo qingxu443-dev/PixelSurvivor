@@ -39,6 +39,10 @@ var boss_reverse_cast_uid := -1
 var boss_reverse_cast_timer := 0.0
 var boss_reverse_interrupted := false
 var boss_interrupts := 0
+var boss_reverse_shield_ratio := 0.08
+var all_nodes_bonus_used := false
+var pulse_expand_ready := false
+var rune_chain_cooldown := 0.0
 var nodes_activated := 0
 var unique_nodes_activated := 0
 var node_breaks := 0
@@ -72,6 +76,10 @@ func setup(run_host: Node) -> void:
 	boss_reverse_cast_timer = 0.0
 	boss_reverse_interrupted = false
 	boss_interrupts = 0
+	boss_reverse_shield_ratio = 0.08
+	all_nodes_bonus_used = false
+	pulse_expand_ready = false
+	rune_chain_cooldown = 0.0
 	nodes_activated = 0
 	unique_nodes_activated = 0
 	node_breaks = 0
@@ -100,6 +108,7 @@ func update(delta: float) -> void:
 	if host == null or bool(host.get("dead")):
 		return
 	_update_nodes(delta)
+	rune_chain_cooldown = maxf(0.0, rune_chain_cooldown - delta)
 	_update_blood_return(delta)
 	_update_contamination(delta)
 	cleanse_with_domain()
@@ -247,7 +256,7 @@ func _update_boss(delta: float) -> void:
 		boss_reverse_cast_timer -= delta
 		if boss_reverse_cast_timer <= 0.0:
 			if not boss_reverse_interrupted:
-				boss["shield_hp"] = float(boss.get("max_life", 1.0)) * 0.08
+				boss["shield_hp"] = float(boss.get("max_life", 1.0)) * boss_reverse_shield_ratio
 				boss["shield_time"] = 4.0
 			boss_reverse_cast_uid = -1
 			boss_reverse_interrupted = false
@@ -261,6 +270,11 @@ func _update_boss(delta: float) -> void:
 	if attack_type == "reverse":
 		boss_reverse_cast_uid = int(boss.get("uid", -1))
 		boss_reverse_cast_timer = 1.4
+		boss_reverse_shield_ratio = 0.08
+		if active_node_count() == 3 and not all_nodes_bonus_used:
+			boss_reverse_cast_timer = 2.4
+			boss_reverse_shield_ratio = 0.068
+			all_nodes_bonus_used = true
 		boss_reverse_interrupted = false
 		host.call("say", "无脉之核正在逆向循环！集中攻击核心打断蓄力。")
 	else:
@@ -281,6 +295,34 @@ func interrupt_boss_cast(enemy: Dictionary) -> void:
 		boss_reverse_cast_uid = -1
 		boss_interrupts += 1
 		host.call("say", "逆向循环已被打断！")
+
+func on_domain_pulse_hit(hit_count: int) -> void:
+	if int(host.call("lv", "cc_domain_expansion")) > 0 and hit_count >= 3:
+		pulse_expand_ready = true
+
+func consume_pulse_expansion() -> float:
+	if pulse_expand_ready:
+		pulse_expand_ready = false
+		return 1.15
+	return 1.0
+
+func blood_gain_multiplier() -> float:
+	for node in nodes:
+		if str(node.get("id", "")) == "heart" and bool(node.get("active", false)):
+			return 1.15
+	return 1.0
+
+func domain_duration_bonus() -> float:
+	for node in nodes:
+		if str(node.get("id", "")) == "left_vessel" and bool(node.get("active", false)):
+			return 1.0
+	return 0.0
+
+func rune_radius_multiplier() -> float:
+	for node in nodes:
+		if str(node.get("id", "")) == "right_vessel" and bool(node.get("active", false)):
+			return 1.15
+	return 1.0
 
 func damage_multiplier(enemy: Dictionary, source_id: String) -> float:
 	if source_id != "sem_domain_pulse" or float(host.get("sem_domain_time")) <= 0.0:
@@ -338,6 +380,29 @@ func update_runes(delta: float) -> void:
 					host.call("hit", enemy, 5.0, "cc_rune", false, false)
 	runes = runes.filter(func(item): return float(item.get("time", 0.0)) > 0.0)
 	host.set_meta("cc_runes", runes)
+	if int(host.call("lv", "cc_rune_chain")) > 0 and rune_chain_cooldown <= 0.0 and runes.size() >= 2:
+		var chain_center := Vector2.ZERO
+		var chain_found := false
+		for i in range(runes.size()):
+			for j in range(i + 1, runes.size()):
+				var a: Vector2 = Vector2(runes[i].pos)
+				var b: Vector2 = Vector2(runes[j].pos)
+				if a.distance_to(b) <= 80.0:
+					chain_center = (a + b) * 0.5
+					chain_found = true
+					break
+			if chain_found:
+				break
+		if chain_found:
+			for enemy in host.get("enemies"):
+				if float(enemy.get("hp", 0.0)) <= 0.0 or Vector2(enemy.get("pos", Vector2.ZERO)).distance_to(chain_center) > 76.0:
+					continue
+				var burst_damage := 8.0
+				if bool(enemy.get("boss", false)):
+					burst_damage = float(enemy.get("max_life", 1.0)) * 0.02
+				host.call("hit", enemy, burst_damage, "cc_rune_chain", false, false)
+			rune_chain_cooldown = 4.0
+			host.call("say", "血色术阵发生连锁爆发！")
 
 func metrics() -> Dictionary:
 	return {
