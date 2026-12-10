@@ -593,10 +593,7 @@ func _process(delta: float) -> void:
 				game_over()
 			elif xp >= xp_need:
 				level_up()
-	if not pending_run_result.is_empty():
-		var resolved_result := pending_run_result.duplicate(true)
-		pending_run_result.clear()
-		_finalize_run(bool(resolved_result.success), str(resolved_result.reason))
+	resolve_pending_run_end()
 	camera.position = pos
 	pause_button.visible = hero != "" and not choosing and not dead
 	if facility_button != null and (choosing or paused or dead): facility_button.visible = false
@@ -3078,6 +3075,13 @@ func challenge_result_metrics() -> Dictionary:
 		"phase_exposure_count":int(phase_dodge_state.get("exposure_count", 0)),
 		"phase_attack_hits":int(phase_dodge_state.get("attack_hits", 0))
 	}
+
+func resolve_pending_run_end() -> void:
+	if pending_run_result.is_empty():
+		return
+	var resolved_result := pending_run_result.duplicate(true)
+	pending_run_result.clear()
+	_finalize_run(bool(resolved_result.success), str(resolved_result.reason))
 
 func _run_end_priority(success: bool, reason: String) -> int:
 	if hp <= 0 or reason == "玩家阵亡" or reason.contains("关键目标失败"):
