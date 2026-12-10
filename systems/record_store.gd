@@ -130,6 +130,36 @@ static func _migrate_legacy_challenges(data: Dictionary) -> bool:
 	data["legacy_unclassified"] = unclassified
 	return changed
 
+static func apply_challenge_start(data: Dictionary, config: Dictionary) -> Dictionary:
+	var updated := data.duplicate(true)
+	var key := _challenge_key(config)
+	var totals: Dictionary = updated.get("challenge_totals", {})
+	var total: Dictionary = totals.get(key, {"starts":0, "attempts":0, "clears":0, "last_result":{}})
+	var run_id := str(config.get("run_id", ""))
+	var started_ids: Array = total.get("started_run_ids", [])
+	if run_id != "" and started_ids.has(run_id):
+		return updated
+	total["starts"] = int(total.get("starts", 0)) + 1
+	total["last_started_at"] = config.get("started_at", Time.get_unix_time_from_system())
+	total["last_run_id"] = run_id
+	if run_id != "":
+		started_ids.append(run_id)
+		while started_ids.size() > 20:
+			started_ids.pop_front()
+	total["started_run_ids"] = started_ids
+	totals[key] = total
+	updated["challenge_totals"] = totals
+	return updated
+
+static func register_challenge_start(config: Dictionary) -> bool:
+	var data := load_all()
+	if write_protected:
+		return false
+	var updated := apply_challenge_start(data, config)
+	if JSON.stringify(updated) == JSON.stringify(data):
+		return true
+	return _save(updated)
+
 static func apply_challenge_result(data: Dictionary, result: Dictionary) -> Dictionary:
 	var updated := data.duplicate(true)
 	var key := _challenge_key(result)
@@ -152,7 +182,7 @@ static func apply_challenge_result(data: Dictionary, result: Dictionary) -> Dict
 		best[key] = result.duplicate(true)
 	updated["challenge_best"] = best
 	var totals: Dictionary = updated.get("challenge_totals", {})
-	var total: Dictionary = totals.get(key, {"attempts": 0, "clears": 0, "last_result": {}})
+	var total: Dictionary = totals.get(key, {"starts": 0, "attempts": 0, "clears": 0, "last_result": {}})
 	total["attempts"] = int(total.get("attempts", 0)) + 1
 	if bool(result.get("success", false)):
 		total["clears"] = int(total.get("clears", 0)) + 1
@@ -167,7 +197,9 @@ static func apply_challenge_result(data: Dictionary, result: Dictionary) -> Dict
 		var reward_id := str(reward.get("reward_id", ""))
 		if reward_id == "" or rewards.has(reward_id):
 			continue
-		rewards[reward_id] = reward.duplicate(true)
+		var reward_record: Dictionary = reward.duplicate(true)
+		reward_record["claimed"] = true
+		rewards[reward_id] = reward_record
 		var unlock_id := str(reward.get("unlock_id", ""))
 		if unlock_id != "" and not unlocks.has(unlock_id):
 			unlocks[unlock_id] = reward.duplicate(true)
