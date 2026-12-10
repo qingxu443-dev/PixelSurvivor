@@ -214,10 +214,11 @@ func _update_blood_return(delta: float) -> void:
 		return
 	blood_return_timer += BLOOD_RETURN_INTERVAL
 	var amount := minf(BLOOD_RETURN_AMOUNT, BLOOD_RETURN_CAP - blood_returned)
-	if amount <= 0.0:
+	var actual := minf(amount, 100.0 - float(host.get("sem_blood")))
+	if actual <= 0.0:
 		return
-	host.set("sem_blood", minf(100.0, float(host.get("sem_blood")) + amount))
-	blood_returned += amount
+	host.set("sem_blood", float(host.get("sem_blood")) + actual)
+	blood_returned += actual
 
 func _update_contamination(delta: float) -> void:
 	var elapsed := float(host.get("time"))
@@ -361,11 +362,11 @@ func consume_pulse_expansion() -> float:
 		return 1.15
 	return 1.0
 
-func blood_gain_multiplier() -> float:
+func adjust_blood_gain(value: float) -> float:
 	for node in nodes:
-		if str(node.get("id", "")) == "heart" and bool(node.get("active", false)):
-			return 1.15
-	return 1.0
+		if str(node.get("id", "")) == "heart" and bool(node.get("active", false)) and value > 0.0:
+			return maxf(1.0, floorf(value * 1.15))
+	return value
 
 func domain_duration_bonus() -> float:
 	for node in nodes:
