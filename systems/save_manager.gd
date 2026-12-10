@@ -75,7 +75,8 @@ static func _write_dictionary(path: String, value: Dictionary, keep_backup: bool
 	file.flush()
 	file.close()
 	var tmp_parsed = JSON.parse_string(FileAccess.get_file_as_string(tmp))
-	if not tmp_parsed is Dictionary or JSON.stringify(tmp_parsed) != serialized:
+	# Compare parsed data semantically, not serialized key order / numeric formatting.
+	if not tmp_parsed is Dictionary or tmp_parsed != value:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 		last_error = "临时档案校验失败；原档案未更改。"
 		return false
