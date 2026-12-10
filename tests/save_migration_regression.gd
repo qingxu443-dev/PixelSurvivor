@@ -41,6 +41,7 @@ func _initialize() -> void:
 	_expect(not bool(migrated.settings.get("sfx", true)), "existing user setting survives migration")
 	_expect((migrated.unlocks.heroes as Array).has("mage"), "existing hero unlock survives migration")
 	_expect(migrated.settings.has("touch_layout"), "missing current settings receive defaults")
+	_expect(Save.save_profile(migrated), "migrated profile can be saved through the protected atomic writer")
 	var disk_profile = JSON.parse_string(FileAccess.get_file_as_string(PROFILE_PATH))
 	_expect(disk_profile is Dictionary and int(disk_profile.get("schema_version", 0)) == 2, "migrated profile is persisted to disk")
 
