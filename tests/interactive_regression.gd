@@ -117,9 +117,28 @@ func _run() -> void:
 	# Unlimited relic inventory; when every relic and upgrade is exhausted, chest grants a 10s shield without opening UI.
 	var all_relics: Dictionary = {}
 	var all_relic_upgrades: Dictionary = {}
-	for relic_id in load("res://data.gd").RELICS.keys():
+	var relic_ids: Array = load("res://data.gd").RELICS.keys()
+	for relic_id in relic_ids:
 		all_relics[relic_id] = 0.0
 		all_relic_upgrades[relic_id] = 1
+	# A consumed one-time relic leaves the run inventory and must be offered again.
+	all_relics.erase("phoenix")
+	game.set("relics", all_relics.duplicate(true))
+	game.set("relic_upgrades", all_relic_upgrades.duplicate(true))
+	game.set("choosing", false)
+	game.get("overlay").visible = false
+	game.call("open_chest")
+	_expect((game.get("cards") as Array).any(func(card): return str(card.get("id", "")) == "relic:phoenix"), "consumed one-time relic can be acquired again")
+	_click_card("relic:phoenix")
+	_expect((game.get("relics") as Dictionary).has("phoenix"), "one-time relic reacquisition equips it again")
+	# More than six distinct relics can coexist without replacement prompts.
+	var seven_owned: Dictionary = {}
+	for relic_index in 7:
+		seven_owned[str(relic_ids[relic_index])] = 0.0
+	game.set("relics", seven_owned)
+	game.set("relic_upgrades", {})
+	game.call("grant_relic", str(relic_ids[7]))
+	_expect((game.get("relics") as Dictionary).size() == 8, "eighth relic is granted without a replacement prompt")
 	game.set("relics", all_relics)
 	game.set("relic_upgrades", all_relic_upgrades)
 	game.set("choosing", false)
