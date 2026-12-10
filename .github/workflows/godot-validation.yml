@@ -6,6 +6,7 @@ on:
       - dev/0.9
     paths:
       - '**/*.gd'
+      - '**/*.py'
       - '**/*.tscn'
       - 'project.godot'
       - '.github/workflows/godot-validation.yml'
