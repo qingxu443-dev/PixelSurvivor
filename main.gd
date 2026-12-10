@@ -3029,9 +3029,9 @@ func show_heroes() -> void:
 	var offers = []
 	for id in Data.CHARACTERS:
 		var c = Data.CHARACTERS[id]
-		var locked := id == "semmelweis" and not HeroUnlocks.is_unlocked(profile, id)
-		var offer_id := "hero_locked:" + id if locked else "hero:" + id
-		var offer_desc := "完成专属挑战《猩红循环》后永久解锁。点击查看试炼。" if locked else str(c.desc)
+		var locked: bool = str(id) == "semmelweis" and not HeroUnlocks.is_unlocked(profile, str(id))
+		var offer_id: String = "hero_locked:" + str(id) if locked else "hero:" + str(id)
+		var offer_desc: String = "完成专属挑战《猩红循环》后永久解锁。点击查看试炼。" if locked else str(c.desc)
 		offers.append({"id":offer_id,"tag":"LOCKED" if locked else c.code,"name":c.name,"desc":offer_desc,"color":Color("7d5963") if locked else Color(c.color),"icon":"semmelweis_portrait" if id == "semmelweis" else id})
 	offers.append({"id":"back_challenges" if mode_id == "challenge" else "back_modes","tag":"BACK","name":"返回上一步","desc":"","color":Color("697386")})
 	show_cards(offers)
