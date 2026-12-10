@@ -138,7 +138,7 @@ sprite pivot when it is non-zero.
 
 | Effect | Hook | Scale | Notes |
 |---|---|---:|---|
-| `fire_cast` | mage main attack | 0.52 | Pushed 10 px along aim so it does not cover a 12 px sprite |
+| `fire_cast` | mage main attack | 0.38 | Pushed 14 px along aim; see the ring note below |
 | `railgun_shot` | sniper main attack | 0.60 | Long strip, rotated to `dir.angle()` |
 | `muzzle_flash` | engineer main attack | 0.80 | 0.22 s throttle per hero; the SMG fires every 0.28 s |
 | `arcane_cast` | warden / phase / semmelweis | 0.45-0.50 | One sheet, tinted violet / cyan / crimson |
@@ -148,6 +148,21 @@ sprite pivot when it is non-zero.
 | `blood_nova` | blood domain opens | 0.8-2.4 | Matched to domain radius |
 | `plasma_impact` | warden orb landing | 0.5-1.3 | Only for `warden_orbital`, not every blast |
 | `fireball_impact` | mage fire round | 0.55 | 80 ms throttle, multi-shot is the norm |
+
+### Why `fire_cast` sits at 0.38 and 14 px
+
+`fire_cast` is a ring of fire on a 64x64 canvas. Centred at 0.52 it covers 33 px, while the
+hero is 22 px and already carries a 14 px team-colour arc. Screenshot review showed the two
+rings stacking into one aura: it read as a shield, not as a cast. The fix is placement, not
+a different sheet — every cast sheet in the pack is a ring, so swapping one for another
+does not change the reading. At 0.38 the ring is 24 px, and pushing the centre 14 px along
+the aim puts its near edge outside the body, so what appears is a burst at the hand followed
+by the fireball. `tests/vfx_skills_regression.gd` now asserts `offset.length() > 32 * scale`,
+which is the geometric version of "it does not enclose the hero".
+
+The team-colour arc is the thing that made the first screenshot misleading: it was already
+there before any effect played. When reviewing future shots, check whether a ring survives
+with `VFX_SPRITES = false` before blaming the effect.
 
 ### Why projectiles are not sprites
 
