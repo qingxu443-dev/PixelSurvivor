@@ -557,10 +557,13 @@ func _input(event: InputEvent) -> void:
 			drag(100, event.position)
 
 func show_pause_cards() -> void:
-	show_cards([
+	var cards: Array = [
 		{"id": "resume", "tag": "RESUME", "name": "继续作战", "desc": "按 P 或 Esc 也可以", "color": Color("ff7a2f")},
 		{"id": "restart", "tag": "RETREAT", "name": "结束本局", "desc": "放弃本局（需要二次确认）", "color": Color("3d4652")},
-	])
+	]
+	if mode_id == "challenge" and challenge_id == "crimson_circulation":
+		cards.append({"id":"crimson_rules","tag":"TRIAL RULES","name":"猩红循环规则","desc":"重新查看节点、污染和 Boss 机制","color":Color("a84a5c")})
+	show_cards(cards)
 
 func toggle_pause() -> void:
 	if choosing or dead:
@@ -4687,6 +4690,15 @@ func choose(offer: Dictionary) -> void:
 		return
 	if id == "back_challenge_list":
 		show_challenge_select()
+		return
+	if id == "crimson_rules":
+		title.text = "// 猩红循环 · 试炼规则"
+		info.text = "五分钟内击败无脉之核。\n\n血液飞弹命中与击杀可积累血液。靠近循环节点并保持 0.75 秒可激活：首次消耗 20 血液，失守后重新激活消耗 15；离开范围或受到攻击会中断。\n\n同时激活两个节点后，每 10 秒回流 2 点血液，整局最多 20 点。心脏提高血液获取，左血管延长领域，右血管扩大术阵。\n\n02:30 起出现血红污染，观察地面预警并移动；血红之域可以清除当前污染区域。\n\n无脉之核会切断节点、释放血液喷涌，并蓄力发动可被攻击打断的逆向循环。全部三个节点激活可削弱首次逆向循环。"
+		show_cards([{"id":"crimson_rules_back","tag":"BACK","name":"返回暂停菜单","desc":"继续查看或恢复战斗","color":Color("697386")}])
+		return
+	if id == "crimson_rules_back":
+		title.text = "// 作战暂停"
+		show_pause_cards()
 		return
 	if id == "resume": toggle_pause(); return
 	if id == "restart" and paused:
