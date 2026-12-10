@@ -9,7 +9,9 @@ Last updated: 2026-12-10
 | `python tests/source_audit.py` | PASS | Content inventory and required role / branch / upgrade counts |
 | `python tests/regression_audit.py` | PASS | 128 source-level regression assertions covering modes, events, facilities, bosses, elites, records, saves, touch layout and UI navigation |
 | `python tests/gdscript_sanity.py` | PASS | Lightweight lexical / structural checks across project GDScript files |
-| `git diff --check` | PASS | Whitespace and patch integrity |\n| Godot 4.4.1 headless editor import / script parse | PASS | Project import and GDScript parsing; no `SCRIPT ERROR` / `ERROR` output |\n| Godot 4.4.1 headless main-scene boot | PASS | `main.tscn` starts for a 3-second smoke test without engine errors |
+| `git diff --check` | PASS | Whitespace and patch integrity |
+| Godot 4.4.1 headless editor import / script parse | PASS | Project import and GDScript parsing; no `SCRIPT ERROR` / `ERROR` output |
+| Godot 4.4.1 headless main-scene boot | PASS | `main.tscn` starts for a 3-second smoke test without engine errors |
 
 ## Implemented and statically checked in this recovery pass
 
@@ -20,12 +22,13 @@ Last updated: 2026-12-10
 - Infinite mode advances every five minutes, increases enemy weights and elite probability, and calls elite reinforcements without introducing an automatic boss clear.
 - First-appearance event schedule and event state machines cover drop, storm, seal, bounty and rift fracture. Facilities cover altar, shard-cost repair, timed seal defense, and warehouse supply / experience / guarded chest choices.
 - Damage, HP loss, temporary shield gained / absorbed / expired / overflow / remaining, control duration, skill and relic source contributions, and boss-specific metrics are stored in run records.
-- Lifetime maximum-level achievement logic, retry wording, save-write feedback, record-write feedback, Android focus-loss pause, safe-area touch placement and versioned multi-control touch layout are implemented.\n- Engine validation exposed and fixed missing gameplay state declarations, an invalid anchor damage reference, duplicate damage-source dictionary keys, weak type inference, and three over-width phase sprite rows. Per-run attack-cycle and slash-trail state is now reset.
+- Lifetime maximum-level achievement logic, retry wording, save-write feedback, record-write feedback, Android focus-loss pause, safe-area touch placement and versioned multi-control touch layout are implemented.
+- Engine validation exposed and fixed missing gameplay state declarations, an invalid anchor damage reference, duplicate damage-source dictionary keys, weak type inference, and three over-width phase sprite rows. Per-run attack-cycle and slash-trail state is now reset.
 
 ## Not yet verified
 
-- Godot editor parse and resource import.
-- Main scene boot and full interactive runtime.
+- Compatibility with the original intended Godot 4 minor version and manual editor inspection.
+- Full interactive runtime and manual UI navigation.
 - 15–30 minute standard run, 45–60 minute infinite run and all challenge modes.
 - Boss telegraph / projectile parity under live frame timing and touch input.
 - Save corruption / power-loss fault injection on an actual device.
