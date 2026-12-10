@@ -44,6 +44,12 @@ func _initialize() -> void:
 	_expect((data.challenge_rewards as Dictionary).has("breakout:normal:silver"), "rating reward is recorded by unique reward id")
 	_expect((data.challenge_unlocks as Dictionary).has("badge_breakout_silver"), "global badge unlock is recorded independently from per-difficulty rewards")
 
+	# Challenge starts are counted once per unique run ID.
+	var started := Store.apply_challenge_start(Store.defaults(), {"run_id":"start-a","challenge_id":"breakout","difficulty_id":"normal","rules_version":2,"started_at":100.0})
+	started = Store.apply_challenge_start(started, {"run_id":"start-a","challenge_id":"breakout","difficulty_id":"normal","rules_version":2,"started_at":100.0})
+	_expect(int((started.challenge_totals as Dictionary)[key].starts) == 1, "duplicate start event does not increment starts")
+	_expect((started.challenge_totals as Dictionary)[key].started_run_ids.size() == 1, "start idempotency keeps one run identity")
+
 	# Re-submitting the same run ID must not duplicate attempts, recent entries or rewards.
 	var duplicate := Store.apply_challenge_result(data, result)
 	_expect((duplicate.challenge_recent as Dictionary).get(key, []).size() == 1, "duplicate run does not duplicate recent history")
