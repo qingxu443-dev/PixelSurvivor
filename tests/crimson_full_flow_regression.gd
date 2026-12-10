@@ -108,6 +108,27 @@ func _run() -> void:
 	expect(not HeroUnlocks.is_unlocked(clear_game.get("profile"), "semmelweis"), "profile write failure does not report an unsaved unlock")
 	var persisted_records: Dictionary = RecordStore.load_all()
 	expect(HeroUnlocks.has_successful_trial_record(persisted_records), "durable successful challenge record supports unlock recovery")
+	var retry_cards: Array = clear_game.get("cards")
+	var retry_card_found := false
+	for card in retry_cards:
+		if str(card.get("id", "")) == "retry_semmelweis_unlock":
+			retry_card_found = true
+	expect(retry_card_found, "failed profile save exposes an explicit unlock retry action")
+	clear_game.call("choose", {"id":"retry_semmelweis_unlock"})
+	expect(not HeroUnlocks.is_unlocked(clear_game.get("profile"), "semmelweis"), "retry action cannot bypass a still-blocked profile writer")
+	SaveManager.write_protected = false
+	clear_game.call("choose", {"id":"retry_semmelweis_unlock"})
+	expect(HeroUnlocks.is_unlocked(clear_game.get("profile"), "semmelweis"), "retry action grants the unlock after profile storage recovers")
+
+	# Remove the just-written profile to verify the next-launch recovery path
+	# from the durable challenge record independently of the retry button.
+	var profile_absolute := ProjectSettings.globalize_path(SaveManager.PATH)
+	if FileAccess.file_exists(SaveManager.PATH):
+		DirAccess.remove_absolute(profile_absolute)
+	var recovery_game: Node2D = load("res://main.tscn").instantiate() as Node2D
+	root.add_child(recovery_game)
+	await process_frame
+	expect(HeroUnlocks.is_unlocked(recovery_game.get("profile"), "semmelweis"), "startup recovers the unlock from a successful durable challenge record")
 	SaveManager.write_protected = false
 	if failures.is_empty():
 		print("CRIMSON FULL FLOW REGRESSION PASS")
