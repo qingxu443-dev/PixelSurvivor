@@ -1,0 +1,60 @@
+name: Expand PixelSurvivor 0.9 source snapshot
+
+on:
+  push:
+    branches:
+      - dev/0.9
+    paths:
+      - .github/workflows/expand-source-snapshot.yml
+
+permissions:
+  contents: write
+
+jobs:
+  expand:
+    if: "!contains(github.event.head_commit.message, 'ci: expand 0.9 source snapshot')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: dev/0.9
+          fetch-depth: 0
+      - name: Restore source files from committed snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="artifacts/PixelSurvivor_0.9_source_snapshot.tar.xz"
+          test -s "$archive"
+          mkdir -p /tmp/ps09-source
+          tar -tJf "$archive" | head -80
+          tar -xJf "$archive" -C /tmp/ps09-source
+          shopt -s dotglob nullglob
+          entries=(/tmp/ps09-source/*)
+          if [ "${#entries[@]}" -eq 1 ] && [ -d "${entries[0]}" ]; then
+            source_dir="${entries[0]}"
+          else
+            source_dir="/tmp/ps09-source"
+          fi
+          rsync -a --exclude='.git' "$source_dir"/ ./
+          git status --short
+      - name: Run available static regression checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f tests/source_audit.py ]; then python3 tests/source_audit.py; fi
+          if [ -f tests/regression_audit.py ]; then python3 tests/regression_audit.py; fi
+          if [ -f tests/gdscript_sanity.py ]; then python3 tests/gdscript_sanity.py; fi
+      - name: Commit expanded source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+          else
+            git commit -m "ci: expand 0.9 source snapshot"
+            git push origin HEAD:dev/0.9
+          fi
