@@ -1,0 +1,141 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/vfx/blood_nova/sprite-sheet.png" id="1_unu56"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v4mih"]
+atlas = ExtResource("1_unu56")
+region = Rect2(0, 0, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xuaml"]
+atlas = ExtResource("1_unu56")
+region = Rect2(96, 0, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_euc02"]
+atlas = ExtResource("1_unu56")
+region = Rect2(192, 0, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8wvve"]
+atlas = ExtResource("1_unu56")
+region = Rect2(288, 0, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yl4sg"]
+atlas = ExtResource("1_unu56")
+region = Rect2(384, 0, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ttkuo"]
+atlas = ExtResource("1_unu56")
+region = Rect2(480, 0, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2hh2c"]
+atlas = ExtResource("1_unu56")
+region = Rect2(576, 0, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_q3vsx"]
+atlas = ExtResource("1_unu56")
+region = Rect2(672, 0, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qfcre"]
+atlas = ExtResource("1_unu56")
+region = Rect2(0, 96, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_568vb"]
+atlas = ExtResource("1_unu56")
+region = Rect2(96, 96, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3trnx"]
+atlas = ExtResource("1_unu56")
+region = Rect2(192, 96, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8v7u1"]
+atlas = ExtResource("1_unu56")
+region = Rect2(288, 96, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qjtgw"]
+atlas = ExtResource("1_unu56")
+region = Rect2(384, 96, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fvoln"]
+atlas = ExtResource("1_unu56")
+region = Rect2(480, 96, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_q63t2"]
+atlas = ExtResource("1_unu56")
+region = Rect2(576, 96, 96, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_l2p4t"]
+atlas = ExtResource("1_unu56")
+region = Rect2(672, 96, 96, 96)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v4mih")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xuaml")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_euc02")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8wvve")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yl4sg")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ttkuo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2hh2c")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_q3vsx")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qfcre")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_568vb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3trnx")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8v7u1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qjtgw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fvoln")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_q63t2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_l2p4t")
+}],
+"loop": 0,
+"name": &"blood-nova",
+"speed": 14.285714285714286
+}]
+metadata/pvfx_pivot = Vector2(48, 48)
+metadata/pvfx_source_size = Vector2(96, 96)

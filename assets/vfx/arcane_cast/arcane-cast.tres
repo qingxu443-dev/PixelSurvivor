@@ -1,0 +1,117 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/vfx/arcane_cast/sprite-sheet.png" id="1_nvn2j"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_j5x16"]
+atlas = ExtResource("1_nvn2j")
+region = Rect2(0, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_84pf1"]
+atlas = ExtResource("1_nvn2j")
+region = Rect2(64, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_c3ual"]
+atlas = ExtResource("1_nvn2j")
+region = Rect2(128, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lxted"]
+atlas = ExtResource("1_nvn2j")
+region = Rect2(192, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mfext"]
+atlas = ExtResource("1_nvn2j")
+region = Rect2(256, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_q4ay4"]
+atlas = ExtResource("1_nvn2j")
+region = Rect2(320, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_d4wew"]
+atlas = ExtResource("1_nvn2j")
+region = Rect2(384, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_issps"]
+atlas = ExtResource("1_nvn2j")
+region = Rect2(448, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_agsob"]
+atlas = ExtResource("1_nvn2j")
+region = Rect2(0, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bwrs5"]
+atlas = ExtResource("1_nvn2j")
+region = Rect2(64, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ungyo"]
+atlas = ExtResource("1_nvn2j")
+region = Rect2(128, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_oxbur"]
+atlas = ExtResource("1_nvn2j")
+region = Rect2(192, 64, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_oifjq"]
+atlas = ExtResource("1_nvn2j")
+region = Rect2(256, 64, 64, 64)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_j5x16")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_84pf1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_c3ual")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lxted")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mfext")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_q4ay4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_d4wew")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_issps")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_agsob")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bwrs5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ungyo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_oxbur")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_oifjq")
+}],
+"loop": 0,
+"name": &"arcane-cast",
+"speed": 14.285714285714286
+}]
+metadata/pvfx_pivot = Vector2(32, 34)
+metadata/pvfx_source_size = Vector2(64, 64)

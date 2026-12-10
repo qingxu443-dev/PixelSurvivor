@@ -21,6 +21,19 @@ const VFX_MAX_LIVE := 48        # 同时存在的精灵特效上限，超出丢�
 const VFX_HIT_COOLDOWN := 0.06  # 命中火花的全局节流，避免一次群伤铺满屏幕
 const VFX_VIEW_MARGIN := 420.0  # 离玩家超过这个距离的特效根本不生成（视口对角线约 367）
 
+## 每个角色开火瞬间的施法特效。位置沿朝向推出去几像素，因为素材原图 40-160
+## 像素，角色本体只有 12-24，压在正中心会把角色完全盖住。
+## reach 是沿朝向前推的距离；tint 让共用的 arcane_cast 区分角色。
+const VFX_CAST := {
+	"mage": {"id": "fire_cast", "scale": 0.52, "reach": 10.0, "tint": Color.WHITE},
+	"sniper": {"id": "railgun_shot", "scale": 0.60, "reach": 22.0, "tint": Color.WHITE, "rotate": true},
+	"engineer": {"id": "muzzle_flash", "scale": 0.80, "reach": 8.0, "tint": Color.WHITE},
+	"warden": {"id": "arcane_cast", "scale": 0.50, "reach": 9.0, "tint": Color("c9a6ff")},
+	"knight": {"id": "", "scale": 0.0, "reach": 0.0, "tint": Color.WHITE},
+	"phase": {"id": "arcane_cast", "scale": 0.45, "reach": 10.0, "tint": Color("8be8ff")},
+	"semmelweis": {"id": "arcane_cast", "scale": 0.45, "reach": 9.0, "tint": Color("e4546b")},
+}
+
 const MAP := Rect2(0, 0, 1600, 1200)
 const HP_CAP := 10
 const TEMP_CAP := 5
@@ -1325,8 +1338,15 @@ func update_shots(delta: float) -> void:
 			if s.pos.distance_to(e.pos) < e.size / 2.0 + s.size / 2.0:
 				s.done[e.uid] = true
 				if s.fire:
+					# 法师的火焰弹砸下去是一团爆燃，和普通命中的小火花分开；
+					# 多发火球同帧命中是常态，所以节流压到 80ms。
+					vfx_throttle("fireball_impact", s.pos, 0.08, 0.55, 1.7)
 					explode(s.pos, source_id + "_blast")
 				elif s.blast > 0.0:
+					# 引力球是现场唯一会"落地炸开"的弹体，用等离子爆点区分它和
+					# 普通命中的小火花；节流因为三连发可能同帧落在同一处。
+					if source_id.begins_with("warden_orbital"):
+						vfx_throttle("plasma_impact", s.pos, 0.12, clampf(s.blast * 2.0 / 88.0, 0.5, 1.3), 1.6)
 					hurt_area(s.pos, s.blast, s.amount, s.slow, 0.0, source_id + "_blast", anchor_bonus, allow_combo)
 				else:
 					hit(e, s.amount, source_id, anchor_bonus, allow_combo)
@@ -1447,6 +1467,7 @@ func attack(delta: float) -> void:
 	if timers.main <= 0 and dir != Vector2.ZERO and main_attack_allowed:
 		timers["main"] = interval
 		shot_count += 1
+		vfx_cast(hero, dir)
 		main_attack(dir)
 		if hero == "semmelweis": sem_cast_time = 0.22
 		sfx("shot")
@@ -1562,6 +1583,9 @@ func knight_slash(dir: Vector2) -> void:
 	var half = PI if skills.has("evo_spin") else 1.15
 	var amount = bp("slash") * 2.0 * (1.5 if skills.has("evo_cleave") else 1.0)
 	fx.append({"type": "arc", "pos": pos, "radius": reach, "angle": dir.angle(), "half": half, "life": 0.15})
+	# 挥砍贴图跟着朝向转，尺寸按实际攻击距离缩放；arc 环继续画在下面，
+	# 因为贴图边缘带羽化，光靠它看不出精确的判定边界。
+	vfx_play("greatsword_sweep", pos, clampf(reach / 58.0, 1.0, 1.7), 1.25, 1.0, Color("fff2d4"), dir.angle())
 	for e in enemies:
 		var node_hit := false
 		if e.get("boss", false) and int(e.get("weak_nodes", 0)) > 0:
@@ -1786,7 +1810,9 @@ func warden_skills(delta: float) -> void:
 			var wide = skills.has("evo_wide")
 			var radius = 55.0 + minf(lv("well") * 7.0, 50.0) + (30.0 if wide else 0.0)
 			var amount = bp("well") * 0.25 * (1.0 + lv("well") * 0.2) * (3.0 if skills.has("evo_hole") else 1.0)
-			add_zone(near.pick_random().pos, radius, amount, 5.0 if wide else 3.0, 0.45, 35.0, Color("9a6bff"), "warden_well")
+			var well_at: Vector2 = near.pick_random().pos
+			add_zone(well_at, radius, amount, 5.0 if wide else 3.0, 0.45, 35.0, Color("9a6bff"), "warden_well")
+			vfx_play("gravity_well", well_at, clampf(radius * 2.0 / 100.0, 0.6, 1.5), 1.0, 0.85, Color("b79bff"))
 	if lv("ripple") > 0 and ready_timer("ripple", 2.5 if skills.has("evo_echo") else 5.0, delta):
 		hurt_area(pos, 90.0 + minf(lv("ripple") * 8.0, 70.0), bp("ripple"), 0.5, 55.0 if skills.has("evo_repulse") else 15.0, "warden_ripple")
 	if lv("lance") > 0 and ready_timer("lance", 3.8, delta):
@@ -1874,6 +1900,10 @@ func phase_dash(dir: Vector2) -> void:
 		phase_mark_timer = 4.5
 		fx.append({"type": "ring", "pos": hunt_candidate.pos, "radius": 32.0, "life": 0.22, "color": Color("f0d27a")})
 	pos = finish
+	# 冲刺轨迹贴图铺在起点到终点的中点，长度跟着实际位移缩放。
+	var dash_mid: Vector2 = (start + finish) * 0.5
+	var dash_len := maxf(start.distance_to(finish), 1.0)
+	vfx_play("blink_dash", dash_mid, clampf(dash_len / 104.0, 0.9, 2.2), 1.5, 1.0, Color("9fe9ff"), dir.angle())
 	phase_charge = 0.0
 	if lv("phase_guard") > 0:
 		phase_guard_timer = 0.45 + 0.04 * float(lv("phase_guard"))
@@ -1968,6 +1998,7 @@ func _sem_try_open_domain() -> void:
 	say("血红之域展开")
 	sfx("phase")
 	fx.append({"type": "ring", "pos": pos, "radius": _sem_domain_radius(), "life": 0.35, "color": Color("c94b63")})
+	vfx_play("blood_nova", pos, clampf(_sem_domain_radius() * 2.0 / 96.0, 0.8, 2.4), 1.1, 0.9, Color("ff8fa3"))
 
 func _sem_domain_duration() -> float:
 	var total := 8.0
@@ -5010,7 +5041,7 @@ func box(center: Vector2, size: float, color: Color) -> void:
 #
 # 缺素材、缺 .tres、素材没导入都不会报错：VfxLibrary 返回 null 时这里直接
 # 跳过，原有的程序化绘制照常发生。这是刻意设计的降级路径。
-func vfx_play(id: String, at: Vector2, scale: float = 1.0, speed: float = 1.0, alpha: float = 1.0, tint: Color = Color.WHITE) -> void:
+func vfx_play(id: String, at: Vector2, scale: float = 1.0, speed: float = 1.0, alpha: float = 1.0, tint: Color = Color.WHITE, angle: float = 0.0) -> void:
 	if not VFX_SPRITES:
 		return
 	if at.distance_to(pos) > VFX_VIEW_MARGIN:
@@ -5030,7 +5061,7 @@ func vfx_play(id: String, at: Vector2, scale: float = 1.0, speed: float = 1.0, a
 	var total: float = clip.total / maxf(speed, 0.05)
 	fx.append({
 		"type": "sprite", "id": id, "pos": at, "scale": scale,
-		"life": total, "total": total, "alpha": alpha, "tint": tint,
+		"life": total, "total": total, "alpha": alpha, "tint": tint, "angle": angle,
 	})
 
 ## 带节流的播放：同一 id 在 wait 秒内只放一次。
@@ -5047,6 +5078,24 @@ func vfx_throttle(id: String, at: Vector2, wait: float, scale: float = 1.0, spee
 func vfx_impact(id: String, at: Vector2, amount: float, cooldown: float = VFX_HIT_COOLDOWN) -> void:
 	var scale := clampf(0.35 + amount * 0.03, 0.35, 0.62)
 	vfx_throttle(id, at, cooldown, scale, 1.9)
+
+
+## 开火瞬间的施法特效。按角色各自节流，0.22 秒内同一角色只放一次：
+## 工程师 0.28 秒一发，不节流会和上一发叠在一起糊成一团。
+func vfx_cast(who: String, dir: Vector2) -> void:
+	if not VFX_SPRITES or dir.length() < 0.1:
+		return
+	var spec: Dictionary = VFX_CAST.get(who, {})
+	var id := str(spec.get("id", ""))
+	if id == "":
+		return
+	var key := "cast_" + who
+	if time - float(_vfx_cd.get(key, -999.0)) < 0.22:
+		return
+	_vfx_cd[key] = time
+	var at: Vector2 = pos + dir.normalized() * float(spec.get("reach", 0.0))
+	var angle := dir.angle() if bool(spec.get("rotate", false)) else 0.0
+	vfx_play(id, at, float(spec.get("scale", 1.0)), 1.4, 1.0, spec.get("tint", Color.WHITE), angle)
 
 func sprite(id: String, center: Vector2, width: float, tint: Color = Color.WHITE) -> void:
 	if id == "semmelweis" and textures.has("semmelweis_sheet"):
@@ -5394,4 +5443,13 @@ func _draw_vfx_sprite(f: Dictionary) -> void:
 	var origin: Vector2 = clip.origin_for(Vector2(f.get("pos", Vector2.ZERO)), s)
 	var tint: Color = f.get("tint", Color.WHITE)
 	tint.a = clampf(tint.a * float(f.get("alpha", 1.0)), 0.0, 1.0)
-	draw_texture_rect_region(clip.texture, Rect2(origin.round(), region.size * s), region, tint)
+	var angle := float(f.get("angle", 0.0))
+	if absf(angle) < 0.001:
+		draw_texture_rect_region(clip.texture, Rect2(origin.round(), region.size * s), region, tint)
+		return
+	# 挥砍一类的特效要跟着朝向转。以 pivot 在屏幕上的位置为轴：origin 是
+	# "pivot 对齐 pos" 时的左上角，减去 pos 就得到相对轴心的矩形。
+	var pivot_pos := Vector2(f.get("pos", Vector2.ZERO))
+	draw_set_transform(pivot_pos, angle, Vector2.ONE)
+	draw_texture_rect_region(clip.texture, Rect2((origin - pivot_pos).round(), region.size * s), region, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
