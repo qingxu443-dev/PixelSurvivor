@@ -132,14 +132,17 @@ func _run() -> void:
 	_click_card("relic:phoenix")
 	_expect((game.get("relics") as Dictionary).has("phoenix"), "one-time relic reacquisition equips it again")
 	all_relics["phoenix"] = 0.0
-	# More than six distinct relics can coexist without replacement prompts.
-	var seven_owned: Dictionary = {}
-	for relic_index in 7:
-		seven_owned[str(relic_ids[relic_index])] = 0.0
-	game.set("relics", seven_owned)
+	# All distinct relics can coexist; crossing the old six-item boundary never opens a replacement flow.
+	var twelve_owned: Dictionary = {}
+	for relic_index in range(relic_ids.size() - 1):
+		twelve_owned[str(relic_ids[relic_index])] = 0.0
+	game.set("relics", twelve_owned)
 	game.set("relic_upgrades", {})
-	game.call("grant_relic", str(relic_ids[7]))
-	_expect((game.get("relics") as Dictionary).size() == 8, "eighth relic is granted without a replacement prompt")
+	game.set("choosing", false)
+	game.get("overlay").visible = false
+	game.call("grant_relic", str(relic_ids[relic_ids.size() - 1]))
+	_expect((game.get("relics") as Dictionary).size() == relic_ids.size(), "all thirteen distinct relics coexist without a replacement prompt")
+	_expect(not bool(game.get("choosing")) and not bool(game.get("overlay").visible), "granting the thirteenth relic does not open replacement UI")
 	game.set("relics", all_relics)
 	game.set("relic_upgrades", all_relic_upgrades)
 	game.set("choosing", false)
