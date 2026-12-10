@@ -109,8 +109,11 @@ static func _write_dictionary(path: String, value: Dictionary, keep_backup: bool
 	return true
 
 static func _create_verified_backup(source_path: String) -> bool:
-	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(BACKUP_DIR)) != OK:
-		return false
+	var backup_dir_absolute := ProjectSettings.globalize_path(BACKUP_DIR)
+	if not DirAccess.dir_exists_absolute(backup_dir_absolute):
+		var make_dir_result := DirAccess.make_dir_recursive_absolute(backup_dir_absolute)
+		if make_dir_result != OK and not DirAccess.dir_exists_absolute(backup_dir_absolute):
+			return false
 	var original := FileAccess.get_file_as_bytes(source_path)
 	if original.is_empty() and FileAccess.get_file_as_string(source_path) != "":
 		return false
@@ -144,8 +147,12 @@ static func _prune_backups() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(BACKUP_DIR.path_join(names.pop_front())))
 
 static func create_manual_backup() -> String:
-	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(BACKUP_DIR)) != OK:
-		return ""
+	var backup_dir_absolute := ProjectSettings.globalize_path(BACKUP_DIR)
+	if not DirAccess.dir_exists_absolute(backup_dir_absolute):
+		var make_dir_result := DirAccess.make_dir_recursive_absolute(backup_dir_absolute)
+		if make_dir_result != OK and not DirAccess.dir_exists_absolute(backup_dir_absolute):
+			last_error = "无法创建备份目录。"
+			return ""
 	if not FileAccess.file_exists(PATH):
 		if not save_profile(defaults()):
 			return ""
