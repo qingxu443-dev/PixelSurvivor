@@ -114,6 +114,33 @@ func _run() -> void:
 	else:
 		_click_card("skip_relic")
 
+	# Unlimited relic inventory; when every relic and upgrade is exhausted, chest grants a 10s shield without opening UI.
+	var all_relics: Dictionary = {}
+	var all_relic_upgrades: Dictionary = {}
+	for relic_id in load("res://data.gd").RELICS.keys():
+		all_relics[relic_id] = 0.0
+		all_relic_upgrades[relic_id] = 1
+	game.set("relics", all_relics)
+	game.set("relic_upgrades", all_relic_upgrades)
+	game.set("choosing", false)
+	game.get("overlay").visible = false
+	game.call("open_chest")
+	_expect(not bool(game.get("choosing")) and not bool(game.get("overlay").visible), "fully collected relic chest does not open a choice overlay")
+	_expect((game.get("chest_shields") as Array).size() == 1, "fully collected relic chest grants one fallback shield")
+	game.set("chest_shields", [10.0])
+	game.set("temp_hearts", [60.0])
+	game.set("hp", 6)
+	game.set("invincible", 0.0)
+	game.call("hurt_player", 1, "test_shield_priority")
+	_expect((game.get("chest_shields") as Array).is_empty() and (game.get("temp_hearts") as Array).size() == 1 and int(game.get("hp")) == 6, "chest shield absorbs damage before temporary health")
+	game.call("hurt_player", 1, "test_temp_priority")
+	_expect((game.get("temp_hearts") as Array).is_empty() and int(game.get("hp")) == 6, "temporary health absorbs damage before normal HP")
+	game.call("hurt_player", 1, "test_hp_priority")
+	_expect(int(game.get("hp")) == 5, "normal HP is damaged only after shield layers are exhausted")
+	game.set("chest_shields", [10.0])
+	game.call("update_health", 10.1)
+	_expect((game.get("chest_shields") as Array).is_empty(), "fallback shield expires after ten seconds")
+
 	# Archive categories, pinned back navigation and vertically scrollable hero details.
 	game.call("show_base")
 	_click_card("codex")
