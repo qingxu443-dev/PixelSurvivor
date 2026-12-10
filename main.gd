@@ -4951,6 +4951,7 @@ func draw_space() -> void:
 	var bg = Color("0b0d22")
 	if map_id == "wastes": bg = Color("21130f")
 	elif map_id == "rift": bg = Color("100f25")
+elif map_id == "crimson_clinic": bg = Color("170b16")
 	draw_rect(MAP, bg)
 	for n in [[Vector2(350, 300), 230.0, Color("3b1f6b")], [Vector2(1200, 850), 280.0, Color("0f4a66")], [Vector2(1150, 220), 170.0, Color("5c1f4a")]]:
 		for i in 4:
@@ -4960,6 +4961,16 @@ func draw_space() -> void:
 		for y in range(80,1200,160): draw_line(Vector2(0,y),Vector2(1600,y),Color(0.32,0.38,0.48,0.14),2)
 	elif map_id == "wastes":
 		for i in range(9): draw_arc(Vector2(240+i*145,300+(i%3)*250),70+(i%4)*18,0.2,2.8,24,Color(0.9,0.48,0.2,0.12),5)
+	elif map_id == "crimson_clinic":
+		for x in range(80, 1600, 80):
+			draw_line(Vector2(x, 0), Vector2(x, 1200), Color("a13b55", 0.08), 1.0)
+		for y in range(80, 1200, 80):
+			draw_line(Vector2(0, y), Vector2(1600, y), Color("a13b55", 0.08), 1.0)
+		for panel_pos in [Vector2(160, 240), Vector2(1440, 240), Vector2(160, 960), Vector2(1440, 960)]:
+			draw_rect(Rect2(panel_pos - Vector2(42, 26), Vector2(84, 52)), Color("2a1420"))
+			draw_rect(Rect2(panel_pos - Vector2(42, 26), Vector2(84, 52)), Color("874052", 0.55), false, 2.0)
+			draw_rect(Rect2(panel_pos - Vector2(6, 18), Vector2(12, 36)), Color("bd526c", 0.65))
+			draw_rect(Rect2(panel_pos - Vector2(18, 6), Vector2(36, 12)), Color("bd526c", 0.65))
 	else:
 		for i in range(10): draw_arc(Vector2(800,600),90+i*52,0,TAU,64,Color(0.48,0.4,0.9,0.10),2)
 	for s in stars:
