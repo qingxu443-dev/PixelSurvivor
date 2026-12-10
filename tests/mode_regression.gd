@@ -43,6 +43,7 @@ func _run() -> void:
 	_expect((game.get("enemies") as Array).any(func(enemy): return bool(enemy.get("boss", false))), "survival boss entity is present")
 	game.set("time", 1800.0)
 	game.call("update_mode_rules", 0.1)
+	game.call("resolve_pending_run_end")
 	_expect(bool(game.get("dead")) and not bool((game.get("run_result") as Dictionary).get("success", true)), "survival ends in failure at 30 minutes if boss remains alive")
 
 	# Breakout challenge spawns its bounty boss after the kill target.
@@ -64,6 +65,7 @@ func _run() -> void:
 	await _new_run("challenge", "engineer", "machine")
 	game.set("time", 720.0)
 	game.call("update_mode_rules", 0.1)
+	game.call("resolve_pending_run_end")
 	_expect(bool(game.get("dead")), "mechanical challenge enforces 12-minute timeout")
 	_expect(str((game.get("run_result") as Dictionary).get("reason", "")) == "挑战超时", "challenge timeout reason is recorded")
 
