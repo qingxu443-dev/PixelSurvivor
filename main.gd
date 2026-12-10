@@ -4777,18 +4777,21 @@ func text_at(at: Vector2, text: String, font_size: int, color: Color = Color.WHI
 
 func draw_crimson_interact_button() -> void:
 	var rect := _crimson_interact_rect()
-	var available := crimson_runner != null and crimson_runner.has_interactable_node()
+	var cost := crimson_runner.nearest_interactable_cost() if crimson_runner != null else 0
+	var nearby := cost > 0
+	var available := nearby and crimson_runner.has_interactable_node()
 	var pressed := bool(get_meta("cc_interact_pressed", false))
 	var fill := Color("7d283d", 0.94) if available else Color("35323a", 0.72)
-	if pressed:
+	if pressed and available:
 		fill = Color("a83c56", 0.98)
 	hud.draw_rect(rect, fill, true)
 	hud.draw_rect(rect, Color("f2b5c1", 0.95) if available else Color("777078", 0.65), false, 2.0)
 	var label := "靠近循环节点"
-	if available:
+	if nearby and not available:
+		label = "血液不足 · 需要 %d" % cost
+	elif available:
 		label = "按住 · 激活节点" if not pressed else "保持按住…"
-		if crimson_runner.nearest_interactable_cost() > 0:
-			label += " · %d 血液" % crimson_runner.nearest_interactable_cost()
+		label += " · %d 血液" % cost
 	hud.draw_string(ThemeDB.fallback_font, rect.position + Vector2(8, 33), label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 16, 14, Color("fff0f3") if available else Color("aaa1a5"))
 
 func draw_hud() -> void:
