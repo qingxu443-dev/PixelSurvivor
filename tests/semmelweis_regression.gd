@@ -22,6 +22,17 @@ func _boot(hero: String = "semmelweis") -> void:
 	game.set("map_id", "industrial")
 	game.set("difficulty_id", "normal")
 	game.set("challenge_id", "")
+	# This suite tests unlocked Semmelweis combat mechanics; the dedicated
+	# hero-unlock suite independently verifies the locked/trial permission gate.
+	if hero == "semmelweis":
+		var test_profile: Dictionary = game.get("profile")
+		var unlocks: Dictionary = test_profile.get("unlocks", {})
+		var heroes: Array = unlocks.get("heroes", []).duplicate()
+		if not heroes.has("semmelweis"):
+			heroes.append("semmelweis")
+		unlocks["heroes"] = heroes
+		test_profile["unlocks"] = unlocks
+		game.set("profile", test_profile)
 	game.call("start_new_run")
 
 func _enemy(uid: int, hp: float = 12.0) -> Dictionary:
