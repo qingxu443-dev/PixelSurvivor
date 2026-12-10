@@ -2563,7 +2563,11 @@ func update_enemies(delta: float) -> void:
 			else:
 				e.boss_timer -= delta
 			e.pos += toward * e.speed * step * storm_speed * 0.28
-			if e.boss_timer <= 1.15 and not e.get("boss_warning",false):
+			if mode_id == "challenge" and challenge_id == "crimson_circulation":
+				e.boss_warning = false
+				e.boss_attack_spec = []
+				e.boss_timer = 2.0
+			elif e.boss_timer <= 1.15 and not e.get("boss_warning",false):
 				e.boss_warning = true
 				e.boss_attack_origin = e.pos
 				e.boss_attack_weak_nodes = int(e.get("weak_nodes", 0))
@@ -4046,6 +4050,9 @@ func resolve_facility_action(action: String) -> void:
 	active_facility = ""; overlay.visible = false; choosing = false; release_sticks()
 
 func update_map_hazards(delta: float) -> void:
+	if mode_id == "challenge" and challenge_id == "crimson_circulation":
+		map_hazards.clear()
+		return
 	map_hazard_timer -= delta
 	if map_hazard_timer <= 0.0:
 		map_hazard_timer = 38.0 if map_id == "industrial" else 32.0
