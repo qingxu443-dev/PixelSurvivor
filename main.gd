@@ -2521,6 +2521,8 @@ func format_time(value: float) -> String:
 func phase_attack_path_intersects(start: Vector2, finish: Vector2, attack: Dictionary) -> bool:
 	var danger_start: Vector2 = attack.get("origin", Vector2.ZERO)
 	var danger_end: Vector2 = danger_start + attack.get("direction", Vector2.RIGHT) * float(attack.get("length", 0.0))
+	if Geometry2D.segment_intersects_segment(start, finish, danger_start, danger_end) != null:
+		return true
 	var a := Geometry2D.get_closest_point_to_segment(start, danger_start, danger_end)
 	var b := Geometry2D.get_closest_point_to_segment(finish, danger_start, danger_end)
 	var c := Geometry2D.get_closest_point_to_segment(danger_start, start, finish)
@@ -2918,32 +2920,38 @@ func calculate_challenge_rating(success: bool) -> Dictionary:
 		return {"tier":"none", "conditions":{}}
 	if not success:
 		return {"tier":"failed", "conditions":{}}
-	var conditions := {"bronze":true, "silver":false, "gold":false}
+	var conditions := {"bronze":false, "silver":false, "gold":false}
 	match challenge_id:
 		"breakout":
+			conditions.bronze = true
 			conditions.silver = breakout_kill_time >= 0.0 and breakout_kill_time <= 480.0 and time <= 570.0
 			conditions.gold = breakout_kill_time >= 0.0 and breakout_kill_time <= 420.0 and time <= 510.0 and boss_attack_player_hits <= 2
 		"trial":
+			conditions.bronze = true
 			conditions.silver = boss_kill_time >= 0.0 and boss_kill_time <= 180.0
 			conditions.gold = boss_kill_time >= 0.0 and boss_kill_time <= 120.0 and boss_attack_player_hits <= 2
-		"phase_dodge":
-			conditions.silver = int(phase_dodge_state.get("effective_crossings", 0)) >= 10 and int(phase_dodge_state.get("exposure_count", 0)) >= 2
-			conditions.gold = int(phase_dodge_state.get("effective_crossings", 0)) >= 14 and int(phase_dodge_state.get("exposure_count", 0)) >= 3 and int(phase_dodge_state.get("attack_hits", 0)) <= 2
 		"machine":
+			conditions.bronze = true
 			conditions.silver = boss_kill_time >= 0.0 and boss_kill_time <= 120.0
 			conditions.gold = boss_kill_time >= 0.0 and boss_kill_time <= 90.0 and run_hp_damage <= 2
-	var tier := "bronze"
+		"phase_dodge":
+			conditions.bronze = int(phase_dodge_state.get("effective_crossings", 0)) >= 6
+			conditions.silver = int(phase_dodge_state.get("effective_crossings", 0)) >= 10 and int(phase_dodge_state.get("exposure_count", 0)) >= 2
+			conditions.gold = int(phase_dodge_state.get("effective_crossings", 0)) >= 14 and int(phase_dodge_state.get("exposure_count", 0)) >= 3 and int(phase_dodge_state.get("attack_hits", 0)) <= 2
+	var tier := "clear"
+	if bool(conditions.bronze):
+		tier = "bronze"
+	if bool(conditions.silver):
+		tier = "silver"
 	if bool(conditions.gold):
 		tier = "gold"
-	elif bool(conditions.silver):
-		tier = "silver"
 	return {"tier":tier, "conditions":conditions}
 
 func build_challenge_reward_events(rating_tier: String) -> Array:
-	var rank := {"bronze":1, "silver":2, "gold":3}
-	var current_rank := int(rank.get(rating_tier, 0))
+	var rank := {"clear":0, "bronze":1, "silver":2, "gold":3}
+	var current_rank := int(rank.get(rating_tier, -1))
 	var rewards: Array = []
-	if current_rank <= 0:
+	if current_rank < 0:
 		return rewards
 	var prefix := challenge_id + ":" + difficulty_id
 	rewards.append({"reward_id":prefix+":clear", "unlock_id":"challenge_archive_"+challenge_id, "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":"clear", "run_id":str(run_config.get("run_id", ""))})
@@ -3070,7 +3078,7 @@ func _finalize_run(success: bool, reason: String) -> void:
 	info.text = "%s\n%s · %s · %s\n生存 %s · 等级 %d · 击杀 %d" % [reason,ModeRegistry.MODES[mode_id].name,ModeRegistry.MAPS[map_id].name,Data.CHARACTERS[hero].name,format_time(time),level,kills]
 	var result_cards := []
 	if mode_id == "challenge":
-		var rating_names := {"bronze":"铜章", "silver":"银章", "gold":"金章", "failed":"未评级"}
+		var rating_names := {"clear":"通关", "bronze":"铜章", "silver":"银章", "gold":"金章", "failed":"未评级", "none":"未评级"}
 		info.text += "\n挑战评级：" + str(rating_names.get(rating_tier, "未评级"))
 		if success and record_write_error == "":
 			info.text += "\n挑战记录与可解锁奖励已提交（重复奖励不会重复发放）"
