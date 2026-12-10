@@ -20,7 +20,7 @@ tar -xJf PixelSurvivor_0.9_source_snapshot.tar.xz
 
 ## 为什么不再自动刷新
 
-`.github/workflows/refresh-source-snapshot.yml` 只监听 `dev/0.9`。主线转到 `dev/1.0` 之后它就不会再触发，快照因此停在 0.9 的最后一个状态。
+原来的 `refresh-source-snapshot.yml` 只监听 `dev/0.9`。该分支已在 1.0 发布前删除，工作流因此永远不会再触发，快照固定在 0.9 的最后一个状态，不再变化。
 
 这份压缩包本身也是冗余的：git 仓库就是源码快照，压缩包只在需要脱网分发时才有意义。仓库体积的绝大部分来自这 63 次快照提交，是否清理见 `docs/1.0_IMPLEMENTATION_TRACKER.md` 的待办。
 
