@@ -42,6 +42,7 @@ func _initialize() -> void:
 	_expect((data.challenge_recent as Dictionary).get(key, []).size() == 1, "first result enters recent history")
 	_expect(int((data.challenge_totals as Dictionary)[key].attempts) == 1, "first result increments attempts once")
 	_expect((data.challenge_rewards as Dictionary).has("breakout:normal:silver"), "rating reward is recorded by unique reward id")
+	_expect((data.challenge_unlocks as Dictionary).has("badge_breakout_silver"), "global badge unlock is recorded independently from per-difficulty rewards")
 
 	# Re-submitting the same run ID must not duplicate attempts, recent entries or rewards.
 	var duplicate := Store.apply_challenge_result(data, result)
