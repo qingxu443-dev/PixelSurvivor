@@ -1439,6 +1439,8 @@ func engineer_skills(delta: float) -> void:
 func update_turrets(delta: float) -> void:
 	for t in turrets:
 		t.life -= delta
+		t.shield_time = maxf(0.0, float(t.get("shield_time", 0.0)) - delta)
+		if t.shield_time <= 0.0: t.shield_hp = 0.0
 		if t.kind == "guardian" and (t.life <= 0.0 or float(t.get("hp", 0.0)) <= 0.0):
 			if skills.has("mc_guardian_emergency") and not bool(t.get("emergency_triggered", false)):
 				t["emergency_triggered"] = true
@@ -1894,7 +1896,13 @@ func update_enemies(delta: float) -> void:
 			e["taunt_attack_cd"] = maxf(0.0, float(e.get("taunt_attack_cd", 0.0)) - delta)
 			var guardian_targets = turrets.filter(func(unit): return unit.kind == "guardian" and str(unit.get("uid", "")) == str(e.get("taunt_uid", "")) and unit.life > 0.0)
 			if not guardian_targets.is_empty() and e.pos.distance_to(target_pos) < 26.0 and float(e.taunt_attack_cd) <= 0.0:
-				guardian_targets[0].hp = maxf(0.0, float(guardian_targets[0].hp) - float(Data.KINDS[e.kind].hit))
+				var guardian = guardian_targets[0]
+				var incoming := float(Data.KINDS[e.kind].hit)
+				if float(guardian.get("shield_hp", 0.0)) > 0.0 and float(guardian.get("shield_time", 0.0)) > 0.0:
+					var absorbed := minf(incoming, float(guardian.shield_hp))
+					guardian.shield_hp = maxf(0.0, float(guardian.shield_hp) - absorbed)
+					incoming -= absorbed
+				guardian.hp = maxf(0.0, float(guardian.hp) - incoming)
 				e["taunt_attack_cd"] = 1.0
 		elif e.pos.distance_to(pos) < e.size/2+6:
 			hurt_player(Data.KINDS[e.kind].hit + mini(int(time/360.0),2))
