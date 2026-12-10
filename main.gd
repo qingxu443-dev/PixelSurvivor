@@ -11,6 +11,7 @@ const HeroUnlocks = preload("res://core/hero_unlocks.gd")
 const Catalog = preload("res://data/content_catalog.gd")
 const FlameRunner = preload("res://challenges/flame_calamity_runner.gd")
 const FlameBranches = preload("res://challenges/flame_branch_runtime.gd")
+const CrimsonRunner = preload("res://challenges/crimson_circulation_runner.gd")
 const DevLog = preload("res://systems/dev_log.gd")
 
 const MAP := Rect2(0, 0, 1600, 1200)
@@ -85,6 +86,7 @@ var breakout_kill_time := -1.0
 var phase_dodge_state: Dictionary = {}
 var flame_runner = null
 var flame_branches = null
+var crimson_runner = null
 var flame_wall_speed_time := 0.0
 var delayed_zones: Array = []
 var boss_volley_queue: Array = []
@@ -978,6 +980,10 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 		amount *= 1.0 + float(ChallengeSkills.FLAME_TUNING.overload_bonus)
 	if flame_branches != null and is_fire_source(source_id):
 		amount *= flame_branches.damage_multiplier(e, true)
+	if crimson_runner != null:
+		amount *= crimson_runner.damage_multiplier(e, source_id)
+		if hero == "semmelweis":
+			crimson_runner.interrupt_boss_cast(e)
 	if mode_id == "challenge" and challenge_id == "flame_calamity" and bool(e.get("boss", false)) and flame_runner != null:
 		# Design 3.1: the Ember Heart takes 60% from non-fire while any seed
 		# still powers it, and 80% once all three are down. Applied before the
@@ -2081,6 +2087,8 @@ func _sem_update_pools(delta: float) -> void:
 func _sem_bolt_landed(enemy: Dictionary) -> void:
 	if hero != "semmelweis":
 		return
+	if crimson_runner != null:
+		crimson_runner.on_bolt_landed(enemy)
 	# Inside the domain bolts feed runes instead of blood.
 	if sem_domain_time > 0.0:
 		_sem_spawn_rune(enemy)
@@ -2750,6 +2758,8 @@ func _apply_phase_on_kill(e: Dictionary) -> void:
 func on_kill(e: Dictionary) -> void:
 	if flame_branches != null and not bool(e.get("seed", false)):
 		flame_branches.on_kill(e)
+	if crimson_runner != null:
+		crimson_runner.on_kill(e)
 	if bool(e.get("seed", false)):
 		if flame_runner != null:
 			flame_runner.on_seed_killed(e)
@@ -3120,11 +3130,17 @@ func start_new_run() -> void:
 	if flame_branches != null:
 		flame_branches.reset()
 		flame_branches = null
+	if crimson_runner != null:
+		crimson_runner.clear()
+		crimson_runner = null
 	flame_wall_speed_time = 0.0
 	if mode_id == "challenge" and challenge_id == "flame_calamity" and hero == "mage":
 		flame_runner = FlameRunner.new()
 		flame_runner.setup(self)
 		flame_branches = FlameBranches.new(self)
+	if mode_id == "challenge" and challenge_id == "crimson_circulation" and hero == "semmelweis":
+		crimson_runner = CrimsonRunner.new()
+		crimson_runner.setup(self)
 	info.text = ""
 	overlay.visible = false
 	release_sticks()
@@ -3811,6 +3827,10 @@ func update_mode_rules(delta: float) -> void:
 			spawn_boss()
 			boss_spawned = true
 			say("无脉之核现身！重建循环并击败核心。")
+		if challenge_id == "crimson_circulation" and crimson_runner != null:
+			crimson_runner.update(delta)
+			crimson_runner.update_cooldowns(delta)
+			crimson_runner.update_runes(delta)
 		if challenge_id == "flame_calamity":
 			if flame_runner != null:
 				flame_runner.update(delta)
@@ -4140,7 +4160,7 @@ func build_challenge_reward_events(rating_tier: String) -> Array:
 	return rewards
 
 func challenge_result_metrics() -> Dictionary:
-	return {
+	var metrics := {
 		"breakout_kill_time":breakout_kill_time,
 		"boss_started_at":boss_started_at,
 		"boss_fight_time":boss_kill_time,
@@ -4151,6 +4171,9 @@ func challenge_result_metrics() -> Dictionary:
 		"phase_exposure_count":int(phase_dodge_state.get("exposure_count", 0)),
 		"phase_attack_hits":int(phase_dodge_state.get("attack_hits", 0))
 	}
+	if crimson_runner != null:
+		metrics.merge(crimson_runner.metrics(), true)
+	return metrics
 
 func resolve_pending_run_end() -> void:
 	if pending_run_result.is_empty():
@@ -4691,6 +4714,8 @@ func draw_hud() -> void:
 		if limit > 0.0:
 			time_text = format_time(maxf(0.0, limit - time))
 	text_at(Vector2(width / 2 - 50, 32), time_text, 20, Color.WHITE, 100, HORIZONTAL_ALIGNMENT_CENTER)
+	if mode_id == "challenge" and challenge_id == "crimson_circulation" and crimson_runner != null:
+		text_at(Vector2(8, 118), "循环节点 %d/3 · 血液 %.0f" % [crimson_runner.active_node_count(), sem_blood], 9, Color("f1a4b1"), 170)
 	var mode_label = "常规" if mode_id == "survival" else ("无限·阶段 %d" % (int(time/300.0)+1) if mode_id == "infinite" else str(ModeRegistry.CHALLENGES[challenge_id].name))
 	text_at(Vector2(width / 2 - 72, 52), mode_label + " · " + str(ModeRegistry.MAPS[map_id].name), 8, Color("c8cbe0"), 144, HORIZONTAL_ALIGNMENT_CENTER)
 	if active_event != "": text_at(Vector2(width/2-110,72),"事件："+str(Catalog.EVENTS[active_event].name)+" · "+str(ceil(event_time))+"s",10,Color("ffc62e"),220,HORIZONTAL_ALIGNMENT_CENTER)
@@ -4880,6 +4905,8 @@ func _draw() -> void:
 		var marker_radius := 180.0 if active_event == "storm" else (130.0 if active_event == "seal" else 24.0)
 		draw_circle(event_pos, marker_radius, Color(1.0,0.78,0.2,0.08)); draw_arc(event_pos,marker_radius,0,TAU,32,Color("ffc62e"),3)
 		if active_event == "fracture": draw_line(pos, event_pos, Color(0.55, 0.40, 1.0, 0.75), 4.0)
+	if mode_id == "challenge" and challenge_id == "crimson_circulation" and crimson_runner != null:
+		crimson_runner.draw_world()
 	if mode_id == "challenge" and challenge_id == "phase_dodge":
 		for attack in phase_dodge_state.get("attacks", []):
 			var attack_end: Vector2 = attack.origin + attack.direction * float(attack.length)
