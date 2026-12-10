@@ -2137,7 +2137,7 @@ func _sem_add_blood(value: float) -> void:
 		return
 	var adjusted := value
 	if crimson_runner != null:
-		adjusted *= crimson_runner.blood_gain_multiplier()
+		adjusted = crimson_runner.adjust_blood_gain(value)
 	sem_blood = clampf(sem_blood + adjusted, 0.0, SEM_BLOOD_MAX)
 
 func _sem_on_kill(e: Dictionary) -> void:
