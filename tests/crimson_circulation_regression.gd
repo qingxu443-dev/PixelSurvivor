@@ -179,8 +179,12 @@ func _run() -> void:
 	runner.boss_attack_timer = 0.0
 	runner.update(0.016)
 	expect(not runner.boss_attacks.is_empty(), "Pulseless Core schedules a telegraphed attack")
+	var sever_target_index := -1
 	if not runner.boss_attacks.is_empty():
 		expect(float(runner.boss_attacks[0].warning) > 0.0, "boss attack begins with a warning window")
+		sever_target_index = int(runner.boss_attacks[0].get("node_index", -1))
+		if sever_target_index >= 0:
+			expect(bool(runner.nodes[sever_target_index].get("active", false)), "Vessel Sever does not disable its node during the warning")
 	runner.update(1.0)
 	var disabled_nodes: Array = runner.nodes.filter(func(node): return float(node.get("disabled", 0.0)) > 0.0)
 	expect(not disabled_nodes.is_empty(), "Vessel Sever temporarily disables its targeted node")
