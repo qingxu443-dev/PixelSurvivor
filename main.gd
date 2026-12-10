@@ -4724,6 +4724,8 @@ func sprite(id: String, center: Vector2, width: float, tint: Color = Color.WHITE
 			frame = 3 if int(time * 8.0) % 2 == 0 else 2
 		elif sem_cast_time > 0.0:
 			frame = 2
+		elif move_stick.length() > 0.1:
+			frame = 5 if int(time * 8.0) % 2 == 0 else 1
 		else:
 			frame = int(time * 2.4) % 2
 		var sheet: Texture2D = textures["semmelweis_sheet"]
