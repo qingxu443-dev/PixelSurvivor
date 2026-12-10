@@ -35,6 +35,8 @@ jobs:
             --exclude="./$archive.sha256" \
             .
           sha256sum "$archive" > "$archive.sha256"
+          tar -tJf "$archive" >/dev/null
+          sha256sum -c "$archive.sha256"
           ls -lh "$archive" "$archive.sha256"
           cat "$archive.sha256"
       - name: Commit refreshed snapshot
