@@ -113,6 +113,17 @@ jobs:
             echo "RecordStore regression reported failures."
             exit 1
           fi
+      - name: Run uncapped relic inventory and shield fallback regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/relic_inventory_regression.gd 2>&1 | tee "$log"
+          grep -q "RELIC INVENTORY REGRESSION PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|RELIC INVENTORY REGRESSION FAILURE:|RELIC INVENTORY REGRESSION FAILED:' "$log"; then
+            echo "Relic inventory regression reported failures."
+            exit 1
+          fi
       - name: Run source inventory and regression audits
         run: |
           python3 tests/source_audit.py
