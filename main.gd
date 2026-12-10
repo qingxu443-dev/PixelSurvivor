@@ -1379,7 +1379,7 @@ func deploy(kind: String, limit: int, life: float, radius: float) -> void:
 	var same = turrets.filter(func(t): return t.kind == kind)
 	if same.size() >= limit:
 		turrets.erase(same[0])
-	var unit := {"kind":kind, "pos":pos, "life":life, "max_life":life, "timer":0.3, "radius":radius, "hp":40.0, "max_hp":40.0}
+	var unit := {"kind":kind, "pos":pos, "life":life, "max_life":life, "timer":0.3, "radius":radius, "hp":40.0, "max_hp":40.0, "shield_hp":0.0, "shield_time":0.0}
 	if kind == "guardian":
 		guardian_seq += 1
 		unit["uid"] = "%s-guardian-%d" % [str(run_config.get("run_id", "run")), guardian_seq]
@@ -1478,16 +1478,20 @@ func update_turrets(delta: float) -> void:
 			"repair":
 				t.timer = maxf(5.0 - lv("repair") * 0.3, 2.0)
 				if mode_id == "challenge" and challenge_id == "machine":
-					var repair_targets = turrets.filter(func(other): return other != t and other.kind in ["gun", "tesla", "guardian"] and other.life > 0.0 and other.life < float(other.get("max_life", other.life)))
+					var repair_targets = turrets.filter(func(other): return other != t and other.kind in ["gun", "tesla", "guardian"] and other.life > 0.0 and (other.life < float(other.get("max_life", other.life)) or float(other.get("hp", 0.0)) < float(other.get("max_hp", 0.0))))
 					repair_targets.sort_custom(func(a, b): return a.pos.distance_to(t.pos) < b.pos.distance_to(t.pos))
 					var did_maintenance := false
 					if not repair_targets.is_empty():
 						var repaired = repair_targets[0]
-						repaired.life = minf(float(repaired.get("max_life", repaired.life)), float(repaired.life) + 2.0)
-						repaired.hp = minf(float(repaired.get("max_hp", repaired.hp)), float(repaired.hp) + 12.0)
+						repaired.life = minf(float(repaired.get("max_life", repaired.life)), float(repaired.life) + (3.0 if skills.has("evo_overheal") else 2.0))
+						repaired.hp = minf(float(repaired.get("max_hp", repaired.hp)), float(repaired.hp) + (18.0 if skills.has("evo_overheal") else 12.0))
+						if skills.has("evo_fortify"):
+							repaired["shield_hp"] = maxf(float(repaired.get("shield_hp", 0.0)), 8.0)
+							repaired["shield_time"] = 3.0
 						did_maintenance = true
-					if t.pos.distance_to(pos) < t.radius and temp_hearts.size() < TEMP_CAP:
-						add_temp(1)
+					if t.pos.distance_to(pos) < t.radius:
+						if hp < max_hp: heal(1, "machine_repair_station")
+						elif temp_hearts.size() < TEMP_CAP: add_temp(1)
 						did_maintenance = true
 					if did_maintenance: _record_combo_trigger("frontline_maintenance")
 				elif skills.has("frontline_maintenance"):
