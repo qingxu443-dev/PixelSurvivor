@@ -43,6 +43,34 @@ func _run() -> void:
 	expect(str(config.get("hero_id", "")) == "semmelweis" and bool(config.get("map_fixed", false)), "challenge forces Semmelweis and a fixed map")
 	var crimson_pool: Dictionary = game.call("active_skill_data")
 	expect(crimson_pool.get("exclusive", {}).has("cc_blood_return"), "challenge loads its isolated Semmelweis upgrade pool")
+	# The pool replaces the character table. Without the bolt branch inside it,
+	# lv("coagulation") stays 0 for the whole run and the boss cannot be killed
+	# inside its 60-second window (docs/CRIMSON_BALANCE_BASELINE.md).
+	expect(crimson_pool.get("exclusive", {}).has("coagulation"), "challenge pool keeps the bolt branch so boss damage is reachable")
+	var bolt_evolutions: Dictionary = crimson_pool.get("evolutions", {}).get("coagulation", {})
+	expect(bolt_evolutions.has("evo_twin_clot"), "twin clot stays selectable inside the trial")
+	expect(bolt_evolutions.has("evo_deep_clot"), "deep clot stays selectable inside the trial")
+	game.set("skills", {})
+	var bolt_base: float = float(game.call("bp", "coagulation"))
+	game.set("skills", {"coagulation": 10})
+	var bolt_max: float = float(game.call("bp", "coagulation"))
+	expect(bolt_max > bolt_base * 2.0, "bolt power scales with the branch now exposed by the pool")
+	game.set("skills", {})
+	# The pool names its damage branch, so the offer screen must keep a slot for
+	# it every level until it maxes out. Four branches at two slots would
+	# otherwise dilute it to roughly one offer every other level.
+	game.set("choosing", false)
+	game.set("choose_delay", 0.0)
+	var focus_offered := 0
+	for _i in 3:
+		game.set("xp", 999.0)
+		game.call("level_up")
+		if (game.get("cards") as Array).any(func(card): return str(card.get("id", "")) == "coagulation"):
+			focus_offered += 1
+	game.set("choosing", false)
+	game.set("xp", 0.0)
+	game.set("skills", {})
+	expect(focus_offered == 3, "damage branch is offered on every level-up while it is below max")
 	game.set("mode_id", "survival")
 	var normal_pool: Dictionary = game.call("active_skill_data")
 	expect(not normal_pool.get("exclusive", {}).has("cc_blood_return"), "challenge-only upgrades do not leak into survival")

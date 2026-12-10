@@ -115,12 +115,23 @@ const FLAME_CALAMITY := {
 }
 
 const CRIMSON_CIRCULATION := {
+	# Named by the pool so the level-up screen always keeps one slot for the
+	# damage branch. The other three are utility and cannot kill the boss alone.
+	"focus": "coagulation",
 	"exclusive": {
+		# The pool replaces the character table, so the bolt branch has to be in
+		# here explicitly. Without it lv("coagulation") is always 0 and the boss
+		# check becomes unreachable (see docs/CRIMSON_BALANCE_BASELINE.md).
+		"coagulation": ["凝血飞弹", "血液飞弹的主攻分支：提高基础伤害；等级 2/6 提高弹速，5/10 级追加侧向齐射。"],
 		"cc_blood_return": ["血液回流", "普通敌人击杀有概率返还少量血液；进阶后首次激活循环节点可恢复生命。"],
 		"cc_domain_resonance": ["血域共鸣", "血红之域脉冲强化节点附近的输出；进阶后命中多个敌人可扩大下一次脉冲。"],
 		"cc_rune_proliferation": ["术阵增殖", "血液飞弹命中时有概率生成临时术阵；进阶后术阵可触发受限连锁爆发。"]
 	},
 	"evolutions": {
+		"coagulation": {
+			"evo_twin_clot": ["双生凝血", "额外发射一枚 70% 伤害的血液飞弹，共享穿透与弹速。"],
+			"evo_deep_clot": ["深层凝结", "穿透 +2；对精英与首领的血液飞弹伤害额外 +20%。"]
+		},
 		"cc_blood_return": {
 			"cc_blood_return_mending": ["节点愈合", "每个循环节点首次激活时恢复 3% 最大生命；单局最多恢复 9%。"]
 		},

@@ -21,13 +21,13 @@ done
 
 ## GDScript 套件
 
-19 个套件，616 条断言。
+19 个套件，621 条断言。
 
 | 套件 | 断言 | 覆盖 |
 |---|---:|---|
 | `interactive_regression` | 129 | 真实 UI 按钮信号、导航、档案、滚动、触控移动与瞄准、战斗、升级、暂停、藏品箱、备份创建/列表/恢复、Boss 胜利、事件波次、设施奖励 |
 | `semmelweis_regression` | 78 | 血液经济、献血底线、护盾不可代付、同目标血液窗、六分支里程碑、十二进化、领域脉冲与结算 |
-| `crimson_circulation_regression` | 78 | 三节点建/修/损毁、污染轮换与清污、Boss 阶段与逆向施法、种子确定性、同帧仲裁 |
+| `crimson_circulation_regression` | 83 | 三节点建/修/损毁、污染轮换与清污、Boss 阶段与逆向施法、种子确定性、同帧仲裁 |
 | `challenge_flow_regression` | 51 | 配置完整性、五档评级边界、快速重开、种子复现、跨模式泄漏、奖励幂等 |
 | `challenge_content_regression` | 36 | 火焰六分支、相位九进化、两个挑战 Boss 的 spec、专属敌人、档案页、失败原因映射 |
 | `challenge_matrix_regression` | 33 | 突围 119/120/121、试炼逐波数量、机械核心 9:00、两个新 Boss 的出现与锁血 |

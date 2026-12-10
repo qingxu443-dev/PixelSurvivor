@@ -65,6 +65,7 @@ func _advance(seconds: float, isolate_boss: bool = false) -> void:
 
 # 把时间推到 Boss 出场，清掉小怪，然后原地站桩输出 seconds 秒。
 # 玩家不移动意味着这是"完全不躲、也不会被打断"的上限值。
+# 每步检测 Boss 是否已经倒下，好把"提前击杀"换算成真实 TTK 与剩余窗口。
 func _boss_dps(label: String, skills: Dictionary, seconds: float = 60.0) -> void:
 	await _new_run(skills)
 	game.set("time", 240.0)
@@ -76,19 +77,31 @@ func _boss_dps(label: String, skills: Dictionary, seconds: float = 60.0) -> void
 		return
 	var start_hp := float(boss.get("hp", 0.0))
 	var start_time := float(game.get("time"))
-	_advance(seconds, true)
-	_strip_adds()
+	var elapsed := 0.0
+	var killed_at := -1.0
+	var steps := int(round(seconds / STEP))
+	for _i in steps:
+		if bool(game.get("choosing")):
+			game.set("choosing", false)
+		game.call("_process", STEP)
+		game.set("hp", 99)
+		game.set("dead", false)
+		game.set("xp", 0.0)
+		_strip_adds()
+		elapsed += STEP
+		if _boss().is_empty():
+			killed_at = elapsed
+			break
 	var end_boss := _boss()
 	var end_hp := float(end_boss.get("hp", 0.0)) if not end_boss.is_empty() else 0.0
-	var elapsed := float(game.get("time")) - start_time
 	var dealt := start_hp - end_hp
-	var dps := dealt / maxf(elapsed, 0.001)
-	var distance := 0.0
-	if not end_boss.is_empty():
-		distance = Vector2(game.get("pos")).distance_to(Vector2(end_boss.get("pos", Vector2.ZERO)))
-	print("%-22s dealt %6.0f / %6.0f in %4.1fs → %5.1f dps   dist=%.0f  %s" % [
-		label, dealt, start_hp, elapsed, dps, distance,
-		"KILLED" if end_boss.is_empty() else "boss left %.0f" % end_hp
+	var spent := killed_at if killed_at > 0.0 else maxf(float(game.get("time")) - start_time, 0.001)
+	var dps := dealt / spent
+	var tail: String = "boss left %d" % int(end_hp)
+	if killed_at > 0.0:
+		tail = "KILLED at %.1fs · 窗口余量 %.0f%%" % [killed_at, (seconds - killed_at) / seconds * 100.0]
+	print("%-22s dealt %6.0f / %6.0f in %4.1fs → %5.1f dps   %s" % [
+		label, dealt, start_hp, spent, dps, tail
 	])
 
 # 三节点跑图成本：从出生点依次走到三个节点的纯移动时间，不含交互。
@@ -162,6 +175,12 @@ func _run() -> void:
 	await _boss_dps("通用满 damage", {"damage": 5})
 	await _boss_dps("通用满 + 分支 3 级", {"damage": 5, "cc_blood_return": 3, "cc_domain_resonance": 3, "cc_rune_proliferation": 3})
 	await _boss_dps("满构筑 分支 10 级", {"damage": 5, "cc_blood_return": 10, "cc_domain_resonance": 10, "cc_rune_proliferation": 10})
+	print()
+	print("--- 方案 A：池内保留凝血飞弹后的可达构筑 ---")
+	await _boss_dps("凝血 5", {"damage": 5, "coagulation": 5})
+	await _boss_dps("凝血 7 + 辅助 3", {"damage": 5, "coagulation": 7, "cc_blood_return": 3, "cc_domain_resonance": 3, "cc_rune_proliferation": 3})
+	await _boss_dps("凝血 10 + 辅助 3", {"damage": 5, "coagulation": 10, "cc_blood_return": 3, "cc_domain_resonance": 3, "cc_rune_proliferation": 3})
+	await _boss_dps("满：凝血10+双生+深层", {"damage": 5, "coagulation": 10, "evo_twin_clot": true, "evo_deep_clot": true, "cc_blood_return": 3, "cc_domain_resonance": 3, "cc_rune_proliferation": 3})
 	print()
 	print("--- 对照：如果保留塞梅尔维斯本体分支（挑战池不替换）---")
 	await _boss_dps("本体 凝血 10", {"damage": 5, "coagulation": 10})

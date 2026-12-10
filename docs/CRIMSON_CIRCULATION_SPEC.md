@@ -16,7 +16,7 @@ Rules version: initial challenge-specific version 1 (use the project's run rules
 4. Victory requires killing Pulseless Core before the 300-second timer expires while the player is alive.
 5. First victory permanently unlocks Semmelweis. Normal difficulty is sufficient; no rating, node-completion, or optional condition is required.
 6. Failure, timeout, death, voluntary exit, crash, and save-write failure must never grant the unlock.
-7. All three challenge-only branches, node effects, environmental effects and temporary permissions are run-local and must be cleaned up on exit/retry/mode switch.
+7. All three challenge-only branches, the retained bolt branch, node effects, environmental effects and temporary permissions are run-local and must be cleaned up on exit/retry/mode switch.
 8. Work remains on `dev/1.0`; do not merge to `main`, create release packages, or claim Android acceptance without evidence.
 
 ## 2. Existing architecture to reuse
@@ -155,6 +155,8 @@ Attacks:
 ## 9. Challenge-only branches
 
 Register six branch entries in the challenge pool: three primary choices and three follow-up evolutions. Branch levels/evolutions are stored only in the current run skill state.
+
+The pool also keeps the hero's own bolt branch (`coagulation`) and its two evolutions, and names it in `"focus"`. The pool **replaces** the character table, so without it `lv("coagulation")` stays 0 and Pulseless Core cannot be killed inside the 60-second window. Measurements and the reasoning are in `docs/CRIMSON_BALANCE_BASELINE.md`.
 
 | Branch | Primary effect | Follow-up evolution |
 |---|---|---|

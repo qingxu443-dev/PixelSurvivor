@@ -50,6 +50,8 @@ grep -rn "main.gd\|preload.*main" core/ systems/ challenges/
 
 **加挑战**：`mode_registry.gd` 的 `CHALLENGES` 加一项（身份、时限、角色、地图、HUD、`pool`、`rating`、`rewards`），升级池写 `challenge_skills.gd`，运行器写 `challenges/`。跑 `tests/challenge_flow_regression.gd`，它会检查配置完整性 —— 漏字段直接失败。
 
+挑战池是**替换**角色表，不是追加。所以池里必须放角色的主攻分支（塞梅尔维斯的 `coagulation`），并用 `"focus"` 声明它，否则 `lv(主攻) == 0`，Boss 在时限内根本打不死。`docs/CRIMSON_BALANCE_BASELINE.md` 记录了这次事故的完整数据。
+
 **加角色**：`data.gd` 的 `CHARACTERS` 加六条分支 + 十二个进化，`art.gd` 加一张字符网格贴图，`main.gd` 加一个 `xxx_skills(delta)` 并在 `attack()` 的 match 里挂上。`tests/content_audit.gd` 会验 7 角色 / 42 分支 / 84 进化的总数 —— 加角色时这几个数字要同步改。
 
 **调数值**：挑战数值只改 `challenge_skills.gd` 的 `TUNING`，不要碰玩法循环。

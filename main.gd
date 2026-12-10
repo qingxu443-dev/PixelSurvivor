@@ -4496,7 +4496,16 @@ func level_up() -> void:
 			if not skills.has(evo_id): offers.append({"id":evo_id,"tag":"进化·"+exclusive[branch][0],"name":evolutions[branch][evo_id][0],"desc":evolutions[branch][evo_id][1],"color":Color("e8a800")})
 	if offers.size() < 2:
 		var branches = exclusive.keys().filter(func(k): return lv(k) < 10)
-		branches.shuffle()
+		var focus := str(skill_data.get("focus", ""))
+		if focus != "" and branches.has(focus):
+			# A challenge pool may name its damage branch. Keeping it in the
+			# offer list every level is what makes the boss window reachable;
+			# without it four branches at two slots dilute it to about half.
+			branches.erase(focus)
+			branches.shuffle()
+			branches.push_front(focus)
+		else:
+			branches.shuffle()
 		for branch in branches:
 			if offers.size() >= 2: break
 			if not offers.any(func(o): return o.id == branch):
