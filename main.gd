@@ -4777,9 +4777,9 @@ func text_at(at: Vector2, text: String, font_size: int, color: Color = Color.WHI
 
 func draw_crimson_interact_button() -> void:
 	var rect := _crimson_interact_rect()
-	var cost := crimson_runner.nearest_interactable_cost() if crimson_runner != null else 0
-	var nearby := cost > 0
-	var available := nearby and crimson_runner.has_interactable_node()
+	var cost: int = crimson_runner.nearest_interactable_cost() if crimson_runner != null else 0
+	var nearby: bool = cost > 0
+	var available: bool = nearby and crimson_runner.has_interactable_node()
 	var pressed := bool(get_meta("cc_interact_pressed", false))
 	var fill := Color("7d283d", 0.94) if available else Color("35323a", 0.72)
 	if pressed and available:
