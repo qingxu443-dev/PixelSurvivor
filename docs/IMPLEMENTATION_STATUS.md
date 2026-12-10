@@ -24,7 +24,7 @@ This document records source-level implementation status. A passing static check
 ## Outstanding implementation / verification work
 
 1. Confirm the original target Godot 4 minor version and inspect the project in that editor. CI currently passes headless import, script parsing and main-scene startup on Godot 4.4.1.
-2. Run the main scene and test all menu, archive, settings, battle, upgrade, pause, result and backup navigation paths.
+2. Complete interactive testing of all menu, archive, settings, battle, upgrade, pause, result and backup navigation paths. Headless main-scene startup and 10 gameplay-start scenarios already pass in CI.
 3. Verify all 5 elite loops, all 5 event state machines, all 4 facilities, and all 3 bosses in live play.
 4. Validate touch layout and safe-area behavior on multiple Android aspect ratios, including focus loss and resume.
 5. Run the standard, infinite and challenge balance / duration tests; adjust enemy pressure, event density, boss patterns and upgrade values from measured results.
