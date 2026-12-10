@@ -207,6 +207,35 @@ static func apply_challenge_result(data: Dictionary, result: Dictionary) -> Dict
 	updated["challenge_unlocks"] = unlocks
 	return updated
 
+static func apply_challenge_abandon(data: Dictionary, result: Dictionary) -> Dictionary:
+	var updated := data.duplicate(true)
+	var key := _challenge_key(result)
+	var totals: Dictionary = updated.get("challenge_totals", {})
+	var total: Dictionary = totals.get(key, {"starts":0, "attempts":0, "clears":0, "abandons":0, "last_result":{}})
+	var run_id := str(result.get("run_id", ""))
+	var abandoned_ids: Array = total.get("abandoned_run_ids", [])
+	if run_id != "" and abandoned_ids.has(run_id):
+		return updated
+	total["abandons"] = int(total.get("abandons", 0)) + 1
+	total["last_abandon"] = _challenge_summary(result)
+	if run_id != "":
+		abandoned_ids.append(run_id)
+		while abandoned_ids.size() > 20:
+			abandoned_ids.pop_front()
+	total["abandoned_run_ids"] = abandoned_ids
+	totals[key] = total
+	updated["challenge_totals"] = totals
+	return updated
+
+static func register_challenge_abandon(result: Dictionary) -> bool:
+	var data := load_all()
+	if write_protected:
+		return false
+	var updated := apply_challenge_abandon(data, result)
+	if JSON.stringify(updated) == JSON.stringify(data):
+		return true
+	return _save(updated)
+
 static func submit(result: Dictionary) -> Dictionary:
 	var data := load_all()
 	if write_protected:
