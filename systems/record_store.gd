@@ -3,12 +3,26 @@ extends RefCounted
 const PATH := "user://records.json"
 const BACKUP_DIR := "user://record_backups"
 const MAX_BACKUPS := 3
+const SCHEMA_VERSION := 2
+const RECENT_LIMIT := 10
+const RATING_ORDER := {"clear": 0, "bronze": 1, "silver": 2, "gold": 3}
 
 static var last_error := ""
 static var write_protected := false
 
 static func defaults() -> Dictionary:
-	return {"survival": {}, "infinite": {}, "challenge": {}}
+	return {
+		"schema_version": SCHEMA_VERSION,
+		"survival": {},
+		"infinite": {},
+		# Keep the old key intact for backward compatibility and inspection.
+		"challenge": {},
+		"challenge_best": {},
+		"challenge_recent": {},
+		"challenge_rewards": {},
+		"challenge_totals": {},
+		"legacy_unclassified": {}
+	}
 
 static func load_all() -> Dictionary:
 	last_error = ""
@@ -21,22 +35,154 @@ static func load_all() -> Dictionary:
 		last_error = "纪录文件损坏；原文件已保留，拒绝覆盖。"
 		return defaults()
 	var result: Dictionary = parsed.duplicate(true)
-	for key in defaults():
-		if not result.get(key) is Dictionary:
-			result[key] = {}
+	var version := int(result.get("schema_version", 0))
+	if version > SCHEMA_VERSION:
+		write_protected = true
+		last_error = "纪录文件版本高于当前版本；已启用只读保护。"
+		return defaults()
+	if version < 0:
+		write_protected = true
+		last_error = "纪录文件版本无效；原文件已保留。"
+		return defaults()
+	var base := defaults()
+	for key in base:
+		if not result.has(key):
+			result[key] = base[key].duplicate(true)
+		elif not result[key] is Dictionary:
+			result[key] = base[key].duplicate(true)
+	var migrated := _migrate_legacy_challenges(result)
+	result["schema_version"] = SCHEMA_VERSION
+	if version < SCHEMA_VERSION or migrated:
+		if not _save(result):
+			write_protected = true
+			if last_error == "":
+				last_error = "纪录迁移保存失败；原文件保持不变。"
 	return result
+
+static func _challenge_key(result: Dictionary) -> String:
+	return "%s:%s:v%d" % [
+		str(result.get("challenge_id", "unknown")),
+		str(result.get("difficulty_id", "normal")),
+		int(result.get("rules_version", 1))
+	]
+
+static func _rating_rank(result: Dictionary) -> int:
+	return int(RATING_ORDER.get(str(result.get("rating_tier", "clear")), 0))
+
+static func _is_better_challenge(candidate: Dictionary, previous: Dictionary) -> bool:
+	if previous.is_empty():
+		return true
+	var candidate_success := bool(candidate.get("success", false))
+	var previous_success := bool(previous.get("success", false))
+	if candidate_success != previous_success:
+		return candidate_success
+	if not candidate_success:
+		return float(candidate.get("time", 0.0)) > float(previous.get("time", 0.0))
+	var candidate_rank := _rating_rank(candidate)
+	var previous_rank := _rating_rank(previous)
+	if candidate_rank != previous_rank:
+		return candidate_rank > previous_rank
+	return float(candidate.get("time", 999999.0)) < float(previous.get("time", 999999.0))
+
+static func _challenge_summary(result: Dictionary) -> Dictionary:
+	var summary := {}
+	var fields := [
+		"run_id", "challenge_id", "difficulty_id", "rules_version", "seed",
+		"hero_id", "map_id", "success", "reason", "time", "kills", "level",
+		"rating_tier", "rating_conditions", "boss_kill_time", "boss_attack_player_hits",
+		"hp_damage", "damage_dealt", "damage_taken", "relic_ids", "relic_upgrades",
+		"upgrade_ids", "challenge_metrics", "started_at", "finished_at"
+	]
+	for field in fields:
+		if result.has(field):
+			summary[field] = result[field].duplicate(true) if result[field] is Dictionary or result[field] is Array else result[field]
+	return summary
+
+static func _migrate_legacy_challenges(data: Dictionary) -> bool:
+	var legacy: Dictionary = data.get("challenge", {})
+	var best: Dictionary = data.get("challenge_best", {})
+	var unclassified: Dictionary = data.get("legacy_unclassified", {})
+	var changed := false
+	for legacy_key in legacy:
+		var old_result = legacy[legacy_key]
+		if not old_result is Dictionary:
+			unclassified[str(legacy_key)] = old_result
+			changed = true
+			continue
+		var challenge_id := str(old_result.get("challenge_id", str(legacy_key).split(":")[0]))
+		var difficulty_id := str(old_result.get("difficulty_id", ""))
+		if difficulty_id not in ["normal", "hard", "extreme"]:
+			if not unclassified.has(str(legacy_key)):
+				unclassified[str(legacy_key)] = old_result.duplicate(true)
+				changed = true
+			continue
+		var normalized := old_result.duplicate(true)
+		normalized["challenge_id"] = challenge_id
+		normalized["difficulty_id"] = difficulty_id
+		normalized["rules_version"] = int(normalized.get("rules_version", 1))
+		var new_key := _challenge_key(normalized)
+		var previous: Dictionary = best.get(new_key, {})
+		if _is_better_challenge(normalized, previous):
+			best[new_key] = normalized
+			changed = true
+	data["challenge_best"] = best
+	data["legacy_unclassified"] = unclassified
+	return changed
+
+static func apply_challenge_result(data: Dictionary, result: Dictionary) -> Dictionary:
+	var updated := data.duplicate(true)
+	var key := _challenge_key(result)
+	var run_id := str(result.get("run_id", ""))
+	var recent: Dictionary = updated.get("challenge_recent", {})
+	var history: Array = recent.get(key, [])
+	if run_id != "":
+		for old_summary in history:
+			if str(old_summary.get("run_id", "")) == run_id:
+				return updated
+	var summary := _challenge_summary(result)
+	history.append(summary)
+	while history.size() > RECENT_LIMIT:
+		history.pop_front()
+	recent[key] = history
+	updated["challenge_recent"] = recent
+	var best: Dictionary = updated.get("challenge_best", {})
+	var previous: Dictionary = best.get(key, {})
+	if _is_better_challenge(result, previous):
+		best[key] = result.duplicate(true)
+	updated["challenge_best"] = best
+	var totals: Dictionary = updated.get("challenge_totals", {})
+	var total: Dictionary = totals.get(key, {"attempts": 0, "clears": 0, "last_result": {}})
+	total["attempts"] = int(total.get("attempts", 0)) + 1
+	if bool(result.get("success", false)):
+		total["clears"] = int(total.get("clears", 0)) + 1
+	total["last_result"] = summary
+	totals[key] = total
+	updated["challenge_totals"] = totals
+	var rewards: Dictionary = updated.get("challenge_rewards", {})
+	for reward in result.get("reward_events", []):
+		if not reward is Dictionary:
+			continue
+		var reward_id := str(reward.get("reward_id", ""))
+		if reward_id == "" or rewards.has(reward_id):
+			continue
+		rewards[reward_id] = reward.duplicate(true)
+	updated["challenge_rewards"] = rewards
+	return updated
 
 static func submit(result: Dictionary) -> Dictionary:
 	var data := load_all()
 	if write_protected:
 		return data
 	var mode := str(result.get("mode_id", "survival"))
+	if mode == "challenge":
+		var updated := apply_challenge_result(data, result)
+		if JSON.stringify(updated) != JSON.stringify(data):
+			_save(updated)
+		return updated
 	if not data.has(mode) or not data[mode] is Dictionary:
 		data[mode] = {}
 	var key := ""
-	if mode == "challenge":
-		key = str(result.get("challenge_id", "all")) + ":v" + str(result.get("rules_version", 1))
-	elif mode == "infinite":
+	if mode == "infinite":
 		key = str(result.get("map_id", "all"))
 	else:
 		key = str(result.get("map_id", "all")) + ":" + str(result.get("difficulty_id", "normal")) + ":" + str(result.get("hero_id", "all"))
@@ -44,7 +190,7 @@ static func submit(result: Dictionary) -> Dictionary:
 	var better := false
 	if mode == "infinite":
 		better = float(result.get("time", 0.0)) > float(old.get("time", 0.0))
-	elif mode == "challenge" or mode == "survival":
+	else:
 		better = bool(result.get("success", false)) and (not bool(old.get("success", false)) or float(result.get("time", 999999.0)) < float(old.get("time", 999999.0)))
 	if better:
 		data[mode][key] = result.duplicate(true)
@@ -55,7 +201,9 @@ static func _save(data: Dictionary) -> bool:
 	if write_protected:
 		last_error = "纪录文件处于只读保护状态；拒绝覆盖原文件。"
 		return false
-	var serialized := JSON.stringify(data)
+	var candidate := data.duplicate(true)
+	candidate["schema_version"] = SCHEMA_VERSION
+	var serialized := JSON.stringify(candidate)
 	var tmp := PATH + ".tmp"
 	var rollback := PATH + ".rollback"
 	var file := FileAccess.open(tmp, FileAccess.WRITE)
