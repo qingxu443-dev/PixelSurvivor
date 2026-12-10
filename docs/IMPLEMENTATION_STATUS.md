@@ -1,4 +1,4 @@
-# 0.9 Implementation Status
+# Implementation Status
 
 Last updated: 2026-12-10
 
@@ -9,11 +9,12 @@ This document records source-level implementation status. A passing static check
 | Area | Current source status |
 |---|---|
 | Character and upgrade catalog | 7 characters, 42 branches, 84 candidates present; source inventory audit passes |
-| Standard / infinite / challenge modes | Mode separation present; infinite stage escalation and challenge-specific rules implemented |
+| Standard / infinite / challenge modes | Mode separation present; infinite stage escalation and six challenge-specific rule sets implemented (breakout, trial, machine, phase dodge, crimson circulation, flame calamity) |
 | Bosses | Frozen warning / execution spec, spatial weakpoints, armor, phase and encounter statistics implemented |
 | Elites | Five archetypes with independent behavior loops implemented |
 | Events | Scheduled first appearances plus repeat pool; five event state machines implemented |
 | Facilities | Altar, shard-cost repair, seal defense and warehouse reward choices implemented |
+| Hero unlock | Semmelweis is gated behind the Crimson Circulation trial; `core/hero_unlocks.gd` owns the policy and refuses UI-derived authority |
 | Relics / combinations | Uncapped relic inventory, repeatable one-time relic reacquisition after consumption, no-relic chest fallback shield, combination triggers and damage attribution present; further balance testing required |
 | Run records | Damage sources, relic contributions, healing sources, shields, control duration and boss metrics recorded |
 | Archive / achievements | Encounter and defeat state, skill discovery, lifetime maximum-level achievement and fixed archive navigation present |

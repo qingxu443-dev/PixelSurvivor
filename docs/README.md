@@ -8,18 +8,32 @@
 |---|---|
 | [1.0_IMPLEMENTATION_TRACKER.md](1.0_IMPLEMENTATION_TRACKER.md) | **当前实施状态**。已完成项、未完成项、P0/P1/P2 清单。改动前先看这里。 |
 | [RELEASE_BLOCKERS.md](RELEASE_BLOCKERS.md) | 发布阻塞项。CI 绿不等于可发布。 |
+| [CRIMSON_CIRCULATION_SPEC.md](CRIMSON_CIRCULATION_SPEC.md) | 猩红循环关卡规格（塞梅尔维斯解锁试炼） |
 
-## 状态与审计
+## 结构与状态
 
 | 文档 | 内容 |
 |---|---|
-| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | 0.9 实现状态快照 |
-| [RECOVERY_STATUS.md](RECOVERY_STATUS.md) | 源码恢复过程与可声称/不可声称的边界 |
-| [REBUILD_NOTES.md](REBUILD_NOTES.md) | 重建记录 |
-| [RELIC_INVENTORY_CORRECTION_AUDIT.md](RELIC_INVENTORY_CORRECTION_AUDIT.md) | 遗物库存上限修正审计 |
-| [0.9_PHASE_A_AUDIT.md](0.9_PHASE_A_AUDIT.md) | 0.9 阶段 A 审计 |
-| [0.9_TEST_MATRIX.md](0.9_TEST_MATRIX.md) | 0.9 测试矩阵 |
-| [TEST_REPORT.md](TEST_REPORT.md) | 测试报告 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 模块职责、依赖方向、扩展点，以及哪些地方**不要**重构 |
+| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | 源码级实现状态，按系统分类 |
+
+## 测试
+
+| 文档 | 内容 |
+|---|---|
+| [../TEST_REPORT.md](../TEST_REPORT.md) | 当前测试套件清单与运行方式（仓库根目录） |
+
+## 历史存档
+
+`docs/archive/` 下是恢复期与 0.9 阶段的记录，**不作为当前依据**，仅供追溯。
+
+| 文档 | 内容 |
+|---|---|
+| [0.9_PHASE_A_AUDIT.md](archive/0.9_PHASE_A_AUDIT.md) | 0.9 阶段 A 基线审计 |
+| [0.9_TEST_MATRIX.md](archive/0.9_TEST_MATRIX.md) | 0.9 测试矩阵 |
+| [RECOVERY_STATUS.md](archive/RECOVERY_STATUS.md) | 源码恢复过程与可声称边界 |
+| [REBUILD_NOTES.md](archive/REBUILD_NOTES.md) | 重建记录 |
+| [RELIC_INVENTORY_CORRECTION_AUDIT.md](archive/RELIC_INVENTORY_CORRECTION_AUDIT.md) | 遗物库存上限修正审计 |
 
 ## 约定
 

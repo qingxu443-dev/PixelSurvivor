@@ -18,11 +18,11 @@ Godot 4 横屏移动端生存 roguelite。仓库包含完整工程源码、静�
 main.gd / main.tscn        游戏流程、战斗模拟、UI 与场景入口
 data.gd                    角色 / 技能 / 藏品 / 敌人数据表
 data/                      挑战专属技能池、内容目录
-core/                      模式注册表、单局配置
-challenges/                挑战关卡运行器（火场、相位闪避等独立逻辑）
-systems/                   存档、备份、纪录
+core/                      模式注册表、单局配置、角色解锁策略
+challenges/                挑战关卡运行器（火场、相位闪避、猩红循环等独立逻辑）
+systems/                   存档、备份、纪录、调试日志
 tests/                     Godot 回归套件 + Python 静态审计
-docs/                      设计文档、实施追踪、发布阻塞项
+docs/                      设计文档、实施追踪、发布阻塞项、架构说明
 artifacts/                 0.9 历史源码快照（只读，1.0 不再生成新归档）
 ```
 
@@ -60,16 +60,41 @@ godot --headless --path . --script res://tests/challenge_flow_regression.gd
 godot --headless --path . --script res://tests/record_store_disk_regression.gd
 godot --headless --path . --script res://tests/save_migration_regression.gd
 godot --headless --path . --script res://tests/semmelweis_regression.gd
+godot --headless --path . --script res://tests/semmelweis_art_regression.gd
+godot --headless --path . --script res://tests/semmelweis_unlock_flow_regression.gd
+godot --headless --path . --script res://tests/hero_unlock_regression.gd
+godot --headless --path . --script res://tests/crimson_circulation_regression.gd
+godot --headless --path . --script res://tests/crimson_full_flow_regression.gd
+```
+
+全部 19 个套件跑一遍：
+
+```bash
+for t in tests/*.gd; do
+  printf '%-40s ' "$(basename "$t" .gd)"
+  godot --headless --path . --script "res://$t" 2>&1 | grep -E 'PASS|FAIL' | tail -1
+done
 ```
 
 CI 在 `Godot 4.4.1` 上执行同一组检查。**CI 通过不等于真机通过**：Android 触屏、多屏比例、长局帧率仍需实机验证，见 [docs/RELEASE_BLOCKERS.md](docs/RELEASE_BLOCKERS.md)。
 
 ## 挑战模式
 
-五关全部开放：限时突围、精英试炼、机械军团、极限闪避、火焰灾厄。
+六关全部开放：
 
-后两关是角色专属关，规则与数值见 `docs/1.0_IMPLEMENTATION_TRACKER.md` 与设计档。挑战专属强化池放在 `data/challenge_skills.gd`，关卡逻辑放在 `challenges/`，两者都不改写角色全局数据。
+| 挑战 | 角色限制 | 目标 |
+|---|---|---|
+| 限时突围 | 自由 | 10 分钟内击杀 120 人并击败悬赏 Boss |
+| 精英试炼 | 自由 | 五波精英攻势后击败最终 Boss |
+| 机械军团 | 工程师 | 无法普攻，靠召唤物在 12 分钟内击败机械核心 |
+| 极限闪避 | 相位行者 | 穿梭积累破绽值换取输出窗口 |
+| 猩红循环 | 塞梅尔维斯 | 5 分钟内重建三处循环节点并击败无脉之核 |
+| 火焰灾厄 | 爆炎术师 | 摧毁三处火种并击败烬灾之心 |
+
+后三关是角色专属关，规则与数值见 `docs/1.0_IMPLEMENTATION_TRACKER.md` 与设计档。挑战专属强化池放在 `data/challenge_skills.gd`，关卡逻辑放在 `challenges/`，两者都不改写角色全局数据。
+
+《猩红循环》同时是塞梅尔维斯的解锁关：首次通关永久解锁该角色，解锁前她不能用于其他模式。策略实现在 `core/hero_unlocks.gd`。
 
 ## 文档
 
-见 [docs/README.md](docs/README.md)。
+见 [docs/README.md](docs/README.md)。改代码前建议先看 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) —— 里面写了模块边界、扩展点，以及哪些地方不要重构。

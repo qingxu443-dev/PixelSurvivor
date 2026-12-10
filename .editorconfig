@@ -1,0 +1,27 @@
+# 统一编辑器行为，与 .gitattributes 的 LF 约定配套。
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = tab
+indent_size = 4
+
+# GDScript 使用制表符缩进（Godot 编辑器默认）
+[*.gd]
+indent_style = tab
+indent_size = 4
+
+[*.py]
+indent_style = space
+indent_size = 4
+
+[*.{md,yml,yaml,json,tscn,tres,godot}]
+indent_style = space
+indent_size = 2
+
+# Markdown 的行尾双空格表示换行，不能裁掉
+[*.md]
+trim_trailing_whitespace = false
