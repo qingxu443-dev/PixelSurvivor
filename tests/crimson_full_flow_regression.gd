@@ -141,6 +141,8 @@ func _run() -> void:
 		clear_game.call("cleanup", 0.016)
 		clear_game.call("resolve_pending_run_end")
 	expect(bool(clear_game.get("run_result").get("success", false)), "defeating Pulseless Core finalizes a successful challenge")
+	expect(clear_game.get("crimson_runner") == null, "successful finalization releases the challenge runner")
+	expect(not clear_game.has_meta("cc_runes") and not clear_game.has_meta("cc_interact_pressed"), "successful finalization clears temporary rune and touch state")
 	expect(not HeroUnlocks.is_unlocked(clear_game.get("profile"), "semmelweis"), "profile write failure does not report an unsaved unlock")
 	var persisted_records: Dictionary = RecordStore.load_all()
 	expect(HeroUnlocks.has_successful_trial_record(persisted_records), "durable successful challenge record supports unlock recovery")
