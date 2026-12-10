@@ -47,9 +47,9 @@ static func load_all() -> Dictionary:
 		return defaults()
 	var base := defaults()
 	for key in base:
-		if not result.has(key):
-			result[key] = base[key].duplicate(true)
-		elif not result[key] is Dictionary:
+		if key == "schema_version":
+			continue
+		if not result.has(key) or not result[key] is Dictionary:
 			result[key] = base[key].duplicate(true)
 	var migrated := _migrate_legacy_challenges(result)
 	result["schema_version"] = SCHEMA_VERSION
