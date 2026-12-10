@@ -13,7 +13,7 @@ static func defaults() -> Dictionary:
 		"schema_version": SCHEMA_VERSION,
 		"content_version": 2,
 		"settings": {"sfx": true, "vibration": true, "joystick_scale": 1.0, "joystick_offset": [0.0, 0.0], "touch_layout": {"version": 1, "aim_center": [0.90, 0.82], "move_center": [0.25, 0.60], "pause_center": [0.92, 0.17], "facility_center": [0.17, 0.17], "move_scale": 1.0, "pause_scale": 1.0, "facility_scale": 1.0}},
-		"unlocks": {"heroes": ["mage", "sniper", "engineer", "warden", "knight", "phase"], "maps": ["industrial", "wastes", "rift"], "challenges": ["breakout", "trial", "machine"]},
+		"unlocks": {"heroes": ["mage", "sniper", "engineer", "warden", "knight", "phase"], "maps": ["industrial", "wastes", "rift"], "challenges": ["breakout", "trial", "machine", "phase_dodge", "flame_calamity"]},
 		"codex": {"heroes": [], "skills": [], "relics": [], "enemies": [], "enemies_encountered": [], "elites": [], "elites_encountered": [], "bosses": [], "bosses_encountered": []},
 		"achievements": [],
 		"stats": {"runs": 0, "wins": 0, "kills": 0, "elite_kills": 0, "boss_kills": 0, "heroes_used": [], "max_level": 0, "damage_dealt": 0.0, "damage_taken": 0, "hp_damage": 0, "shield_gained": 0, "shield_absorbed": 0, "shield_expired": 0, "shield_overflow": 0, "boss_attack_hits": 0, "boss_weakpoint_breaks": 0, "boss_phase_times": {}, "boss_kill_times_best": {}, "control_attempts": 0, "control_effective": 0, "control_by_source": {}, "damage_by_source": {}, "damage_by_relic": {}, "combo_triggers": {}, "healing": 0, "healing_by_source": {}}
