@@ -24,6 +24,7 @@ func _remove() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(RECORDS_PATH))
 
 func _initialize() -> void:
+	print("RECORD STORE DISK: starting fixture cleanup")
 	_remove()
 	var legacy := {
 		"schema_version": 1,
@@ -35,16 +36,21 @@ func _initialize() -> void:
 		},
 		"custom_legacy_field": "preserve-me"
 	}
+	print("RECORD STORE DISK: writing legacy fixture")
 	_write(JSON.stringify(legacy))
+	print("RECORD STORE DISK: calling load_all for legacy migration")
 	var migrated: Dictionary = Store.load_all()
+	print("RECORD STORE DISK: legacy load_all returned")
 	_expect(not Store.write_protected, "valid legacy records are not write-protected")
 	_expect((migrated.challenge_best as Dictionary).has("breakout:hard:v1"), "on-disk legacy best migrates to difficulty key")
 	_expect((migrated.legacy_unclassified as Dictionary).has("trial:v1"), "on-disk legacy record without difficulty remains unclassified")
 	_expect((migrated.challenge as Dictionary).has("breakout:v1"), "original legacy record key remains available")
 	_expect(str(migrated.get("custom_legacy_field", "")) == "preserve-me", "unknown legacy field survives migration")
+	print("RECORD STORE DISK: verifying migrated file")
 	var disk_migrated = JSON.parse_string(FileAccess.get_file_as_string(RECORDS_PATH))
 	_expect(disk_migrated is Dictionary and int(disk_migrated.get("schema_version", 0)) == 2, "migration is persisted as schema v2")
 
+	print("RECORD STORE DISK: checking corrupt-file protection")
 	var corrupt := "corrupt-records-json"
 	_write(corrupt)
 	var safe_defaults: Dictionary = Store.load_all()
@@ -53,6 +59,7 @@ func _initialize() -> void:
 	_expect(not Store._save(safe_defaults), "writes are rejected while records are write-protected")
 	_expect(FileAccess.get_file_as_string(RECORDS_PATH) == corrupt, "rejected write does not overwrite corrupt records")
 
+	print("RECORD STORE DISK: checking future-schema protection")
 	var future_text := JSON.stringify({"schema_version": 999, "future_field": true})
 	_write(future_text)
 	Store.load_all()
