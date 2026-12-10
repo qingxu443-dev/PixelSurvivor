@@ -25,7 +25,11 @@ const VFX_VIEW_MARGIN := 420.0  # 离玩家超过这个距离的特效根本不�
 ## 像素，角色本体只有 12-24，压在正中心会把角色完全盖住。
 ## reach 是沿朝向前推的距离；tint 让共用的 arcane_cast 区分角色。
 const VFX_CAST := {
-	"mage": {"id": "fire_cast", "scale": 0.52, "reach": 10.0, "tint": Color.WHITE},
+	# fire_cast is a 64x64 ring of fire. At 0.52 it was 33 px across and sat
+	# centred on a 22 px hero already ringed by the team-colour arc, so on a
+	# screenshot it read as a shield aura. Pushed 14 px along the aim at 0.38
+	# it is a 24 px burst that starts at the hand instead of enclosing the body.
+	"mage": {"id": "fire_cast", "scale": 0.38, "reach": 14.0, "tint": Color.WHITE},
 	"sniper": {"id": "railgun_shot", "scale": 0.60, "reach": 22.0, "tint": Color.WHITE, "rotate": true},
 	"engineer": {"id": "muzzle_flash", "scale": 0.80, "reach": 8.0, "tint": Color.WHITE},
 	"warden": {"id": "arcane_cast", "scale": 0.50, "reach": 9.0, "tint": Color("c9a6ff")},
@@ -3013,12 +3017,24 @@ func cleanup(delta: float) -> void:
 		var old = gems.pop_front()
 		gems[-1].value += old.value
 	chests = chests.filter(func(c): return not c.taken)
+	if chests.size() > 32:
+		# Elite and event chests are only removed when picked up. A 30-minute
+		# infinite run reached 1500+ live chests, every one of them drawn each
+		# frame and none of them reachable any more. Keep the newest batch,
+		# which is the part of the map the player can still walk back to.
+		chests = chests.slice(chests.size() - 32)
 	hearts = hearts.filter(func(h): return not h.taken)
 	if hearts.size() > 20:
 		hearts.pop_front()
 	for f in fx:
 		f.life -= delta
 	fx = fx.filter(func(f): return f.life > 0)
+	if fx.size() > VFX_MAX_LIVE:
+		# Only vfx_play() trims on insert. The other thirty-odd fx.append call
+		# sites (boss telegraphs, beams, rings) never did, so a busy late game
+		# sat at 54 live entries. Trimming here keeps the cap true no matter
+		# which path added the entry.
+		fx = fx.slice(fx.size() - VFX_MAX_LIVE)
 
 # ================= 弹窗 =================
 func show_main_menu() -> void:
@@ -5332,11 +5348,14 @@ func _draw() -> void:
 				box(t.pos, 8, Color("35d0ff"))
 				box(t.pos, 3, Color.RED)
 	for g in gems:
+		if g.pos.distance_squared_to(pos) > 460.0 * 460.0: continue
 		draw_colored_polygon(PackedVector2Array([g.pos + Vector2(0, -4), g.pos + Vector2(3, 0), g.pos + Vector2(0, 4), g.pos + Vector2(-3, 0)]), Color("4de1ff"))
 	for h in hearts:
+		if h.pos.distance_squared_to(pos) > 460.0 * 460.0: continue
 		box(h.pos, 9, Color.WHITE)
 		box(h.pos, 5, Color("ff5468"))
 	for c in chests:
+		if c.pos.distance_squared_to(pos) > 460.0 * 460.0: continue
 		box(c.pos, 14, Color("ffc62e"))
 		box(c.pos, 6, Color("7a4a12"))
 	for e in enemies:

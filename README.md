@@ -66,9 +66,11 @@ godot --headless --path . --script res://tests/semmelweis_unlock_flow_regression
 godot --headless --path . --script res://tests/hero_unlock_regression.gd
 godot --headless --path . --script res://tests/crimson_circulation_regression.gd
 godot --headless --path . --script res://tests/crimson_full_flow_regression.gd
+godot --headless --path . --script res://tests/vfx_sprites_regression.gd
+godot --headless --path . --script res://tests/vfx_skills_regression.gd
 ```
 
-全部 19 个套件跑一遍：
+全部 21 个套件跑一遍：
 
 ```bash
 for t in tests/*.gd; do

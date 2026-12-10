@@ -99,7 +99,10 @@ func _dummy_enemy(game: Node2D, uid: int) -> Dictionary:
 func _check_cast() -> void:
 	var game := await _new_game("mage")
 
-	# 1. 法师：火焰施法贴图落在朝向前方，不压在角色正中。
+	# 1. 法师：火焰施法贴图落在手前方，而不是套在身上。
+	#    fire_cast 是 64x64 的环形火焰，居中放大时会和角色自带的队伍色圆环
+	#    叠成一圈"护盾"。这里守住两点：贴图存在，且推得足够远、缩得足够小，
+	#    圆心到角色中心的距离大于它的半径 —— 环不再包围身体。
 	game.set("fx", [])
 	game.set("time", 10.0)
 	var at: Vector2 = game.get("pos")
@@ -109,8 +112,11 @@ func _check_cast() -> void:
 	if cast == 1:
 		var entry: Dictionary = game.get("fx")[0]
 		var offset := Vector2(entry.get("pos", Vector2.ZERO)) - at
-		_expect(offset.x > 4.0 and absf(offset.y) < 1.0, "cast is pushed along aim (%s)" % offset)
+		_expect(offset.x > 8.0 and absf(offset.y) < 1.0, "cast is pushed along aim (%s)" % offset)
 		_expect(absf(float(entry.get("angle", 0.0))) < 0.001, "round cast keeps angle 0")
+		var scale := float(entry.get("scale", 1.0))
+		var radius := 32.0 * scale
+		_expect(offset.length() > radius, "cast ring clears the hero (offset %.1f > radius %.1f)" % [offset.length(), radius])
 
 	# 2. 狙击手：railgun 是长条，必须跟着朝向旋转。
 	game.set("hero", "sniper")

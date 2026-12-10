@@ -16,8 +16,7 @@ const RADIAL := [
 ]
 
 const STATIC := [
-	["fire_cast", 0.55],
-	["arcane_cast", 0.55],
+	["muzzle_flash", 0.9],
 	["muzzle_flash", 0.9],
 	["gravity_well", 1.0],
 	["blood_nova", 1.0],
