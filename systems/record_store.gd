@@ -20,6 +20,7 @@ static func defaults() -> Dictionary:
 		"challenge_best": {},
 		"challenge_recent": {},
 		"challenge_rewards": {},
+		"challenge_unlocks": {},
 		"challenge_totals": {},
 		"legacy_unclassified": {}
 	}
@@ -159,6 +160,7 @@ static func apply_challenge_result(data: Dictionary, result: Dictionary) -> Dict
 	totals[key] = total
 	updated["challenge_totals"] = totals
 	var rewards: Dictionary = updated.get("challenge_rewards", {})
+	var unlocks: Dictionary = updated.get("challenge_unlocks", {})
 	for reward in result.get("reward_events", []):
 		if not reward is Dictionary:
 			continue
@@ -166,7 +168,11 @@ static func apply_challenge_result(data: Dictionary, result: Dictionary) -> Dict
 		if reward_id == "" or rewards.has(reward_id):
 			continue
 		rewards[reward_id] = reward.duplicate(true)
+		var unlock_id := str(reward.get("unlock_id", ""))
+		if unlock_id != "" and not unlocks.has(unlock_id):
+			unlocks[unlock_id] = reward.duplicate(true)
 	updated["challenge_rewards"] = rewards
+	updated["challenge_unlocks"] = unlocks
 	return updated
 
 static func submit(result: Dictionary) -> Dictionary:
