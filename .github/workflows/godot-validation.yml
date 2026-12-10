@@ -123,11 +123,12 @@ jobs:
             exit 1
           fi
       - name: Run on-disk challenge record migration and protection regression
+        timeout-minutes: 2
         shell: bash
         run: |
           set -euo pipefail
           log="$(mktemp)"
-          godot --headless --path . --script res://tests/record_store_disk_regression.gd 2>&1 | tee "$log"
+          timeout 90s godot --headless --path . --script res://tests/record_store_disk_regression.gd 2>&1 | tee "$log"
           grep -q "RECORD STORE DISK REGRESSION PASS" "$log"
           if grep -E 'SCRIPT ERROR:|ERROR:|RECORD STORE DISK REGRESSION FAILURE:|RECORD STORE DISK REGRESSION FAIL:' "$log"; then
             echo "On-disk RecordStore regression reported failures."
