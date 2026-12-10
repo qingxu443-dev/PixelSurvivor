@@ -354,18 +354,21 @@ func _apply_environment_damage(delta: float) -> void:
 	else:
 		player_grace = 0.0
 		env_accum = 0.0
-	# Enemies burn only while inside a burning node; capped per-frame tick.
+	# Enemies burn only while inside a burning node. Design 3.2 caps overlapping
+	# fire sources at two, so standing in a stack of nodes never multiplies past
+	# that: one node is 1x, two or more is 2x.
 	for enemy in host.enemies:
 		if float(enemy.get("hp", 0.0)) <= 0.0 or bool(enemy.get("seed", false)):
 			continue
-		if not _point_in_burning(Vector2(enemy.pos)):
+		var sources := _burning_sources(Vector2(enemy.pos))
+		if sources <= 0:
 			continue
 		var ratio := float(TUNING.enemy_burn_normal)
 		if bool(enemy.get("boss", false)):
 			ratio = float(TUNING.enemy_burn_boss)
 		elif bool(enemy.get("elite", false)):
 			ratio = float(TUNING.enemy_burn_elite)
-		host.hit(enemy, float(enemy.get("max_life", 1.0)) * ratio * delta, "flame_environment", false, false)
+		host.hit(enemy, float(enemy.get("max_life", 1.0)) * ratio * delta * float(sources), "flame_environment", false, false)
 
 
 ## True when a burning node is within `reach` of the point. Used by the
@@ -383,6 +386,31 @@ func _point_in_burning(point: Vector2) -> bool:
 		if int(node.status) == NODE_BURNING and point.distance_to(Vector2(node.pos)) <= float(node.radius):
 			return true
 	return false
+
+
+## How many burning sources cover this point, capped by the design rule that a
+## target only keeps two overlapping fire sources.
+func _burning_sources(point: Vector2) -> int:
+	var count := 0
+	for node in nodes:
+		if int(node.status) != NODE_BURNING:
+			continue
+		if point.distance_to(Vector2(node.pos)) <= float(node.radius):
+			count += 1
+			if count >= int(TUNING.burn_source_cap):
+				return int(TUNING.burn_source_cap)
+	return count
+
+
+## Live ash swarm count, used to hold the group at the design cap of eight.
+func swarm_alive() -> int:
+	var count := 0
+	for enemy in host.enemies:
+		if float(enemy.get("hp", 0.0)) <= 0.0:
+			continue
+		if str(enemy.get("flame_role", "")) == "swarm":
+			count += 1
+	return count
 
 
 func on_seed_killed(enemy: Dictionary) -> void:

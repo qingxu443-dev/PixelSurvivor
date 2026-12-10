@@ -1,16 +1,92 @@
 extends RefCounted
 
+## Challenge definitions. Section 8.10.9 of the 1.0 design asks that identity,
+## role/map restriction, difficulty reference, timer, spawn parameters, upgrade
+## pool, rating conditions and reward ids all live in the challenge config, so a
+## new challenge is data plus its own module rather than another branch inside
+## main.gd. Boss AI and the per-challenge gameplay loops stay in their own
+## files; only the declarative parts live here.
+##
+## Rating condition format: {"m": <metric name>, "op": ">=", "v": <number>}.
+## A tier with an empty condition list is reached by clearing the main goal.
+## `rating_metrics()` in main.gd produces every metric referenced below.
+
 const MODES := {
 	"survival": {"name":"常规生存", "desc":"20 分钟后进入终局，击败地图 Boss 获胜。", "target":1200.0},
 	"infinite": {"name":"无限模式", "desc":"每 5 分钟进入新阶段，直到死亡或主动撤离。", "target":-1.0},
 	"challenge": {"name":"挑战模式", "desc":"选择特殊规则与明确目标，独立结算。", "target":-1.0}
 }
 const CHALLENGES := {
-	"breakout": {"available":true, "name":"限时突围", "desc":"10 分钟内击败 120 名敌人，并击败随后出现的悬赏 Boss。", "objective":"在 10 分钟内累计击败 120 名敌人，并击败悬赏 Boss。", "failure":"玩家死亡或 10:00 倒计时结束。", "time":600.0, "kills":120, "elite":true, "hero_id":"", "map_id":"", "map_fixed":false, "hud":"timer"},
-	"trial": {"available":true, "name":"精英试炼", "desc":"完成五波精英攻势，并击败第五波后出现的最终 Boss。", "objective":"依次完成五波精英攻势（每波敌人数递增），击败最终 Boss。", "failure":"玩家死亡；无独立时间限制。", "time":-1.0, "waves":5, "hero_id":"", "map_id":"", "map_fixed":false, "hud":"waves"},
-	"machine": {"name":"机械军团", "desc":"仅限工程师；部署召唤物并在 12 分钟内击败机械核心。", "objective":"工程师无法使用常规主攻击，依靠召唤物完成战斗；机械核心于 9:00 出现。", "failure":"玩家死亡或 12:00 倒计时结束。", "time":720.0, "kills":-1, "engineer_only":true, "hero_id":"engineer", "map_id":"", "map_fixed":false, "hud":"timer", "available":true},
-	"phase_dodge": {"name":"极限闪避", "desc":"相位行者专属；通过精准相位穿越积累破绽，9 分钟内击败裂隙猎手。", "objective":"击败 6:30 登场的裂隙猎手；精准穿越是高收益路线，不是通关硬门槛。", "failure":"玩家死亡或 9:00 倒计时结束。", "time":540.0, "boss_at":390.0, "hero_id":"phase", "map_id":"rift", "map_fixed":true, "hud":"phase", "available":true},
-	"flame_calamity": {"name":"火焰灾厄", "desc":"爆炎术师专属；摧毁三处灾厄火种并击败烬灾之心。", "objective":"摧毁三处火种；7:00 烬灾之心登场，剩余火种会为其提供防护。", "failure":"玩家死亡或 10:00 倒计时结束。", "time":600.0, "boss_at":420.0, "hero_id":"mage", "map_id":"wastes", "map_fixed":true, "hud":"flame", "available":true}
+	"breakout": {
+		"available":true, "name":"限时突围",
+		"desc":"10 分钟内击败 120 名敌人，并击败随后出现的悬赏 Boss。",
+		"objective":"在 10 分钟内累计击败 120 名敌人，并击败悬赏 Boss。",
+		"failure":"玩家死亡或 10:00 倒计时结束。",
+		"time":600.0, "kills":120, "elite":true, "hero_id":"", "map_id":"", "map_fixed":false, "hud":"timer",
+		"pool":"",
+		"rating":{
+			"bronze":[],
+			"silver":[{"m":"breakout_kill_time","op":">=","v":0},{"m":"breakout_kill_time","op":"<=","v":480},{"m":"time","op":"<=","v":570}],
+			"gold":[{"m":"breakout_kill_time","op":">=","v":0},{"m":"breakout_kill_time","op":"<=","v":420},{"m":"time","op":"<=","v":510},{"m":"boss_attack_player_hits","op":"<=","v":2}]
+		},
+		"rewards":{"archive":"challenge_archive_breakout","badge":"badge_breakout","title":"title_breakout"}
+	},
+	"trial": {
+		"available":true, "name":"精英试炼",
+		"desc":"完成五波精英攻势，并击败第五波后出现的最终 Boss。",
+		"objective":"依次完成五波精英攻势（每波敌人数递增），击败最终 Boss。",
+		"failure":"玩家死亡；无独立时间限制。",
+		"time":-1.0, "waves":5, "hero_id":"", "map_id":"", "map_fixed":false, "hud":"waves",
+		"pool":"",
+		"rating":{
+			"bronze":[],
+			"silver":[{"m":"boss_kill_time","op":">=","v":0},{"m":"boss_kill_time","op":"<=","v":180}],
+			"gold":[{"m":"boss_kill_time","op":">=","v":0},{"m":"boss_kill_time","op":"<=","v":120},{"m":"boss_attack_player_hits","op":"<=","v":2}]
+		},
+		"rewards":{"archive":"challenge_archive_trial","badge":"badge_trial","title":"title_trial"}
+	},
+	"machine": {
+		"available":true, "name":"机械军团",
+		"desc":"仅限工程师；部署召唤物并在 12 分钟内击败机械核心。",
+		"objective":"工程师无法使用常规主攻击，依靠召唤物完成战斗；机械核心于 9:00 出现。",
+		"failure":"玩家死亡或 12:00 倒计时结束。",
+		"time":720.0, "kills":-1, "engineer_only":true, "hero_id":"engineer", "map_id":"", "map_fixed":false, "hud":"timer",
+		"pool":"machine",
+		"rating":{
+			"bronze":[],
+			"silver":[{"m":"boss_kill_time","op":">=","v":0},{"m":"boss_kill_time","op":"<=","v":120}],
+			"gold":[{"m":"boss_kill_time","op":">=","v":0},{"m":"boss_kill_time","op":"<=","v":90},{"m":"hp_damage","op":"<=","v":2}]
+		},
+		"rewards":{"archive":"challenge_archive_machine","badge":"badge_machine","title":"title_machine"}
+	},
+	"phase_dodge": {
+		"available":true, "name":"极限闪避",
+		"desc":"相位行者专属；通过精准相位穿越积累破绽，9 分钟内击败裂隙猎手。",
+		"objective":"击败 6:30 登场的裂隙猎手；精准穿越是高收益路线，不是通关硬门槛。",
+		"failure":"玩家死亡或 9:00 倒计时结束。",
+		"time":540.0, "boss_at":390.0, "hero_id":"phase", "map_id":"rift", "map_fixed":true, "hud":"phase",
+		"pool":"phase_dodge",
+		"rating":{
+			"bronze":[{"m":"effective_crossings","op":">=","v":6}],
+			"silver":[{"m":"effective_crossings","op":">=","v":10},{"m":"exposure_count","op":">=","v":2}],
+			"gold":[{"m":"effective_crossings","op":">=","v":14},{"m":"exposure_count","op":">=","v":3},{"m":"attack_hits","op":"<=","v":2}]
+		},
+		"rewards":{"archive":"challenge_archive_phase_dodge","badge":"badge_phase_dodge","title":"title_phase_dodge"}
+	},
+	"flame_calamity": {
+		"available":true, "name":"火焰灾厄",
+		"desc":"爆炎术师专属；摧毁三处灾厄火种并击败烬灾之心。",
+		"objective":"摧毁三处火种；7:00 烬灾之心登场，剩余火种会为其提供防护。",
+		"failure":"玩家死亡或 10:00 倒计时结束。",
+		"time":600.0, "boss_at":420.0, "hero_id":"mage", "map_id":"wastes", "map_fixed":true, "hud":"flame",
+		"pool":"flame_calamity",
+		"rating":{
+			"bronze":[{"m":"fast_seeds","op":">=","v":1},{"m":"extinguish_success","op":"<=","v":2}],
+			"silver":[{"m":"mid_seeds","op":">=","v":2},{"m":"extinguish_success","op":"<=","v":1}],
+			"gold":[{"m":"gold_seeds","op":">=","v":3},{"m":"extinguish_success","op":"==","v":0},{"m":"env_hp","op":"<=","v":3}]
+		},
+		"rewards":{"archive":"challenge_archive_flame_calamity","badge":"badge_flame_calamity","title":"title_flame_calamity"}
+	}
 }
 const MAPS := {
 	"industrial": {"name":"废弃工业区", "desc":"机械精英活跃；周期性危险电区。", "rule":"电区会在地面预警后短暂放电。", "color":"68758c"},
@@ -25,3 +101,85 @@ const DIFFICULTIES := {
 
 static func mode_ids() -> Array:
 	return MODES.keys()
+
+## Returns the upgrade pool id for a challenge, or "" when it uses the global
+## character table. Keeps pool selection out of main.gd branching.
+static func pool_for(challenge_id: String) -> String:
+	return str(CHALLENGES.get(challenge_id, {}).get("pool", ""))
+
+## Reward ids derive from the challenge config so a new challenge never needs a
+## new branch in the reward builder.
+static func reward_ids(challenge_id: String) -> Dictionary:
+	return CHALLENGES.get(challenge_id, {}).get("rewards", {})
+
+## Declarative rating tiers. Missing tiers simply cannot be reached.
+static func rating_tiers(challenge_id: String) -> Dictionary:
+	return CHALLENGES.get(challenge_id, {}).get("rating", {})
+
+## Evaluates one tier's condition list against a metrics dictionary. An empty
+## list means "clearing the main goal is enough".
+static func tier_met(challenge_id: String, tier: String, metrics: Dictionary) -> bool:
+	var spec: Array = rating_tiers(challenge_id).get(tier, [])
+	if spec.is_empty():
+		return rating_tiers(challenge_id).has(tier)
+	for condition in spec:
+		var key := str(condition.get("m", ""))
+		var op := str(condition.get("op", ">="))
+		var expected := float(condition.get("v", 0.0))
+		# A metric the run never recorded cannot satisfy a condition. This is
+		# what keeps "kill time >= 0" from passing on a challenge that never
+		# involved a boss kill.
+		if not metrics.has(key):
+			return false
+		var actual := float(metrics.get(key, 0.0))
+		match op:
+			">=":
+				if actual < expected: return false
+			"<=":
+				if actual > expected: return false
+			">":
+				if actual <= expected: return false
+			"<":
+				if actual >= expected: return false
+			"==":
+				if not is_equal_approx(actual, expected): return false
+			_:
+				return false
+	return true
+
+## Highest satisfied tier, or "clear" when the main goal is done but no bonus
+## condition is met. Callers still check success before using this.
+static func best_tier(challenge_id: String, metrics: Dictionary) -> String:
+	if tier_met(challenge_id, "gold", metrics):
+		return "gold"
+	if tier_met(challenge_id, "silver", metrics):
+		return "silver"
+	if tier_met(challenge_id, "bronze", metrics):
+		return "bronze"
+	return "clear"
+
+## Every challenge must declare the parts the design doc makes mandatory, so a
+## half-added challenge fails loudly in tests instead of silently misbehaving.
+static func config_problems() -> Array:
+	var problems: Array = []
+	for id in CHALLENGES:
+		var item: Dictionary = CHALLENGES[id]
+		for key in ["name", "desc", "objective", "failure", "time", "hud"]:
+			if not item.has(key):
+				problems.append("%s missing %s" % [str(id), key])
+		if not item.has("rating") or not item.has("rewards"):
+			problems.append("%s missing rating/rewards" % str(id))
+		if not item.has("pool"):
+			problems.append("%s missing pool" % str(id))
+		var tiers: Dictionary = item.get("rating", {})
+		for tier in ["bronze", "silver", "gold"]:
+			if not tiers.has(tier):
+				problems.append("%s missing %s tier" % [str(id), tier])
+		var rewards: Dictionary = item.get("rewards", {})
+		for key in ["archive", "badge", "title"]:
+			if str(rewards.get(key, "")) == "":
+				problems.append("%s missing reward %s" % [str(id), key])
+		var hero := str(item.get("hero_id", ""))
+		if hero != "" and str(item.get("pool", "")) == "":
+			problems.append("%s restricts a hero but has no pool" % str(id))
+	return problems

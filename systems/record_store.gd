@@ -307,6 +307,10 @@ static func _save(data: Dictionary) -> bool:
 	if replace != OK:
 		if FileAccess.file_exists(rollback):
 			DirAccess.rename_absolute(ProjectSettings.globalize_path(rollback), ProjectSettings.globalize_path(PATH))
+		# A failed replacement must not leave a stray temp file behind, or the
+		# next attempt would validate against stale bytes.
+		if FileAccess.file_exists(tmp):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 		last_error = "纪录替换失败；已尝试恢复原文件。"
 		return false
 	if FileAccess.file_exists(rollback):

@@ -625,13 +625,15 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func active_skill_data() -> Dictionary:
-	# Isolation rule: mode + challenge + character must all match before a
+	# Isolation rule: mode + challenge pool + character must all match before a
 	# challenge pool is used. Anything else falls back to the global character
 	# table so a misconfigured entry can never leak a challenge pool.
-	if mode_id == "challenge" and ChallengeSkills.POOLS.has(challenge_id):
-		var required_hero := str(ChallengeSkills.POOL_HERO.get(challenge_id, ""))
-		if required_hero == "" or required_hero == hero:
-			return ChallengeSkills.POOLS[challenge_id]
+	if mode_id == "challenge":
+		var pool_id := ModeRegistry.pool_for(challenge_id)
+		if pool_id != "" and ChallengeSkills.POOLS.has(pool_id):
+			var required_hero := str(ChallengeSkills.POOL_HERO.get(pool_id, ""))
+			if required_hero == "" or required_hero == hero:
+				return ChallengeSkills.POOLS[pool_id]
 	return Data.CHARACTERS.get(hero, {})
 
 func lv(id: String) -> int:
@@ -951,6 +953,13 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 	if flame_branches != null and is_fire_source(source_id):
 		amount *= flame_branches.damage_multiplier(e, true)
 	if mode_id == "challenge" and challenge_id == "flame_calamity" and bool(e.get("boss", false)) and flame_runner != null:
+		# Design 3.1: the Ember Heart takes 60% from non-fire while any seed
+		# still powers it, and 80% once all three are down. Applied before the
+		# per-seed guard reduction so both rules compose.
+		if not is_fire_source(source_id):
+			var open_ratio := float(ChallengeSkills.FLAME_TUNING.boss_other_ratio_open)
+			var locked_ratio := float(ChallengeSkills.FLAME_TUNING.boss_other_ratio_locked)
+			amount *= open_ratio if flame_runner.all_seeds_destroyed() else locked_ratio
 		amount *= flame_runner.boss_damage_multiplier()
 	if mode_id == "challenge" and challenge_id == "phase_dodge":
 		if float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0 and int(e.get("uid", -1)) == int(phase_dodge_state.get("exposed_uid", -2)):
@@ -1795,6 +1804,12 @@ func _spawn_flame_special() -> void:
 	var before := enemies.size()
 	var roll := randf()
 	if time < 180.0 or roll < 0.40:
+		# Design 3.4 holds the ash swarm at eight live units; once the group is
+		# full the same slot spawns a plain runner so pressure continues without
+		# silently breaking the cap.
+		if flame_runner != null and flame_runner.swarm_alive() >= int(ChallengeSkills.FLAME_TUNING.swarm_cap):
+			spawn_enemy("runner", at)
+			return
 		spawn_enemy("runner", at)
 		if enemies.size() <= before: return
 		var swarm = enemies[-1]
@@ -2540,19 +2555,43 @@ func _challenge_rating_label(record: Dictionary) -> String:
 	var names := {"clear":"通关", "bronze":"铜章", "silver":"银章", "gold":"金章"}
 	return str(names.get(str(record.get("rating_tier", "clear")), "通关"))
 
+const RATING_METRIC_LABEL := {
+	"effective_crossings":"有效穿越", "exposure_count":"破绽", "attack_hits":"中招",
+	"breakout_kill_time":"清场用时", "time":"总用时", "boss_kill_time":"Boss 击杀用时",
+	"boss_attack_player_hits":"Boss 命中", "hp_damage":"生命损失",
+	"fast_seeds":"90 秒内火种", "mid_seeds":"75 秒内火种", "gold_seeds":"60 秒内火种",
+	"extinguish_success":"扑火成功", "env_hp":"环境伤害"
+}
+const RATING_TIME_METRICS := ["breakout_kill_time", "time", "boss_kill_time"]
+
+## Builds the rule-page sentence straight from the tier table, so the copy can
+## never drift away from what calculate_challenge_rating actually checks.
 func _rating_conditions_text(id: String) -> String:
-	match id:
-		"phase_dodge":
-			return "铜章 有效穿越≥6 · 银章 ≥10 且破绽≥2 · 金章 ≥14 且破绽≥3 且中招≤2"
-		"flame_calamity":
-			return "铜章 1 火种≤90s/扑火≤2 · 银章 2 火种≤75s/扑火≤1 · 金章 3 火种≤60s/扑火=0/环境伤害≤3"
-		"breakout":
-			return "铜章 完成 · 银章 8:00 前清场 · 金章 7:00 前清场且中招≤2"
-		"trial":
-			return "铜章 完成 · 银章 3:00 内击败 Boss · 金章 2:00 内且中招≤2"
-		"machine":
-			return "铜章 完成 · 银章 2:00 内击败核心 · 金章 1:30 内且生命伤害≤2"
-	return "完成主目标"
+	var tiers: Dictionary = ModeRegistry.rating_tiers(id)
+	if tiers.is_empty():
+		return "完成主目标"
+	var parts: Array = []
+	for tier in ["bronze", "silver", "gold"]:
+		var label: String = {"bronze":"铜章", "silver":"银章", "gold":"金章"}[tier]
+		var conds: Array = []
+		for condition in tiers.get(tier, []):
+			var key := str(condition.get("m", ""))
+			var op := str(condition.get("op", ">="))
+			var value := float(condition.get("v", 0.0))
+			if op == ">=" and is_zero_approx(value):
+				# Sentinel used to mean "this metric must exist", not a readable goal.
+				continue
+			var shown := ""
+			if key in RATING_TIME_METRICS:
+				shown = "%d:%02d" % [int(value) / 60, int(value) % 60]
+			elif is_equal_approx(value, float(int(value))):
+				shown = str(int(value))
+			else:
+				shown = str(value)
+			var symbol: String = {">=":"≥", "<=":"≤", ">":">", "<":"<", "==":"="}.get(op, op)
+			conds.append("%s%s%s" % [str(RATING_METRIC_LABEL.get(key, key)), symbol, shown])
+		parts.append(label + (" 完成" if conds.is_empty() else " " + " 且 ".join(conds)))
+	return " · ".join(parts)
 
 func show_challenge_archive() -> void:
 	choosing = true
@@ -2561,6 +2600,7 @@ func show_challenge_archive() -> void:
 	var best: Dictionary = data.get("challenge_best", {})
 	var unlocks: Dictionary = data.get("challenge_unlocks", {})
 	var totals: Dictionary = data.get("challenge_totals", {})
+	var recent: Dictionary = data.get("challenge_recent", {})
 	var lines: Array = []
 	for id in ModeRegistry.CHALLENGES:
 		var item: Dictionary = ModeRegistry.CHALLENGES[id]
@@ -2573,13 +2613,24 @@ func show_challenge_archive() -> void:
 				label += " " + format_time(float(record.get("time", 0.0)))
 			parts.append("%s %s" % [str(ModeRegistry.DIFFICULTIES[diff].name), label])
 		var total: Dictionary = totals.get("%s:%s" % [str(id), difficulty_id], {})
+		var recent_key := "%s:%s:v%d" % [str(id), difficulty_id, 2]
+		var history: Array = recent.get(recent_key, [])
+		var recent_text := "最近 无记录"
+		if not history.is_empty():
+			var last: Dictionary = history[-1]
+			recent_text = "最近 %s %s %s" % [
+				"通关" if bool(last.get("success", false)) else "失败",
+				_challenge_rating_label(last),
+				format_time(float(last.get("time", 0.0)))
+			]
 		var badge := "无"
 		for tier in ["gold", "silver", "bronze"]:
-			if unlocks.has("badge_%s_%s" % [str(id), tier]):
+			if unlocks.has("%s_%s" % [str(ModeRegistry.reward_ids(id).get("badge", "badge_" + str(id))), tier]):
 				badge = {"gold":"金章徽记", "silver":"银章徽记", "bronze":"铜章徽记"}[tier]
 				break
-		var title_text := "称号：" + ("已解锁" if unlocks.has("title_" + str(id)) else "未解锁")
-		lines.append("%s\n  %s\n  徽记 %s · %s · 挑战 %d 次" % [str(item.get("name", id)), " · ".join(parts), badge, title_text, int(total.get("starts", 0))])
+		var title_unlock := str(ModeRegistry.reward_ids(id).get("title", "title_" + str(id)))
+		var title_text := "称号：" + ("已解锁" if unlocks.has(title_unlock) else "未解锁")
+		lines.append("%s\n  %s\n  %s\n  徽记 %s · %s · 挑战 %d 次" % [str(item.get("name", id)), " · ".join(parts), recent_text, badge, title_text, int(total.get("starts", 0))])
 	info.text = "当前难度：" + str(ModeRegistry.DIFFICULTIES[difficulty_id].name) + " · 徽记与称号只做展示，不提供属性。\n\n" + "\n".join(lines)
 	show_cards([{"id":"back_base","tag":"BACK","name":"返回指挥中心","desc":"","color":Color("697386")}])
 
@@ -3605,8 +3656,14 @@ func spawn_boss() -> void:
 	if not encountered_bosses.has(map_id):
 		encountered_bosses.append(map_id); profile.codex.bosses_encountered = encountered_bosses; _save_profile_checked()
 	boss.weak_node_hps = []
-	for node_index in int(Catalog.BOSSES[map_id].get("weakness_nodes", 2)):
-		boss.weak_node_hps.append(90.0)
+	# Weak-point armour belongs to the three map-boss challenges. The two
+	# character challenges bring their own boss mechanics (exposure window and
+	# seed guard layers), so a 65% armour multiplier on top would break the
+	# numbers frozen in design 5.1.5.
+	var boss_has_weak_points := mode_id != "challenge" or challenge_id in ["breakout", "trial", "machine"]
+	if boss_has_weak_points:
+		for node_index in int(Catalog.BOSSES[map_id].get("weakness_nodes", 2)):
+			boss.weak_node_hps.append(90.0)
 	boss.weak_nodes = boss.weak_node_hps.size()
 	boss.boss_warning = false
 	boss.boss_attack_spec = []
@@ -3615,56 +3672,49 @@ func spawn_boss() -> void:
 	boss.boss_phase_started_at = time
 	boss_started_at = time
 
+## Every number a rating tier can reference, gathered once. Flame seed timings
+## are derived here so the tier table in ModeRegistry stays declarative.
+func rating_metrics() -> Dictionary:
+	var metrics := {
+		"time": time,
+		"breakout_kill_time": breakout_kill_time,
+		"boss_kill_time": boss_kill_time,
+		"boss_attack_player_hits": boss_attack_player_hits,
+		"hp_damage": run_hp_damage,
+		"effective_crossings": int(phase_dodge_state.get("effective_crossings", 0)),
+		"exposure_count": int(phase_dodge_state.get("exposure_count", 0)),
+		"attack_hits": int(phase_dodge_state.get("attack_hits", 0)),
+		"extinguish_success": 0,
+		"env_hp": 0,
+		"fast_seeds": 0,
+		"mid_seeds": 0,
+		"gold_seeds": 0
+	}
+	if challenge_id == "flame_calamity" and flame_runner != null:
+		metrics["extinguish_success"] = int(flame_runner.state.get("extinguish_success", 0))
+		metrics["env_hp"] = int(flame_runner.state.get("env_damage_taken", 0))
+		var stamps: Array = flame_runner.state.get("seed_destroyed_at", [])
+		var open_times: Array = ChallengeSkills.FLAME_TUNING.seed_open_at
+		for index in mini(stamps.size(), 3):
+			var elapsed := float(stamps[index]) - float(open_times[index])
+			if elapsed <= 90.0:
+				metrics["fast_seeds"] = int(metrics["fast_seeds"]) + 1
+			if elapsed <= 75.0:
+				metrics["mid_seeds"] = int(metrics["mid_seeds"]) + 1
+			if elapsed <= 60.0:
+				metrics["gold_seeds"] = int(metrics["gold_seeds"]) + 1
+	return metrics
+
 func calculate_challenge_rating(success: bool) -> Dictionary:
 	if mode_id != "challenge":
 		return {"tier":"none", "conditions":{}}
 	if not success:
 		return {"tier":"failed", "conditions":{}}
-	var conditions := {"bronze":false, "silver":false, "gold":false}
-	match challenge_id:
-		"breakout":
-			conditions.bronze = true
-			conditions.silver = breakout_kill_time >= 0.0 and breakout_kill_time <= 480.0 and time <= 570.0
-			conditions.gold = breakout_kill_time >= 0.0 and breakout_kill_time <= 420.0 and time <= 510.0 and boss_attack_player_hits <= 2
-		"trial":
-			conditions.bronze = true
-			conditions.silver = boss_kill_time >= 0.0 and boss_kill_time <= 180.0
-			conditions.gold = boss_kill_time >= 0.0 and boss_kill_time <= 120.0 and boss_attack_player_hits <= 2
-		"machine":
-			conditions.bronze = true
-			conditions.silver = boss_kill_time >= 0.0 and boss_kill_time <= 120.0
-			conditions.gold = boss_kill_time >= 0.0 and boss_kill_time <= 90.0 and run_hp_damage <= 2
-		"phase_dodge":
-			conditions.bronze = int(phase_dodge_state.get("effective_crossings", 0)) >= 6
-			conditions.silver = int(phase_dodge_state.get("effective_crossings", 0)) >= 10 and int(phase_dodge_state.get("exposure_count", 0)) >= 2
-			conditions.gold = int(phase_dodge_state.get("effective_crossings", 0)) >= 14 and int(phase_dodge_state.get("exposure_count", 0)) >= 3 and int(phase_dodge_state.get("attack_hits", 0)) <= 2
-		"flame_calamity":
-			var fast_seeds := 0
-			var mid_seeds := 0
-			var gold_seeds := 0
-			var stamps: Array = flame_runner.state.get("seed_destroyed_at", []) if flame_runner != null else []
-			var open_times: Array = ChallengeSkills.FLAME_TUNING.seed_open_at
-			for index in mini(stamps.size(), 3):
-				var elapsed := float(stamps[index]) - float(open_times[index])
-				if elapsed <= 90.0:
-					fast_seeds += 1
-				if elapsed <= 75.0:
-					mid_seeds += 1
-				if elapsed <= 60.0:
-					gold_seeds += 1
-			var extinguish := int(flame_runner.state.get("extinguish_success", 0)) if flame_runner != null else 0
-			var env_hp := int(flame_runner.state.get("env_damage_taken", 0)) if flame_runner != null else 0
-			conditions.bronze = fast_seeds >= 1 and extinguish <= 2
-			conditions.silver = mid_seeds >= 2 and extinguish <= 1
-			conditions.gold = gold_seeds >= 3 and extinguish == 0 and env_hp <= 3
-	var tier := "clear"
-	if bool(conditions.bronze):
-		tier = "bronze"
-	if bool(conditions.silver):
-		tier = "silver"
-	if bool(conditions.gold):
-		tier = "gold"
-	return {"tier":tier, "conditions":conditions}
+	var metrics := rating_metrics()
+	var conditions := {}
+	for tier in ["bronze", "silver", "gold"]:
+		conditions[tier] = ModeRegistry.tier_met(challenge_id, tier, metrics)
+	return {"tier": ModeRegistry.best_tier(challenge_id, metrics), "conditions":conditions}
 
 func build_challenge_reward_events(rating_tier: String) -> Array:
 	var rank := {"clear":0, "bronze":1, "silver":2, "gold":3}
@@ -3672,13 +3722,15 @@ func build_challenge_reward_events(rating_tier: String) -> Array:
 	var rewards: Array = []
 	if current_rank < 0:
 		return rewards
+	var ids: Dictionary = ModeRegistry.reward_ids(challenge_id)
 	var prefix := challenge_id + ":" + difficulty_id
-	rewards.append({"reward_id":prefix+":clear", "unlock_id":"challenge_archive_"+challenge_id, "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":"clear", "run_id":str(run_config.get("run_id", ""))})
+	var run_tag := str(run_config.get("run_id", ""))
+	rewards.append({"reward_id":prefix+":clear", "unlock_id":str(ids.get("archive", "challenge_archive_" + challenge_id)), "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":"clear", "run_id":run_tag})
 	for tier in ["bronze", "silver", "gold"]:
 		if int(rank[tier]) <= current_rank:
-			rewards.append({"reward_id":prefix+":"+tier, "unlock_id":"badge_"+challenge_id+"_"+tier, "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":tier, "run_id":str(run_config.get("run_id", ""))})
+			rewards.append({"reward_id":prefix+":"+tier, "unlock_id":str(ids.get("badge", "badge_" + challenge_id)) + "_" + tier, "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":tier, "run_id":run_tag})
 	if rating_tier == "gold":
-		rewards.append({"reward_id":prefix+":gold_title", "unlock_id":"title_"+challenge_id, "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":"gold_title", "run_id":str(run_config.get("run_id", ""))})
+		rewards.append({"reward_id":prefix+":gold_title", "unlock_id":str(ids.get("title", "title_" + challenge_id)), "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":"gold_title", "run_id":run_tag})
 	return rewards
 
 func challenge_result_metrics() -> Dictionary:
@@ -4206,7 +4258,10 @@ func draw_hud() -> void:
 	if facility_seal_active: text_at(Vector2(width/2-100,112),"封印防守 · "+str(ceil(facility_seal_timer))+"s",10,Color("e8a800"),200,HORIZONTAL_ALIGNMENT_CENTER)
 	for enemy in enemies:
 		if enemy.get("boss",false):
-			hud.draw_rect(Rect2(width/2-100,82,200,6),Color("392b3b")); hud.draw_rect(Rect2(width/2-100,82,200.0*maxf(0.0,enemy.hp/enemy.max_life),6),Color("ef5364")); text_at(Vector2(width/2-100,98),str(enemy.boss_name)+"  ·  弱点节点 "+str(enemy.get("weak_nodes",0)),9,Color("ffb7c0"),200,HORIZONTAL_ALIGNMENT_CENTER); break
+			var boss_bar_label := str(enemy.boss_name)
+			if int(enemy.get("weak_nodes", 0)) > 0:
+				boss_bar_label += "  ·  弱点节点 " + str(enemy.get("weak_nodes", 0))
+			hud.draw_rect(Rect2(width/2-100,82,200,6),Color("392b3b")); hud.draw_rect(Rect2(width/2-100,82,200.0*maxf(0.0,enemy.hp/enemy.max_life),6),Color("ef5364")); text_at(Vector2(width/2-100,98),boss_bar_label,9,Color("ffb7c0"),200,HORIZONTAL_ALIGNMENT_CENTER); break
 	panel_shape(Rect2(width - 118, 10, 112, 30))
 	text_at(Vector2(width - 108, 30), "击败  %d" % kills, 14)
 	text_at(Vector2(width - 108, 50), "能量碎片 %d" % energy_fragments, 9, Color("55d9e8"), 108, HORIZONTAL_ALIGNMENT_LEFT)

@@ -54,6 +54,11 @@ godot --headless --path . --script res://tests/relic_inventory_regression.gd
 godot --headless --path . --script res://tests/interactive_regression.gd
 godot --headless --path . --script res://tests/flame_calamity_regression.gd
 godot --headless --path . --script res://tests/phase_dodge_regression.gd
+godot --headless --path . --script res://tests/challenge_content_regression.gd
+godot --headless --path . --script res://tests/challenge_matrix_regression.gd
+godot --headless --path . --script res://tests/challenge_flow_regression.gd
+godot --headless --path . --script res://tests/record_store_disk_regression.gd
+godot --headless --path . --script res://tests/save_migration_regression.gd
 ```
 
 CI 在 `Godot 4.4.1` 上执行同一组检查。**CI 通过不等于真机通过**：Android 触屏、多屏比例、长局帧率仍需实机验证，见 [docs/RELEASE_BLOCKERS.md](docs/RELEASE_BLOCKERS.md)。
