@@ -4885,8 +4885,8 @@ func _draw() -> void:
 			draw_arc(pos, domain_radius * domain_ratio, 0, TAU, 40, Color(1.0, 0.55, 0.62, 0.85), 2.0)
 			draw_arc(pos, domain_radius * 0.72, 0, TAU, 40, Color(0.86, 0.28, 0.40, 0.28), 1.5)
 			for seal_index in range(8):
-				var seal_angle := time * 0.75 + TAU * float(seal_index) / 8.0
-				var seal_pos := pos + Vector2.from_angle(seal_angle) * domain_radius * 0.88
+				var seal_angle: float = time * 0.75 + TAU * float(seal_index) / 8.0
+				var seal_pos: Vector2 = pos + Vector2.from_angle(seal_angle) * domain_radius * 0.88
 				draw_rect(Rect2((seal_pos - Vector2(2, 2)).round(), Vector2(4, 4)), Color("f2a0ad"))
 				draw_line(seal_pos + Vector2(-4, 0), seal_pos + Vector2(4, 0), Color("8f203c", 0.8), 1.0)
 		for rune in sem_runes:
