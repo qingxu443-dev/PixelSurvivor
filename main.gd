@@ -235,10 +235,6 @@ func _ready() -> void:
 	camera.limit_right = int(MAP.size.x)
 	camera.limit_bottom = int(MAP.size.y)
 	add_child(camera)
-	if not pending_run_result.is_empty():
-		var resolved_result := pending_run_result.duplicate(true)
-		pending_run_result.clear()
-		_finalize_run(bool(resolved_result.success), str(resolved_result.reason))
 	camera.position = pos
 	camera.make_current()
 
@@ -597,6 +593,10 @@ func _process(delta: float) -> void:
 				game_over()
 			elif xp >= xp_need:
 				level_up()
+	if not pending_run_result.is_empty():
+		var resolved_result := pending_run_result.duplicate(true)
+		pending_run_result.clear()
+		_finalize_run(bool(resolved_result.success), str(resolved_result.reason))
 	camera.position = pos
 	pause_button.visible = hero != "" and not choosing and not dead
 	if facility_button != null and (choosing or paused or dead): facility_button.visible = false
