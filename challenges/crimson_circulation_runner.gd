@@ -110,6 +110,33 @@ func clear() -> void:
 func _node_name(node_id: String) -> String:
 	return {"heart":"心脏", "left_vessel":"左侧血管", "right_vessel":"右侧血管"}.get(node_id, node_id)
 
+func target_position_for_enemy(enemy: Dictionary) -> Vector2:
+	var assigned_id := str(enemy.get("crimson_node_target", ""))
+	if assigned_id != "":
+		for node in nodes:
+			if str(node.get("id", "")) == assigned_id and bool(node.get("active", false)):
+				return Vector2(node.pos)
+		enemy.erase("crimson_node_target")
+	var best_node: Dictionary = {}
+	var best_distance := INF
+	for node in nodes:
+		if not bool(node.get("active", false)):
+			continue
+		var assigned := 0
+		for other in host.get("enemies"):
+			if int(other.get("uid", -1)) != int(enemy.get("uid", -2)) and float(other.get("hp", 0.0)) > 0.0 and str(other.get("crimson_node_target", "")) == str(node.id):
+				assigned += 1
+		if assigned >= 2:
+			continue
+		var distance := Vector2(enemy.get("pos", Vector2.ZERO)).distance_to(Vector2(node.pos))
+		if distance < best_distance:
+			best_distance = distance
+			best_node = node
+	if best_node.is_empty() or best_distance > 520.0:
+		return Vector2(-1.0, -1.0)
+	enemy["crimson_node_target"] = str(best_node.id)
+	return Vector2(best_node.pos)
+
 func active_node_count() -> int:
 	var count := 0
 	for node in nodes:
