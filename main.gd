@@ -4977,7 +4977,7 @@ func draw_space() -> void:
 	var bg = Color("0b0d22")
 	if map_id == "wastes": bg = Color("21130f")
 	elif map_id == "rift": bg = Color("100f25")
-elif map_id == "crimson_clinic": bg = Color("170b16")
+	elif map_id == "crimson_clinic": bg = Color("170b16")
 	draw_rect(MAP, bg)
 	for n in [[Vector2(350, 300), 230.0, Color("3b1f6b")], [Vector2(1200, 850), 280.0, Color("0f4a66")], [Vector2(1150, 220), 170.0, Color("5c1f4a")]]:
 		for i in 4:
