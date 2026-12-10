@@ -2850,10 +2850,15 @@ func _finalize_run(success: bool, reason: String) -> void:
 	dead = true; choosing = true; paused = false; release_sticks()
 	challenge_success = success
 	var challenge_rating := calculate_challenge_rating(success)
+	if reason == "主动撤离":
+		challenge_rating = {"tier":"none", "conditions":{}}
 	var rating_tier := str(challenge_rating.get("tier", "none"))
 	var reward_events := build_challenge_reward_events(rating_tier)
 	run_result = {"rating_tier":rating_tier,"rating_conditions":challenge_rating.get("conditions", {}),"reward_events":reward_events,"challenge_metrics":challenge_result_metrics(),"run_id":run_config.get("run_id", ""),"mode_id":mode_id,"map_id":map_id,"difficulty_id":difficulty_id,"challenge_id":challenge_id,"hero_id":hero,"time":time,"kills":kills,"level":level,"healing":run_healing_total,"healing_by_source":healing_by_source.duplicate(true),"damage_dealt":run_damage_total,"damage_taken":run_damage_taken,"hp_damage":run_hp_damage,"shield_gained":run_shield_gained,"shield_absorbed":run_shield_absorbed,"shield_expired":run_shield_expired,"shield_overflow":run_shield_overflow,"shield_remaining":temp_hearts.size() + chest_shields.size(),"control_by_source":control_by_source.duplicate(true),"control_attempts":run_control_attempts,"control_effective":run_control_effective,"boss_phase_times":boss_phase_times.duplicate(true),"boss_weakpoint_break_times":boss_weakpoint_break_times.duplicate(true),"boss_attack_player_hits":boss_attack_player_hits,"boss_kill_time":boss_kill_time,"boss_spawned":boss_started_at >= 0.0,"damage_by_source":damage_by_source.duplicate(true),"damage_by_relic":damage_by_relic.duplicate(true),"relic_ids":relics.keys(),"relic_upgrades":relic_upgrades.duplicate(true),"combo_triggers":run_combo_triggers.duplicate(true),"success":success,"reason":reason,"seed":run_config.get("seed",0),"rules_version":run_config.get("rules_version",2),"started_at":run_config.get("started_at",0.0),"finished_at":Time.get_unix_time_from_system()}
-	RecordStore.submit(run_result)
+	if mode_id == "challenge" and reason == "主动撤离":
+		RecordStore.register_challenge_abandon(run_result)
+	else:
+		RecordStore.submit(run_result)
 	if RecordStore.last_error != "": record_write_error = RecordStore.last_error
 	else: record_write_error = ""
 	profile.stats.kills = int(profile.stats.get("kills",0)) + kills
