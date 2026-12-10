@@ -1,13 +1,30 @@
-# 恢复基线状态
+# Recovery Status
 
-日期：2026-12-10
+Last updated: 2026-12-10
 
-已恢复的 0.8.1 工程已整理为 24 个文件的源码包，并补充 `docs/RECOVERY_STATUS.md`。该 ZIP 是可审计的恢复基线，不是完成版 0.9。
+## Source recovery
 
-静态审计确认：6 名角色、34 条专属分支、68 个进化候选、14 项通用强化、13 件藏品、8 组组合进化、5 类精英、3 名 Boss、5 类事件、4 类设施。相位行者缺少 2 条分支和 4 个进化候选。
+The recovered `PixelSurvivor_v0.8.1_藏品卡死修复版.zip` source was used as the baseline. The Godot project source tree is now present in this repository; this is no longer a documentation-only recovery repository.
 
-已确认的旧实现差异包括：藏品仍有 6 件持有上限；SaveManager schema 为 1；Boss 弱点、精英行为、组合进化和战斗统计仍有待补全的运行逻辑。详细差异见恢复包内 `docs/0.9_PHASE_A_AUDIT.md` 与 `docs/RECOVERY_STATUS.md`。
+The 0.9 implementation is being rebuilt directly in the project tree and committed in stages. Notion implementation logs are treated as requirements and historical context, not proof that a feature exists in the current source.
 
-当前环境无 Godot 4 可执行文件，故未完成引擎解析、场景运行、Android 导出或真机测试。
+## Current static inventory
 
-GitHub 已保存项目说明、重建记录和测试报告，但完整源文件树尚未推送。不能将文档提交视为源码入库。
+- 6 playable characters.
+- 36 skill branches and 72 evolution candidates.
+- 13 relics and 8 combination evolutions.
+- 5 elite archetypes and 3 map bosses.
+- 5 battlefield event types and 4 facility types.
+
+The inventory is verified by `tests/source_audit.py`. Runtime behavior still requires Godot and Android validation.
+
+## Current state
+
+- Full source tree: present in this branch.
+- Static source audit: passing.
+- Regression audit: 117 checks passing.
+- Lightweight GDScript sanity checks: passing.
+- Godot parser / editor import: not run; no Godot executable is installed in the current environment.
+- Android export / real-device test: not run.
+
+See `docs/IMPLEMENTATION_STATUS.md`, `TEST_REPORT.md` and `docs/RELEASE_BLOCKERS.md` for current scope and remaining work.

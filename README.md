@@ -1,25 +1,32 @@
-# PixelSurvivor 0.9 — 重建开发版
+# PixelSurvivor
 
-Godot 4 mobile roguelite survival game.
+PixelSurvivor is a Godot 4 landscape mobile survival roguelite. The repository now contains the recoverable Godot project source, the 0.9 implementation work, static audits, and recovery / release notes.
 
-## 0.9 源码恢复快照
+## Project layout
 
-完整恢复工程已入库：[`artifacts/PixelSurvivor_0.9_source_snapshot.tar.xz`](artifacts/PixelSurvivor_0.9_source_snapshot.tar.xz)
+- `project.godot` — Godot project configuration.
+- `main.gd`, `main.tscn` — game flow, battle simulation, UI and scene entry.
+- `data.gd`, `data/`, `core/` — character, skill, item, mode and content definitions.
+- `systems/` — profile persistence, backup validation, records and related systems.
+- `tests/` — source inventory, regression and lightweight GDScript lexical checks.
+- `docs/` — recovery history, implementation status, test report and release blockers.
 
-- 格式：XZ 压缩 TAR
-- SHA-256：`1a5393659183d653fae75b28700376ee740c20f33258569e3319ea92949d586c`
-- 内容：完整 Godot 工程源码、存档/纪录系统、0.9 内容目录、测试脚本和审计文档。
-- 解压：`tar -xJf PixelSurvivor_0.9_source_snapshot.tar.xz`
+## Run locally
 
-这是可恢复源码快照，不是 Android 发布包。Godot 引擎解析、主场景运行、Android 导出和真机测试仍需实际引擎环境完成。
+1. Install the Godot 4 version compatible with the project configuration.
+2. Import this folder in Godot and open `project.godot`.
+3. Run the main scene.
 
-## 当前分支
+The original Godot minor version has not yet been verified. Do not change the project feature pin or create an Android export preset until the project has been opened with a known compatible Godot installation.
 
-- `main`：稳定基线与已验收成果。
-- `dev/0.9`：0.9 开发分支。
-- 每个后续功能模块应直接修改并提交对应源码文件，不以压缩包或进度文档替代源码提交。
-- 最终只生成一个完整交付 ZIP，不频繁生成中间包。
+## Verification
 
-## 0.9 验证边界
+Run the available static checks from the repository root:
 
-静态审计包括内容库存、回归断言和 GDScript 词法/缩进检查。静态检查不等同于 Godot 引擎解析或实际运行。
+```bash
+python tests/source_audit.py
+python tests/regression_audit.py
+python tests/gdscript_sanity.py
+```
+
+These checks do not replace Godot's own parser, editor import, runtime playtest or Android device validation. See [TEST_REPORT.md](TEST_REPORT.md) and [docs/RELEASE_BLOCKERS.md](docs/RELEASE_BLOCKERS.md).

@@ -1,30 +1,17 @@
-# PixelSurvivor 0.9 重建记录
+# Recovery / Rebuild Notes
 
-## 恢复基线
-- 基线来源：`PixelSurvivor_v0.8.1_藏品卡死修复版.zip`
-- 已在本地恢复并完成目录整理；完整源码树尚未上传到本仓库。
-- 旧会话 0.9 工作目录未能恢复，历史摘要不能代替源码。
+Last updated: 2026-12-10
 
-## 本次静态审计
-执行 `python3 tests/source_audit.py` 的结果：
-- 6 名角色
-- 34 个技能分支 / 68 个进化候选
-- 13 件藏品、8 组组合进化
-- 5 类精英、3 名 Boss、5 类事件、4 类设施
-- 相对 0.9 目标仍缺 2 个技能分支和 4 个进化候选；审计按预期返回非零状态。
+## Historical baseline
 
-当前环境未检测到 Godot 可执行文件。未执行引擎解析、场景启动、Android 导出或真机测试。
+The recovered `PixelSurvivor_v0.8.1_藏品卡死修复版.zip` is the source baseline for this recovery. Earlier recovery notes documented the baseline inventory and the absence of the original Godot executable. Those notes are retained as historical context; they must not be used to infer that a feature was already present in the 0.8.1 source.
 
-## 仓库约定
-- `main`：稳定基线与已验收成果。
-- `dev/0.9`：0.9 实施分支。
-- 每个独立机制或修复单独提交；合并前运行可用的静态审计。
-- 不提交 `.godot/`、导出产物、密钥、签名文件或个人设备数据。
-- 0.9 完成时再生成一个完整 ZIP 交付包。
+## Current repository state
 
-## 首批重建顺序
-1. 核对 Notion 0.9 预案与现有源码，建立逐项差异表。
-2. 补齐缺失技能分支和进化候选，并为数值/触发条件添加审计。
-3. 核对存档安全、纪录、Android 生命周期、Boss 预警、战斗统计、遗物上限与护盾、连携进化、档案导航。
-4. 完成源码静态检查与文档一致性检查。
-5. 在可用 Godot 4 环境完成引擎解析和运行验收；Android 实机项目另列结果。
+The full Godot source tree has now been placed in this repository. The 0.9 work is being implemented directly in the source tree, with code and test changes committed in stages. The current implementation inventory is 6 characters, 36 branches, 72 evolution candidates, 13 relics, 8 combo evolutions, 5 elites, 3 bosses, 5 events and 4 facilities.
+
+The current static verification results are recorded in the root `TEST_REPORT.md`. The original Godot minor version is still unknown, and no Godot editor/runtime, Android export templates, Android SDK or signing key is available in the current environment.
+
+## Recovery rule
+
+Notion implementation logs are treated as requirements and historical work notes, not proof that code is present. Every completed stage must be checked in the source tree, tested with available audits, committed, and synchronized to the `dev/0.9` branch. Runtime claims must remain blocked until the project is parsed and played in Godot.
