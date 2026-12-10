@@ -79,6 +79,8 @@ done
 
 CI 在 `Godot 4.4.1` 上执行同一组检查。**CI 通过不等于真机通过**：Android 触屏、多屏比例、长局帧率仍需实机验证，见 [docs/RELEASE_BLOCKERS.md](docs/RELEASE_BLOCKERS.md)。
 
+> CI 监听 `dev/1.0`。`main` 与它内容一致，但当前的工作流文件没有 `main` 触发项；改 `.github/workflows/` 需要带 `workflow` 权限的令牌，普通提交会被拒绝。发布判定以 `dev/1.0` 的 CI 记录为准。
+
 ## 挑战模式
 
 六关全部开放：
