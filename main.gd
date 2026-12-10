@@ -4955,6 +4955,14 @@ func _draw() -> void:
 		draw_circle(event_pos, marker_radius, Color(1.0,0.78,0.2,0.08)); draw_arc(event_pos,marker_radius,0,TAU,32,Color("ffc62e"),3)
 		if active_event == "fracture": draw_line(pos, event_pos, Color(0.55, 0.40, 1.0, 0.75), 4.0)
 	if mode_id == "challenge" and challenge_id == "crimson_circulation" and crimson_runner != null:
+		draw_rect(Rect2(Vector2.ZERO, MAP.size), Color(0.16, 0.025, 0.055, 0.22))
+		for grid_x in range(80, int(MAP.size.x), 80):
+			draw_line(Vector2(grid_x, 0), Vector2(grid_x, MAP.size.y), Color("9c3a55", 0.10), 1.0)
+		for grid_y in range(80, int(MAP.size.y), 80):
+			draw_line(Vector2(0, grid_y), Vector2(MAP.size.x, grid_y), Color("9c3a55", 0.10), 1.0)
+		draw_arc(MAP.size * 0.5, 330.0, 0.0, TAU, 64, Color("a63e5a", 0.18), 5.0)
+		draw_arc(MAP.size * 0.5, 350.0, 0.0, TAU, 64, Color("a63e5a", 0.10), 2.0)
+		draw_rect(Rect2(Vector2(24, 24), MAP.size - Vector2(48, 48)), Color("b04a64", 0.24), false, 2.0)
 		crimson_runner.draw_world()
 	if mode_id == "challenge" and challenge_id == "phase_dodge":
 		for attack in phase_dodge_state.get("attacks", []):
