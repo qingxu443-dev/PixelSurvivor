@@ -468,6 +468,19 @@ func _run() -> void:
 	var gold_rewards: Array = game.call("build_challenge_reward_events", "gold")
 	_expect(gold_rewards.size() == 5, "gold rating generates clear, three badge tiers and one title reward")
 
+	# Same-frame result arbitration: death > timeout > victory.
+	game.set("hp", 6)
+	game.set("pending_run_result", {})
+	game.call("finish_run", false, "挑战超时")
+	game.call("finish_run", true, "Boss 已击败")
+	_expect(str((game.get("pending_run_result") as Dictionary).reason) == "挑战超时", "timeout takes precedence over same-frame victory")
+	game.set("pending_run_result", {})
+	game.set("hp", 0)
+	game.call("finish_run", false, "挑战超时")
+	_expect(str((game.get("pending_run_result") as Dictionary).reason) == "玩家阵亡", "player death takes precedence over timeout")
+	game.set("pending_run_result", {})
+	game.set("hp", 6)
+
 	if failures.is_empty():
 		print("INTERACTIVE REGRESSION PASS: menu, archive, settings, touch, combat, upgrades, pause, challenge setup, boss, events, facilities, result")
 		quit(0)
