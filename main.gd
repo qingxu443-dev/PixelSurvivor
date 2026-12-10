@@ -513,7 +513,7 @@ func toggle_pause() -> void:
 	title.text = "// 作战暂停"
 	show_pause_cards()
 	sfx("pause")
-	info.text = "已装配藏品 · %d / %d" % [relics.size(), Data.RELICS.size()]
+	info.text = "已装配藏品 · %d 件" % relics.size()
 	for child in relic_list.get_children():
 		relic_list.remove_child(child)
 		child.queue_free()
