@@ -5170,13 +5170,33 @@ func _draw() -> void:
 		else:
 			sprite(e.kind, e.pos, e.size * 1.5, tint)
 		if str(e.get("boss_name", "")) == "无脉之核":
-			draw_circle(e.pos, e.size * 0.72, Color("351321"))
-			draw_circle(e.pos, e.size * 0.42, Color("a52c4c"))
-			draw_circle(e.pos + Vector2(0, -2), e.size * 0.18, Color("ff9eae"))
-			for vein_index in 6:
-				var vein_angle := TAU * float(vein_index) / 6.0
-				draw_line(e.pos + Vector2.from_angle(vein_angle) * e.size * 0.45, e.pos + Vector2.from_angle(vein_angle) * e.size * 1.12, Color("b83d5c", 0.9), 3.0)
-			draw_arc(e.pos, e.size + 9.0, 0.0, TAU, 36, Color("ff637e"), 3.0)
+			# Chunky 7x7 pixel silhouette: dark tissue, crimson vessels and a pale core.
+			var boss_pixels := [
+				"..RRR..",
+				".RKKKR.",
+				"RKKPKKR",
+				"RKKCKKR",
+				"RKKPKKR",
+				".RKKKR.",
+				"..RRR.."
+			]
+			var pixel_size := maxf(5.0, e.size * 0.17)
+			for py in range(boss_pixels.size()):
+				for px in range(boss_pixels[py].length()):
+					var cell := boss_pixels[py].substr(px, 1)
+					if cell == ".":
+						continue
+					var pixel_color := Color("351321")
+					if cell == "R": pixel_color = Color("b83d5c")
+					elif cell == "P": pixel_color = Color("a52c4c")
+					elif cell == "C": pixel_color = Color("ffb6c4")
+				var pixel_at := e.pos + Vector2((float(px) - 3.5) * pixel_size, (float(py) - 3.5) * pixel_size)
+				draw_rect(Rect2(pixel_at.round(), Vector2(pixel_size, pixel_size)), pixel_color)
+			for vein_index in 4:
+				var vein_angle := TAU * float(vein_index) / 4.0 + PI * 0.25
+				var vein_at := e.pos + Vector2.from_angle(vein_angle) * e.size * 0.92
+				draw_rect(Rect2((vein_at - Vector2(4, 4)).round(), Vector2(8, 8)), Color("c34c66"))
+			draw_rect(Rect2((e.pos - Vector2(4, e.size + 10)).round(), Vector2(8, 5)), Color("ff637e"))
 	if hero != "":
 		draw_arc(pos, 14, 0, TAU, 24, Color(CHAR_COLOR(), 0.7), 1)
 		if invincible <= 0 or int(invincible * 12) % 2 == 0:
