@@ -1,0 +1,120 @@
+name: PixelSurvivor Godot validation
+
+on:
+  push:
+    branches:
+      - dev/0.9
+      - dev/1.0
+    paths:
+      - '**/*.gd'
+      - '**/*.py'
+      - '**/*.tscn'
+      - 'project.godot'
+      - 'docs/**'
+      - 'README.md'
+      - 'TEST_REPORT.md'
+      - 'SOURCE_SNAPSHOT.md'
+      - '.github/workflows/godot-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  godot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check pushed changes for whitespace errors
+        run: git diff --check "${{ github.event.before }}" "${{ github.sha }}"
+      - name: Install Godot 4 validation engine
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.4.1
+          use-dotnet: false
+      - name: Report engine version
+        run: godot --version
+      - name: Import project and parse scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --editor --path . --quit 2>&1 | tee "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$log"; then
+            echo "Godot reported script or resource errors during import."
+            exit 1
+          fi
+      - name: Boot main scene headlessly
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --quit-after 3 2>&1 | tee "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$log"; then
+            echo "Godot reported errors while booting the main scene."
+            exit 1
+          fi
+
+      - name: Run Godot content audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/content_audit.gd 2>&1 | tee "$log"
+          grep -q "CONTENT AUDIT PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$log"; then
+            echo "Godot content audit reported engine errors."
+            exit 1
+          fi
+      - name: Run gameplay start smoke scenarios
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/runtime_smoke.gd 2>&1 | tee "$log"
+          grep -q "RUNTIME SMOKE PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$log"; then
+            echo "Runtime smoke scenarios reported engine errors."
+            exit 1
+          fi
+      - name: Run interactive UI and gameplay regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/interactive_regression.gd 2>&1 | tee "$log"
+          grep -q "INTERACTIVE REGRESSION PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|REGRESSION FAILURE:|INTERACTIVE REGRESSION FAILED:' "$log"; then
+            echo "Interactive regression reported failures."
+            exit 1
+          fi
+      - name: Run long-run and challenge mode regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/mode_regression.gd 2>&1 | tee "$log"
+          grep -q "MODE REGRESSION PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|MODE REGRESSION FAILURE:|MODE REGRESSION FAILED:' "$log"; then
+            echo "Mode regression reported failures."
+            exit 1
+          fi
+      - name: Run challenge record migration and idempotency regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/record_store_regression.gd 2>&1 | tee "$log"
+          grep -q "RECORD STORE REGRESSION PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|RECORD STORE REGRESSION FAILURE:|RECORD STORE REGRESSION FAILED:' "$log"; then
+            echo "RecordStore regression reported failures."
+            exit 1
+          fi
+      - name: Run source inventory and regression audits
+        run: |
+          python3 tests/source_audit.py
+          python3 tests/regression_audit.py
+          python3 tests/gdscript_sanity.py
