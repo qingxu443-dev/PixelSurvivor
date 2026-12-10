@@ -4763,10 +4763,10 @@ func draw_hud() -> void:
 		if limit > 0.0:
 			time_text = format_time(maxf(0.0, limit - time))
 	text_at(Vector2(width / 2 - 50, 32), time_text, 20, Color.WHITE, 100, HORIZONTAL_ALIGNMENT_CENTER)
-	if mode_id == "challenge" and challenge_id == "crimson_circulation" and crimson_runner != null:
-		text_at(Vector2(8, 118), "循环节点 %d/3 · 血液 %.0f" % [crimson_runner.active_node_count(), sem_blood], 9, Color("f1a4b1"), 170)
 	var mode_label = "常规" if mode_id == "survival" else ("无限·阶段 %d" % (int(time/300.0)+1) if mode_id == "infinite" else str(ModeRegistry.CHALLENGES[challenge_id].name))
-	text_at(Vector2(width / 2 - 72, 52), mode_label + " · " + str(ModeRegistry.MAPS[map_id].name), 8, Color("c8cbe0"), 144, HORIZONTAL_ALIGNMENT_CENTER)
+	if mode_id == "challenge" and challenge_id == "crimson_circulation" and crimson_runner != null:
+		mode_label += " · 节点 %d/3" % crimson_runner.active_node_count()
+	text_at(Vector2(width / 2 - 105, 52), mode_label + " · " + str(ModeRegistry.MAPS[map_id].name), 8, Color("c8cbe0"), 210, HORIZONTAL_ALIGNMENT_CENTER)
 	if active_event != "": text_at(Vector2(width/2-110,72),"事件："+str(Catalog.EVENTS[active_event].name)+" · "+str(ceil(event_time))+"s",10,Color("ffc62e"),220,HORIZONTAL_ALIGNMENT_CENTER)
 	if facility_seal_active: text_at(Vector2(width/2-100,112),"封印防守 · "+str(ceil(facility_seal_timer))+"s",10,Color("e8a800"),200,HORIZONTAL_ALIGNMENT_CENTER)
 	for enemy in enemies:
