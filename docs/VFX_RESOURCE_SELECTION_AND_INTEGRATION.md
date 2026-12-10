@@ -1,6 +1,6 @@
 # PixelSurvivor VFX Resource Integration
 
-Status: asset selection and integration specification; binary asset import is pending archive availability.
+Status: nine effects are imported and playing (see "Shipped" at the end); the rest of the selection map is still a specification.
 Baseline: `dev/1.0` (Godot 4, landscape mobile).
 Target source: PVFX Foundry 1.3.0 by nerijs, CC0 1.0. The pack advertises 353 pixel-art effects, a Strict tier, JSON timing/pivot metadata, and a Godot 4 importer. Use the Strict tier as the default so the effects retain hard pixel edges; evaluate Lit selectively for large magic/Boss moments only.
 Official source: https://nerijs.itch.io/pvfx-foundry
@@ -100,3 +100,48 @@ Version notes: https://nerijs.itch.io/pvfx-foundry/devlog/1823409/pvfx-foundry-1
 ## Current implementation state
 
 This document is the source-backed selection and integration specification only. The repository's current GitHub file-upload path can create text files and base64 Git blobs, but the external itch.io asset archive bytes are not available in this session. Therefore no PNG/JSON asset is claimed to have been extracted or imported yet. The next implementation step requires the official PVFX Foundry 1.3.0 archive to be available as an uploaded file so its contents can be inspected and committed without substituting generated or guessed art.
+
+
+## Shipped in this pass
+
+Nine effects are in `assets/vfx/` as `strict/grid` copies plus generated `SpriteFrames`
+resources. `systems/vfx_library.gd` flattens each `.tres` into plain data once, and
+`main.gd` draws them from the existing `fx` array as `{"type": "sprite"}` entries.
+No node pool, no second lifecycle: the array that already expires procedural effects
+expires these too.
+
+| Effect | Hook | Scale | Notes |
+|---|---|---:|---|
+| `hit_spark` | `hit()` on any damage | 0.35-0.62 | Throttled to one per 60 ms across the whole frame |
+| `crit_hit` | `hit()` when the crit roll passes | 0.35-0.62 | Same throttle, separate slot |
+| `block_guard` | `hit()` when a shield absorbs more than 0.5 | 0.35-0.62 | Fires on absorption, not on the final number |
+| `death_poof` | `hit()` when a non-boss reaches 0 HP | 0.7-1.2 | Scaled by enemy size; bosses skip it |
+| `level_up` | `level_up()` | 0.75 | Anchored at the player's feet, pivot is at the bottom |
+| `xp_orb_absorb` | `update_pickups()` | 0.5 | Throttled to 100 ms, orbs arrive far faster than that |
+| `heal_plus` | `heal()` when HP actually moves | 0.6 | Throttled to 250 ms; drain builds heal every few frames |
+| `lock_unlock` | combo evolution chosen | 0.75 | Marks the one moment a new combination exists |
+| `lock_on_reticle` | shooter acquires a target | 0.85 | Plays 1.5 s before the shot, which is the reaction window |
+
+Hard limits, all in `main.gd`:
+
+- `VFX_SPRITES = false` turns the whole layer off and leaves every procedural effect intact.
+- 48 live sprite entries; the oldest is dropped when a 49th arrives.
+- Effects further than 420 px from the player are never created (viewport diagonal is ~367).
+- A missing folder, missing `.tres` or unimported texture returns null and draws nothing.
+  `_draw` is never allowed to abort on effect data.
+
+### Why `telegraphs/aoe-circle-warn` is not used
+
+The sheet is 96x64: the ring is an ellipse, drawn for a tilted top-down camera. This game
+is orthographic and resolves area damage as a circle, so an elliptical warning would tell
+the player to stand somewhere that is still inside the hitbox. The procedural shrinking
+ring already on screen is geometrically exact, so the telegraph stays procedural until a
+round variant exists. The same applies to `aoe-line-warn` and `aoe-cone-warn`, which need
+rotation and length matching that the current `fx` entries cannot express.
+
+### Not yet wired
+
+`docs/VFX_RESOURCE_SELECTION_AND_INTEGRATION.md` still lists projectile, muzzle and
+per-hero attack effects as P0. Those need per-projectile lifetime binding rather than a
+one-shot at a point, which is a different mechanism. The nine above are the ones that
+attach to an event, not to a moving object.

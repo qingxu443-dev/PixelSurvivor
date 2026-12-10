@@ -16,7 +16,9 @@ data/content_catalog.gd   精英、Boss、事件、设施、组合进化的目�
 systems/record_store.gd   战绩账本（JSON，schema v2，原子替换 + 备份）
 systems/save_manager.gd   档案（profile）读写、备份、恢复
 systems/dev_log.gd        调试构建下的 jsonl 诊断日志
+systems/vfx_library.gd    PVFX 素材库：把 .tres 摊平成纯数据供 _draw 使用
 challenges/               各挑战的局内运行器，持有 host 引用
+assets/vfx/               PVFX Foundry 素材（strict/grid）+ 由 tools/pvfx_batch_import.gd 生成的 .tres
 ```
 
 ## 依赖方向
@@ -70,6 +72,10 @@ grep -rn "main.gd\|preload.*main" core/ systems/ challenges/
 **不要引入 ECS 或信号总线。** 当前是单场景、单脚本、零信号。这个规模下，直接调用比事件解耦更容易追踪。
 
 **不要动 `record_store.gd` 的原子替换流程。** 临时文件 → 校验 → 重命名，每一步都有对应测试（含磁盘故障注入）。看起来啰嗦，但那几条路径都是真踩过的坑。
+
+**不要给特效建节点池。** 所有画面都在 `_draw` 里画，`fx` 数组负责生命周期。精灵特效只是往这个数组里加 `{"type":"sprite"}`，绘制时按 `life/total` 算帧。加一层 `AnimatedSprite2D` 池会引入第二套"什么时候回收"的规则，而 `fx` 已经有一套了。同理，不要为了特效引入 `CanvasItem` 子节点。
+
+**不要用椭圆素材做范围提示。** `telegraphs/aoe-circle-warn` 是 96×64，为斜视角地面投影而画；本作是正交俯视、按圆判定。玩家会照椭圆的边站，然后吃到判定内的伤害。范围提示要么用程序化的正圆（现有做法），要么等有正圆素材。
 
 ## 判断标准
 

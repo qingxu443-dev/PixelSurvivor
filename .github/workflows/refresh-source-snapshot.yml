@@ -1,0 +1,66 @@
+name: Refresh PixelSurvivor 0.9 source snapshot
+
+on:
+  push:
+    branches:
+      - dev/0.9
+
+concurrency:
+  group: refresh-source-snapshot-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    if: "!contains(github.event.head_commit.message, 'ci: refresh 0.9 source snapshot')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: dev/0.9
+          fetch-depth: 0
+      - name: Package and commit current source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          archive="artifacts/PixelSurvivor_0.9_source_snapshot.tar.xz"
+          zip_archive="artifacts/PixelSurvivor_0.9_complete_source.zip"
+          for attempt in 1 2 3; do
+            git fetch origin dev/0.9
+            git reset --hard origin/dev/0.9
+            mkdir -p artifacts
+            tar -cJf "$archive" \
+              --exclude='./.git' \
+              --exclude='./.godot' \
+              --exclude="./$archive" \
+              --exclude="./$archive.sha256" \
+              --exclude="./$zip_archive" \
+              --exclude="./$zip_archive.sha256" \
+              .
+            zip -qr "$zip_archive" . -x "./.git/*" "./.godot/*" "./artifacts/*"
+            sha256sum "$archive" > "$archive.sha256"
+            sha256sum "$zip_archive" > "$zip_archive.sha256"
+            tar -tJf "$archive" >/dev/null
+            unzip -tq "$zip_archive"
+            sha256sum -c "$archive.sha256"
+            sha256sum -c "$zip_archive.sha256"
+            git add "$archive" "$archive.sha256" "$zip_archive" "$zip_archive.sha256" SOURCE_SNAPSHOT.md
+            if git diff --cached --quiet; then
+              echo "Snapshot is already current."
+              exit 0
+            fi
+            git commit -m "ci: refresh 0.9 source snapshot"
+            if git push origin HEAD:dev/0.9; then
+              ls -lh "$archive" "$archive.sha256" "$zip_archive" "$zip_archive.sha256"
+              cat "$archive.sha256" "$zip_archive.sha256"
+              exit 0
+            fi
+            echo "Concurrent branch update detected; rebuilding snapshot from latest dev/0.9 (attempt $attempt)."
+          done
+          echo "Could not publish source snapshot after three attempts."
+          exit 1

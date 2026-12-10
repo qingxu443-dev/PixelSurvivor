@@ -1,0 +1,77 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/vfx/hit_spark/sprite-sheet.png" id="1_nvrnc"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_coorb"]
+atlas = ExtResource("1_nvrnc")
+region = Rect2(0, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_u0r6x"]
+atlas = ExtResource("1_nvrnc")
+region = Rect2(64, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ue55j"]
+atlas = ExtResource("1_nvrnc")
+region = Rect2(128, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_s0w4l"]
+atlas = ExtResource("1_nvrnc")
+region = Rect2(192, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ebsen"]
+atlas = ExtResource("1_nvrnc")
+region = Rect2(256, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hxaot"]
+atlas = ExtResource("1_nvrnc")
+region = Rect2(320, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ita8g"]
+atlas = ExtResource("1_nvrnc")
+region = Rect2(384, 0, 64, 64)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fjus3"]
+atlas = ExtResource("1_nvrnc")
+region = Rect2(448, 0, 64, 64)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_coorb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_u0r6x")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ue55j")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_s0w4l")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ebsen")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hxaot")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ita8g")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fjus3")
+}],
+"loop": 0,
+"name": &"hit-spark",
+"speed": 12.5
+}]
+metadata/pvfx_pivot = Vector2(32, 32)
+metadata/pvfx_source_size = Vector2(64, 64)

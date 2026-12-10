@@ -1,0 +1,117 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/vfx/death_poof/sprite-sheet.png" id="1_vuq6a"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1sl11"]
+atlas = ExtResource("1_vuq6a")
+region = Rect2(0, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_urrch"]
+atlas = ExtResource("1_vuq6a")
+region = Rect2(48, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7nnxc"]
+atlas = ExtResource("1_vuq6a")
+region = Rect2(96, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_h2wp8"]
+atlas = ExtResource("1_vuq6a")
+region = Rect2(144, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ka6ce"]
+atlas = ExtResource("1_vuq6a")
+region = Rect2(192, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_t3e58"]
+atlas = ExtResource("1_vuq6a")
+region = Rect2(240, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_f4eco"]
+atlas = ExtResource("1_vuq6a")
+region = Rect2(288, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ilyu1"]
+atlas = ExtResource("1_vuq6a")
+region = Rect2(336, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_afvva"]
+atlas = ExtResource("1_vuq6a")
+region = Rect2(0, 48, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_aigyu"]
+atlas = ExtResource("1_vuq6a")
+region = Rect2(48, 48, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_w1eaa"]
+atlas = ExtResource("1_vuq6a")
+region = Rect2(96, 48, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_h2c55"]
+atlas = ExtResource("1_vuq6a")
+region = Rect2(144, 48, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_g5lry"]
+atlas = ExtResource("1_vuq6a")
+region = Rect2(192, 48, 48, 48)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1sl11")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_urrch")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7nnxc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_h2wp8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ka6ce")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_t3e58")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_f4eco")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ilyu1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_afvva")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_aigyu")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_w1eaa")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_h2c55")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_g5lry")
+}],
+"loop": 0,
+"name": &"death-poof",
+"speed": 14.285714285714286
+}]
+metadata/pvfx_pivot = Vector2(24, 28)
+metadata/pvfx_source_size = Vector2(48, 48)

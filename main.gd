@@ -13,6 +13,13 @@ const FlameRunner = preload("res://challenges/flame_calamity_runner.gd")
 const FlameBranches = preload("res://challenges/flame_branch_runtime.gd")
 const CrimsonRunner = preload("res://challenges/crimson_circulation_runner.gd")
 const DevLog = preload("res://systems/dev_log.gd")
+const VfxLibrary = preload("res://systems/vfx_library.gd")
+
+## 精灵特效总开关。设为 false 就退回纯程序化绘制，用来隔离渲染问题。
+const VFX_SPRITES := true
+const VFX_MAX_LIVE := 48        # 同时存在的精灵特效上限，超出丢最早的一个
+const VFX_HIT_COOLDOWN := 0.06  # 命中火花的全局节流，避免一次群伤铺满屏幕
+const VFX_VIEW_MARGIN := 420.0  # 离玩家超过这个距离的特效根本不生成（视口对角线约 367）
 
 const MAP := Rect2(0, 0, 1600, 1200)
 const HP_CAP := 10
@@ -211,6 +218,7 @@ var chests = []
 var hearts = []
 var fx = []              # 纯视觉特效
 var next_uid = 0
+var _vfx_cd = {}         # 特效 id -> 上次播放时间，按 id 独立节流
 
 var time = 0.0
 var kills = 0
@@ -803,6 +811,7 @@ func heal(amount: int, source_id: String) -> void:
 	hp += actual
 	run_healing_total += actual
 	healing_by_source[source_id] = int(healing_by_source.get(source_id, 0)) + actual
+	vfx_throttle("heal_plus", pos + Vector2(0, -16), 0.25, 0.6, 1.6)
 
 func add_temp(count: int) -> void:
 	for i in count:
@@ -1088,14 +1097,18 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 	if relics.has("prism"): relic_crit = 0.12 if int(relic_upgrades.get("prism",0)) == 0 else 0.15
 	var crit_roll := randf()
 	var prism_crit_triggered := false
+	var crit_landed := false
 	if crit_roll < minf(0.50, base_crit + relic_crit):
 		amount *= 2.0
+		crit_landed = true
 		prism_crit_triggered = relic_crit > 0.0 and crit_roll >= base_crit
 	if e.get("boss",false) and int(e.get("weak_nodes",0)) > 0: amount *= 0.65
 	if float(e.get("shield_time", 0.0)) > 0.0 and float(e.get("shield_hp", 0.0)) > 0.0:
 		var absorbed := minf(amount, float(e.shield_hp))
 		e.shield_hp = maxf(0.0, float(e.shield_hp) - absorbed)
 		amount = maxf(0.0, amount - absorbed)
+		if absorbed > 0.5:
+			vfx_impact("block_guard", e.pos, absorbed, 1)
 		if e.shield_hp <= 0.0: e.shield_time = 0.0
 	if amount <= 0.0: return 0.0
 	if hero == "semmelweis" and source_id.begins_with("sem_bolt"):
@@ -1151,6 +1164,15 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 	_record_damage(source_id, actual_damage)
 	if source_id.begins_with("relic_"): _record_relic_damage(source_id.trim_prefix("relic_"), actual_damage)
 	_record_relic_bonus_damage(actual_damage, prism_crit_triggered, anchor_bonus or anchor_damage_active)
+	if actual_damage > 0.5:
+		# 死掉的敌人不再补命中火花，免得尸体上还闪一下。
+		var gone := hp_before > 0.0 and float(e.get("hp", 0.0)) <= 0.0
+		if crit_landed and not gone:
+			vfx_impact("crit_hit", Vector2(e.pos), actual_damage * 1.4)
+		elif not gone:
+			vfx_impact("hit_spark", Vector2(e.pos), actual_damage)
+		if gone and not bool(e.get("boss", false)):
+			vfx_play("death_poof", Vector2(e.pos), clampf(float(e.get("size", 10.0)) / 12.0, 0.7, 1.2), 1.6)
 	if amount > 0.0 and randf() < 0.08: sfx("hit")
 	return actual_damage
 
@@ -2733,6 +2755,8 @@ func update_enemies(delta: float) -> void:
 				"shooter":
 					if not e.seen and distance < 230:
 						e.seen = true; e.aim = toward; e.timer = 1.5
+						# 锁定圈比实际瞄准线早 1.5 秒出现，给玩家反应时间。
+						vfx_throttle("lock_on_reticle", Vector2(e.pos), 0.35, 0.85, 1.0)
 					if e.seen:
 						e.timer -= step
 						if e.timer <= 0:
@@ -2810,6 +2834,7 @@ func update_pickups(delta: float) -> void:
 			g.pos = g.pos.move_toward(pos, (600.0 if g.pulled else 300.0) * delta)
 		if d < 10:
 			sfx("pickup")
+			vfx_throttle("xp_orb_absorb", Vector2(g.pos), 0.1, 0.5, 2.0)
 			xp_bank += g.value * (1.0 + 0.15 * mini(lv("growth"),4))
 			xp += int(xp_bank)
 			xp_bank -= int(xp_bank)
@@ -3222,7 +3247,7 @@ func start_new_run() -> void:
 	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); guardian_seq = 0; phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); pd_afterimages.clear(); pd_mark_uid = -1; pd_mark_time = 0.0; pd_guard_time = 0.0; pd_return_time = 0.0; pd_echo_cd = 0.0; pd_harvest_used = false; pd_execute_used = false; pd_guard_cd = 0.0; pd_last_cross_attack = ""; phase_chain = 0; phase_chain_timer = 0.0
 	sem_blood = 0.0; sem_cast_time = 0.0; sem_hit_time = 0.0; sem_bolt_cd.clear(); sem_domain_time = 0.0; sem_domain_total = 0.0; sem_domain_pulse = 0.0; sem_domain_kills = 0; sem_domain_clean = true; sem_rune_cd.clear(); sem_runes.clear(); sem_pools.clear(); sem_aftershocks.clear(); sem_rune_burst = 0; sem_rune_window = 0.0; sem_sacrifice_hp = 0; sem_domains_opened = 0; sem_first_domain_done = false; sem_domain_is_first = true; sem_extra_recover_used = false
 	xp = 0; xp_need = 3; xp_bank = 0.0; level = 1; skills.clear(); timers.clear(); shot_count = 0; blade_angle = 0.0
-	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0
+	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0; _vfx_cd.clear()
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
 	event_timer = 180.0; active_event = ""; event_time = 0.0; event_pos = Vector2.ZERO; event_state = ""; event_wave_timer = 0.0; event_waves_spawned = 0; event_target_uid = -1; event_seen.clear(); storm_active = false; energy_fragments = 0; facility_guard_uid = -1; facility_guard_pos = Vector2.ZERO; facility_seal_active = false; facility_seal_timer = 0.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = Vector2.ZERO; pending_chest_relic_bonus = false; map_hazard_timer = 24.0; map_hazards.clear(); facility_nodes.clear(); nearby_facility = -1; active_facility = ""; temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0; temporary_bonus_time = 0.0
 	for facility_id in Catalog.FACILITIES:
@@ -4478,6 +4503,7 @@ func level_up() -> void:
 	xp -= xp_need
 	level += 1
 	sfx("level")
+	vfx_play("level_up", pos + Vector2(0, 8), 0.75, 1.3)
 	xp_need = 3 + level * 2 + int(level * level / 12.0)
 	choosing = true; choose_delay = 0.4; release_sticks()
 	title.text = "// 战术升级  Lv.%d" % level
@@ -4815,6 +4841,7 @@ func choose(offer: Dictionary) -> void:
 		pending_evolution_branch = ""
 	if Catalog.COMBO_EVOLUTIONS.has(id):
 		skills[id] = 1
+		vfx_play("lock_unlock", pos + Vector2(0, -14), 0.75, 1.2)
 		var seen_combos: Array = profile.get("codex",{}).get("skills",[])
 		if not seen_combos.has(id): seen_combos.append(id)
 		profile.codex.skills = seen_combos
@@ -4976,6 +5003,50 @@ func draw_hud() -> void:
 # ================= 场景绘制 =================
 func box(center: Vector2, size: float, color: Color) -> void:
 	draw_rect(Rect2((center - Vector2(size, size) / 2).round(), Vector2(size, size)), color)
+
+# ================= 精灵特效 =================
+# 一次性播放 PVFX 素材。位置用世界坐标，跟随相机；离玩家太远的直接不生成，
+# 免得屏幕外的特效也占 draw call。
+#
+# 缺素材、缺 .tres、素材没导入都不会报错：VfxLibrary 返回 null 时这里直接
+# 跳过，原有的程序化绘制照常发生。这是刻意设计的降级路径。
+func vfx_play(id: String, at: Vector2, scale: float = 1.0, speed: float = 1.0, alpha: float = 1.0, tint: Color = Color.WHITE) -> void:
+	if not VFX_SPRITES:
+		return
+	if at.distance_to(pos) > VFX_VIEW_MARGIN:
+		return
+	var clip = VfxLibrary.clip(id)
+	if clip == null:
+		return
+	var live := 0
+	var oldest := -1
+	for i in fx.size():
+		if str(fx[i].get("type", "")) == "sprite":
+			live += 1
+			if oldest < 0:
+				oldest = i
+	if live >= VFX_MAX_LIVE and oldest >= 0:
+		fx.remove_at(oldest)
+	var total: float = clip.total / maxf(speed, 0.05)
+	fx.append({
+		"type": "sprite", "id": id, "pos": at, "scale": scale,
+		"life": total, "total": total, "alpha": alpha, "tint": tint,
+	})
+
+## 带节流的播放：同一 id 在 wait 秒内只放一次。
+func vfx_throttle(id: String, at: Vector2, wait: float, scale: float = 1.0, speed: float = 1.0) -> void:
+	if time - float(_vfx_cd.get(id, -999.0)) < wait:
+		return
+	_vfx_cd[id] = time
+	vfx_play(id, at, scale, speed)
+
+
+## 命中类特效的节流入口。按 id 各自计时，所以命中、暴击、格挡互不挤占。
+## 尺寸跟着伤害走，但上限只到 0.62 —— 素材原图 64-96 像素，角色才 12-24，
+## 1.0 倍会有五倍大，一放出来就盖住整个屏幕。
+func vfx_impact(id: String, at: Vector2, amount: float, cooldown: float = VFX_HIT_COOLDOWN) -> void:
+	var scale := clampf(0.35 + amount * 0.03, 0.35, 0.62)
+	vfx_throttle(id, at, cooldown, scale, 1.9)
 
 func sprite(id: String, center: Vector2, width: float, tint: Color = Color.WHITE) -> void:
 	if id == "semmelweis" and textures.has("semmelweis_sheet"):
@@ -5304,3 +5375,23 @@ func _draw() -> void:
 				draw_line(f.pos + Vector2(0, -140), f.pos, Color("fff36b"), 3)
 			"arc":
 				draw_arc(f.pos, f.radius * 0.8, f.angle - f.half, f.angle + f.half, 24, Color(0.5, 1.0, 0.75, 0.8), 8)
+			"sprite":
+				_draw_vfx_sprite(f)
+
+
+## 画一帧精灵特效。任何一步拿不到数据就返回，绝不让 _draw 中断。
+func _draw_vfx_sprite(f: Dictionary) -> void:
+	var clip = VfxLibrary.clip(str(f.get("id", "")))
+	if clip == null or clip.regions.is_empty():
+		return
+	var total := maxf(float(f.get("total", 0.0)), 0.001)
+	var elapsed := total - float(f.get("life", 0.0))
+	var idx: int = clip.index_at(clampf(elapsed, 0.0, clip.total))
+	if idx < 0 or idx >= clip.regions.size():
+		return
+	var region: Rect2 = clip.regions[idx]
+	var s := float(f.get("scale", 1.0))
+	var origin: Vector2 = clip.origin_for(Vector2(f.get("pos", Vector2.ZERO)), s)
+	var tint: Color = f.get("tint", Color.WHITE)
+	tint.a = clampf(tint.a * float(f.get("alpha", 1.0)), 0.0, 1.0)
+	draw_texture_rect_region(clip.texture, Rect2(origin.round(), region.size * s), region, tint)
