@@ -49,13 +49,13 @@ func _initialize() -> void:
 	var started := Store.apply_challenge_start(Store.defaults(), {"run_id":"start-a","challenge_id":"breakout","difficulty_id":"normal","rules_version":2,"started_at":100.0})
 	started = Store.apply_challenge_start(started, {"run_id":"start-a","challenge_id":"breakout","difficulty_id":"normal","rules_version":2,"started_at":100.0})
 	_expect(int((started.challenge_totals as Dictionary)[totals_key].starts) == 1, "duplicate start event does not increment starts")
-	_expect((started.challenge_totals as Dictionary)[key].started_run_ids.size() == 1, "start idempotency keeps one run identity")
+	_expect((started.challenge_totals as Dictionary)[totals_key].started_run_ids.size() == 1, "start idempotency keeps one run identity")
 
 	# Abandoning a challenge is tracked separately and never counts as a finished attempt.
 	var abandoned := Store.apply_challenge_abandon(Store.defaults(), {"run_id":"abandon-a","challenge_id":"breakout","difficulty_id":"normal","rules_version":2,"success":false,"reason":"主动撤离"})
 	abandoned = Store.apply_challenge_abandon(abandoned, {"run_id":"abandon-a","challenge_id":"breakout","difficulty_id":"normal","rules_version":2,"success":false,"reason":"主动撤离"})
 	_expect(int((abandoned.challenge_totals as Dictionary)[totals_key].abandons) == 1, "abandon is counted separately and idempotently")
-	_expect(int((abandoned.challenge_totals as Dictionary)[key].get("attempts", 0)) == 0, "abandon does not count as a finished attempt")
+	_expect(int((abandoned.challenge_totals as Dictionary)[totals_key].get("attempts", 0)) == 0, "abandon does not count as a finished attempt")
 	_expect((abandoned.challenge_recent as Dictionary).get(key, []).is_empty(), "abandon does not enter the recent finished-run history")
 
 	# Re-submitting the same run ID must not duplicate attempts, recent entries or rewards.
