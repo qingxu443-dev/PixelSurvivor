@@ -29,4 +29,4 @@ python tests/regression_audit.py
 python tests/gdscript_sanity.py
 ```
 
-These checks do not replace interactive playtesting or Android device validation. The `PixelSurvivor Godot validation` GitHub Actions workflow also imports the project, parses scripts and boots the main scene headlessly on Godot 4.4.1. See [TEST_REPORT.md](TEST_REPORT.md) and [docs/RELEASE_BLOCKERS.md](docs/RELEASE_BLOCKERS.md).
+These checks do not replace interactive playtesting or Android device validation. The `PixelSurvivor Godot validation` GitHub Actions workflow also imports the project, parses scripts, boots the main scene headlessly and runs the Godot content audit on Godot 4.4.1. See [TEST_REPORT.md](TEST_REPORT.md) and [docs/RELEASE_BLOCKERS.md](docs/RELEASE_BLOCKERS.md).
