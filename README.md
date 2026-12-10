@@ -1,40 +1,101 @@
 # PixelSurvivor
 
-Godot 4 横屏移动端生存 roguelite。角色自动攻击，玩家负责走位与构筑，撑过时限后击败终局 Boss。
+Godot 4 横屏移动端生存 roguelite。仓库包含完整工程源码、静态审计、自动化回归和版本设计文档。
 
-## 完整源码在 `dev/1.0`
-
-本仓库的工程源码、数据表、测试与文档都在 **`dev/1.0`** 分支。`main` 只保留这一页说明。
+## 分支说明
 
 | 分支 | 用途 |
 |---|---|
-| `dev/1.0` | 开发主线，当前 1.0 版本全部内容 |
-| `dev/0.9` | 0.9 源码快照，只读，用于对照与回滚 |
-| `main` | 说明页 |
+| `main` | **1.0 发布分支**，默认分支，内容与 `dev/1.0` 一致。 |
+| `dev/1.0` | **开发主线**。1.0 之后的改动在这里进行。 |
 
-## 当前进度
+> 新贡献请从 `dev/1.0` 切分支。`main` 只在发布时同步，不要直接在上面改代码。
+>
+> `dev/0.9` 已删除；0.9 的源码存档保留在 `artifacts/`，说明见 [SOURCE_SNAPSHOT.md](SOURCE_SNAPSHOT.md)。
 
-1.0「挑战模式玩法深化」已完成六个挑战关卡：
+## 项目结构
 
-- 限时突围 — 10 分钟内击杀 120 名敌人，并击败随后出现的悬赏 Boss
-- 精英试炼 — 完成五波递增精英攻势后击败最终 Boss
-- 机械军团 — 工程师专属，无法普攻，靠召唤物在 12 分钟内击败机械核心
-- 极限闪避 — 相位行者专属，精准穿梭积累破绽值，换取输出窗口
-- 猩红循环 — 塞梅尔维斯解锁试炼，5 分钟内重建三处循环节点并击败无脉之核
-- 火焰灾厄 — 爆炎术师专属，引燃蔓延火场、摧毁三处火种、击败烬灾之心
+```
+main.gd / main.tscn        游戏流程、战斗模拟、UI 与场景入口
+data.gd                    角色 / 技能 / 藏品 / 敌人数据表
+data/                      挑战专属技能池、内容目录
+core/                      模式注册表、单局配置、角色解锁策略
+challenges/                挑战关卡运行器（火场、相位闪避、猩红循环等独立逻辑）
+systems/                   存档、备份、纪录、调试日志
+tests/                     Godot 回归套件 + Python 静态审计
+docs/                      设计文档、实施追踪、发布阻塞项、架构说明
+artifacts/                 0.9 历史源码快照（只读，1.0 不再生成新归档）
+```
 
-七名可操作角色，42 条技能分支 / 84 个进化，13 件藏品与 8 组组合进化。
+## 本地运行
 
-塞梅尔维斯需要通过《猩红循环》首次通关永久解锁；其余六名角色直接可选。
-
-## 运行
-
-1. 安装 Godot 4.4.x（4.7 亦可）。
-2. 切到 `dev/1.0`，导入目录并打开 `project.godot`。
+1. 安装 Godot 4.4.x（工程按 4.4 配置，4.7 亦可运行）。
+2. 导入本目录，打开 `project.godot`。
 3. 运行主场景。
 
-验证命令与目录说明见 `dev/1.0` 分支的 `README.md`。
+## 验证
 
-## 验证边界
+静态审计：
 
-CI 覆盖脚本静态审计、Godot headless 导入/启动、内容审计、开局烟测、交互回归、模式与挑战回归、存档迁移与故障注入。**CI 通过不等于真机通过**：Android 触屏、多屏幕比例、长局帧率、内存峰值与两个新挑战的平衡手感仍需实机验证。
+```bash
+python3 tests/source_audit.py
+python3 tests/regression_audit.py
+python3 tests/gdscript_sanity.py
+```
+
+Godot 回归（需要引擎可执行文件在 PATH）：
+
+```bash
+godot --headless --path . --import
+godot --headless --path . --script res://tests/content_audit.gd
+godot --headless --path . --script res://tests/runtime_smoke.gd
+godot --headless --path . --script res://tests/mode_regression.gd
+godot --headless --path . --script res://tests/record_store_regression.gd
+godot --headless --path . --script res://tests/relic_inventory_regression.gd
+godot --headless --path . --script res://tests/interactive_regression.gd
+godot --headless --path . --script res://tests/flame_calamity_regression.gd
+godot --headless --path . --script res://tests/phase_dodge_regression.gd
+godot --headless --path . --script res://tests/challenge_content_regression.gd
+godot --headless --path . --script res://tests/challenge_matrix_regression.gd
+godot --headless --path . --script res://tests/challenge_flow_regression.gd
+godot --headless --path . --script res://tests/record_store_disk_regression.gd
+godot --headless --path . --script res://tests/save_migration_regression.gd
+godot --headless --path . --script res://tests/semmelweis_regression.gd
+godot --headless --path . --script res://tests/semmelweis_art_regression.gd
+godot --headless --path . --script res://tests/semmelweis_unlock_flow_regression.gd
+godot --headless --path . --script res://tests/hero_unlock_regression.gd
+godot --headless --path . --script res://tests/crimson_circulation_regression.gd
+godot --headless --path . --script res://tests/crimson_full_flow_regression.gd
+```
+
+全部 19 个套件跑一遍：
+
+```bash
+for t in tests/*.gd; do
+  printf '%-40s ' "$(basename "$t" .gd)"
+  godot --headless --path . --script "res://$t" 2>&1 | grep -E 'PASS|FAIL' | tail -1
+done
+```
+
+CI 在 `Godot 4.4.1` 上执行同一组检查。**CI 通过不等于真机通过**：Android 触屏、多屏比例、长局帧率仍需实机验证，见 [docs/RELEASE_BLOCKERS.md](docs/RELEASE_BLOCKERS.md)。
+
+## 挑战模式
+
+六关全部开放：
+
+| 挑战 | 角色限制 | 目标 |
+|---|---|---|
+| 限时突围 | 自由 | 10 分钟内击杀 120 人并击败悬赏 Boss |
+| 精英试炼 | 自由 | 五波精英攻势后击败最终 Boss |
+| 机械军团 | 工程师 | 无法普攻，靠召唤物在 12 分钟内击败机械核心 |
+| 极限闪避 | 相位行者 | 穿梭积累破绽值换取输出窗口 |
+| 猩红循环 | 塞梅尔维斯 | 5 分钟内重建三处循环节点并击败无脉之核 |
+| 火焰灾厄 | 爆炎术师 | 摧毁三处火种并击败烬灾之心 |
+
+后三关是角色专属关，规则与数值见 `docs/1.0_IMPLEMENTATION_TRACKER.md` 与设计档。挑战专属强化池放在 `data/challenge_skills.gd`，关卡逻辑放在 `challenges/`，两者都不改写角色全局数据。
+
+《猩红循环》同时是塞梅尔维斯的解锁关：首次通关永久解锁该角色，解锁前她不能用于其他模式。策略实现在 `core/hero_unlocks.gd`。
+
+## 文档
+
+见 [docs/README.md](docs/README.md)。改代码前建议先看 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) —— 里面写了模块边界、扩展点，以及哪些地方不要重构。

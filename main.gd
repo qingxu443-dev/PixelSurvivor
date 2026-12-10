@@ -1,0 +1,5306 @@
+extends Node2D
+
+const Data = preload("res://data.gd")
+const Art = preload("res://art.gd")
+const ModeRegistry = preload("res://core/mode_registry.gd")
+const RunConfig = preload("res://core/run_config.gd")
+const ChallengeSkills = preload("res://data/challenge_skills.gd")
+const RecordStore = preload("res://systems/record_store.gd")
+const SaveManager = preload("res://systems/save_manager.gd")
+const HeroUnlocks = preload("res://core/hero_unlocks.gd")
+const Catalog = preload("res://data/content_catalog.gd")
+const FlameRunner = preload("res://challenges/flame_calamity_runner.gd")
+const FlameBranches = preload("res://challenges/flame_branch_runtime.gd")
+const CrimsonRunner = preload("res://challenges/crimson_circulation_runner.gd")
+const DevLog = preload("res://systems/dev_log.gd")
+
+const MAP := Rect2(0, 0, 1600, 1200)
+const HP_CAP := 10
+const TEMP_CAP := 5
+const TEMP_TIME := 60.0
+# ===== 难度参数 =====
+const WAVE_INTERVAL := 1.2
+const WAVE_BASE := 3
+const RING_INTERVAL := 60.0
+const STICK_RADIUS := 36.0
+
+var textures = {}
+var relic_textures = {}
+var sfx_players = []
+var sfx_streams = {}
+var stars = []
+
+var hero = ""
+var mode_id := "survival"
+var map_id := "industrial"
+var difficulty_id := "normal"
+var challenge_id := "breakout"
+var run_config: Dictionary = {}
+var profile: Dictionary = {}
+var profile_write_error := ""
+var record_write_error := ""
+var settings_sfx := true
+var settings_vibration := true
+var joystick_scale := 1.0
+var joystick_offset := Vector2.ZERO
+var touch_layout: Dictionary = {}
+var layout_draft: Dictionary = {}
+var layout_preview: Control
+var layout_selected_control := "aim_center"
+var layout_dragging := false
+var layout_original_scale := 1.0
+var codex_seen: Dictionary = {}
+var event_timer := 180.0
+var active_event := ""
+var event_pos := Vector2.ZERO
+var event_state := ""
+var event_wave_timer := 0.0
+var event_waves_spawned := 0
+var event_target_uid := -1
+var event_seen: Dictionary = {}
+var storm_active := false
+var energy_fragments := 0
+var facility_guard_uid := -1
+var facility_guard_pos := Vector2.ZERO
+var facility_seal_active := false
+var facility_seal_timer := 0.0
+var facility_seal_wave_timer := 0.0
+var facility_seal_waves := 0
+var facility_seal_pos := Vector2.ZERO
+var pending_chest_relic_bonus := false
+var map_hazard_timer := 24.0
+var map_hazards: Array = []
+var facility_nodes: Array = []
+var nearby_facility := -1
+var active_facility := ""
+var temporary_damage_bonus := 0.0
+var temporary_area_bonus := 0.0
+var temporary_bonus_time := 0.0
+var facility_button: Button
+var event_time := 0.0
+var boss_spawned := false
+var boss_defeated := false
+var challenge_wave := 0
+var challenge_success := false
+var breakout_kill_time := -1.0
+var phase_dodge_state: Dictionary = {}
+var flame_runner = null
+var flame_branches = null
+var crimson_runner = null
+var crimson_interact_finger := -1
+var crimson_unlock_flash := 0.0
+var flame_wall_speed_time := 0.0
+var delayed_zones: Array = []
+var boss_volley_queue: Array = []
+var retry_guard_until := 0.0
+var flame_burst_chaining := false
+var guardian_seq := 0
+var run_result: Dictionary = {}
+var pending_run_result: Dictionary = {}
+var pending_restore := ""
+var pos = MAP.size / 2
+var hp = 6
+var max_hp = 6
+var temp_hearts = []
+var chest_shields: Array[float] = [] # 宝箱兜底护盾：每层吸收 1 次伤害，持续 10 秒
+var invincible = 0.0
+var regen_timer = 0.0
+var shield_timer = 0.0
+var still_time = 0.0
+var freeze_time = 0.0
+var relics = {}          # id -> 冷却剩余秒数
+var relic_upgrades = {}
+var pending_relic = ""
+var evolution_queue: Array[String] = []
+var evolution_delay: Dictionary = {}
+var pending_evolution_branch := ""
+var moving_charge := 0.0
+var anchor_ready := false
+var anchor_damage_active := false
+var attack_cycle_id := 0
+var last_attack_direction := Vector2.ZERO
+var orbit_barrage_used_cycles: Array[int] = []
+var prism_pierce_used_cycles: Array[int] = []
+var slash_trails: Array[Dictionary] = []
+var drain_count = 0
+var med_count = 0
+var phase_charge = 0.0
+var phase_guard_timer := 0.0
+var phase_guard_used := false
+var phase_guard_hit_count := 0
+var phase_return_used := false
+var phase_mark_uid := -1
+var pd_afterimages: Array = []
+var pd_mark_uid := -1
+var pd_mark_time := 0.0
+var pd_guard_time := 0.0
+var pd_return_time := 0.0
+var pd_echo_cd := 0.0
+var pd_harvest_used := false
+var pd_execute_used := false
+var pd_guard_cd := 0.0
+var pd_last_cross_attack := ""
+var pd_mark_strength := 0.0
+var phase_mark_timer := 0.0
+var healing_by_source: Dictionary = {}
+var run_healing_total := 0
+var damage_by_source: Dictionary = {}
+var damage_by_relic: Dictionary = {}
+var run_damage_total := 0.0
+var run_damage_taken := 0
+var run_hp_damage := 0
+var run_shield_gained := 0
+var run_shield_absorbed := 0
+var run_shield_expired := 0
+var run_shield_overflow := 0
+var control_by_source: Dictionary = {}
+var run_control_attempts := 0
+var run_control_effective := 0
+var boss_phase_times: Dictionary = {}
+var boss_weakpoint_break_times: Array = []
+var boss_attack_player_hits := 0
+var boss_attack_hit_ids: Array = []
+var boss_kill_time := -1.0
+var boss_started_at := -1.0
+var run_combo_triggers: Dictionary = {}
+var phase_afterimages = []
+var phase_chain = 0
+var phase_chain_timer = 0.0
+var parry_window = 0.0
+var parry_cooldown = 0.0
+
+# 塞梅尔维斯：血液、血红之域与血色小术阵
+var sem_blood := 0.0
+var sem_cast_time := 0.0
+var sem_hit_time := 0.0
+var sem_bolt_cd: Dictionary = {}
+var sem_domain_time := 0.0
+var sem_domain_total := 0.0
+var sem_domain_pulse := 0.0
+var sem_domain_kills := 0
+var sem_domain_clean := true
+var sem_rune_cd: Dictionary = {}
+var sem_runes: Array = []
+var sem_pools: Array = []
+var sem_aftershocks: Array = []
+var sem_rune_burst := 0
+var sem_rune_window := 0.0
+var sem_sacrifice_hp := 0
+var sem_domains_opened := 0
+var sem_first_domain_done := false
+var sem_domain_is_first := true
+var sem_extra_recover_used := false
+
+var xp = 0
+var xp_need = 3
+var xp_bank = 0.0
+var level = 1
+var skills = {}
+var timers = {}
+var shot_count = 0
+var blade_angle = 0.0
+
+var enemies = []
+var shots = []           # 玩家弹体
+var enemy_shots = []
+var zones = []           # 持续区域
+var turrets = []         # 定点召唤物
+var trails = []
+var gems = []
+var chests = []
+var hearts = []
+var fx = []              # 纯视觉特效
+var next_uid = 0
+
+var time = 0.0
+var kills = 0
+var spawn_timer = 0.0
+var ring_timer = RING_INTERVAL
+var choosing = false
+var paused = false
+var dead = false
+var choose_delay = 0.0
+var cards = []
+var message = ""
+var message_time = 0.0
+
+# 输入：左半屏拖动移动，右下摇杆瞄准
+var move_finger = -1
+var move_start = Vector2.ZERO
+var move_stick = Vector2.ZERO
+var aim_finger = -1
+var aim_stick = Vector2.ZERO
+
+var camera: Camera2D
+var hud: Control
+var pause_button: Button
+var overlay: ColorRect
+var title: Label
+var info: Label
+var relic_scroll: ScrollContainer
+var relic_list: VBoxContainer
+var overlay_column: VBoxContainer
+var detail_scroll: ScrollContainer
+var detail_list: VBoxContainer
+var codex_hero_id := ""
+var codex_expanded_branch := ""
+var chest_open_pending := false
+var card_scroll: ScrollContainer
+var card_row: HBoxContainer
+var card_buttons: Array[Button] = []
+var pinned_back_button: Button
+var pinned_back_action := ""
+var pinned_back_requested := false
+var restart_confirm_open := false
+
+# ================= 初始化 =================
+func _ready() -> void:
+	textures = Art.build()
+	relic_textures = Art.build_relic_icons()
+	profile = SaveManager.load_profile()
+	if SaveManager.write_protected: profile_write_error = SaveManager.last_error
+	# Recover a clear whose RecordStore entry was durable but whose profile
+	# unlock write failed during the previous session.
+	if not HeroUnlocks.is_unlocked(profile, "semmelweis") and HeroUnlocks.has_successful_trial_record(RecordStore.load_all()):
+		HeroUnlocks.grant_after_trial(profile, "semmelweis", "challenge", "crimson_circulation", true)
+		if not _save_profile_checked():
+			var recovery_unlocks: Dictionary = profile.get("unlocks", {})
+			var recovery_heroes: Array = recovery_unlocks.get("heroes", [])
+			recovery_heroes.erase("semmelweis")
+			recovery_unlocks["heroes"] = recovery_heroes
+			profile["unlocks"] = recovery_unlocks
+	settings_sfx = bool(profile.get("settings", {}).get("sfx", true))
+	settings_vibration = bool(profile.get("settings", {}).get("vibration", true))
+	joystick_scale = clampf(float(profile.get("settings", {}).get("joystick_scale",1.0)),0.75,1.35)
+	var saved_offset = profile.get("settings", {}).get("joystick_offset",[0.0,0.0])
+	if saved_offset is Array and saved_offset.size() >= 2: joystick_offset = Vector2(float(saved_offset[0]),float(saved_offset[1])).clamp(Vector2(-70,-50),Vector2(70,50))
+	var saved_touch_layout = profile.get("settings", {}).get("touch_layout", _default_touch_layout())
+	touch_layout = saved_touch_layout.duplicate(true) if saved_touch_layout is Dictionary else _default_touch_layout()
+	if int(touch_layout.get("version", 0)) != 1 or _validate_touch_layout(touch_layout) != "":
+		profile.settings.touch_layout_invalid_backup = touch_layout.duplicate(true)
+		touch_layout = _default_touch_layout()
+		profile.settings.touch_layout = touch_layout.duplicate(true)
+		_save_profile_checked()
+	codex_seen = profile.get("codex", {}).duplicate(true)
+	setup_audio()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 700:
+		stars.append([Vector2(rng.randf() * MAP.size.x, rng.randf() * MAP.size.y), rng.randi_range(1, 2), rng.randf_range(0.25, 0.9)])
+	camera = Camera2D.new()
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = int(MAP.size.x)
+	camera.limit_bottom = int(MAP.size.y)
+	add_child(camera)
+	camera.position = pos
+	camera.make_current()
+
+	var layer = CanvasLayer.new()
+	add_child(layer)
+	hud = Control.new()
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.draw.connect(draw_hud)
+	layer.add_child(hud)
+
+	pause_button = Button.new()
+	pause_button.text = "II 暂停"
+	pause_button.focus_mode = Control.FOCUS_NONE
+	pause_button.add_theme_font_size_override("font_size", 12)
+	pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	pause_button.offset_left = -82
+	pause_button.offset_right = -18
+	pause_button.offset_top = 52
+	pause_button.offset_bottom = 80
+	pause_button.pressed.connect(toggle_pause)
+	layer.add_child(pause_button)
+	facility_button = Button.new()
+	facility_button.text = "交互"
+	facility_button.focus_mode = Control.FOCUS_NONE
+	facility_button.visible = false
+	facility_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	facility_button.offset_left = 82; facility_button.offset_right = 142; facility_button.offset_top = 48; facility_button.offset_bottom = 76
+	facility_button.pressed.connect(open_facility)
+	layer.add_child(facility_button)
+	apply_touch_layout()
+
+	overlay = ColorRect.new()
+	overlay.color = Color(0.015, 0.025, 0.045, 0.82)
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.visible = false
+	layer.add_child(overlay)
+	var center = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
+	var frame = PanelContainer.new()
+	frame.custom_minimum_size = Vector2(minf(580.0, get_viewport_rect().size.x - 24.0), 0.0)
+	var frame_style = StyleBoxFlat.new()
+	frame_style.bg_color = Color("101827")
+	frame_style.border_color = Color("53677d")
+	frame_style.set_border_width_all(1)
+	frame_style.set_corner_radius_all(5)
+	frame_style.content_margin_left = 14.0
+	frame_style.content_margin_right = 14.0
+	frame_style.content_margin_top = 12.0
+	frame_style.content_margin_bottom = 12.0
+	frame.add_theme_stylebox_override("panel", frame_style)
+	center.add_child(frame)
+	overlay_column = VBoxContainer.new()
+	var column = overlay_column
+	column.add_theme_constant_override("separation", 8)
+	frame.add_child(column)
+	title = make_label("", 18, Color("e7edf4"))
+	column.add_child(title)
+	pinned_back_button = Button.new()
+	pinned_back_button.text = "‹ 返回上一级"
+	pinned_back_button.custom_minimum_size = Vector2(0, 38)
+	pinned_back_button.focus_mode = Control.FOCUS_NONE
+	pinned_back_button.visible = false
+	pinned_back_button.pressed.connect(_on_pinned_back_pressed)
+	column.add_child(pinned_back_button)
+	card_scroll = ScrollContainer.new()
+	card_scroll.custom_minimum_size = Vector2(minf(540.0, maxf(280.0, get_viewport_rect().size.x - 56.0)), 164)
+	card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(card_scroll)
+	card_row = HBoxContainer.new()
+	card_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	card_row.add_theme_constant_override("separation", 6)
+	card_scroll.add_child(card_row)
+	var panel_width = minf(540.0, maxf(280.0, get_viewport_rect().size.x - 56.0))
+	info = make_label("", 10, Color("c8cbe0"))
+	info.custom_minimum_size = Vector2(panel_width, 0)
+	column.add_child(info)
+	relic_scroll = ScrollContainer.new()
+	relic_scroll.custom_minimum_size = Vector2(panel_width, 92)
+	relic_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	relic_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	relic_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	column.add_child(relic_scroll)
+	relic_list = VBoxContainer.new()
+	relic_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	relic_scroll.add_child(relic_list)
+	relic_scroll.visible = false
+	detail_scroll = ScrollContainer.new()
+	detail_scroll.custom_minimum_size = Vector2(panel_width, 220)
+	detail_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	detail_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	detail_scroll.visible = false
+	column.add_child(detail_scroll)
+	detail_list = VBoxContainer.new()
+	detail_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_scroll.add_child(detail_list)
+	show_main_menu()
+
+# ================= 轻量音效 =================
+func setup_audio() -> void:
+	for i in 5:
+		var player = AudioStreamPlayer.new()
+		player.volume_db = -9.0
+		add_child(player)
+		sfx_players.append(player)
+	var tones = {"shot": [520.0, 0.055], "hit": [180.0, 0.045], "pickup": [760.0, 0.09], "level": [920.0, 0.16], "hurt": [110.0, 0.12], "phase": [340.0, 0.18], "pause": [420.0, 0.07]}
+	for key in tones:
+		sfx_streams[key] = make_tone(tones[key][0], tones[key][1])
+	sfx_streams["crimson_node"] = make_sweep_tone(430.0, 760.0, 0.12)
+	sfx_streams["crimson_break"] = make_sweep_tone(220.0, 105.0, 0.20)
+	sfx_streams["crimson_warning"] = make_sweep_tone(620.0, 300.0, 0.18)
+	sfx_streams["crimson_boss"] = make_sweep_tone(145.0, 62.0, 0.42)
+	sfx_streams["crimson_unlock"] = make_sweep_tone(520.0, 1120.0, 0.48)
+
+func make_sweep_tone(start_frequency: float, end_frequency: float, duration: float) -> AudioStreamWAV:
+	var rate := 22050
+	var samples := int(rate * duration)
+	var bytes := PackedByteArray()
+	bytes.resize(samples * 2)
+	var phase := 0.0
+	for i in samples:
+		var progress := float(i) / float(maxi(1, samples))
+		var frequency := lerpf(start_frequency, end_frequency, progress)
+		phase += TAU * frequency / float(rate)
+		var envelope := pow(1.0 - progress, 1.35)
+		var sample := (sin(phase) * 0.18 + sin(phase * 2.0) * 0.045) * envelope
+		bytes.encode_s16(i * 2, int(clampf(sample, -1.0, 1.0) * 32767.0))
+	var stream := AudioStreamWAV.new()
+	stream.mix_rate = rate
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.data = bytes
+	return stream
+
+func make_tone(frequency: float, duration: float) -> AudioStreamWAV:
+	var rate = 22050
+	var samples = int(rate * duration)
+	var bytes = PackedByteArray()
+	bytes.resize(samples * 2)
+	for i in samples:
+		var envelope = 1.0 - float(i) / samples
+		var sample = sin(TAU * frequency * float(i) / rate) * envelope * 0.22
+		bytes.encode_s16(i * 2, int(sample * 32767.0))
+	var stream = AudioStreamWAV.new()
+	stream.mix_rate = rate
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.data = bytes
+	return stream
+
+func sfx(key: String) -> void:
+	if not settings_sfx or not sfx_streams.has(key):
+		return
+	for player in sfx_players:
+		if not player.playing:
+			player.stream = sfx_streams[key]
+			player.play()
+			return
+
+# ================= 输入 =================
+func _default_touch_layout() -> Dictionary:
+	return {"version": 1, "aim_center": [0.90, 0.82], "move_center": [0.25, 0.60], "pause_center": [0.92, 0.17], "facility_center": [0.17, 0.17], "move_scale": 1.0, "pause_scale": 1.0, "facility_scale": 1.0}
+
+func _safe_area_rect() -> Rect2:
+	var viewport_rect := get_viewport_rect()
+	var safe_pixels := DisplayServer.get_display_safe_area()
+	var window_size := DisplayServer.window_get_size()
+	if safe_pixels.size.x <= 0 or safe_pixels.size.y <= 0 or window_size.x <= 0 or window_size.y <= 0:
+		return viewport_rect
+	var scale := Vector2(viewport_rect.size.x / float(window_size.x), viewport_rect.size.y / float(window_size.y))
+	var safe_position := Vector2(safe_pixels.position) * scale
+	var safe_size := Vector2(safe_pixels.size) * scale
+	safe_position.x = clampf(safe_position.x, 0.0, maxf(0.0, viewport_rect.size.x - 1.0))
+	safe_position.y = clampf(safe_position.y, 0.0, maxf(0.0, viewport_rect.size.y - 1.0))
+	safe_size.x = clampf(safe_size.x, 1.0, viewport_rect.size.x - safe_position.x)
+	safe_size.y = clampf(safe_size.y, 1.0, viewport_rect.size.y - safe_position.y)
+	return Rect2(safe_position, safe_size)
+
+func _layout_point(key: String, fallback: Vector2) -> Vector2:
+	var value = touch_layout.get(key, [fallback.x, fallback.y])
+	if value is Array and value.size() >= 2:
+		return Vector2(float(value[0]), float(value[1]))
+	return fallback
+
+func apply_touch_layout() -> void:
+	if not is_instance_valid(pause_button) or not is_instance_valid(facility_button):
+		return
+	var safe := _safe_area_rect()
+	var pause_center := safe.position + _layout_point("pause_center", Vector2(0.92, 0.17)) * safe.size
+	var facility_center := safe.position + _layout_point("facility_center", Vector2(0.17, 0.17)) * safe.size
+	var pause_size := Vector2(64, 28) * clampf(float(touch_layout.get("pause_scale", 1.0)), 0.75, 1.35)
+	var facility_size := Vector2(60, 28) * clampf(float(touch_layout.get("facility_scale", 1.0)), 0.75, 1.35)
+	pause_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	pause_button.position = pause_center - pause_size / 2.0
+	pause_button.size = pause_size
+	facility_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	facility_button.position = facility_center - facility_size / 2.0
+	facility_button.size = facility_size
+
+func stick_center() -> Vector2:
+	var safe := _safe_area_rect()
+	return safe.position + _layout_point("aim_center", Vector2(0.90, 0.82)) * safe.size + joystick_offset
+
+func release_sticks() -> void:
+	move_finger = -1
+	aim_finger = -1
+	crimson_interact_finger = -1
+	if crimson_runner != null and is_instance_valid(self):
+		set_meta("cc_interact_pressed", false)
+	move_stick = Vector2.ZERO
+	aim_stick = Vector2.ZERO
+
+func press(finger: int, at: Vector2) -> void:
+	if at.distance_to(stick_center()) < STICK_RADIUS * 1.6:
+		aim_finger = finger
+		drag(finger, at)
+	else:
+		var safe := _safe_area_rect()
+		var move_center := safe.position + _layout_point("move_center", Vector2(0.25, 0.60)) * safe.size
+		var move_scale := clampf(float(touch_layout.get("move_scale", 1.0)), 0.75, 1.35)
+		if absf(at.x - move_center.x) <= safe.size.x * 0.25 * move_scale and absf(at.y - move_center.y) <= safe.size.y * 0.32 * move_scale:
+			move_finger = finger
+			move_start = at
+
+func drag(finger: int, at: Vector2) -> void:
+	if finger == aim_finger:
+		aim_stick = ((at - stick_center()) / STICK_RADIUS).limit_length(1.0)
+	elif finger == move_finger:
+		move_stick = ((at - move_start) / 30.0).limit_length(1.0)
+
+func release(finger: int) -> void:
+	if finger == aim_finger:
+		aim_finger = -1
+		aim_stick = Vector2.ZERO
+	if finger == move_finger:
+		move_finger = -1
+		move_stick = Vector2.ZERO
+
+func _save_profile_checked() -> bool:
+	var saved := SaveManager.save_profile(profile)
+	if saved:
+		profile_write_error = ""
+	else:
+		profile_write_error = SaveManager.last_error if SaveManager.last_error != "" else "档案写入失败。"
+		if is_instance_valid(info): info.text = "存档写入失败：" + profile_write_error
+	return saved
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		release_sticks()
+		if not dead and not choosing and not paused and is_instance_valid(overlay):
+			paused = true
+			title.text = "// 应用已切出"
+			show_pause_cards()
+			info.text = "应用进入后台，本局已自动暂停。恢复后请手动继续。"
+			overlay.visible = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		release_sticks()
+		if paused and is_instance_valid(overlay):
+			overlay.visible = true
+	elif what == NOTIFICATION_WM_SIZE_CHANGED:
+		call_deferred("apply_touch_layout")
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		if event.keycode == KEY_E and mode_id == "challenge" and challenge_id == "crimson_circulation" and not choosing and not paused and not dead:
+			set_meta("cc_interact_pressed", event.pressed)
+		if event.pressed and not event.echo:
+			if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
+				toggle_pause()
+			elif choosing:
+				if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+					if not cards.is_empty():
+						choose(cards[0])
+				else:
+					var index = event.keycode - KEY_1
+					if index >= 0 and index < cards.size():
+						choose(cards[index])
+		return
+	if choosing or paused:
+		if crimson_interact_finger >= 0:
+			set_meta("cc_interact_pressed", false)
+			crimson_interact_finger = -1
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if _crimson_interact_rect().has_point(event.position) and mode_id == "challenge" and challenge_id == "crimson_circulation":
+				crimson_interact_finger = event.index
+				set_meta("cc_interact_pressed", true)
+				return
+			press(event.index, event.position)
+		else:
+			if event.index == crimson_interact_finger:
+				crimson_interact_finger = -1
+				set_meta("cc_interact_pressed", false)
+			release(event.index)
+	elif event is InputEventScreenDrag:
+		drag(event.index, event.position)
+	elif event.device != -1:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				if _crimson_interact_rect().has_point(event.position) and mode_id == "challenge" and challenge_id == "crimson_circulation":
+					crimson_interact_finger = 100
+					set_meta("cc_interact_pressed", true)
+				else:
+					press(100, event.position)
+			else:
+				if crimson_interact_finger == 100:
+					crimson_interact_finger = -1
+					set_meta("cc_interact_pressed", false)
+				release(100)
+		elif event is InputEventMouseMotion:
+			drag(100, event.position)
+
+func _crimson_interact_rect() -> Rect2:
+	if not is_instance_valid(hud):
+		return Rect2()
+	var button_size := Vector2(148.0, 52.0)
+	var center := Vector2(hud.size.x * 0.68, hud.size.y * 0.5) if hud.size.x > hud.size.y * 1.25 else Vector2(hud.size.x * 0.75, hud.size.y * 0.5)
+	center.x = clampf(center.x, button_size.x * 0.5 + 4.0, hud.size.x - button_size.x * 0.5 - 4.0)
+	center.y = clampf(center.y, button_size.y * 0.5 + 4.0, hud.size.y - button_size.y * 0.5 - 4.0)
+	return Rect2(center - button_size * 0.5, button_size)
+
+func show_pause_cards() -> void:
+	var cards: Array = [
+		{"id": "resume", "tag": "RESUME", "name": "继续作战", "desc": "按 P 或 Esc 也可以", "color": Color("ff7a2f")},
+		{"id": "restart", "tag": "RETREAT", "name": "结束本局", "desc": "放弃本局（需要二次确认）", "color": Color("3d4652")},
+	]
+	if mode_id == "challenge" and challenge_id == "crimson_circulation":
+		cards.append({"id":"crimson_rules","tag":"TRIAL RULES","name":"猩红循环规则","desc":"重新查看节点、污染和 Boss 机制","color":Color("a84a5c")})
+	show_cards(cards)
+
+func toggle_pause() -> void:
+	if choosing or dead:
+		return
+	if paused:
+		paused = false
+		overlay.visible = false
+		return
+	paused = true
+	release_sticks()
+	title.text = "// 作战暂停"
+	show_pause_cards()
+	sfx("pause")
+	info.text = "已装配藏品 · %d 件" % relics.size()
+	for child in relic_list.get_children():
+		relic_list.remove_child(child)
+		child.queue_free()
+	for id in relics:
+		var r = Data.RELICS[id]
+		var state = relic_state(id)
+		var row = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var icon = TextureRect.new()
+		icon.texture = relic_textures.get(id)
+		icon.custom_minimum_size = Vector2(38, 38)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(icon)
+		var detail = VBoxContainer.new()
+		detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		detail.add_child(make_label("%s  ·  %s" % [r.name, state[0]], 12, state[1]))
+		var desc = make_label(r.desc, 10, Color("aab0d0"))
+		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		detail.add_child(desc)
+		row.add_child(detail)
+		relic_list.add_child(row)
+	relic_scroll.visible = not relics.is_empty()
+	if relics.is_empty():
+		info.text += "\n当前没有装配藏品。"
+
+# ================= 主循环 =================
+func _process(delta: float) -> void:
+	crimson_unlock_flash = maxf(0.0, crimson_unlock_flash - delta)
+	choose_delay = maxf(0.0, choose_delay - delta)
+	if choose_delay <= 0.0:
+		for card_button in card_buttons:
+			if is_instance_valid(card_button):
+				card_button.disabled = false
+	if not choosing and not paused and not dead:
+		phase_guard_timer = maxf(0.0, phase_guard_timer - delta)
+		phase_mark_timer = maxf(0.0, phase_mark_timer - delta)
+		if phase_mark_timer <= 0.0: phase_mark_uid = -1
+		time += delta
+		message_time -= delta
+		flame_wall_speed_time = maxf(0.0, flame_wall_speed_time - delta)
+		update_mode_rules(delta)
+		update_map_hazards(delta)
+		update_facilities(delta)
+		update_health(delta)
+		var previous_pos = pos
+		move_player(delta)
+		if pos.distance_to(previous_pos) > 0.5:
+			moving_charge += delta
+			if moving_charge >= 3.0: anchor_ready = true
+		else: moving_charge = 0.0
+		update_relics(delta)
+		spawn(delta)
+		attack(delta)
+		update_turrets(delta)
+		update_shots(delta)
+		update_zones(delta)
+		update_slash_trails(delta)
+		if freeze_time > 0:
+			freeze_time -= delta
+		else:
+			update_enemies(delta)
+			update_enemy_shots(delta)
+			update_delayed_zones(delta)
+			update_boss_volleys(delta)
+		separate_enemies()
+		update_pickups(delta)
+		cleanup(delta)
+		if hp <= 0:
+			finish_run(false, "玩家阵亡")
+		if chest_open_pending and not choosing:
+			chest_open_pending = false
+			open_chest()
+		if not choosing:
+			if hp <= 0:
+				game_over()
+			elif xp >= xp_need:
+				level_up()
+	resolve_pending_run_end()
+	camera.position = pos
+	pause_button.visible = hero != "" and not choosing and not dead
+	if facility_button != null and (choosing or paused or dead): facility_button.visible = false
+	hud.queue_redraw()
+	queue_redraw()
+
+func active_skill_data() -> Dictionary:
+	# Isolation rule: mode + challenge pool + character must all match before a
+	# challenge pool is used. Anything else falls back to the global character
+	# table so a misconfigured entry can never leak a challenge pool.
+	if mode_id == "challenge":
+		var pool_id := ModeRegistry.pool_for(challenge_id)
+		if pool_id != "" and ChallengeSkills.POOLS.has(pool_id):
+			var required_hero := str(ChallengeSkills.POOL_HERO.get(pool_id, ""))
+			if required_hero == "" or required_hero == hero:
+				return ChallengeSkills.POOLS[pool_id]
+	return Data.CHARACTERS.get(hero, {})
+
+func lv(id: String) -> int:
+	return int(skills.get(id, 0))
+
+# 返回 true 表示该计时器到点了
+func ready_timer(id: String, interval: float, delta: float) -> bool:
+	timers[id] = timers.get(id, interval * 0.5) - delta
+	if timers[id] <= 0:
+		timers[id] = maxf(0.5,interval * (1.0 - 0.06 * mini(lv("rate"),5)))
+		return true
+	return false
+
+# ================= 玩家 =================
+func move_player(delta: float) -> void:
+	var dir = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if Input.is_physical_key_pressed(KEY_A): dir.x -= 1
+	if Input.is_physical_key_pressed(KEY_D): dir.x += 1
+	if Input.is_physical_key_pressed(KEY_W): dir.y -= 1
+	if Input.is_physical_key_pressed(KEY_S): dir.y += 1
+	if dir == Vector2.ZERO:
+		dir = move_stick
+	still_time = still_time + delta if dir == Vector2.ZERO else 0.0
+	var wall_walk := 1.15 if flame_wall_speed_time > 0.0 else 1.0
+	var movement = dir.limit_length(1.0) * 110.0 * (1.0 + 0.08 * mini(lv("speed"),5)) * wall_walk * delta
+	pos += movement
+	if hero == "phase" and movement.length() > 0.1:
+		phase_charge = minf(phase_charge + movement.length() * (1.0 + 0.12 * lv("resonance")), 280.0)
+	phase_chain_timer -= delta
+	if phase_chain_timer <= 0:
+		phase_chain = 0
+	pos = pos.clamp(Vector2(8, 8), MAP.size - Vector2(8, 8))
+	if relics.has("comet") and still_time == 0.0 and ready_timer("comet", 0.3 if int(relic_upgrades.get("comet",0)) == 0 else 0.25, delta):
+		add_zone(pos, 18.0 if int(relic_upgrades.get("comet",0)) == 0 else 21.0, power() * 0.2, 1.0, 0.0, 0.0, Color("5fd7ff"), "relic_comet")
+
+func update_health(delta: float) -> void:
+	invincible -= delta
+	for i in chest_shields.size():
+		chest_shields[i] -= delta
+	var chest_shield_count_before := chest_shields.size()
+	chest_shields = chest_shields.filter(func(t): return t > 0.0)
+	run_shield_expired += chest_shield_count_before - chest_shields.size()
+	for i in temp_hearts.size():
+		temp_hearts[i] -= delta
+	var shield_count_before := temp_hearts.size()
+	temp_hearts = temp_hearts.filter(func(t): return t > 0)
+	run_shield_expired += shield_count_before - temp_hearts.size()
+	if lv("regen") > 0 and hp < max_hp:
+		regen_timer += delta
+		var regen_intervals = [25.0,22.0,19.0,16.0]
+		if regen_timer >= regen_intervals[mini(lv("regen"),4)-1]:
+			regen_timer = 0.0
+			heal(1, "passive_regen")
+	if lv("shield") > 0:
+		shield_timer += delta
+		var shield_intervals = [55.0,45.0,35.0]
+		if shield_timer >= shield_intervals[mini(lv("shield"),3)-1]:
+			shield_timer = 0.0
+			add_temp(1)
+	if skills.has("evo_aegis") and hp >= max_hp and ready_timer("aegis", 20.0, delta):
+		add_temp(1)
+
+func heal(amount: int, source_id: String) -> void:
+	var actual := mini(maxi(amount, 0), maxi(max_hp - hp, 0))
+	if actual <= 0:
+		return
+	hp += actual
+	run_healing_total += actual
+	healing_by_source[source_id] = int(healing_by_source.get(source_id, 0)) + actual
+
+func add_temp(count: int) -> void:
+	for i in count:
+		temp_hearts.append(TEMP_TIME)
+		run_shield_gained += 1
+	temp_hearts.sort()
+	while temp_hearts.size() > TEMP_CAP:
+		temp_hearts.pop_front()
+		run_shield_overflow += 1
+
+func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: String = "") -> void:
+	amount = int(ceil(float(amount) * float(ModeRegistry.DIFFICULTIES[difficulty_id].get("damage", 1.0))))
+	if hp <= 0 or invincible > 0:
+		return
+	if lv("pd_guard") > 0 and pd_guard_time > 0.0:
+		# 相位护层: short, non-stacking mitigation window after a crossing.
+		amount = maxi(1, int(floor(float(amount) * (1.0 - float(ChallengeSkills.PHASE_TUNING.guard_reduce)))))
+		pd_guard_time = 0.0
+	if hero == "phase" and lv("phase_guard") > 0 and phase_guard_timer > 0.0 and not phase_guard_used:
+		if skills.has("phase_guard_phase_return") and not phase_return_used:
+			phase_return_used = true
+			phase_guard_used = true
+			phase_charge = minf(280.0, phase_charge + 55.0)
+			invincible = maxf(invincible, 0.18)
+			say("相位回流：规避成功，充能返还")
+			sfx("phase")
+			return
+		var reduction := 0.20
+		if lv("phase_guard") >= 6: reduction += 0.10
+		if lv("phase_guard") >= 10 and phase_guard_hit_count >= 2: reduction += 0.10
+		amount = maxi(1, int(ceil(float(amount) * (1.0 - minf(reduction, 0.40)))))
+		phase_guard_used = true
+		phase_guard_timer = 0.0
+	if hero == "knight" and parry_window > 0:
+		parry_window = 0.0
+		if skills.has("evo_guard"):
+			invincible = maxf(invincible, 0.8)
+		hurt_area(pos, 82.0, power() * (2.0 if skills.has("evo_counter") else 1.0), 0.0, 45.0, "knight_parry")
+		say("完美偏斜！")
+		sfx("phase")
+		return
+	sfx("hurt")
+	if hero == "semmelweis": sem_hit_time = 0.28
+	if settings_vibration and OS.has_feature("mobile"):
+		Input.vibrate_handheld(45)
+	invincible = 0.8 + 0.1 * mini(lv("guard"),3)
+	if randf() < minf(0.20,0.05 * mini(lv("dodge"),4)):
+		say("闪避！")
+		return
+	if source_id.begins_with("boss_"):
+		if attack_id == "" or not boss_attack_hit_ids.has(attack_id):
+			boss_attack_player_hits += 1
+			if attack_id != "": boss_attack_hit_ids.append(attack_id)
+	if mode_id == "challenge" and challenge_id == "phase_dodge" and source_id == "phase_attack":
+		phase_dodge_state["attack_hits"] = int(phase_dodge_state.get("attack_hits", 0)) + 1
+	run_damage_taken += amount
+	if lv("guard") > 0:
+		for e in enemies:
+			if e.pos.distance_to(pos) < 50.0 + 20.0 * lv("guard"):
+				e.pos += pos.direction_to(e.pos) * (30.0 + 15.0 * lv("guard"))
+	if relics.has("stasis") and relics.stasis <= 0:
+		relics.stasis = 35.0
+		freeze_time = 1.5
+		say("时停！")
+	for i in amount:
+		if not chest_shields.is_empty():
+			chest_shields.pop_front()
+			run_shield_absorbed += 1
+		elif not temp_hearts.is_empty():
+			temp_hearts.sort()
+			temp_hearts.pop_front()
+			run_shield_absorbed += 1
+			if relics.has("shell"):
+				hurt_area(pos, 90.0 if int(relic_upgrades.get("shell",0)) == 0 else 100.0, power() * (2.5 if int(relic_upgrades.get("shell",0)) == 0 else 3.0), 0.0, 0.0, "relic_shell")
+		else:
+			hp -= 1
+			run_hp_damage += 1
+			if hero == "semmelweis" and sem_domain_time > 0.0:
+				sem_domain_clean = false
+	if hp <= 0 and relics.has("phoenix"):
+		relics.erase("phoenix")
+		hp = mini(3 if int(relic_upgrades.get("phoenix",0)) == 0 else 4, max_hp)
+		invincible = 2.0
+		hurt_area(pos, 120.0, power() * 4.0, 0.0, 0.0, "relic_phoenix")
+		say("不死鸟羽燃尽，你复活了！")
+
+func say(text: String) -> void:
+	message = text
+	message_time = 3.0
+
+# ================= 藏品 =================
+func available_relic_pool() -> Array:
+	return Data.RELICS.keys().filter(func(k): return not relics.has(k) or int(relic_upgrades.get(k,0)) < 1)
+
+func award_chest_exhaustion_shield() -> void:
+	chest_shields.append(10.0)
+	run_shield_gained += 1
+
+func open_chest() -> void:
+	var bonus_relic_roll: bool = pending_chest_relic_bonus
+	pending_chest_relic_bonus = false
+	var pool := available_relic_pool()
+	if pool.is_empty():
+		award_chest_exhaustion_shield()
+		say("所有藏品均已收集：获得 10 秒护盾")
+		return
+	var weighted_pool: Array = pool.duplicate()
+	if bonus_relic_roll:
+		for relic_id in pool:
+			if str(Data.RELICS[relic_id].type) in ["cond", "cool", "once"]: weighted_pool.append(relic_id)
+	weighted_pool.shuffle()
+	var selected_relics: Array = []
+	for relic_id in weighted_pool:
+		if not selected_relics.has(relic_id): selected_relics.append(relic_id)
+		if selected_relics.size() >= mini(3, pool.size()): break
+	var offers = []
+	for id in selected_relics:
+		offers.append({"id":"relic:"+id,"tag":"藏品 · "+str(Data.RELICS[id].type),"name":Data.RELICS[id].name,"desc":Data.RELICS[id].desc,"color":Color("b78bff"),"icon":id})
+	if offers.size() < 3: offers.append({"id":"skip_relic","tag":"DECLINE","name":"暂时放弃","desc":"保留当前构筑", "color":Color("697386")})
+	choosing = true; title.text = "// 补给箱：三选一"; info.text = "藏品数量没有上限；重复获取可强化已有藏品。"; show_cards(offers)
+
+func grant_relic(id: String) -> void:
+	if relics.has(id):
+		if int(relic_upgrades.get(id,0)) < 1:
+			relic_upgrades[id] = 1
+			if id == "medbeacon": med_count = 0
+			say("藏品「%s」获得一次有限强化。" % Data.RELICS[id].name)
+		else: add_temp(1)
+		overlay.visible = false; choosing = false; release_sticks(); return
+	relics[id] = 0.0; relic_upgrades[id] = 0
+	var discovered_relics: Array = profile.get("codex",{}).get("relics",[])
+	if not discovered_relics.has(id): discovered_relics.append(id)
+	profile.codex.relics = discovered_relics
+	_save_profile_checked()
+	if id == "pact": add_temp(1)
+	say("获得藏品「%s」" % Data.RELICS[id].name)
+	overlay.visible = false; choosing = false; release_sticks()
+
+# [状态文字, 颜色]
+func relic_state(id: String) -> Array:
+	var kind = Data.RELICS[id].type
+	if kind == "passive":
+		return ["被动", Color("4da6ff")]
+	if kind == "once":
+		return ["待触发", Color("ffc62e")]
+	if kind == "cool":
+		if relics[id] > 0:
+			return ["冷却 %d" % ceili(relics[id]), Color("6b6f80")]
+		return ["就绪", Color("ffc62e")]
+	var active = false
+	match id:
+		"pact": active = not temp_hearts.is_empty()
+		"shell": active = not temp_hearts.is_empty()
+		"comet": active = still_time == 0.0
+		"anchor": active = anchor_ready
+		"redgiant": active = hp <= 2
+	if active:
+		return ["生效中", Color("4dff88")]
+	return ["未生效", Color("6b6f80")]
+
+func update_relics(delta: float) -> void:
+	for id in relics:
+		relics[id] = maxf(relics[id] - delta, 0.0)
+	if relics.has("blackhole") and relics.blackhole <= 0 and not enemies.is_empty():
+		relics.blackhole = 25.0
+		add_zone(enemies.pick_random().pos, 70.0, power() * 0.35, 2.5, 0.15, 45.0, Color("8040ff"), "relic_blackhole")
+	if relics.has("satellite") and relics.satellite <= 0:
+		relics.satellite = Data.RELICS.satellite.cd * (1.0 if int(relic_upgrades.get("satellite",0)) == 0 else 0.85)
+		for g in gems:
+			g.pulled = true
+
+# ================= 伤害 =================
+func power() -> float:
+	var value = 12.0 * (1.0 + 0.10 * mini(lv("damage"),5))
+	if relics.has("pact") and not temp_hearts.is_empty(): value *= 1.2 if int(relic_upgrades.get("pact",0)) == 0 else 1.25
+	if relics.has("anchor") and anchor_damage_active: value *= 1.2 if int(relic_upgrades.get("anchor",0)) == 0 else 1.25
+	if temporary_bonus_time > 0.0: value *= 1.12 if temporary_damage_bonus > 0.0 else 1.0
+	if relics.has("redgiant") and hp <= 2: value *= 1.35 if int(relic_upgrades.get("redgiant",0)) == 0 else 1.4
+	if hero == "knight" and hp >= max_hp * 0.8: value *= 1.12 + 0.04 * lv("valor")
+	if skills.has("evo_fortify"):
+		for t in turrets:
+			if t.kind == "repair" and t.pos.distance_to(pos) < t.radius:
+				value *= 1.4
+				break
+	return value
+
+func bp(id: String) -> float:
+	var n = lv(id)
+	return power() * (1.0 + 0.12 * maxi(n - 1, 0) + 0.2 * int(n / 5.0))
+
+func area() -> float:
+	var lens_bonus = 1.0
+	if relics.has("lens"):
+		lens_bonus = 1.15 if int(relic_upgrades.get("lens",0)) == 0 else 1.2
+	return (1.0 + 0.10 * mini(lv("area"),5)) * lens_bonus * (1.15 if temporary_area_bonus > 0.0 else 1.0)
+
+func _boss_weak_node_positions(boss: Dictionary) -> Array:
+	var result: Array = []
+	var node_hps: Array = boss.get("weak_node_hps", [])
+	for node_index in node_hps.size():
+		if float(node_hps[node_index]) > 0.0:
+			var node_pos: Vector2 = boss.pos + Vector2.from_angle(time * 0.8 + TAU * float(node_index) / 2.0) * 58.0
+			result.append({"index": node_index, "pos": node_pos, "radius": 8.0})
+	return result
+
+func hit_weak_node(boss: Dictionary, node_index: int, amount: float, source_id: String, anchor_bonus: bool = false) -> float:
+	var node_hps: Array = boss.get("weak_node_hps", [])
+	if node_index < 0 or node_index >= node_hps.size() or float(node_hps[node_index]) <= 0.0:
+		return 0.0
+	var damage := amount
+	if mode_id == "challenge" and challenge_id == "machine" and hero == "engineer": damage *= 1.35
+	var base_crit := 0.06 * mini(lv("crit"), 5)
+	var relic_crit := (0.12 if int(relic_upgrades.get("prism", 0)) == 0 else 0.15) if relics.has("prism") else 0.0
+	var crit_roll := randf()
+	var prism_crit_triggered := false
+	if crit_roll < minf(0.50, base_crit + relic_crit):
+		damage *= 2.0
+		prism_crit_triggered = relic_crit > 0.0 and crit_roll >= base_crit
+	var dealt := minf(float(node_hps[node_index]), maxf(damage, 0.0))
+	node_hps[node_index] = maxf(0.0, float(node_hps[node_index]) - dealt)
+	boss.weak_node_hps = node_hps
+	boss.weak_nodes = node_hps.filter(func(value): return float(value) > 0.0).size()
+	_record_damage(source_id + "_weakpoint", dealt)
+	if source_id.begins_with("relic_"):
+		_record_relic_damage(source_id.trim_prefix("relic_"), dealt)
+	_record_relic_bonus_damage(dealt, prism_crit_triggered, anchor_bonus or anchor_damage_active)
+	if node_hps[node_index] <= 0.0:
+		boss_weakpoint_break_times.append(maxf(0.0, time - boss_started_at) if boss_started_at >= 0.0 else time)
+		say("Boss 弱点节点破坏！剩余 %d" % boss.weak_nodes)
+		if boss.weak_nodes == 0: say("Boss 装甲解除！现在可以直接攻击本体。")
+	return dealt
+
+const FIRE_SOURCES := ["explode", "magma_burst", "mage_bullet", "mage_explosion", "mage_ember_ring", "mage_corona", "mage_burn", "mage_blade", "mage_cluster"]
+
+func is_fire_source(source_id: String) -> bool:
+	return FIRE_SOURCES.has(source_id)
+
+func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = false, allow_combo_triggers: bool = true) -> float:
+	if float(e.get("hp", 0.0)) <= 0.0: return 0.0
+	var hp_before := maxf(float(e.get("hp", 0.0)), 0.0)
+	if mode_id == "challenge" and challenge_id == "machine" and hero == "engineer": amount *= 1.35
+	if e.get("seed", false):
+		# Fire seeds only open after their scheduled time; non-fire damage is
+		# reduced but still able to progress the objective.
+		if bool(e.get("invulnerable", false)):
+			return 0.0
+		if not is_fire_source(source_id):
+			amount *= float(ChallengeSkills.FLAME_TUNING.seed_other_ratio)
+	if float(e.get("overload_time", 0.0)) > 0.0 and is_fire_source(source_id):
+		amount *= 1.0 + float(ChallengeSkills.FLAME_TUNING.overload_bonus)
+	if flame_branches != null and is_fire_source(source_id):
+		amount *= flame_branches.damage_multiplier(e, true)
+	if crimson_runner != null:
+		amount *= crimson_runner.damage_multiplier(e, source_id)
+		if hero == "semmelweis":
+			crimson_runner.interrupt_boss_cast(e)
+	if mode_id == "challenge" and challenge_id == "flame_calamity" and bool(e.get("boss", false)) and flame_runner != null:
+		# Design 3.1: the Ember Heart takes 60% from non-fire while any seed
+		# still powers it, and 80% once all three are down. Applied before the
+		# per-seed guard reduction so both rules compose.
+		if not is_fire_source(source_id):
+			var open_ratio := float(ChallengeSkills.FLAME_TUNING.boss_other_ratio_open)
+			var locked_ratio := float(ChallengeSkills.FLAME_TUNING.boss_other_ratio_locked)
+			amount *= open_ratio if flame_runner.all_seeds_destroyed() else locked_ratio
+		amount *= flame_runner.boss_damage_multiplier()
+	if mode_id == "challenge" and challenge_id == "phase_dodge":
+		if float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0 and int(e.get("uid", -1)) == int(phase_dodge_state.get("exposed_uid", -2)):
+			amount *= 1.0 + float(ChallengeSkills.PHASE_TUNING.exposure_bonus)
+			if lv("pd_harvest") > 0 and not pd_harvest_used:
+				pd_harvest_used = true
+				amount += bp("pd_harvest") * float(ChallengeSkills.PHASE_TUNING.harvest_bonus)
+		if lv("pd_mark") > 0 and pd_mark_time > 0.0 and int(e.get("uid", -1)) == pd_mark_uid:
+			amount *= 1.0 + (pd_mark_strength if pd_mark_strength > 0.0 else float(ChallengeSkills.PHASE_TUNING.mark_bonus))
+		# 定点折返: the reinforced attack builds meter whenever it lands on an
+		# elite or boss, marked or not.
+		if skills.has("pd_counter_focus") and pd_return_time > 0.0 and (bool(e.get("elite", false)) or bool(e.get("boss", false))):
+			phase_dodge_state["meter"] = minf(100.0, float(phase_dodge_state.get("meter", 0.0)) + 8.0)
+		if lv("pd_harvest") > 0 and skills.has("pd_harvest_execute") and not pd_execute_used and float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0 and int(e.get("uid", -1)) == int(phase_dodge_state.get("exposed_uid", -2)):
+			pd_execute_used = true
+			amount += bp("pd_harvest") * 0.5
+	var base_crit := 0.06 * mini(lv("crit"), 5)
+	var relic_crit := 0.0
+	if relics.has("prism"): relic_crit = 0.12 if int(relic_upgrades.get("prism",0)) == 0 else 0.15
+	var crit_roll := randf()
+	var prism_crit_triggered := false
+	if crit_roll < minf(0.50, base_crit + relic_crit):
+		amount *= 2.0
+		prism_crit_triggered = relic_crit > 0.0 and crit_roll >= base_crit
+	if e.get("boss",false) and int(e.get("weak_nodes",0)) > 0: amount *= 0.65
+	if float(e.get("shield_time", 0.0)) > 0.0 and float(e.get("shield_hp", 0.0)) > 0.0:
+		var absorbed := minf(amount, float(e.shield_hp))
+		e.shield_hp = maxf(0.0, float(e.shield_hp) - absorbed)
+		amount = maxf(0.0, amount - absorbed)
+		if e.shield_hp <= 0.0: e.shield_time = 0.0
+	if amount <= 0.0: return 0.0
+	if hero == "semmelweis" and source_id.begins_with("sem_bolt"):
+		# Coagulation milestones only apply to heavy targets and never stack
+		# with themselves; both are plain multipliers on the final amount.
+		if bool(e.get("elite", false)) or bool(e.get("boss", false)):
+			if lv("coagulation") >= 7: amount *= 1.08
+			if skills.has("evo_deep_clot"): amount *= 1.20
+	if hero == "warden" and e.slow_time > 0.0: amount *= 1.0 + 0.08 * lv("chill")
+	if hero == "mage" and lv("explode") > 0: e.burn_time = maxf(float(e.get("burn_time", 0.0)), 1.8)
+	if allow_combo_triggers and skills.has("magma_burst") and hero == "mage" and float(e.get("burn_time", 0.0)) > 0.0 and float(e.get("combo_cd", 0.0)) <= 0.0:
+		e.combo_cd = 1.2
+		_record_combo_trigger("magma_burst")
+		fx.append({"type":"ring", "pos":e.pos, "radius":42.0, "life":0.24, "color":Color("ff8b43")})
+		var chain_targets = enemies.filter(func(other): return other != e and other.hp > 0.0 and other.pos.distance_to(e.pos) < 52.0)
+		chain_targets.sort_custom(func(a, b): return a.pos.distance_to(e.pos) < b.pos.distance_to(e.pos))
+		for chain_index in mini(3, chain_targets.size()):
+			var chain_target = chain_targets[chain_index]
+			hit(chain_target, amount * 0.45 * pow(0.70, chain_index), "magma_burst_chain", anchor_bonus, false)
+	if allow_combo_triggers and skills.has("electro_fire_net") and hero == "engineer" and source_id == "engineer_tesla" and float(e.get("burn_time", 0.0)) > 0.0 and float(e.get("electro_cd", 0.0)) <= 0.0:
+		var arc_targets = enemies.filter(func(other): return other != e and other.hp > 0.0 and other.pos.distance_to(e.pos) < 92.0)
+		arc_targets.sort_custom(func(a, b): return a.pos.distance_to(e.pos) < b.pos.distance_to(e.pos))
+		var arc_origin: Vector2 = e.pos
+		for jump_index in mini(3, arc_targets.size()):
+			var arc_target = arc_targets[jump_index]
+			fx.append({"type":"beam", "pos":arc_origin, "to":arc_target.pos, "width":4.0, "life":0.18})
+			hit(arc_target, amount * 0.55 * pow(0.70, jump_index), "electro_fire_net_arc", anchor_bonus, false)
+			arc_origin = arc_target.pos
+		e.electro_cd = 3.5
+		_record_combo_trigger("electro_fire_net")
+	if hero == "warden" and skills.has("evo_crush") and e.hp >= e.max_life * 0.95: amount *= 1.6
+	if hero == "phase" and int(e.get("uid", -2)) == phase_mark_uid and phase_mark_timer > 0.0 and float(e.get("hunt_echo_cd", 0.0)) <= 0.0 and skills.has("dimension_hunt_rift_mark"):
+		amount += bp("dimension_hunt") * 0.65
+		e.hunt_echo_cd = 1.25
+		fx.append({"type": "ring", "pos": e.pos, "radius": 24.0, "life": 0.16, "color": Color("f0d27a")})
+	if flame_runner != null and not bool(e.get("seed", false)) and is_fire_source(source_id):
+		flame_runner.ignite_at(Vector2(e.pos))
+	if allow_combo_triggers and flame_branches != null and is_fire_source(source_id):
+		flame_branches.on_fire_hit(e, source_id, amount)
+	e.hp -= amount
+	if mode_id == "challenge" and challenge_id == "flame_calamity" and bool(e.get("boss", false)) and flame_runner != null and flame_runner.boss_locked():
+		# The Ember Heart cannot die while a seed still powers it.
+		if e.hp < 1.0:
+			e.hp = 1.0
+	if e.get("boss", false) and e.hp <= 0.0:
+		e.boss_warning = false
+		e.boss_attack_spec = []
+		if boss_kill_time < 0.0:
+			boss_kill_time = time - boss_started_at if boss_started_at >= 0.0 else time
+			var phase_key := str(int(e.get("boss_phase", 1)))
+			boss_phase_times[phase_key] = float(boss_phase_times.get(phase_key, 0.0)) + maxf(0.0, time - float(e.get("boss_phase_started_at", time)))
+	var actual_damage := minf(hp_before, maxf(amount, 0.0))
+	_record_damage(source_id, actual_damage)
+	if source_id.begins_with("relic_"): _record_relic_damage(source_id.trim_prefix("relic_"), actual_damage)
+	_record_relic_bonus_damage(actual_damage, prism_crit_triggered, anchor_bonus or anchor_damage_active)
+	if amount > 0.0 and randf() < 0.08: sfx("hit")
+	return actual_damage
+
+func _record_damage(source_id: String, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	run_damage_total += amount
+	damage_by_source[source_id] = float(damage_by_source.get(source_id, 0.0)) + amount
+
+func _record_relic_damage(relic_id: String, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	damage_by_relic[relic_id] = float(damage_by_relic.get(relic_id, 0.0)) + amount
+
+func _record_relic_bonus_damage(actual_damage: float, prism_crit_triggered: bool, anchor_bonus: bool) -> void:
+	var factors: Dictionary = {}
+	if relics.has("pact") and not temp_hearts.is_empty():
+		factors["pact"] = 1.25 if int(relic_upgrades.get("pact", 0)) > 0 else 1.20
+	if relics.has("anchor") and anchor_damage_active:
+		factors["anchor"] = 1.25 if int(relic_upgrades.get("anchor", 0)) > 0 else 1.20
+	if relics.has("redgiant") and hp <= 2:
+		factors["redgiant"] = 1.40 if int(relic_upgrades.get("redgiant", 0)) > 0 else 1.35
+	var multiplier := 1.0
+	var total_weight := 0.0
+	for relic_id in factors:
+		multiplier *= float(factors[relic_id])
+		total_weight += float(factors[relic_id]) - 1.0
+	if total_weight > 0.0:
+		var combined_bonus := actual_damage * (1.0 - 1.0 / multiplier)
+		for relic_id in factors:
+			var weight := float(factors[relic_id]) - 1.0
+			_record_relic_damage(str(relic_id), combined_bonus * weight / total_weight)
+	if prism_crit_triggered:
+		_record_relic_damage("prism", actual_damage * 0.5)
+
+func _record_combo_trigger(combo_id: String) -> void:
+	run_combo_triggers[combo_id] = int(run_combo_triggers.get(combo_id, 0)) + 1
+
+func slow(e: Dictionary, strength: float, seconds: float, source_id: String) -> void:
+	if hero == "warden":
+		strength = minf(strength + 0.04 * lv("chill"), 0.75)
+		seconds += minf(0.2 * lv("chill"), 2.0)
+	run_control_attempts += 1
+	if seconds <= 0.0 or strength <= 0.0: return
+	if strength >= e.slow or e.slow_time <= 0:
+		e.slow = strength
+		e.slow_source = source_id
+	e.slow_time = maxf(e.slow_time, seconds)
+	run_control_effective += 1
+
+func hurt_area(center: Vector2, radius: float, amount: float, slowing: float, push: float, source_id: String, anchor_bonus: bool = false, allow_combo_triggers: bool = true) -> void:
+	var lens_factor := 1.0
+	if relics.has("lens"): lens_factor = 1.15 if int(relic_upgrades.get("lens", 0)) == 0 else 1.20
+	var base_radius := radius * (1.0 + 0.10 * mini(lv("area"), 5)) * (1.15 if temporary_area_bonus > 0.0 else 1.0)
+	radius *= area()
+	fx.append({"type": "ring", "pos": center, "radius": radius, "life": 0.18, "color": Color(CHAR_COLOR(), 0.3)})
+	for e in enemies:
+		var hit_node := false
+		if e.get("boss", false) and int(e.get("weak_nodes", 0)) > 0:
+			for node in _boss_weak_node_positions(e):
+				if node.pos.distance_to(center) < radius + float(node.radius):
+					hit_weak_node(e, int(node.index), amount, source_id, anchor_bonus)
+					hit_node = true
+		if not hit_node and e.pos.distance_to(center) < radius + e.size / 2:
+			var dealt := hit(e, amount, source_id, anchor_bonus, allow_combo_triggers)
+			if lens_factor > 1.0 and e.pos.distance_to(center) > base_radius + e.size / 2:
+				_record_relic_damage("lens", dealt)
+			if slowing > 0: slow(e, slowing, 1.5, source_id)
+			if push > 0: e.pos += center.direction_to(e.pos) * push
+
+func CHAR_COLOR() -> Color:
+	return Color.WHITE if hero == "" else Color(Data.CHARACTERS[hero].color)
+
+# 持续区域：每 0.4 秒结算一次
+func add_zone(at: Vector2, radius: float, amount: float, life: float, slowing: float, pull: float, color: Color, source_id: String) -> void:
+	if zones.size() < 80:
+		zones.append({"pos": at, "radius": radius * area(), "amount": amount, "life": life, "tick": 0.0, "slow": slowing, "pull": pull, "color": color, "source_id": source_id})
+
+func update_slash_trails(delta: float) -> void:
+	for trail in slash_trails:
+		trail.life -= delta
+		if not trail.applied:
+			trail.delay -= delta
+			if trail.delay <= 0.0:
+				for e in enemies:
+					if e.hp <= 0.0: continue
+					var node_hit := false
+					if e.get("boss", false) and int(e.get("weak_nodes", 0)) > 0:
+						for node in _boss_weak_node_positions(e):
+							var node_closest = Geometry2D.get_closest_point_to_segment(node.pos, trail.from, trail.to)
+							if node_closest.distance_to(node.pos) < float(trail.width) / 2.0 + float(node.radius):
+								hit_weak_node(e, int(node.index), float(trail.amount), "rift_slash_afterimage", anchor_damage_active); node_hit = true
+					if not node_hit:
+						var closest = Geometry2D.get_closest_point_to_segment(e.pos, trail.from, trail.to)
+						if closest.distance_to(e.pos) < float(trail.width) / 2.0 + e.size / 2.0:
+							hit(e, float(trail.amount), "rift_slash_afterimage", anchor_damage_active, false)
+				trail.applied = true
+	slash_trails = slash_trails.filter(func(trail): return float(trail.life) > 0.0)
+
+func update_zones(delta: float) -> void:
+	for z in zones:
+		z.life -= delta
+		z.tick -= delta
+		var strike = z.tick <= 0
+		if strike:
+			z.tick = 0.4
+		for e in enemies:
+			if e.pos.distance_to(z.pos) < z.radius + e.size / 2:
+				var zone_source := str(z.get("source_id", "continuous_zone"))
+				if z.pull > 0: e.pos = e.pos.move_toward(z.pos, z.pull * delta)
+				if zone_source in ["mage_burn", "relic_comet"]: e.burn_time = maxf(float(e.get("burn_time", 0.0)), 0.8)
+				if skills.has("stasis_singularity") and zone_source == "warden_well" and e.slow_time > 0.0 and float(e.get("stasis_cd", 0.0)) <= 0.0:
+					e.pos = e.pos.move_toward(z.pos, 22.0); e.stasis_cd = 1.0; _record_combo_trigger("stasis_singularity")
+				if strike:
+					if z.amount > 0: hit(e, z.amount, str(z.get("source_id", "continuous_zone")))
+					if z.slow > 0: slow(e, z.slow, 0.6, str(z.get("source_id", "continuous_zone")))
+	zones = zones.filter(func(z): return z.life > 0)
+
+# ================= 弹体 =================
+func add_shot(from: Vector2, dir: Vector2, amount: float, extra: Dictionary, source_id: String) -> void:
+	var s = {"pos": from, "vel": dir * 280.0, "life": 1.1, "amount": amount, "pierce": 1, "blast": 0.0,
+		"slow": 0.0, "size": 5.0, "color": CHAR_COLOR(), "fire": false, "done": {}, "anchor_bonus": anchor_damage_active, "source_id": source_id, "attack_cycle_id": attack_cycle_id, "allow_combo_triggers": bool(extra.get("allow_combo_triggers", true))}
+	s.merge(extra, true)
+	shots.append(s)
+
+func update_shots(delta: float) -> void:
+	for s in shots.duplicate():
+		s.pos += s.vel * delta
+		s.life -= delta
+		for e in enemies:
+			if e.hp <= 0.0 or s.done.has(e.uid): continue
+			var source_id := str(s.get("source_id", "projectile"))
+			var anchor_bonus := bool(s.get("anchor_bonus", false))
+			var allow_combo := bool(s.get("allow_combo_triggers", true))
+			var weak_node_hit := false
+			if e.get("boss", false) and int(e.get("weak_nodes", 0)) > 0:
+				for node in _boss_weak_node_positions(e):
+					if s.pos.distance_to(node.pos) < float(node.radius) + s.size / 2.0:
+						s.done[e.uid] = true
+						hit_weak_node(e, int(node.index), s.amount, source_id, anchor_bonus)
+						if hero == "semmelweis" and bool(s.get("sem_bolt", false)):
+							_sem_bolt_landed(e)
+						weak_node_hit = true
+						break
+			if weak_node_hit:
+				if s.slow > 0.0: slow(e, s.slow, 1.2, source_id)
+				s.pierce -= 1
+				if s.pierce <= 0: s.life = 0.0; break
+				continue
+			if s.pos.distance_to(e.pos) < e.size / 2.0 + s.size / 2.0:
+				s.done[e.uid] = true
+				if s.fire:
+					explode(s.pos, source_id + "_blast")
+				elif s.blast > 0.0:
+					hurt_area(s.pos, s.blast, s.amount, s.slow, 0.0, source_id + "_blast", anchor_bonus, allow_combo)
+				else:
+					hit(e, s.amount, source_id, anchor_bonus, allow_combo)
+					if hero == "semmelweis" and bool(s.get("sem_bolt", false)):
+						_sem_bolt_landed(e)
+					if hero == "phase" and skills.has("evo_voidpierce"):
+						add_zone(s.pos, 22.0, bp("riftblade") * 0.18, 1.0, 0.0, 0.0, Color("55d9e8"), "phase_afterimage_zone")
+					if s.slow > 0.0: slow(e, s.slow, 1.2, source_id)
+				if skills.has("evo_freeze") and randf() < 0.12:
+					e.stun = 1.0; e.stun_source = source_id + "_freeze"; run_control_attempts += 1; run_control_effective += 1
+				s.pierce -= 1
+				if s.pierce <= 0: s.life = 0.0; break
+	shots = shots.filter(func(s): return s.life > 0.0)
+
+func _trigger_orbit_barrage(target: Dictionary, direction: Vector2, amount: float, anchor_bonus: bool, cycle: int) -> void:
+	if not skills.has("orbit_barrage") or orbit_barrage_used_cycles.has(cycle): return
+	var targets = enemies.filter(func(other): return other != target and other.hp > 0.0 and other.pos.distance_to(target.pos) < 210.0)
+	targets.sort_custom(func(a, b): return a.pos.distance_to(target.pos) < b.pos.distance_to(target.pos))
+	if targets.is_empty(): return
+	orbit_barrage_used_cycles.append(cycle)
+	for i in mini(3, targets.size()):
+		var secondary_target = targets[i]
+		add_shot(target.pos, target.pos.direction_to(secondary_target.pos), amount * 0.55, {"life":0.9, "size":5.0, "allow_combo_triggers":false, "anchor_bonus":anchor_bonus}, "orbit_barrage_secondary")
+	_record_combo_trigger("orbit_barrage")
+	fx.append({"type":"ring", "pos":target.pos, "radius":26.0, "life":0.18, "color":Color("e9c66b")})
+	if orbit_barrage_used_cycles.size() > 128: orbit_barrage_used_cycles.pop_front()
+
+func _trigger_prism_pierce(target: Dictionary, direction: Vector2, amount: float, anchor_bonus: bool, cycle: int) -> void:
+	if not skills.has("prism_pierce") or prism_pierce_used_cycles.has(cycle): return
+	prism_pierce_used_cycles.append(cycle)
+	beam(target.pos, direction.rotated(0.25), 6.0, amount * 0.55, "prism_pierce_secondary", anchor_bonus, 3, 0.65, false)
+	beam(target.pos, direction.rotated(-0.25), 6.0, amount * 0.55, "prism_pierce_secondary", anchor_bonus, 3, 0.65, false)
+	_record_combo_trigger("prism_pierce")
+	if prism_pierce_used_cycles.size() > 128: prism_pierce_used_cycles.pop_front()
+
+func explode(center: Vector2, source_id: String) -> void:
+	var amount = bp("explode") * (1.6 if skills.has("evo_inferno") else 1.0)
+	var n = float(lv("explode"))
+	var radius = 22.0 + 55.0 * n / (n + 5.0)
+	hurt_area(center, radius, amount, 0.0, 0.0, source_id)
+	if skills.has("evo_cluster"):
+		for i in 4:
+			hurt_area(center + Vector2.from_angle(TAU * i / 4) * radius, radius * 0.6, amount * 0.4, 0.0, 0.0, "mage_cluster")
+
+# 直线贯穿光束
+func beam(from: Vector2, dir: Vector2, width: float, amount: float, source_id: String, anchor_bonus: bool = false, max_targets: int = 999, decay: float = 1.0, allow_combo_triggers: bool = true) -> void:
+	var to = from + dir.normalized() * 2000.0
+	fx.append({"type": "beam", "pos": from, "to": to, "width": width, "life": 0.18})
+	var intersections: Array = []
+	for e in enemies:
+		if e.hp <= 0.0: continue
+		var target_record := {"enemy":e, "distance":INF, "node_index":-1}
+		if e.get("boss", false) and int(e.get("weak_nodes", 0)) > 0:
+			for node in _boss_weak_node_positions(e):
+				var node_closest = Geometry2D.get_closest_point_to_segment(node.pos, from, to)
+				var node_distance := node_closest.distance_to(node.pos)
+				if node_distance < width / 2.0 + float(node.radius) and from.distance_to(node_closest) < float(target_record.distance):
+					target_record.distance = from.distance_to(node_closest); target_record.node_index = int(node.index)
+		if int(target_record.node_index) < 0:
+			var closest = Geometry2D.get_closest_point_to_segment(e.pos, from, to)
+			if closest.distance_to(e.pos) < width / 2.0 + e.size / 2.0:
+				target_record.distance = from.distance_to(closest)
+		if float(target_record.distance) < INF: intersections.append(target_record)
+	intersections.sort_custom(func(a, b): return float(a.distance) < float(b.distance))
+	var hit_count := 0
+	for target_record in intersections:
+		if hit_count >= max_targets: break
+		var e: Dictionary = target_record.enemy
+		var final_amount := amount * pow(decay, hit_count)
+		if int(target_record.node_index) >= 0:
+			hit_weak_node(e, int(target_record.node_index), final_amount, source_id, anchor_bonus or anchor_damage_active)
+			if source_id == "sniper_main":
+				_trigger_orbit_barrage(e, dir, amount, anchor_bonus or anchor_damage_active, attack_cycle_id)
+				_trigger_prism_pierce(e, dir, amount, anchor_bonus or anchor_damage_active, attack_cycle_id)
+		else:
+			if skills.has("evo_execute") and (e.elite or e.hp < e.max_life * 0.5): final_amount *= 1.8
+			hit(e, final_amount, source_id, anchor_bonus or anchor_damage_active, allow_combo_triggers)
+			if skills.has("evo_knock"): e.pos += dir.normalized() * 18.0
+			if source_id == "sniper_main":
+				_trigger_orbit_barrage(e, dir, amount, anchor_bonus or anchor_damage_active, attack_cycle_id)
+				_trigger_prism_pierce(e, dir, amount, anchor_bonus or anchor_damage_active, attack_cycle_id)
+		hit_count += 1
+
+# ================= 角色攻击 =================
+func nearest(from: Vector2, reach: float):
+	var best = null
+	var best_d = reach
+	for e in enemies:
+		var d = from.distance_to(e.pos)
+		if d < best_d and e.hp > 0:
+			best = e
+			best_d = d
+	return best
+
+func in_range(reach: float) -> Array:
+	return enemies.filter(func(e): return pos.distance_to(e.pos) < reach and e.hp > 0)
+
+# 摇杆优先；没推摇杆时自动瞄准。返回零向量表示不开火
+func aim_dir(reach: float) -> Vector2:
+	if aim_stick.length() > 0.25:
+		return aim_stick.normalized()
+	var target = nearest(pos, reach)
+	if target == null:
+		return Vector2.ZERO
+	return pos.direction_to(target.pos)
+
+func attack(delta: float) -> void:
+	sem_cast_time = maxf(0.0, sem_cast_time - delta)
+	sem_hit_time = maxf(0.0, sem_hit_time - delta)
+	var intervals = {"mage": 0.65, "sniper": 1.5, "engineer": 0.28, "warden": 0.9, "knight": 0.82, "phase": 0.85, "semmelweis": 0.9}
+	var overclock_factor = 0.9 if int(relic_upgrades.get("overclock",0)) == 0 else 0.85
+	var interval = intervals[hero] * (1.0 - 0.06 * mini(lv("rate"),5)) * (overclock_factor if relics.has("overclock") else 1.0)
+	if skills.has("evo_zeal") and hp >= max_hp * 0.8: interval *= 0.8
+	interval = maxf(0.18,interval)
+	timers["main"] = timers.get("main", 0.0) - delta
+	var dir = aim_dir(Data.CHARACTERS[hero].range)
+	var main_attack_allowed := not (mode_id == "challenge" and challenge_id == "machine" and hero == "engineer")
+	if timers.main <= 0 and dir != Vector2.ZERO and main_attack_allowed:
+		timers["main"] = interval
+		shot_count += 1
+		main_attack(dir)
+		if hero == "semmelweis": sem_cast_time = 0.22
+		sfx("shot")
+	match hero:
+		"mage": mage_skills(delta)
+		"sniper": sniper_skills(delta)
+		"engineer": engineer_skills(delta)
+		"warden": warden_skills(delta)
+		"knight": knight_skills(delta)
+		"phase": phase_skills(delta)
+		"semmelweis": semmelweis_skills(delta)
+	for a in phase_afterimages:
+		a.wait -= delta
+		if a.wait <= 0:
+			for d in spread(a.dir, 1 + mini(lv("afterimage"), 2), 0.28):
+				add_shot(a.pos, d, bp("riftblade") * 0.65, {"pierce": 2, "color": Color("8befff")}, "phase_afterimage")
+	phase_afterimages = phase_afterimages.filter(func(a): return a.wait > 0)
+	for t in trails:
+		t.wait -= delta
+		if t.wait <= 0:
+			beam(t.from, t.dir, t.width, t.amount, "sniper_trail", bool(t.get("anchor_bonus", false)))
+	trails = trails.filter(func(t): return t.wait > 0)
+
+func spread(dir: Vector2, count: int, gap: float) -> Array:
+	var result = []
+	for i in count:
+		result.append(dir.rotated((i - (count - 1) / 2.0) * gap))
+	return result
+
+func main_attack(dir: Vector2) -> void:
+	if mode_id == "challenge" and challenge_id == "machine": return
+	attack_cycle_id += 1
+	if dir.length() > 0.1: last_attack_direction = dir.normalized()
+	anchor_damage_active = relics.has("anchor") and anchor_ready
+	if anchor_damage_active: anchor_ready = false; moving_charge = 0.0
+	match hero:
+		"mage":
+			for d in spread(dir, 1 + mini(lv("bullet"), 6), 0.18):
+				add_shot(pos, d, bp("bullet"), {"fire": true, "pierce": 3 if skills.has("evo_pierce") else 1, "color": Color("ffb03a")}, "mage_bullet")
+		"sniper":
+			var caliber = float(lv("caliber"))
+			var width = (8.0 + 24.0 * caliber / (caliber + 6.0)) * area()
+			var amount = bp("charge") * 4.0 * (1.0 + 0.08 * caliber)
+			if skills.has("evo_overload") and shot_count % 3 == 0:
+				width *= 2.0
+				amount *= 2.0
+			beam(pos, dir, width, amount, "sniper_main")
+			if skills.has("evo_trail"):
+				trails.append({"wait": 0.5, "from": pos, "dir": dir, "width": width, "amount": amount * 0.5, "anchor_bonus": anchor_damage_active})
+			if skills.has("evo_back"):
+				beam(pos, -dir, width, amount, "sniper_back")
+			var others = in_range(390.0)
+			others.shuffle()
+			for i in mini(lv("multi"), 4):
+				var side = (1 if i % 2 == 0 else -1) * (int(i / 2.0) + 1)
+				var d = dir.rotated(side * 0.3)
+				if skills.has("evo_seek") and i < others.size():
+					d = pos.direction_to(others[i].pos)
+				beam(pos, d, width * 0.6, amount * 0.5 * (1.0 + 0.1 * maxi(lv("multi") - 4, 0)), "sniper_side_beam")
+		"engineer":
+			for d in spread(dir.rotated(randf_range(-0.08, 0.08)), 1 + mini(lv("smg"), 3), 0.14):
+				add_shot(pos, d, bp("smg") * 0.55, {"life": 0.6, "size": 4.0, "pierce": 2 if skills.has("evo_ricochet") else 1, "slow": 0.25 if skills.has("evo_shock") else 0.0}, "engineer_smg")
+		"warden":
+			var amount = bp("orb") * 0.65 * (2.0 if skills.has("evo_heavy") else 1.0)
+			for d in spread(dir, 3 if skills.has("evo_split") else 1, 0.25):
+				add_shot(pos, d, amount, {"vel": d * 230.0, "life": 1.8, "size": 9.0, "blast": 34.0 + minf(lv("orb") * 4.0, 36.0), "slow": 0.35}, "warden_orbital")
+		"knight":
+			knight_slash(dir)
+		"phase":
+			var return_bonus := 1.0
+			if lv("pd_counter") > 0 and pd_return_time > 0.0:
+				return_bonus = 1.0 + float(ChallengeSkills.PHASE_TUNING.return_bonus)
+				pd_return_time = 0.0
+			if phase_charge >= 280.0:
+				phase_dash(dir)
+			else:
+				for d in spread(dir, 1 + mini(lv("riftblade"), 2), 0.12):
+					var blade_pierce := 999 if skills.has("evo_voidpierce") else 1
+					if skills.has("pd_counter_pierce") and return_bonus > 1.0:
+						blade_pierce = 999 if blade_pierce >= 999 else blade_pierce + 2
+					add_shot(pos, d, bp("riftblade") * 0.8 * return_bonus, {"pierce": blade_pierce, "color": Color("75e9ff")}, "phase_riftblade")
+				if skills.has("evo_dualphase"):
+					add_shot(pos, -dir, bp("riftblade") * 0.55, {"color": Color("b18cff")}, "phase_riftblade_back")
+		"semmelweis":
+			var speed_mult := 1.0
+			if lv("coagulation") >= 2: speed_mult += 0.10
+			if lv("coagulation") >= 6: speed_mult += 0.10
+			var bolt_damage := 0.85 * bp("coagulation")
+			var bolt_pierce := 1
+			if skills.has("evo_deep_clot"):
+				bolt_pierce += 2
+			var bolt_color := Color("e4546b")
+			add_shot(pos, dir, bolt_damage, {"sem_bolt": true, "pierce": bolt_pierce, "vel": dir * 280.0 * speed_mult, "color": bolt_color}, "sem_bolt")
+			if skills.has("evo_twin_clot"):
+				var twin_dir := dir.rotated(0.16)
+				add_shot(pos, twin_dir, bolt_damage * 0.70, {"sem_bolt": true, "pierce": bolt_pierce, "vel": twin_dir * 280.0 * speed_mult, "color": bolt_color}, "sem_bolt")
+			# Lv5 and Lv10 replace each other: only the higher milestone fires.
+			var side_count := 0
+			if lv("coagulation") >= 10 and shot_count % 4 == 0:
+				side_count = 2
+			elif lv("coagulation") >= 5 and shot_count % 5 == 0:
+				side_count = 1
+			for i in side_count:
+				var side_dir := dir.rotated(0.35 if i == 0 else -0.35)
+				add_shot(pos, side_dir, bolt_damage * 0.65, {"sem_bolt": true, "pierce": bolt_pierce, "vel": side_dir * 280.0 * speed_mult, "color": bolt_color}, "sem_bolt")
+	if hero == "phase" and skills.has("rift_slash") and phase_charge >= 280.0:
+		hurt_area(pos,62.0,bp("riftblade")*0.8,0.0,18.0,"phase_charge_burst")
+	anchor_damage_active = false
+
+func knight_slash(dir: Vector2) -> void:
+	var n = float(lv("slash"))
+	var reach = (58.0 + 40.0 * n / (n + 5.0)) * area()
+	var half = PI if skills.has("evo_spin") else 1.15
+	var amount = bp("slash") * 2.0 * (1.5 if skills.has("evo_cleave") else 1.0)
+	fx.append({"type": "arc", "pos": pos, "radius": reach, "angle": dir.angle(), "half": half, "life": 0.15})
+	for e in enemies:
+		var node_hit := false
+		if e.get("boss", false) and int(e.get("weak_nodes", 0)) > 0:
+			for node in _boss_weak_node_positions(e):
+				if pos.distance_to(node.pos) < reach + float(node.radius) and absf(dir.angle_to(node.pos - pos)) <= half:
+					hit_weak_node(e, int(node.index), amount, "knight_slash", anchor_damage_active)
+					node_hit = true
+		if not node_hit and pos.distance_to(e.pos) < reach + e.size / 2 and absf(dir.angle_to(e.pos - pos)) <= half:
+			hit(e, amount, "knight_slash")
+		e.pos += pos.direction_to(e.pos) * 10.0
+	if lv("wave") > 0:
+		for d in spread(dir, 3 if skills.has("evo_triple") else 1, 0.3):
+			add_shot(pos, d, bp("wave") * 1.2, {"life": 0.9, "size": 14.0, "pierce": 999 if skills.has("evo_long") else 2 + mini(lv("wave"), 6)}, "warden_wave")
+
+func mage_skills(delta: float) -> void:
+	if skills.has("evo_nova") and ready_timer("nova", 2.5, delta):
+		for i in 12:
+			add_shot(pos, Vector2.from_angle(TAU * i / 12), bp("bullet"), {"fire": true, "color": Color("ffb03a")}, "mage_ember_ring")
+	blade_angle += delta * (5.0 if skills.has("evo_storm") else 3.0)
+	for p in blade_positions():
+		for e in enemies:
+			if e.blade_cd <= 0 and p.distance_to(e.pos) < blade_size() + e.size / 2:
+				hit(e, bp("blade") * (1.8 if skills.has("evo_giant") else 0.9), "mage_blade")
+				e.blade_cd = 0.45
+	var near = in_range(300.0)
+	near.shuffle()
+	if lv("thunder") > 0 and not near.is_empty() and ready_timer("thunder", 2.4 - 1.5 * lv("thunder") / (lv("thunder") + 6.0), delta):
+		for e in near.slice(0, 4 if skills.has("evo_chain") else 1):
+			fx.append({"type": "bolt", "pos": e.pos, "life": 0.2})
+			if skills.has("evo_blast"):
+				hurt_area(e.pos, 60.0, bp("thunder") * 2.0, 0.0, 0.0, "mage_thunder_blast")
+			else:
+				hit(e, bp("thunder") * 3.0, "mage_thunder")
+	if lv("burn") > 0 and not near.is_empty() and ready_timer("burn", 3.0, delta):
+		for e in near.slice(0, 3 if skills.has("evo_wildfire") else 1):
+			add_zone(e.pos, 32.0 + minf(lv("burn") * 3.0, 30.0), bp("burn") * 0.7, 3.0, 0.4 if skills.has("evo_lava") else 0.0, 0.0, Color("ff5a1f"), "mage_burn")
+	if lv("corona") > 0 and ready_timer("corona", 2.0 if skills.has("evo_pulse") else 4.0, delta):
+		hurt_area(pos, 65.0 + minf(lv("corona") * 6.0, 50.0), bp("corona") * 1.6, 0.0, 35.0 if skills.has("evo_flare") else 0.0, "mage_corona")
+
+func blade_size() -> float:
+	return 13.0 if skills.has("evo_giant") else 7.0
+
+func blade_positions() -> Array:
+	var result = []
+	var count = mini(lv("blade"), 8)
+	var radius = (70.0 if skills.has("evo_storm") else 42.0) * area()
+	for i in count:
+		result.append(pos + Vector2.from_angle(blade_angle + TAU * i / count) * radius)
+	return result
+
+func sniper_skills(delta: float) -> void:
+	var target = nearest(pos, 390.0)
+	if lv("drone") > 0 and target != null:
+		var n = float(lv("drone"))
+		if ready_timer("drone", (1.8 - 0.9 * n / (n + 6.0)) * (0.5 if skills.has("evo_rapid") else 1.0), delta):
+			for offset in ([-24.0, 24.0] if skills.has("evo_twin") else [24.0]):
+				var from = pos + Vector2(offset, -18)
+				beam(from, from.direction_to(target.pos), 6.0, bp("drone") * 1.5, "sniper_drone")
+	if lv("mine") > 0 and ready_timer("mine", 2.5, delta):
+		turrets.append({"kind": "mine", "pos": pos, "life": 15.0, "timer": 0.5, "radius": 18.0})
+	if lv("orbital") > 0 and ready_timer("orbital", 4.0, delta):
+		var near = in_range(390.0)
+		near.sort_custom(func(a, b): return a.hp > b.hp)
+		for e in near.slice(0, 3 if skills.has("evo_barrage") else 1):
+			fx.append({"type": "bolt", "pos": e.pos, "life": 0.3})
+			hurt_area(e.pos, 36.0, bp("orbital") * 5.0, 0.0, 0.0, "warden_orbital")
+			if skills.has("evo_scorch"):
+				add_zone(e.pos, 36.0, bp("orbital"), 2.5, 0.0, 0.0, Color("35d0ff"), "sniper_orbital_zone")
+
+# 同类召唤物超过上限时移除最旧的
+func deploy(kind: String, limit: int, life: float, radius: float) -> void:
+	var same = turrets.filter(func(t): return t.kind == kind)
+	if same.size() >= limit:
+		turrets.erase(same[0])
+	var unit := {"kind":kind, "pos":pos, "life":life, "max_life":life, "timer":0.3, "radius":radius, "hp":40.0, "max_hp":40.0, "shield_hp":0.0, "shield_time":0.0}
+	if kind == "guardian":
+		guardian_seq += 1
+		unit["uid"] = "%s-guardian-%d" % [str(run_config.get("run_id", "run")), guardian_seq]
+		unit["hp"] = 80.0 + 12.0 * lv("guardian")
+		unit["max_hp"] = unit["hp"] * (1.5 if skills.has("mc_guardian_fortress") else 1.0)
+		unit["hp"] = unit["max_hp"]
+	turrets.append(unit)
+
+func apply_guardian_taunt(center: Vector2, radius: float, duration: float, guardian_id: String = "") -> void:
+	for enemy in enemies:
+		if bool(enemy.get("boss", false)) or bool(enemy.get("elite", false)) or float(enemy.get("hp", 0.0)) <= 0.0:
+			continue
+		if enemy.pos.distance_to(center) <= radius:
+			enemy["taunt_pos"] = center
+			enemy["taunt_uid"] = guardian_id
+			enemy["taunt_time"] = duration
+			enemy["taunt_attack_cd"] = 0.0
+
+func engineer_skills(delta: float) -> void:
+	# 机械军团挑战将召唤物部署效率提高 20%，主攻击由 attack() 禁用。
+	var deployment_factor := 0.8 if mode_id == "challenge" and challenge_id == "machine" else 1.0
+	# 开局自带哨戒炮
+	if ready_timer("turret", 5.0 * deployment_factor, delta):
+		deploy("gun", 1 + mini(int((lv("turret") + 1) / 2.0), 5), 18.0, 170.0)
+	if lv("guardian") > 0 and ready_timer("guardian", 8.0 * deployment_factor, delta):
+		deploy("guardian", 1, 12.0, (150.0 + 8.0 * lv("guardian")) * area())
+		var guardian = turrets.back()
+		if skills.has("mc_guardian_fortress"):
+			guardian["radius"] *= 1.3
+		say("守卫机偶已部署，正在吸引普通敌人。")
+	if lv("tesla") > 0 and ready_timer("tesla", 7.0 * deployment_factor, delta):
+		deploy("tesla", 1 + mini(int(lv("tesla") / 3.0), 3), 16.0, (55.0 + minf(lv("tesla") * 4.0, 35.0)) * area())
+	if lv("repair") > 0 and ready_timer("repair", 14.0 * deployment_factor, delta):
+		deploy("repair", 1, 12.0, 45.0 * area())
+	if lv("drone") > 0 and ready_timer("drone", maxf(0.60, 1.0 - (0.04 * lv("drone") if mode_id == "challenge" and challenge_id == "machine" else 0.0)) * deployment_factor, delta):
+		var drone_target = nearest(pos, 230.0)
+		if skills.has("cooperative_mark"):
+			var marked_targets = enemies.filter(func(e): return e.hp > 0.0 and float(e.get("cooperative_mark_time", 0.0)) > 0.0)
+			marked_targets.sort_custom(func(a, b): return a.pos.distance_to(pos) < b.pos.distance_to(pos))
+			if not marked_targets.is_empty(): drone_target = marked_targets[0]
+		if drone_target != null:
+			var count = 2 if skills.has("evo_swarm") else 1
+			for i in count:
+				var origin = pos + Vector2.from_angle(time * 2.0 + TAU * i / count) * 30.0
+				beam(origin, origin.direction_to(drone_target.pos), 5.0, bp("drone") * 0.8, "engineer_drone")
+				if skills.has("evo_pulse"):
+					hurt_area(drone_target.pos, 28.0, bp("drone") * 0.35, 0.0, 0.0, "engineer_drone_pulse")
+	if lv("overload") > 0 and ready_timer("overload", maxf(2.4, 4.0 - (0.16 * lv("overload") if mode_id == "challenge" and challenge_id == "machine" else 0.0)) * deployment_factor, delta):
+		var overload_target = nearest(pos, 260.0)
+		if overload_target != null:
+			var damage = bp("overload") * 1.8
+			if skills.has("evo_network"):
+				damage *= 1.5
+			hit(overload_target, damage, "engineer_overload")
+			fx.append({"type": "bolt", "pos": overload_target.pos, "life": 0.2})
+
+func update_turrets(delta: float) -> void:
+	for t in turrets:
+		t.life -= delta
+		t.shield_time = maxf(0.0, float(t.get("shield_time", 0.0)) - delta)
+		if t.shield_time <= 0.0: t.shield_hp = 0.0
+		if t.kind == "guardian" and (t.life <= 0.0 or float(t.get("hp", 0.0)) <= 0.0):
+			if skills.has("mc_guardian_emergency") and not bool(t.get("emergency_triggered", false)):
+				t["emergency_triggered"] = true
+				apply_guardian_taunt(t.pos, float(t.radius) * 1.4, 2.5)
+				fx.append({"type":"ring", "pos":t.pos, "radius":float(t.radius)*1.4, "life":0.25, "color":Color("f4d16b")})
+			t.life = 0.0
+			continue
+		t.timer -= delta
+		if t.timer > 0:
+			continue
+		match t.kind:
+			"guardian":
+				t.timer = 3.8
+				apply_guardian_taunt(t.pos, float(t.radius), 2.5, str(t.get("uid", "")))
+				fx.append({"type":"ring", "pos":t.pos, "radius":float(t.radius), "life":0.18, "color":Color("f4d16b")})
+			"gun":
+				var target = nearest(t.pos, t.radius)
+				if target != null:
+					var turret_overcap := maxi(0, lv("turret") - 9) if mode_id == "challenge" and challenge_id == "machine" else 0
+					t.timer = (0.32 if skills.has("evo_gatling") else 0.48) * (1.0 - 0.10 * turret_overcap)
+					if skills.has("cooperative_mark"):
+						target.cooperative_mark_time = 2.0
+						_record_combo_trigger("cooperative_mark")
+					add_shot(t.pos, t.pos.direction_to(target.pos), bp("turret") * 0.9 * (1.0 + 0.15 * turret_overcap), {"blast": 28.0 if skills.has("evo_rocket") else 0.0}, "engineer_turret")
+					if skills.has("evo_feedback"):
+						timers["overload"] = minf(timers.get("overload", 0.0), 0.5)
+			"tesla":
+				t.timer = 0.6
+				var tesla_overcap := maxi(0, lv("tesla") - 9) if mode_id == "challenge" and challenge_id == "machine" else 0
+				var amount = bp("tesla") * (1.5 if skills.has("evo_highv") else 0.95) * (1.0 + 0.12 * tesla_overcap)
+				for e in enemies:
+					if e.pos.distance_to(t.pos) < t.radius * (1.0 + 0.10 * tesla_overcap):
+						if skills.has("cooperative_mark"):
+							e.cooperative_mark_time = 2.0
+							_record_combo_trigger("cooperative_mark")
+						hit(e, amount, "engineer_tesla")
+						if skills.has("evo_field"): slow(e, 0.45, 0.8, "engineer_tesla")
+				fx.append({"type": "ring", "pos": t.pos, "radius": t.radius, "life": 0.12, "color": Color(0.4, 0.8, 1.0, 0.25)})
+			"repair":
+				t.timer = maxf(5.0 - lv("repair") * 0.3, 2.0)
+				if mode_id == "challenge" and challenge_id == "machine":
+					var repair_targets = turrets.filter(func(other): return other != t and other.kind in ["gun", "tesla", "guardian"] and other.life > 0.0 and (other.life < float(other.get("max_life", other.life)) or float(other.get("hp", 0.0)) < float(other.get("max_hp", 0.0))))
+					repair_targets.sort_custom(func(a, b): return a.pos.distance_to(t.pos) < b.pos.distance_to(t.pos))
+					var did_maintenance := false
+					if not repair_targets.is_empty():
+						var repaired = repair_targets[0]
+						repaired.life = minf(float(repaired.get("max_life", repaired.life)), float(repaired.life) + (3.0 if skills.has("evo_overheal") else 2.0))
+						repaired.hp = minf(float(repaired.get("max_hp", repaired.hp)), float(repaired.hp) + (18.0 if skills.has("evo_overheal") else 12.0))
+						if skills.has("evo_fortify"):
+							repaired["shield_hp"] = maxf(float(repaired.get("shield_hp", 0.0)), 8.0)
+							repaired["shield_time"] = 3.0
+						did_maintenance = true
+					if t.pos.distance_to(pos) < t.radius:
+						if hp < max_hp: heal(1, "machine_repair_station")
+						elif temp_hearts.size() < TEMP_CAP: add_temp(1)
+						did_maintenance = true
+					if did_maintenance: _record_combo_trigger("frontline_maintenance")
+				elif skills.has("frontline_maintenance"):
+					var repair_targets = turrets.filter(func(other): return other != t and other.kind in ["gun", "tesla"] and other.life > 0.0 and other.life < 18.0)
+					repair_targets.sort_custom(func(a, b): return a.pos.distance_to(t.pos) < b.pos.distance_to(t.pos))
+					var did_maintenance := false
+					if not repair_targets.is_empty():
+						repair_targets[0].life = minf(18.0, float(repair_targets[0].life) + 2.0)
+						did_maintenance = true
+					if t.pos.distance_to(pos) < t.radius and temp_hearts.size() < TEMP_CAP:
+						add_temp(1)
+						did_maintenance = true
+					if did_maintenance: _record_combo_trigger("frontline_maintenance")
+				elif t.pos.distance_to(pos) < t.radius:
+					if hp < max_hp: heal(1, "turret_repair")
+					elif skills.has("evo_overheal"): add_temp(1)
+			"mine":
+				if nearest(t.pos, t.radius) != null:
+					var radius = 100.0 if skills.has("evo_bigmine") else 50.0
+					hurt_area(t.pos, radius, bp("mine") * 4.0, 0.7 if skills.has("evo_emp") else 0.0, 0.0, "sniper_mine")
+					t.life = 0
+	turrets = turrets.filter(func(t): return t.life > 0)
+	var mines = turrets.filter(func(t): return t.kind == "mine")
+	if mines.size() > 12:
+		turrets.erase(mines[0])
+
+func warden_skills(delta: float) -> void:
+	if ready_timer("well", 6.0, delta):
+		var near = in_range(350.0)
+		if not near.is_empty():
+			var wide = skills.has("evo_wide")
+			var radius = 55.0 + minf(lv("well") * 7.0, 50.0) + (30.0 if wide else 0.0)
+			var amount = bp("well") * 0.25 * (1.0 + lv("well") * 0.2) * (3.0 if skills.has("evo_hole") else 1.0)
+			add_zone(near.pick_random().pos, radius, amount, 5.0 if wide else 3.0, 0.45, 35.0, Color("9a6bff"), "warden_well")
+	if lv("ripple") > 0 and ready_timer("ripple", 2.5 if skills.has("evo_echo") else 5.0, delta):
+		hurt_area(pos, 90.0 + minf(lv("ripple") * 8.0, 70.0), bp("ripple"), 0.5, 55.0 if skills.has("evo_repulse") else 15.0, "warden_ripple")
+	if lv("lance") > 0 and ready_timer("lance", 3.8, delta):
+		var lance_target = nearest(pos, 400.0)
+		if lance_target != null:
+			var direction = pos.direction_to(lance_target.pos)
+			beam(pos, direction, 12.0 + lv("lance") * 2.0, bp("lance") * 2.0, "knight_lance")
+			if skills.has("evo_tidal"):
+				beam(pos, direction.rotated(0.28), 7.0, bp("lance"), "knight_lance_side")
+				beam(pos, direction.rotated(-0.28), 7.0, bp("lance"), "knight_lance_side")
+	if lv("singularity") > 0 and ready_timer("singularity", 7.0, delta):
+		var targets = in_range(350.0)
+		targets.sort_custom(func(a, b): return a.hp > b.hp)
+		for singularity_target in targets.slice(0, 2 if skills.has("evo_orbit") else 1):
+			add_zone(singularity_target.pos, 48.0, bp("singularity") * 0.6, 3.0, 0.35, 65.0, Color("a57aff"), "knight_singularity")
+			if skills.has("evo_collapse"):
+				add_zone(singularity_target.pos, 48.0, bp("singularity") * 1.0, 3.0, 0.35, 65.0, Color("a57aff"), "knight_singularity_combo")
+
+func knight_skills(delta: float) -> void:
+	parry_cooldown = maxf(parry_cooldown - delta, 0.0)
+	parry_window = maxf(parry_window - delta, 0.0)
+	if lv("parry") > 0 and parry_cooldown <= 0.0:
+		parry_cooldown = 8.0 - minf(lv("parry") * 0.5, 2.0)
+		parry_window = 0.35 if not skills.has("evo_guard") else 0.65
+	if lv("dash") > 0 and ready_timer("dash", 4.5, delta):
+		var target = nearest(pos, 260.0)
+		if target != null:
+			var direction = pos.direction_to(target.pos)
+			var start = pos
+			var destination = pos + direction * 125.0
+			if skills.has("evo_execution"):
+				var weak = enemies.filter(func(e): return e.hp > 0 and e.pos.distance_to(pos) < 260.0)
+				weak.sort_custom(func(a, b): return a.hp < b.hp)
+				if not weak.is_empty():
+					direction = pos.direction_to(weak[0].pos)
+					destination = pos + direction * 125.0
+			pos = destination.clamp(Vector2(8, 8), MAP.size - Vector2(8, 8))
+			invincible = maxf(invincible, 0.22)
+			for e in enemies:
+				var closest = Geometry2D.get_closest_point_to_segment(e.pos, start, pos)
+				if closest.distance_to(e.pos) < 28.0 + e.size / 2:
+					hit(e, bp("dash") * (1.4 if skills.has("evo_execution") else 1.0), "knight_dash")
+			if skills.has("evo_afterimage"):
+				add_shot(pos, -direction, bp("dash") * 1.0, {"pierce": 5, "color": Color("9effc7")}, "knight_dash_projectile")
+			fx.append({"type": "ring", "pos": pos, "radius": 48.0, "life": 0.18, "color": Color("7dffb0", 0.3)})
+
+func phase_dash(dir: Vector2) -> void:
+	var start = pos
+	var distance = 180.0 + 15.0 * lv("resonance")
+	var finish = (pos + dir * distance).clamp(Vector2(8, 8), MAP.size - Vector2(8, 8))
+	register_phase_dash_candidate(start, finish)
+	var hits = 0
+	var hunt_candidate: Dictionary = {}
+	for e in enemies:
+		var amount = bp("riftblade") * (1.4 + 0.25 * lv("resonance"))
+		var node_hit := false
+		var dash_hit := false
+		if e.get("boss", false) and int(e.get("weak_nodes", 0)) > 0:
+			for node in _boss_weak_node_positions(e):
+				var node_closest = Geometry2D.get_closest_point_to_segment(node.pos, start, finish)
+				if node_closest.distance_to(node.pos) < 30.0 + float(node.radius):
+					hit_weak_node(e, int(node.index), amount, "phase_dash", anchor_damage_active)
+					node_hit = true
+		if node_hit:
+			hits += 1; dash_hit = true
+		else:
+			var closest = Geometry2D.get_closest_point_to_segment(e.pos, start, finish)
+			if closest.distance_to(e.pos) < 30.0 + e.size / 2:
+				hit(e, amount, "phase_dash")
+				hits += 1; dash_hit = true
+		if dash_hit and e.hp > 0.0 and lv("dimension_hunt") > 0 and (e.get("boss", false) or e.get("elite", false)):
+			if hunt_candidate.is_empty() or e.get("boss", false) or (e.get("elite", false) and not hunt_candidate.get("boss", false)):
+				hunt_candidate = e
+		if dash_hit and e.hp > 0.0 and skills.has("dimension_hunt_fold_execute") and int(e.get("uid", -2)) == phase_mark_uid and phase_mark_timer > 0.0:
+			var execute_damage := bp("dimension_hunt") * 2.0
+			if e.get("boss", false) and int(e.get("weak_nodes", 0)) > 0: execute_damage *= 0.65
+			var actual_execute := minf(maxf(e.hp, 0.0), execute_damage)
+			e.hp -= execute_damage
+			_record_damage("dimension_hunt_fold_execute", actual_execute)
+			phase_mark_uid = -1
+			phase_mark_timer = 0.0
+			fx.append({"type": "ring", "pos": e.pos, "radius": 58.0, "life": 0.24, "color": Color("f0d27a")})
+	if not hunt_candidate.is_empty():
+		phase_mark_uid = int(hunt_candidate.get("uid", -1))
+		phase_mark_timer = 4.5
+		fx.append({"type": "ring", "pos": hunt_candidate.pos, "radius": 32.0, "life": 0.22, "color": Color("f0d27a")})
+	pos = finish
+	phase_charge = 0.0
+	if lv("phase_guard") > 0:
+		phase_guard_timer = 0.45 + 0.04 * float(lv("phase_guard"))
+		phase_guard_used = false
+		phase_guard_hit_count = hits
+		phase_return_used = false
+	invincible = maxf(invincible, 0.28)
+	phase_afterimages.append({"pos": start, "dir": dir, "wait": 0.55})
+	if skills.has("rift_slash"):
+		slash_trails.append({"from":start, "to":finish, "life":0.7, "delay":0.18, "width":14.0, "amount":bp("riftblade") * 0.55, "applied":false})
+		_record_combo_trigger("rift_slash")
+	if lv("afterimage") > 0:
+		phase_afterimages.append({"pos": start + dir.rotated(0.3) * 18.0, "dir": dir.rotated(-0.35), "wait": 0.7})
+	if skills.has("evo_mirrorarmy"):
+		phase_afterimages.append({"pos": start + dir.rotated(-0.3) * 18.0, "dir": dir.rotated(0.35), "wait": 0.8})
+	if skills.has("evo_echoattack"):
+		phase_afterimages.append({"pos": start, "dir": dir, "wait": 1.0})
+	if lv("rift") > 0:
+		add_zone(finish, 54.0 + lv("rift") * 4.0, bp("rift") * 0.45, 2.2, 0.2, 48.0, Color("8b63ff"), "phase_rift")
+		if skills.has("evo_network"):
+			add_zone(start.lerp(finish, 0.5), 42.0, bp("rift") * 0.3, 1.8, 0.2, 38.0, Color("8b63ff"), "phase_rift_network")
+	if hits > 0:
+		phase_chain += hits
+		phase_chain_timer = 5.0
+		if skills.has("evo_infinitefold"):
+			phase_charge = minf(phase_charge + 55.0, 280.0)
+	if phase_chain >= 5:
+		phase_chain -= 5
+		hurt_area(finish, 105.0, bp("resonance") * (3.0 if skills.has("evo_finalresonance") else 2.0), 0.0, 0.0, "phase_resonance")
+		say("相位连锁爆发！")
+	if skills.has("evo_collapse"):
+		hurt_area(finish, 125.0, bp("rift") * 2.2, 0.0, 0.0, "phase_rift_collapse")
+	if skills.has("evo_finalresonance"):
+		hurt_area(finish, 90.0, bp("resonance") * 2.0, 0.0, 0.0, "phase_final_resonance")
+	sfx("phase")
+
+func phase_skills(delta: float) -> void:
+	if lv("rift") > 0 and ready_timer("rift", 6.0, delta):
+		var target = nearest(pos, 260.0)
+		if target != null:
+			add_zone(target.pos, 58.0 + lv("rift") * 5.0, bp("rift") * 0.45, 2.5, 0.2, 65.0, Color("8b63ff"), "phase_rift")
+			if skills.has("evo_network"):
+				add_zone(pos + pos.direction_to(target.pos) * 70.0, 42.0, bp("rift") * 0.3, 2.0, 0.2, 45.0, Color("8b63ff"), "phase_rift_network")
+
+# ================= 塞梅尔维斯 =================
+const SEM_BLOOD_MAX := 100.0
+
+func semmelweis_skills(delta: float) -> void:
+	# Per-target blood gain and rune cooldowns decay independently.
+	for uid in sem_bolt_cd.keys():
+		sem_bolt_cd[uid] = float(sem_bolt_cd[uid]) - delta
+		if float(sem_bolt_cd[uid]) <= 0.0:
+			sem_bolt_cd.erase(uid)
+	for uid in sem_rune_cd.keys():
+		sem_rune_cd[uid] = float(sem_rune_cd[uid]) - delta
+		if float(sem_rune_cd[uid]) <= 0.0:
+			sem_rune_cd.erase(uid)
+	sem_rune_window = maxf(0.0, sem_rune_window - delta)
+	if sem_rune_window <= 0.0:
+		sem_rune_window = 1.0
+		sem_rune_burst = 0
+	if sem_domain_time > 0.0:
+		sem_domain_time = maxf(0.0, sem_domain_time - delta)
+		sem_domain_pulse -= delta
+		while sem_domain_pulse <= 0.0 and sem_domain_time > 0.0:
+			sem_domain_pulse += _sem_pulse_interval()
+			_sem_domain_pulse_hit()
+		if sem_domain_time <= 0.0:
+			_sem_close_domain()
+	elif sem_blood >= SEM_BLOOD_MAX:
+		_sem_try_open_domain()
+	_sem_update_runes(delta)
+	_sem_update_pools(delta)
+	_sem_update_aftershocks(delta)
+
+func _sem_try_open_domain() -> void:
+	# HP=1 keeps the full blood pool: no death by sacrifice, ever.
+	if hp < 2:
+		return
+	sem_blood = 0.0
+	hp -= 1
+	sem_sacrifice_hp += 1
+	sem_domains_opened += 1
+	sem_domain_total = _sem_domain_duration()
+	sem_domain_time = sem_domain_total
+	sem_domain_pulse = 0.0
+	sem_domain_kills = 0
+	sem_domain_clean = true
+	sem_rune_burst = 0
+	sem_domain_is_first = not sem_first_domain_done
+	sem_first_domain_done = true
+	say("血红之域展开")
+	sfx("phase")
+	fx.append({"type": "ring", "pos": pos, "radius": _sem_domain_radius(), "life": 0.35, "color": Color("c94b63")})
+
+func _sem_domain_duration() -> float:
+	var total := 8.0
+	if lv("red_domain") >= 5: total += 1.0
+	if lv("red_domain") >= 8: total += 1.0
+	if lv("red_domain") >= 10: total += 1.0
+	if crimson_runner != null:
+		total += crimson_runner.domain_duration_bonus()
+	return minf(total, 11.0)
+
+func _sem_pulse_interval() -> float:
+	return 0.9 if lv("red_domain") >= 9 else 1.0
+
+func _sem_domain_radius() -> float:
+	var mult := 1.0
+	if lv("red_domain") >= 2: mult += 0.05
+	if lv("red_domain") >= 4: mult += 0.05
+	if lv("red_domain") >= 7: mult += 0.05
+	if skills.has("evo_broad_rite"): mult += 0.25
+	if skills.has("evo_high_pulse"): mult -= 0.10
+	return 145.0 * maxf(mult, 0.1) * area()
+
+func _sem_pulse_damage() -> float:
+	var amount := 0.40 * bp("red_domain")
+	if skills.has("evo_broad_rite"): amount *= 0.90
+	if skills.has("evo_high_pulse"): amount *= 1.25
+	return amount * _sem_low_hp_bonus()
+
+func _sem_low_hp_bonus() -> float:
+	if hp > 2:
+		return 1.0
+	var bonus := 0.0
+	if lv("sacrifice") >= 2: bonus += 0.08
+	if lv("sacrifice") >= 6: bonus += 0.05
+	if skills.has("evo_danger_bloom"): bonus += 0.20
+	return 1.0 + bonus
+
+func _sem_domain_pulse_hit() -> void:
+	var radius := _sem_domain_radius()
+	if crimson_runner != null:
+		radius *= crimson_runner.consume_pulse_expansion()
+	var amount := _sem_pulse_damage()
+	var pulse_hits := 0
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if Vector2(e.pos).distance_to(pos) <= radius + float(e.get("size", 12.0)) / 2.0:
+			hit(e, amount, "sem_domain_pulse")
+			pulse_hits += 1
+	if crimson_runner != null:
+		crimson_runner.on_domain_pulse_hit(pulse_hits)
+	fx.append({"type": "ring", "pos": pos, "radius": radius, "life": 0.22, "color": Color("d8435c")})
+
+func _sem_close_domain() -> void:
+	sem_domain_time = 0.0
+	# A victory or death frame must not add a second blast on top of the result.
+	if dead:
+		return
+	var radius := 150.0 * _sem_finale_area_mult() * area()
+	var amount := 2.0 * bp("finale")
+	var kill_bonus := 0.0
+	if lv("finale") >= 7 and sem_domain_kills >= 10: kill_bonus += 0.10
+	if lv("finale") >= 9 and sem_domain_kills >= 20: kill_bonus += 0.10
+	if lv("finale") >= 10 and sem_domain_kills >= 30: kill_bonus += 0.15
+	amount *= 1.0 + minf(kill_bonus, 0.35)
+	amount *= _sem_low_hp_bonus()
+	var hits := _sem_blast(pos, radius, amount)
+	if skills.has("evo_aftershock_finale"):
+		sem_aftershocks.append({"pos": pos, "delay": 0.8, "radius": radius * 0.70, "amount": amount * 0.45})
+	_sem_domain_recovery(hits)
+
+func _sem_finale_area_mult() -> float:
+	var mult := 1.0
+	if lv("finale") >= 2: mult += 0.05
+	if lv("finale") >= 4: mult += 0.05
+	if lv("finale") >= 8: mult += 0.05
+	return mult
+
+func _sem_blast(center: Vector2, radius: float, amount: float) -> int:
+	var hits := 0
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if Vector2(e.pos).distance_to(center) > radius + float(e.get("size", 12.0)) / 2.0:
+			continue
+		var dealt := amount
+		if lv("finale") >= 5 and (bool(e.get("elite", false)) or bool(e.get("boss", false))):
+			dealt *= 1.15
+		if skills.has("evo_execution_feast"):
+			if bool(e.get("boss", false)):
+				dealt *= 1.10
+			elif float(e.get("hp", 0.0)) <= float(e.get("max_life", 1.0)) * 0.5:
+				dealt *= 1.35
+		hit(e, dealt, "sem_finale")
+		hits += 1
+	fx.append({"type": "ring", "pos": center, "radius": radius, "life": 0.4, "color": Color("ff5f7a")})
+	return hits
+
+func _sem_domain_recovery(blast_hits: int) -> void:
+	if skills.has("evo_danger_bloom"):
+		return
+	var recover := 0
+	if lv("sacrifice") >= 1:
+		var need := 15
+		if lv("sacrifice") >= 4: need = 12
+		if lv("sacrifice") >= 8: need = 10
+		if lv("sacrifice") >= 5 and sem_domain_clean: need = 8
+		if sem_domain_kills >= need: recover = 1
+	if skills.has("evo_blood_pact") and blast_hits >= 5:
+		recover = 1
+	if lv("sacrifice") >= 10 and sem_domain_is_first and not sem_extra_recover_used and sem_domain_kills >= 20:
+		recover += 1
+		sem_extra_recover_used = true
+	recover = mini(recover, 2)
+	if recover > 0:
+		heal(recover, "sem_domain_recovery")
+	elif lv("sacrifice") >= 7:
+		_sem_add_blood(1.0)
+
+func _sem_update_aftershocks(delta: float) -> void:
+	for a in sem_aftershocks:
+		a.delay = float(a.delay) - delta
+		if float(a.delay) <= 0.0:
+			_sem_blast(Vector2(a.pos), float(a.radius), float(a.amount))
+	sem_aftershocks = sem_aftershocks.filter(func(a): return float(a.delay) > 0.0)
+
+func _sem_rune_cap() -> int:
+	if lv("spreading") >= 10: return 36
+	if lv("spreading") >= 9: return 30
+	return 24
+
+func _sem_rune_interval() -> float:
+	if lv("spreading") >= 7: return 1.0
+	if lv("spreading") >= 4: return 1.1
+	return 1.2
+
+func _sem_rune_radius() -> float:
+	var mult := 1.0
+	if lv("spreading") >= 2: mult += 0.10
+	if lv("spreading") >= 6: mult += 0.10
+	if crimson_runner != null:
+		mult *= crimson_runner.rune_radius_multiplier()
+	return 38.0 * mult * area()
+
+func _sem_spawn_rune(enemy: Dictionary) -> void:
+	if lv("spreading") <= 0 or sem_domain_time <= 0.0:
+		return
+	if sem_runes.size() >= _sem_rune_cap() or sem_rune_burst >= 5:
+		return
+	var uid := int(enemy.get("uid", -1))
+	if sem_rune_cd.has(uid) and float(sem_rune_cd[uid]) > 0.0:
+		return
+	sem_rune_cd[uid] = _sem_rune_interval()
+	sem_rune_burst += 1
+	sem_runes.append({"pos": Vector2(enemy.pos), "delay": 0.45, "radius": _sem_rune_radius(), "amount": 0.35 * bp("spreading"), "done": false})
+
+func _sem_update_runes(delta: float) -> void:
+	for r in sem_runes:
+		if bool(r.get("done", false)):
+			continue
+		r.delay = float(r.delay) - delta
+		if float(r.delay) > 0.0:
+			continue
+		r.done = true
+		var radius := float(r.radius)
+		var amount := float(r.amount)
+		var center := Vector2(r.pos)
+		var struck: Array = []
+		for e in enemies:
+			if float(e.get("hp", 0.0)) <= 0.0:
+				continue
+			if Vector2(e.pos).distance_to(center) <= radius + float(e.get("size", 12.0)) / 2.0:
+				hit(e, amount, "sem_rune")
+				struck.append(int(e.get("uid", -1)))
+		if lv("spreading") >= 5:
+			var extra := _sem_nearest_unstruck(center, radius, struck)
+			if not extra.is_empty():
+				hit(extra, amount * 0.35, "sem_rune_echo")
+		if skills.has("evo_chain_rune"):
+			var chain = nearest(center, 220.0)
+			if chain != null and not struck.has(int(chain.get("uid", -1))):
+				hit(chain, amount * 0.55, "sem_rune_chain")
+		if skills.has("evo_blood_pool"):
+			sem_pools.append({"pos": center, "time": 1.5, "tick": 0.0, "radius": radius * 0.8, "amount": amount * 0.25, "hits": {}})
+		fx.append({"type": "ring", "pos": center, "radius": radius, "life": 0.22, "color": Color("b8364e")})
+	sem_runes = sem_runes.filter(func(r): return not bool(r.get("done", false)))
+
+func _sem_nearest_unstruck(center: Vector2, radius: float, struck: Array) -> Dictionary:
+	var best: Dictionary = {}
+	var best_dist := INF
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if struck.has(int(e.get("uid", -1))):
+			continue
+		var dist := Vector2(e.pos).distance_to(center)
+		if dist <= radius * 1.6 and dist < best_dist:
+			best_dist = dist
+			best = e
+	return best
+
+func _sem_update_pools(delta: float) -> void:
+	for p in sem_pools:
+		p.time = float(p.time) - delta
+		p.tick = float(p.tick) - delta
+		if float(p.tick) > 0.0:
+			continue
+		p.tick = 0.5
+		var center := Vector2(p.pos)
+		var radius := float(p.radius)
+		var hits: Dictionary = p.hits
+		for e in enemies:
+			if float(e.get("hp", 0.0)) <= 0.0:
+				continue
+			if Vector2(e.pos).distance_to(center) > radius + float(e.get("size", 12.0)) / 2.0:
+				continue
+			var uid := int(e.get("uid", -1))
+			if int(hits.get(uid, 0)) >= 3:
+				continue
+			hits[uid] = int(hits.get(uid, 0)) + 1
+			hit(e, float(p.amount), "sem_blood_pool")
+	sem_pools = sem_pools.filter(func(p): return float(p.time) > 0.0)
+
+func _sem_bolt_landed(enemy: Dictionary) -> void:
+	if hero != "semmelweis":
+		return
+	if crimson_runner != null:
+		crimson_runner.on_bolt_landed(enemy)
+	# Inside the domain bolts feed runes instead of blood.
+	if sem_domain_time > 0.0:
+		_sem_spawn_rune(enemy)
+		return
+	var uid := int(enemy.get("uid", -1))
+	if sem_bolt_cd.has(uid) and float(sem_bolt_cd[uid]) > 0.0:
+		return
+	sem_bolt_cd[uid] = _sem_hit_cd()
+	_sem_add_blood(_sem_hit_blood())
+
+func _sem_hit_blood() -> float:
+	var value := 2.0
+	if lv("circulation") >= 1: value += 1.0
+	if skills.has("evo_fast_cycle"): value += 2.0
+	return value
+
+func _sem_hit_cd() -> float:
+	if skills.has("evo_fast_cycle"): return 0.8
+	if lv("circulation") >= 9: return 0.6
+	if lv("circulation") >= 6: return 0.7
+	return 0.8
+
+func _sem_add_blood(value: float) -> void:
+	# Blood never accrues while the domain is open, and never from healing.
+	if sem_domain_time > 0.0:
+		return
+	var adjusted := value
+	if crimson_runner != null:
+		adjusted = crimson_runner.adjust_blood_gain(value)
+	sem_blood = clampf(sem_blood + adjusted, 0.0, SEM_BLOOD_MAX)
+
+func _sem_on_kill(e: Dictionary) -> void:
+	if hero != "semmelweis":
+		return
+	if sem_domain_time > 0.0:
+		sem_domain_kills += 1
+		return
+	var value := 0.0
+	if bool(e.get("boss", false)):
+		value = 15.0
+		if lv("circulation") >= 5: value += 5.0
+		if skills.has("evo_precise_bleed"): value += 8.0
+	elif bool(e.get("elite", false)):
+		value = 8.0
+		if lv("circulation") >= 2: value += 2.0
+		if lv("circulation") >= 7: value += 2.0
+		if skills.has("evo_precise_bleed"): value += 8.0
+	else:
+		value = 2.0
+		if lv("circulation") >= 4: value += 1.0
+		if lv("circulation") >= 8: value += 1.0
+	_sem_add_blood(value)
+
+# ================= 怪物 =================
+func spawn(delta: float) -> void:
+	spawn_timer -= delta
+	var difficulty = ModeRegistry.DIFFICULTIES[difficulty_id]
+	var stage = int(time / 300.0) + 1 if mode_id == "infinite" else 1
+	var pressure := float(difficulty.pressure)
+	if mode_id == "infinite": pressure *= 1.0 + minf(float(stage - 1) * 0.06, 0.6)
+	if spawn_timer <= 0.0:
+		spawn_timer = maxf(0.35,WAVE_INTERVAL / pressure)
+		var count = mini(int((WAVE_BASE + int(time / 20.0) * pressure)),24)
+		if mode_id == "challenge" and challenge_id == "trial": count = 1 + challenge_wave
+		if mode_id == "challenge" and challenge_id == "phase_dodge" and boss_spawned:
+			# Final hunt: ordinary enemies drop to support pressure so they never
+			# cover the boss warning lanes.
+			count = maxi(1, int(count / 2.0))
+		var before_spawn := enemies.size()
+		for i in count:
+			if mode_id == "challenge" and challenge_id == "crimson_circulation" and boss_spawned:
+				var living_adds := 0
+				for existing in enemies:
+					if not bool(existing.get("boss", false)) and float(existing.get("hp", 0.0)) > 0.0:
+						living_adds += 1
+				if living_adds >= 6:
+					break
+			if enemies.size() < 180: spawn_enemy(pick_kind(),pos + Vector2.from_angle(randf()*TAU)*randf_range(340,440))
+		if mode_id == "challenge" and challenge_id == "phase_dodge" and not boss_spawned and enemies.size() > before_spawn:
+			# Stage roster: hounds first, lancers from 1:00, blockers from 3:00.
+			var role := _phase_role_for_time()
+			if role != "":
+				enemies[-1]["phase_role"] = role
+		if flame_runner != null and randf() < 0.35:
+			_spawn_flame_special()
+		if mode_id == "challenge" and challenge_id == "phase_dodge" and not boss_spawned and randf() < (0.10 if time >= 180.0 else 0.05):
+			# Pursuit elites give the player a real target to prioritise.
+			var before_elite := enemies.size()
+			spawn_elite()
+			if enemies.size() > before_elite and time >= 180.0:
+				enemies[-1]["phase_role"] = "blocker"
+				enemies[-1]["hp"] *= 1.35
+				enemies[-1]["max_life"] = enemies[-1]["hp"]
+	ring_timer -= delta
+	if ring_timer <= 0.0 and mode_id != "challenge":
+		ring_timer = RING_INTERVAL / pressure
+		var count = mini(16 + int(time / 20.0),40)
+		for i in count:
+			if enemies.size() < 180: spawn_enemy("grunt",pos + Vector2.from_angle(TAU*i/count)*230.0)
+		say("包围潮来袭！")
+
+func _spawn_flame_special() -> void:
+	# Flame Calamity roster. Roles are flags on ordinary enemies so the whole
+	# spawn/hit/kill pipeline keeps working unchanged. Health uses the same
+	# growth curve as spawn_enemy so the numbers stay on the existing scale.
+	var at: Vector2 = pos + Vector2.from_angle(randf() * TAU) * randf_range(340.0, 440.0)
+	var growth := 1.0 + minf(time / 180.0, 3.0)
+	var base_hp := 12.0 * growth * float(ModeRegistry.DIFFICULTIES[difficulty_id].hp)
+	var before := enemies.size()
+	var roll := randf()
+	if time < 180.0 or roll < 0.40:
+		# Design 3.4 holds the ash swarm at eight live units; once the group is
+		# full the same slot spawns a plain runner so pressure continues without
+		# silently breaking the cap.
+		if flame_runner != null and flame_runner.swarm_alive() >= int(ChallengeSkills.FLAME_TUNING.swarm_cap):
+			spawn_enemy("runner", at)
+			return
+		spawn_enemy("runner", at)
+		if enemies.size() <= before: return
+		var swarm = enemies[-1]
+		swarm["flame_role"] = "swarm"
+		swarm.hp = base_hp * 0.6; swarm.max_life = swarm.hp
+		swarm.speed *= 1.25
+		return
+	if roll < 0.68:
+		spawn_enemy("tank", at)
+		if enemies.size() <= before: return
+		var devourer = enemies[-1]
+		devourer["flame_role"] = "devourer"
+		devourer["elite"] = true
+		devourer.hp = base_hp * 3.0; devourer.max_life = devourer.hp
+		devourer["devour_count"] = 0
+		devourer["devour_timer"] = 5.0
+		devourer["overload_time"] = 0.0
+		return
+	if roll < 0.88:
+		spawn_enemy("tank", at)
+		if enemies.size() <= before: return
+		var extinguisher = enemies[-1]
+		extinguisher["flame_role"] = "extinguisher"
+		extinguisher["elite"] = true
+		extinguisher.hp = base_hp * 2.4; extinguisher.max_life = extinguisher.hp
+		extinguisher["extinguish_target"] = -1
+		extinguisher["extinguish_progress"] = 0.0
+		return
+	spawn_enemy("runner", at)
+	if enemies.size() <= before: return
+	var burster = enemies[-1]
+	burster["flame_role"] = "burster"
+	burster.hp = base_hp * 1.8; burster.max_life = burster.hp
+
+func pick_kind() -> String:
+	var weights: Dictionary = {}
+	var total := 0
+	var stage := int(time / 300.0) + 1 if mode_id == "infinite" else 1
+	for kind_id in Data.KINDS:
+		if time < Data.KINDS[kind_id].from: continue
+		var weight := int(Data.KINDS[kind_id].weight)
+		if mode_id == "infinite" and stage > 1:
+			if kind_id in ["shooter", "tank", "dasher"]:
+				weight = maxi(1, int(ceil(float(weight) * (1.0 + 0.12 * float(stage - 1)))))
+			elif kind_id == "grunt":
+				weight = maxi(2, int(floor(float(weight) / (1.0 + 0.08 * float(stage - 1)))) )
+		weights[kind_id] = weight
+		total += weight
+	if total <= 0: return "grunt"
+	var roll := randi() % total
+	for kind_id in weights:
+		roll -= int(weights[kind_id])
+		if roll < 0: return str(kind_id)
+	return "grunt"
+
+func spawn_enemy(kind: String, at: Vector2, force_elite: bool = false, forced_elite_type: String = "") -> void:
+	var p = at.clamp(Vector2.ZERO, MAP.size)
+	if p.distance_to(pos) < 180:
+		p = (pos * 2.0 - at).clamp(Vector2.ZERO, MAP.size)
+	if p.distance_to(pos) < 180:
+		return
+	var data = Data.KINDS[kind]
+	var infinite_stage := int(time / 300.0) + 1 if mode_id == "infinite" else 1
+	var elite_chance := 0.025 if mode_id == "survival" else 0.035
+	if mode_id == "infinite": elite_chance = 0.025 + minf(float(infinite_stage - 1) * 0.012, 0.12)
+	var elite = force_elite or (time > 45 and randf() < elite_chance)
+	var difficulty = ModeRegistry.DIFFICULTIES[difficulty_id]
+	var growth = 1.0 + minf(time / 180.0, 3.0) + (minf(pow(maxf(time-600.0,0.0)/900.0,1.2),3.0) if mode_id == "infinite" else 0.0)
+	var elite_multiplier := 2.0 if force_elite else (3.0 if elite else 1.0)
+	var life = 12.0 * data.hp * growth * float(difficulty.hp) * elite_multiplier
+	next_uid += 1
+	var elite_type: String = forced_elite_type if force_elite and forced_elite_type != "" else (str(Catalog.ELITES.keys().pick_random()) if elite else "")
+	enemies.append({"uid": next_uid, "kind": kind, "pos": p, "hp": life, "max_life": life, "elite": elite,
+		"speed": data.speed + minf(time * 0.06, 28.0), "size": data.size * (1.5 if elite else 1.0),
+		"blade_cd": 0.0, "seen": false, "aim": Vector2.ZERO, "timer": 0.0, "state": 0,
+		"slow": 0.0, "slow_time": 0.0, "slow_source": "", "stun": 0.0, "stun_source": "", "elite_type": elite_type, "boss": false,
+		"boss_phase": 1, "boss_timer": 2.0, "shield_time": 0.0, "shield_hp": 0.0, "devoured_xp": 0, "burn_time":0.0, "combo_cd":0.0, "orbit_cd":0.0, "prism_cd":0.0, "rift_cd":0.0, "electro_cd":0.0, "stasis_cd":0.0, "maintenance_stamp":-99.0, "hunt_echo_cd":0.0, "cooperative_mark_time":0.0, "cooperative_mark_cd":0.0, "taunt_pos":Vector2.ZERO, "taunt_uid":"", "taunt_time":0.0, "taunt_attack_cd":0.0})
+	var encountered: Array = profile.get("codex", {}).get("enemies_encountered", [])
+	if not encountered.has(kind):
+		encountered.append(kind)
+		profile.codex.enemies_encountered = encountered
+		_save_profile_checked()
+	if elite:
+		var elite_encountered: Array = profile.get("codex", {}).get("elites_encountered", [])
+		if not elite_encountered.has(elite_type):
+			elite_encountered.append(elite_type)
+			profile.codex.elites_encountered = elite_encountered
+			_save_profile_checked()
+
+func spawn_fixed_entity(kind: String, at: Vector2, size: float = 26.0) -> Dictionary:
+	# Stationary objective entity: no distance guard, no elite roll, no codex
+	# entry. Used by challenge runners for seeds and anchors.
+	if not Data.KINDS.has(kind):
+		return {}
+	var p: Vector2 = at.clamp(Vector2.ZERO, MAP.size)
+	var data = Data.KINDS[kind]
+	next_uid += 1
+	var entity := {"uid": next_uid, "kind": kind, "pos": p, "hp": 12.0, "max_life": 12.0, "elite": false,
+		"speed": 0.0, "size": size, "blade_cd": 0.0, "seen": false, "aim": Vector2.ZERO, "timer": 0.0, "state": 0,
+		"slow": 0.0, "slow_time": 0.0, "slow_source": "", "stun": 0.0, "stun_source": "", "elite_type": "", "boss": false,
+		"boss_phase": 1, "boss_timer": 2.0, "shield_time": 0.0, "shield_hp": 0.0, "devoured_xp": 0, "burn_time":0.0,
+		"combo_cd":0.0, "orbit_cd":0.0, "prism_cd":0.0, "rift_cd":0.0, "electro_cd":0.0, "stasis_cd":0.0,
+		"maintenance_stamp":-99.0, "hunt_echo_cd":0.0, "cooperative_mark_time":0.0, "cooperative_mark_cd":0.0,
+		"taunt_pos":Vector2.ZERO, "taunt_uid":"", "taunt_time":0.0, "taunt_attack_cd":0.0, "fixed": true}
+	enemies.append(entity)
+	return entity
+
+func _build_boss_attack_spec(boss_map: String, phase: int, toward: Vector2, weak_nodes: int) -> Array:
+	var spec: Array = []
+	if boss_map == "industrial":
+		var lanes := maxi(2, (3 if phase < 3 else 5) - (2 - weak_nodes))
+		for i in lanes:
+			var angle := toward.angle() + (float(i) - float(lanes - 1) / 2.0) * 0.32
+			spec.append({"direction": Vector2.from_angle(angle), "speed": 170.0, "life": 2.8, "damage": 1})
+	elif boss_map == "wastes":
+		var lanes := maxi(3, 7 - (2 - weak_nodes) * 2)
+		for i in lanes:
+			var angle := toward.angle() + (float(i) - float(lanes - 1) / 2.0) * 0.20
+			spec.append({"direction": Vector2.from_angle(angle), "speed": 115.0 + phase * 18.0, "life": 3.0, "damage": 1})
+	else:
+		var axes := 2 if weak_nodes >= 2 else 1
+		for i in axes:
+			var axis := toward.angle() + (PI / 2.0 if i == 0 else -PI / 2.0)
+			for j in 4:
+				var angle := axis + (float(j) - 1.5) * 0.12
+				spec.append({"direction": Vector2.from_angle(angle), "speed": 150.0, "life": 3.0, "damage": 1})
+	return spec
+
+
+func update_delayed_zones(delta: float) -> void:
+	var alive: Array = []
+	for zone in delayed_zones:
+		zone["warn"] = float(zone.get("warn", 0.0)) - delta
+		if float(zone.warn) <= 0.0 and not bool(zone.get("detonated", false)):
+			zone["detonated"] = true
+			var center := Vector2(zone.pos)
+			var radius := float(zone.get("radius", 50.0))
+			if pos.distance_to(center) <= radius + 8.0:
+				hurt_player(int(zone.get("damage", 1)), "boss_zone")
+			fx.append({"type":"ring", "pos": center, "radius": radius, "life": 0.30, "color": Color(str(zone.get("color", "b07cff")))})
+			zone["life"] = 0.35
+		if bool(zone.get("detonated", false)):
+			zone["life"] = float(zone.get("life", 0.35)) - delta
+			if float(zone.life) <= 0.0:
+				continue
+		alive.append(zone)
+	delayed_zones = alive
+
+func update_boss_volleys(delta: float) -> void:
+	if boss_volley_queue.is_empty():
+		return
+	var alive: Array = []
+	for entry in boss_volley_queue:
+		entry["delay"] = float(entry.get("delay", 0.0)) - delta
+		if float(entry.delay) > 0.0:
+			alive.append(entry)
+			continue
+		var spec: Dictionary = entry.get("spec", {})
+		var origin: Vector2 = Vector2(entry.get("origin", pos))
+		enemy_shots.append({
+			"pos": origin,
+			"vel": Vector2(spec.get("direction", Vector2.DOWN)) * float(spec.get("speed", 200.0)),
+			"life": float(spec.get("life", 1.5)),
+			"damage": int(spec.get("damage", 1)),
+			"attack_id": str(entry.get("attack_id", "")),
+			"source_id": "boss_attack"
+		})
+	boss_volley_queue = alive
+
+func _hunter_spec(phase: int, toward: Vector2) -> Array:
+	var spec: Array = []
+	var aim := toward.normalized()
+	if aim.length() < 0.1:
+		aim = Vector2.DOWN
+	var angle := aim.angle()
+	if phase == 1:
+		# 追猎: a single charge alternates with a readable fan slash.
+		if int(phase_dodge_state.get("attack_seq", 0)) % 2 == 0:
+			spec.append({"direction": aim, "speed": 300.0, "life": 1.2, "damage": 1})
+		else:
+			for i in 3:
+				spec.append({"direction": Vector2.from_angle(angle + (float(i) - 1.0) * 0.20), "speed": 200.0, "life": 1.5, "damage": 1})
+	elif phase == 2:
+		# 封锁: charge plus two delayed rifts that leave a gap to walk through.
+		spec.append({"direction": aim, "speed": 300.0, "life": 1.2, "damage": 1})
+		for i in 2:
+			var offset := Vector2.from_angle(angle + (0.55 if i == 0 else -0.55)) * 150.0
+			spec.append({"kind":"zone", "pos": pos + offset, "radius": 56.0, "warn": 0.85, "damage": 1, "color":"b07cff"})
+		for i in 2:
+			spec.append({"direction": Vector2.from_angle(angle + (float(i) - 0.5) * 0.30), "speed": 210.0, "life": 1.4, "damage": 1})
+	else:
+		# 终结: charge plus a second volley with its own separate warning.
+		spec.append({"direction": aim, "speed": 320.0, "life": 1.1, "damage": 1})
+		spec.append({"kind":"zone", "pos": pos + Vector2.from_angle(angle + 0.7) * 140.0, "radius": 52.0, "warn": 0.80, "damage": 1, "color":"b07cff"})
+		for i in 3:
+			spec.append({"kind":"volley", "delay": 0.50, "direction": Vector2.from_angle(angle + (float(i) - 1.0) * 0.24), "speed": 230.0, "life": 1.3, "damage": 1})
+	return spec
+
+func _ember_heart_spec(phase: int, toward: Vector2) -> Array:
+	var spec: Array = []
+	var aim := toward.normalized()
+	if aim.length() < 0.1:
+		aim = Vector2.DOWN
+	var angle := aim.angle()
+	# 余烬苏醒: one telegraphed column plus a fan of flame.
+	spec.append({"kind":"zone", "pos": pos + aim * 90.0, "radius": 54.0, "warn": 1.00, "damage": 1, "color":"ff9c45"})
+	var lanes := 5 if phase == 1 else (6 if phase == 2 else 7)
+	for i in lanes:
+		spec.append({"direction": Vector2.from_angle(angle + (float(i) - float(lanes - 1) * 0.5) * 0.18), "speed": 110.0 + 15.0 * float(phase), "life": 3.0, "damage": 1})
+	if phase >= 2:
+		# 熔流扩张: linked patches that travel along the boss facing, never on
+		# the player's feet.
+		for i in 3:
+			spec.append({"kind":"zone", "pos": pos + aim * (110.0 + 70.0 * float(i)), "radius": 46.0, "warn": 1.20 + 0.15 * float(i), "damage": 1, "color":"c9642e"})
+	if phase >= 3:
+		# 核心过载: a slow, large delayed burst with its own countdown ring.
+		spec.append({"kind":"zone", "pos": pos, "radius": 70.0, "warn": 1.35, "damage": 1, "color":"ffb03a"})
+	return spec
+
+func _phase_role_for_time() -> String:
+	if time < 60.0:
+		return "hound"
+	if time < 180.0:
+		return "hound" if randf() < 0.62 else "lancer"
+	if time < 390.0:
+		var roll := randf()
+		return "hound" if roll < 0.48 else ("lancer" if roll < 0.84 else "hound")
+	return "hound" if randf() < 0.55 else "lancer"
+
+func _update_phase_enemy(e: Dictionary, delta: float, step: float, toward: Vector2, distance: float, storm_speed: float) -> void:
+	var role := str(e.get("phase_role", ""))
+	e.timer -= delta
+	match role:
+		"hound":
+			# 锁定猎犬: lock a lane, then commit to a straight dash.
+			if int(e.state) == 0:
+				e.pos += toward * e.speed * step * storm_speed
+				if distance < 240.0 and float(e.timer) <= 0.0:
+					e.state = 1
+					e.timer = 0.9
+					e.aim = toward
+					fx.append({"type":"beam", "pos": e.pos, "to": e.pos + e.aim * 280.0, "width": 5.0, "life": 0.9, "color": Color("b07cff")})
+			elif int(e.state) == 1:
+				if float(e.timer) <= 0.0:
+					e.state = 2
+					e.timer = 0.34
+			elif int(e.state) == 2:
+				e.pos += e.aim * 300.0 * step * storm_speed
+				if distance < e.size + 16.0:
+					hurt_player(1, "hound_dash")
+				if float(e.timer) <= 0.0:
+					e.state = 3
+					e.timer = 1.4
+			else:
+				if float(e.timer) <= 0.0:
+					e.state = 0
+					e.timer = 0.0
+		"lancer":
+			# 裂隙射手: hold a ray, then fire a straight line.
+			if int(e.state) == 0:
+				e.pos += toward * e.speed * step * storm_speed
+				if distance < 300.0 and float(e.timer) <= 0.0:
+					e.state = 1
+					e.timer = 1.0
+					e.aim = toward
+					fx.append({"type":"beam", "pos": e.pos, "to": e.pos + e.aim * 340.0, "width": 4.0, "life": 1.0, "color": Color("8fe3ff")})
+			else:
+				if float(e.timer) <= 0.0:
+					enemy_shots.append({"pos": e.pos, "vel": e.aim * 170.0, "life": 2.4, "damage": 1})
+					e.state = 0
+					e.timer = 2.4
+		"blocker":
+			# 封锁者: telegraph two pockets, then expose itself.
+			if int(e.state) == 0:
+				e.pos += toward * e.speed * step * storm_speed * 0.6
+				if distance < 320.0 and float(e.timer) <= 0.0:
+					e.state = 1
+					e.timer = 1.0
+					for i in 2:
+						delayed_zones.append({"pos": pos + Vector2.from_angle(randf() * TAU) * 80.0, "radius": 46.0, "warn": 0.85, "warn_total": 0.85, "damage": 1, "life": 0.4, "color": "b07cff", "detonated": false})
+			else:
+				if float(e.timer) <= 0.0:
+					e.state = 0
+					e.timer = 4.5
+
+func update_enemies(delta: float) -> void:
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if bool(e.get("fixed", false)):
+			continue
+		e.blade_cd -= delta
+		if e.slow_time > 0.0:
+			var slow_elapsed := minf(delta, float(e.slow_time))
+			var slow_source := str(e.get("slow_source", "unclassified"))
+			control_by_source[slow_source] = float(control_by_source.get(slow_source, 0.0)) + slow_elapsed
+		e.slow_time = maxf(0.0, float(e.slow_time) - delta)
+		for cd_key in ["combo_cd","orbit_cd","prism_cd","rift_cd","electro_cd","stasis_cd","hunt_echo_cd","cooperative_mark_cd"]:
+			e[cd_key] = maxf(0.0,float(e.get(cd_key,0.0))-delta)
+		e.burn_time = maxf(0.0,float(e.get("burn_time",0.0))-delta)
+		e.cooperative_mark_time = maxf(0.0, float(e.get("cooperative_mark_time", 0.0)) - delta)
+		e.shield_time = maxf(0.0,float(e.get("shield_time",0.0))-delta)
+		if e.shield_time <= 0.0: e.shield_hp = 0.0
+		if e.stun > 0.0:
+			var stun_elapsed := minf(delta, float(e.stun))
+			var stun_source := str(e.get("stun_source", "unclassified"))
+			control_by_source[stun_source] = float(control_by_source.get(stun_source, 0.0)) + stun_elapsed
+			e.stun = maxf(0.0, float(e.stun) - delta)
+			continue
+		var factor = 1.0 - e.slow if e.slow_time > 0 else 1.0
+		var step = delta * factor
+		var storm_speed := 1.15 if storm_active and e.pos.distance_to(event_pos) < 180.0 else 1.0
+		var taunted := not bool(e.get("boss", false)) and not bool(e.get("elite", false)) and float(e.get("taunt_time", 0.0)) > 0.0
+		if taunted:
+			e["taunt_time"] = maxf(0.0, float(e.taunt_time) - delta)
+			if float(e.taunt_time) <= 0.0:
+				taunted = false
+		var target_pos: Vector2 = e.get("taunt_pos", pos) if taunted else pos
+		if mode_id == "challenge" and challenge_id == "crimson_circulation" and crimson_runner != null and not taunted and not bool(e.get("elite", false)) and not bool(e.get("boss", false)):
+			var node_target: Vector2 = crimson_runner.target_position_for_enemy(e)
+			if node_target.x >= 0.0 and node_target.y >= 0.0:
+				target_pos = node_target
+		var distance = e.pos.distance_to(target_pos)
+		var toward = e.pos.direction_to(target_pos)
+		if e.get("boss",false):
+			var high_cut := 0.70 if (mode_id == "challenge" and challenge_id in ["phase_dodge","flame_calamity"]) else 0.68
+			var low_cut := 0.35 if (mode_id == "challenge" and challenge_id in ["phase_dodge","flame_calamity"]) else 0.32
+			var phase = 1 if e.hp > e.max_life*high_cut else (2 if e.hp > e.max_life*low_cut else 3)
+			if phase != e.boss_phase:
+				if int(e.boss_phase) > 0:
+					var phase_key := str(int(e.boss_phase))
+					boss_phase_times[phase_key] = float(boss_phase_times.get(phase_key, 0.0)) + maxf(0.0, time - float(e.get("boss_phase_started_at", time)))
+				e.boss_phase = phase; e.boss_phase_started_at = time; say("Boss 阶段 %d：%s" % [phase,e.boss_name]); e.boss_timer = 1.8
+				e.boss_warning = false
+				e.boss_attack_spec = []
+			var phase_exposed := mode_id == "challenge" and challenge_id == "phase_dodge" and int(phase_dodge_state.get("exposed_uid", -1)) == int(e.get("uid", -2)) and float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0
+			if phase_exposed and not bool(e.get("boss_warning", false)):
+				e.boss_timer = maxf(float(e.boss_timer), 1.2)
+			else:
+				e.boss_timer -= delta
+			e.pos += toward * e.speed * step * storm_speed * 0.28
+			if mode_id == "challenge" and challenge_id == "crimson_circulation":
+				e.boss_warning = false
+				e.boss_attack_spec = []
+				e.boss_timer = 2.0
+			elif e.boss_timer <= 1.15 and not e.get("boss_warning",false):
+				e.boss_warning = true
+				e.boss_attack_origin = e.pos
+				e.boss_attack_weak_nodes = int(e.get("weak_nodes", 0))
+				e.boss_attack_seq = int(e.get("boss_attack_seq", 0)) + 1
+				e.boss_attack_id = "%s-%d" % [str(e.uid), int(e.boss_attack_seq)]
+				e.boss_attack_started_at = time
+				if mode_id == "challenge" and challenge_id == "phase_dodge":
+					e.boss_attack_spec = _hunter_spec(phase, toward)
+				elif mode_id == "challenge" and challenge_id == "flame_calamity":
+					e.boss_attack_spec = _ember_heart_spec(phase, toward)
+				else:
+					e.boss_attack_spec = _build_boss_attack_spec(map_id, phase, toward, e.boss_attack_weak_nodes)
+			if e.boss_timer <= 0.0:
+				e.boss_warning = false
+				for shot_spec in e.get("boss_attack_spec", []):
+					var spec_kind := str(shot_spec.get("kind", "shot"))
+					if spec_kind == "zone":
+						delayed_zones.append({
+							"pos": Vector2(shot_spec.get("pos", e.boss_attack_origin)),
+							"radius": float(shot_spec.get("radius", 50.0)),
+							"warn": float(shot_spec.get("warn", 1.0)),
+							"warn_total": float(shot_spec.get("warn", 1.0)),
+							"damage": int(shot_spec.get("damage", 1)),
+							"life": 0.40,
+							"color": str(shot_spec.get("color", "b07cff")),
+							"detonated": false
+						})
+					elif spec_kind == "volley":
+						boss_volley_queue.append({
+							"delay": float(shot_spec.get("delay", 0.5)),
+							"spec": shot_spec,
+							"attack_id": str(e.boss_attack_id) + "-b",
+							"origin": Vector2(e.boss_attack_origin)
+						})
+					else:
+						enemy_shots.append({"pos":e.boss_attack_origin,"vel":shot_spec.direction * shot_spec.speed,"life":shot_spec.life,"damage":shot_spec.damage,"attack_id":e.boss_attack_id,"source_id":"boss_attack"})
+				e.boss_attack_spec = []
+				e.boss_timer = (4.8 if phase == 1 else 3.9 if phase == 2 else 3.0) if map_id != "wastes" else (5.0 if phase == 1 else 3.8 if phase == 2 else 2.9)
+			if distance < e.size/2+10: hurt_player(2, "boss_contact")
+			continue
+		if e.elite:
+			match str(e.get("elite_type","")):
+				"guardian":
+					e.timer -= delta
+					if e.timer <= 0.0:
+						e.timer = 6.0
+						for other in enemies:
+							if other != e and other.pos.distance_to(e.pos) < 130.0:
+								other.shield_hp = maxf(float(other.get("shield_hp", 0.0)), float(other.max_life) * 0.20)
+								other.shield_time = 3.0
+				"hunter":
+					e.timer -= delta
+					if e.state == 0 and e.timer <= 0.0 and distance < 260.0:
+						e.state = 1; e.timer = 1.0; e.aim = toward; say("猎杀精英锁定了你！")
+						fx.append({"type":"beam", "pos":e.pos, "to":e.pos + e.aim * 300.0, "width":5.0, "life":1.0})
+					elif e.state == 1 and e.timer <= 0.0:
+						e.state = 2; e.timer = 0.8
+					elif e.state == 2:
+						e.pos += e.aim * 260.0 * step * storm_speed
+						if e.timer <= 0.0: e.state = 3; e.timer = 1.2
+					elif e.state == 3 and e.timer <= 0.0:
+						e.state = 0; e.timer = 5.0
+				"devourer":
+					e.timer -= delta
+					if e.timer <= 0.0:
+						e.timer = 5.0
+						var eaten := 0
+						for gem in gems:
+							if eaten >= 3: break
+							if gem.value > 0 and gem.pos.distance_to(e.pos) < 90.0:
+								e.devoured_xp += gem.value; gem.value = 0; eaten += 1
+				"mirror":
+					e.timer -= delta
+					if e.state == 0 and e.timer <= 0.0:
+						e.state = 1; e.timer = 1.0; e.aim = last_attack_direction if last_attack_direction.length() > 0.1 else toward
+						fx.append({"type":"beam", "pos":e.pos, "to":e.pos + e.aim * 300.0, "width":5.0, "life":1.0})
+					elif e.state == 1 and e.timer <= 0.0:
+						enemy_shots.append({"pos":e.pos,"vel":e.aim*145.0,"life":2.5,"damage":1}); e.state = 0; e.timer = 6.0
+				"disruptor":
+					e.timer -= delta
+					if e.state == 0 and e.timer <= 0.0:
+						e.state = 1; e.timer = 1.2; e.aim = pos
+						fx.append({"type":"ring", "pos":e.aim, "radius":75.0, "life":1.2, "color":Color("ff875d")})
+					elif e.state == 1 and e.timer <= 0.0:
+						enemy_shots.append({"type":"disruptor_zone", "pos":e.aim, "vel":Vector2.ZERO, "life":2.0, "radius":75.0, "tick":0.1, "damage":1}); e.state = 2; e.timer = 2.0
+					elif e.state == 2 and e.timer <= 0.0:
+						e.state = 0; e.timer = 2.8
+		if taunted:
+			e.pos += toward * e.speed * step * storm_speed
+		elif str(e.get("phase_role", "")) != "":
+			_update_phase_enemy(e, delta, step, toward, distance, storm_speed)
+		else:
+			match e.kind:
+				"shooter":
+					if not e.seen and distance < 230:
+						e.seen = true; e.aim = toward; e.timer = 1.5
+					if e.seen:
+						e.timer -= step
+						if e.timer <= 0:
+							e.timer = maxf(4.5-time/400.0,3.0); enemy_shots.append({"pos":e.pos,"vel":e.aim*130.0,"life":3.5,"damage":1})
+					else: e.pos += toward*e.speed*step*storm_speed
+				"dasher":
+					e.timer -= step
+					if e.state == 0:
+						e.pos += toward*e.speed*step*storm_speed
+						if distance < 150 and e.timer <= 0: e.state=1; e.timer=0.7; e.aim=toward
+					elif e.state == 1:
+						if e.timer <= 0: e.state=2; e.timer=0.55
+					else:
+						e.pos += e.aim*330.0*step*storm_speed
+						if e.timer <= 0: e.state=0; e.timer=2.0
+				_:
+					e.pos += toward*e.speed*step*storm_speed
+		e.pos = e.pos.clamp(Vector2.ZERO,MAP.size)
+		if taunted:
+			e["taunt_attack_cd"] = maxf(0.0, float(e.get("taunt_attack_cd", 0.0)) - delta)
+			var guardian_targets = turrets.filter(func(unit): return unit.kind == "guardian" and str(unit.get("uid", "")) == str(e.get("taunt_uid", "")) and unit.life > 0.0)
+			if not guardian_targets.is_empty() and e.pos.distance_to(target_pos) < 26.0 and float(e.taunt_attack_cd) <= 0.0:
+				var guardian = guardian_targets[0]
+				var incoming := float(Data.KINDS[e.kind].hit)
+				if float(guardian.get("shield_hp", 0.0)) > 0.0 and float(guardian.get("shield_time", 0.0)) > 0.0:
+					var absorbed := minf(incoming, float(guardian.shield_hp))
+					guardian.shield_hp = maxf(0.0, float(guardian.shield_hp) - absorbed)
+					incoming -= absorbed
+				guardian.hp = maxf(0.0, float(guardian.hp) - incoming)
+				e["taunt_attack_cd"] = 1.0
+		elif e.pos.distance_to(pos) < e.size/2+6:
+			hurt_player(Data.KINDS[e.kind].hit + mini(int(time/360.0),2))
+
+func separate_enemies() -> void:
+	var grid = {}
+	for e in enemies:
+		if bool(e.get("fixed", false)):
+			continue
+		var cell = Vector2i(e.pos / 32.0)
+		for x in range(-1, 2):
+			for y in range(-1, 2):
+				for other in grid.get(cell + Vector2i(x, y), []):
+					var gap = e.pos - other.pos
+					var need = (e.size + other.size) / 2.0
+					var d = gap.length()
+					if d < need and d > 0.01:
+						var push = gap / d * (need - d) * 0.5
+						if not e.seen: e.pos += push
+						if not other.seen: other.pos -= push
+		if not grid.has(cell):
+			grid[cell] = []
+		grid[cell].append(e)
+
+func update_enemy_shots(delta: float) -> void:
+	for s in enemy_shots:
+		s.life -= delta
+		if str(s.get("type", "")) == "disruptor_zone":
+			s.tick -= delta
+			if s.tick <= 0.0:
+				s.tick = 0.65
+				if s.pos.distance_to(pos) < float(s.radius): hurt_player(int(s.get("damage", 1)), str(s.get("source_id", "elite_disruptor")))
+			continue
+		s.pos += s.vel * delta
+		if s.pos.distance_to(pos) < 9:
+			hurt_player(int(s.get("damage",1)), str(s.get("source_id", "enemy_projectile")))
+			s.life = 0
+	enemy_shots = enemy_shots.filter(func(s): return s.life > 0)
+
+# ================= 掉落与清理 =================
+func update_pickups(delta: float) -> void:
+	var magnet = 55.0 * (1.0 + 0.35 * mini(lv("magnet"),4))
+	for g in gems:
+		var d = pos.distance_to(g.pos)
+		if d < magnet or g.pulled:
+			g.pos = g.pos.move_toward(pos, (600.0 if g.pulled else 300.0) * delta)
+		if d < 10:
+			sfx("pickup")
+			xp_bank += g.value * (1.0 + 0.15 * mini(lv("growth"),4))
+			xp += int(xp_bank)
+			xp_bank -= int(xp_bank)
+			g.value = 0
+	for h in hearts:
+		if hp < max_hp and pos.distance_to(h.pos) < 14:
+			h.taken = true
+			heal(1, "heart_pickup")
+			sfx("pickup")
+	# 只标记拾取；在 cleanup 完成、掉落数组不再迭代后再打开宝箱界面。
+	# 避免在物理更新/掉落遍历中同步切换 UI，造成同帧升级与宝箱界面互相覆盖。
+	if not chest_open_pending and not choosing:
+		for c in chests:
+			if not c.get("taken", false) and pos.distance_to(c.pos) < 14.0:
+				c.taken = true
+				pending_chest_relic_bonus = pending_chest_relic_bonus or bool(c.get("relic_bonus", false))
+				chest_open_pending = true
+				sfx("level")
+				break
+
+
+func _apply_phase_on_kill(e: Dictionary) -> void:
+	var uid := int(e.get("uid", -1))
+	if skills.has("pd_mark_spread") and uid == pd_mark_uid and not bool(e.get("elite", false)) and not bool(e.get("boss", false)):
+		# 扩散印记: pass a weaker mark to the nearest ordinary enemy.
+		var next_uid := -1
+		var best := 90.0
+		for other in enemies:
+			if other == e or float(other.get("hp", 0.0)) <= 0.0:
+				continue
+			if bool(other.get("elite", false)) or bool(other.get("boss", false)):
+				continue
+			var dist: float = Vector2(other.pos).distance_to(Vector2(e.pos))
+			if dist < best:
+				best = dist
+				next_uid = int(other.get("uid", -1))
+		if next_uid >= 0:
+			pd_mark_uid = next_uid
+			pd_mark_time = maxf(pd_mark_time, 1.4)
+			fx.append({"type":"ring", "pos": e.pos, "radius": 30.0, "life": 0.25, "color": Color("b07cff")})
+	if skills.has("pd_harvest_chain") and float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0 and not bool(e.get("elite", false)) and not bool(e.get("boss", false)):
+		# 连锁收割: an execution inside the window splashes nearby ordinary enemies.
+		for other in enemies:
+			if other == e or float(other.get("hp", 0.0)) <= 0.0 or bool(other.get("boss", false)):
+				continue
+			if Vector2(other.pos).distance_to(Vector2(e.pos)) <= 90.0:
+				hit(other, bp("pd_harvest") * 0.4, "pd_harvest_chain", false, false)
+
+func on_kill(e: Dictionary) -> void:
+	if flame_branches != null and not bool(e.get("seed", false)):
+		flame_branches.on_kill(e)
+	if crimson_runner != null:
+		crimson_runner.on_kill(e)
+	if bool(e.get("seed", false)):
+		if flame_runner != null:
+			flame_runner.on_seed_killed(e)
+		return
+	if mode_id == "challenge" and challenge_id == "phase_dodge":
+		_apply_phase_on_kill(e)
+	if str(e.get("flame_role", "")) == "burster" and not flame_burst_chaining:
+		# One-shot burst. The guard flag stops burster-to-burster chains.
+		flame_burst_chaining = true
+		var burst_center: Vector2 = e.pos
+		var burst_radius := float(ChallengeSkills.FLAME_TUNING.burst_radius)
+		fx.append({"type": "ring", "pos": burst_center, "radius": burst_radius, "life": 0.35, "color": Color("ff8a3d")})
+		if pos.distance_to(burst_center) <= burst_radius:
+			hurt_player(1, "flame_burst")
+		for other in enemies:
+			if other == e or float(other.get("hp", 0.0)) <= 0.0:
+				continue
+			if Vector2(other.pos).distance_to(burst_center) <= burst_radius:
+				hit(other, float(other.get("max_life", 1.0)) * 0.15, "flame_burst", false, false)
+		flame_burst_chaining = false
+	kills += 1
+	if hero == "semmelweis":
+		_sem_on_kill(e)
+	if mode_id == "challenge" and challenge_id == "breakout" and kills >= 120 and breakout_kill_time < 0.0:
+		breakout_kill_time = time
+	if e.get("elite", false): energy_fragments += 1
+	elif kills % 20 == 0: energy_fragments += 1
+	if int(e.get("uid", -1)) == event_target_uid:
+		if active_event == "bounty":
+			event_pos = e.pos
+			chests.append({"pos":event_pos, "taken":false}); say("悬赏目标已击破，奖励箱已解锁。")
+		elif active_event == "drop":
+			chests.append({"pos":event_pos, "taken":false, "relic_bonus":true}); say("空投守卫已击破，高阶藏品箱已解锁。")
+		elif active_event == "fracture":
+			event_pos = e.pos
+			chests.append({"pos":event_pos, "taken":false, "relic_bonus":true}); say("裂隙伏击已击破，机制藏品权重提高。")
+			_clear_event("")
+		if active_event == "bounty": _clear_event("")
+		event_target_uid = -1
+	if int(e.get("uid", -1)) == facility_guard_uid:
+		chests.append({"pos":facility_guard_pos, "taken":false}); facility_guard_uid = -1; say("仓库守卫已击败，风险宝箱解锁。")
+	if str(e.get("elite_type", "")) == "devourer" and int(e.get("devoured_xp", 0)) > 0:
+		var returned_xp := int(floor(float(e.devoured_xp) * 0.70))
+		if returned_xp > 0: gems.append({"pos":e.pos, "value":returned_xp, "pulled":false})
+	var discovered_enemies: Array = profile.get("codex",{}).get("enemies",[])
+	if not discovered_enemies.has(e.kind): discovered_enemies.append(e.kind)
+	profile.codex.enemies = discovered_enemies
+	if e.get("elite",false): profile.stats.elite_kills = int(profile.stats.get("elite_kills",0)) + 1
+	var xp_value: int = int(Data.KINDS[e.kind].xp) * (4 if bool(e.elite) else 1)
+	if storm_active and e.pos.distance_to(event_pos) < 180.0: xp_value = int(ceil(float(xp_value) * 1.20))
+	gems.append({"pos": e.pos, "value": xp_value, "pulled": false})
+	if randf() < 0.008 + 0.003 * lv("luck"):
+		hearts.append({"pos": e.pos, "taken": false})
+	if e.elite and randf() < minf(0.95,0.65 + 0.05 * lv("luck")):
+		chests.append({"pos": e.pos + Vector2(14, 0), "taken": false})
+	if relics.has("medbeacon"):
+		med_count += 1
+		if med_count >= (60 if int(relic_upgrades.get("medbeacon",0)) == 0 else 45):
+			med_count = 0
+			heal(1, "medical_beacon")
+	if hero == "knight":
+		drain_count += 1
+		if drain_count >= maxi(42 - 3 * lv("drain"), 24):
+			drain_count = 0
+			if hp < max_hp: heal(1, "knight_drain")
+			elif skills.has("evo_overflow"): add_temp(1)
+		if e.elite and skills.has("evo_feast"):
+			heal(2, "knight_feast")
+
+func cleanup(delta: float) -> void:
+	var shattered = []
+	for e in enemies:
+		if e.hp <= 0:
+			if e.get("boss",false):
+				boss_defeated = true
+				kills += 1
+				var discovered_bosses: Array = profile.get("codex",{}).get("bosses",[])
+				if not discovered_bosses.has(map_id): discovered_bosses.append(map_id)
+				profile.codex.bosses = discovered_bosses
+				profile.stats.boss_kills = int(profile.stats.get("boss_kills",0))+1
+				gems.append({"pos":e.pos,"value":30,"pulled":false})
+				if mode_id == "survival" or (mode_id == "challenge" and challenge_id in ["breakout","machine","phase_dodge","crimson_circulation"]): finish_run(true,"终局目标已击败")
+				elif mode_id == "challenge" and challenge_id == "trial" and challenge_wave >= 5: finish_run(true,"五波精英试炼完成")
+			else: on_kill(e)
+			if skills.has("evo_shatter") and e.slow_time > 0 and shattered.size() < 6:
+				shattered.append(e.pos)
+	enemies = enemies.filter(func(e): return e.hp > 0 and e.pos.distance_to(pos) < 700)
+	for at in shattered:
+		hurt_area(at, 40.0, bp("chill") * 1.5, 0.0, 0.0, "warden_well")
+	gems = gems.filter(func(g): return g.value > 0)
+	if gems.size() > 400:
+		var old = gems.pop_front()
+		gems[-1].value += old.value
+	chests = chests.filter(func(c): return not c.taken)
+	hearts = hearts.filter(func(h): return not h.taken)
+	if hearts.size() > 20:
+		hearts.pop_front()
+	for f in fx:
+		f.life -= delta
+	fx = fx.filter(func(f): return f.life > 0)
+
+# ================= 弹窗 =================
+func show_main_menu() -> void:
+	choosing = true
+	paused = false
+	dead = false
+	restart_confirm_open = false
+	release_sticks()
+	title.text = "// PIXEL SURVIVOR"
+	info.text = "星际生存作战 · 构筑、探索与战场挑战"
+	if profile_write_error != "" or SaveManager.write_protected: info.text += "\n存档只读/写入异常：" + (profile_write_error if profile_write_error != "" else SaveManager.last_error)
+	relic_scroll.visible = false
+	show_cards([
+		{"id":"start_run", "tag":"DEPLOY", "name":"开始远征", "desc":"模式 · 角色 · 战场", "color":Color("c9a45b")},
+		{"id":"base", "tag":"COMMAND", "name":"指挥中心", "desc":"角色档案 · 成就 · 纪录", "color":Color("63b6c7")},
+		{"id":"settings", "tag":"SYSTEM", "name":"系统设置", "desc":"音效 · 本地存档 · 备份", "color":Color("8795a7")}
+	])
+
+func show_mode_select() -> void:
+	choosing = true
+	title.text = "// 选择作战模式"
+	info.text = "三种模式独立配置、独立结算与独立纪录。"
+	var offers = []
+	for id in ModeRegistry.MODES:
+		var item = ModeRegistry.MODES[id]
+		offers.append({"id":"mode:"+id,"tag":id.to_upper(),"name":item.name,"desc":item.desc,"color":Color("e8a800") if id == "survival" else (Color("55d9e8") if id == "infinite" else Color("b78bff"))})
+	offers.append({"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")})
+	show_cards(offers)
+
+func show_challenge_select() -> void:
+	choosing = true
+	title.text = "// 选择挑战任务"
+	info.text = "先查看目标、失败条件与限制，再进入角色、地图和难度确认。"
+	var offers = []
+	var best_map: Dictionary = RecordStore.load_all().get("challenge_best", {})
+	var reward_map: Dictionary = RecordStore.load_all().get("challenge_rewards", {})
+	for id in ModeRegistry.CHALLENGES:
+		var item = ModeRegistry.CHALLENGES[id]
+		if not bool(item.get("available", true)):
+			continue
+		var hero_key := str(item.get("hero_id", ""))
+		var role_text := "自由角色" if hero_key == "" else ("限定 " + str(Data.CHARACTERS.get(hero_key, {}).get("name", hero_key)))
+		var minutes := int(float(item.get("time", -1.0)) / 60.0)
+		var time_text := ("限时 %d 分" % minutes) if minutes > 0 else "无时限"
+		var best_key := "%s:%s:v%d" % [str(id), difficulty_id, int(run_config.get("rules_version", 2))]
+		var rating_text := _challenge_rating_label(best_map.get(best_key, {}))
+		var pending := false
+		for tier in ["clear", "bronze", "silver", "gold"]:
+			if not reward_map.has("%s:%s:%s" % [str(id), difficulty_id, tier]):
+				pending = true
+				break
+		var desc := "%s · %s · 最佳 %s%s\n%s" % [role_text, time_text, rating_text, (" · 有未领奖励" if pending else ""), str(item.desc)]
+		if id == "crimson_circulation":
+			desc += "\n塞梅尔维斯：" + ("已永久解锁" if HeroUnlocks.is_unlocked(profile, "semmelweis") else "未解锁 · 首次通关即可永久解锁")
+		offers.append({"id":"challenge:"+id,"tag":"CHALLENGE","name":item.name,"desc":desc,"color":Color("b78bff")})
+	offers.append({"id":"back_modes","tag":"BACK","name":"返回模式选择","desc":"","color":Color("697386")})
+	show_cards(offers)
+
+func show_challenge_detail() -> void:
+	choosing = true
+	var item: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
+	if item.is_empty():
+		show_challenge_select()
+		return
+	title.text = "// 挑战简报 · " + str(item.get("name", challenge_id))
+	var role_text := "自由选择角色" if str(item.get("hero_id", "")) == "" else "指定角色：" + str(Data.CHARACTERS.get(str(item.hero_id), {}).get("name", item.hero_id))
+	var map_text := "固定地图：" + str(ModeRegistry.MAPS.get(str(item.map_id), {}).get("name", item.map_id)) if bool(item.get("map_fixed", false)) else "地图可自行选择"
+	var minutes := int(float(item.get("time", -1.0)) / 60.0)
+	var time_text := ("固定 5 分钟" if challenge_id == "crimson_circulation" else ("预计 %d 分钟（估计值）" % minutes)) if minutes > 0 else "无独立时间限制"
+	var best_key := "%s:%s:v%d" % [str(challenge_id), difficulty_id, int(run_config.get("rules_version", 2))]
+	var best_record: Dictionary = RecordStore.load_all().get("challenge_best", {}).get(best_key, {})
+	var best_text := _challenge_rating_label(best_record)
+	if not best_record.is_empty() and bool(best_record.get("success", false)):
+		best_text += " · " + format_time(float(best_record.get("time", 0.0)))
+	info.text = "主目标：" + str(item.get("objective", item.desc)) + "\n核心规则：" + str(item.get("desc", "")) + "\n失败条件：" + str(item.get("failure", "玩家死亡")) + "\n" + role_text + " · " + map_text + "\n" + time_text + " · 当前难度：" + str(ModeRegistry.DIFFICULTIES[difficulty_id].name) + "\n评级：" + _rating_conditions_text(str(challenge_id)) + "\n本难度纪录：" + best_text + "（切换难度后同步更新）"
+	show_cards([
+		{"id":"challenge_begin","tag":"BRIEFING","name":"确认并开始准备","desc":"继续角色、地图与难度设置","color":Color("b78bff")},
+		{"id":"back_challenges","tag":"BACK","name":"返回挑战列表","desc":"","color":Color("697386")}
+	])
+
+
+func _challenge_rating_label(record: Dictionary) -> String:
+	if record.is_empty() or not bool(record.get("success", false)):
+		return "未通关"
+	var names := {"clear":"通关", "bronze":"铜章", "silver":"银章", "gold":"金章"}
+	return str(names.get(str(record.get("rating_tier", "clear")), "通关"))
+
+const RATING_METRIC_LABEL := {
+	"effective_crossings":"有效穿越", "exposure_count":"破绽", "attack_hits":"中招",
+	"breakout_kill_time":"清场用时", "time":"总用时", "boss_kill_time":"Boss 击杀用时",
+	"boss_attack_player_hits":"Boss 命中", "hp_damage":"生命损失",
+	"fast_seeds":"90 秒内火种", "mid_seeds":"75 秒内火种", "gold_seeds":"60 秒内火种",
+	"extinguish_success":"扑火成功", "env_hp":"环境伤害",
+	"crimson_nodes_activated":"已激活节点", "crimson_contamination_damage":"污染伤害", "crimson_boss_interrupts":"Boss 打断"
+}
+const RATING_TIME_METRICS := ["breakout_kill_time", "time", "boss_kill_time"]
+
+## Builds the rule-page sentence straight from the tier table, so the copy can
+## never drift away from what calculate_challenge_rating actually checks.
+func _rating_conditions_text(id: String) -> String:
+	var tiers: Dictionary = ModeRegistry.rating_tiers(id)
+	if tiers.is_empty():
+		return "完成主目标"
+	var parts: Array = []
+	for tier in ["bronze", "silver", "gold"]:
+		var label: String = {"bronze":"铜章", "silver":"银章", "gold":"金章"}[tier]
+		var conds: Array = []
+		for condition in tiers.get(tier, []):
+			var key := str(condition.get("m", ""))
+			var op := str(condition.get("op", ">="))
+			var value := float(condition.get("v", 0.0))
+			if op == ">=" and is_zero_approx(value):
+				# Sentinel used to mean "this metric must exist", not a readable goal.
+				continue
+			var shown := ""
+			if key in RATING_TIME_METRICS:
+				shown = "%d:%02d" % [int(value) / 60, int(value) % 60]
+			elif is_equal_approx(value, float(int(value))):
+				shown = str(int(value))
+			else:
+				shown = str(value)
+			var symbol: String = {">=":"≥", "<=":"≤", ">":">", "<":"<", "==":"="}.get(op, op)
+			conds.append("%s%s%s" % [str(RATING_METRIC_LABEL.get(key, key)), symbol, shown])
+		parts.append(label + (" 完成" if conds.is_empty() else " " + " 且 ".join(conds)))
+	return " · ".join(parts)
+
+func show_challenge_archive() -> void:
+	choosing = true
+	title.text = "// 挑战档案"
+	var data: Dictionary = RecordStore.load_all()
+	var best: Dictionary = data.get("challenge_best", {})
+	var unlocks: Dictionary = data.get("challenge_unlocks", {})
+	var totals: Dictionary = data.get("challenge_totals", {})
+	var recent: Dictionary = data.get("challenge_recent", {})
+	var lines: Array = []
+	for id in ModeRegistry.CHALLENGES:
+		var item: Dictionary = ModeRegistry.CHALLENGES[id]
+		var parts: Array = []
+		for diff in ["normal", "hard", "extreme"]:
+			var key := "%s:%s:v%d" % [str(id), str(diff), 2]
+			var record: Dictionary = best.get(key, {})
+			var label := _challenge_rating_label(record)
+			if not record.is_empty() and bool(record.get("success", false)):
+				label += " " + format_time(float(record.get("time", 0.0)))
+			parts.append("%s %s" % [str(ModeRegistry.DIFFICULTIES[diff].name), label])
+		var total: Dictionary = totals.get("%s:%s" % [str(id), difficulty_id], {})
+		var recent_key := "%s:%s:v%d" % [str(id), difficulty_id, 2]
+		var history: Array = recent.get(recent_key, [])
+		var recent_text := "最近 无记录"
+		if not history.is_empty():
+			var last: Dictionary = history[-1]
+			recent_text = "最近 %s %s %s" % [
+				"通关" if bool(last.get("success", false)) else "失败",
+				_challenge_rating_label(last),
+				format_time(float(last.get("time", 0.0)))
+			]
+		var badge := "无"
+		for tier in ["gold", "silver", "bronze"]:
+			if unlocks.has("%s_%s" % [str(ModeRegistry.reward_ids(id).get("badge", "badge_" + str(id))), tier]):
+				badge = {"gold":"金章徽记", "silver":"银章徽记", "bronze":"铜章徽记"}[tier]
+				break
+		var title_unlock := str(ModeRegistry.reward_ids(id).get("title", "title_" + str(id)))
+		var title_text := "称号：" + ("已解锁" if unlocks.has(title_unlock) else "未解锁")
+		lines.append("%s\n  %s\n  %s\n  徽记 %s · %s · 挑战 %d 次" % [str(item.get("name", id)), " · ".join(parts), recent_text, badge, title_text, int(total.get("starts", 0))])
+	info.text = "当前难度：" + str(ModeRegistry.DIFFICULTIES[difficulty_id].name) + " · 徽记与称号只做展示，不提供属性。\n\n" + "\n".join(lines)
+	show_cards([{"id":"back_base","tag":"BACK","name":"返回指挥中心","desc":"","color":Color("697386")}])
+
+func show_heroes() -> void:
+	choosing = true
+	restart_confirm_open = false
+	if mode_id == "challenge":
+		var challenge: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
+		var forced_hero := str(challenge.get("hero_id", ""))
+		if forced_hero != "":
+			hero = forced_hero
+			show_map_select()
+			return
+	title.text = "// 星际远征：选择出战角色"
+	info.text = "选择角色后继续选择战场。"
+	var offers = []
+	for id in Data.CHARACTERS:
+		var c = Data.CHARACTERS[id]
+		var locked: bool = str(id) == "semmelweis" and not HeroUnlocks.is_unlocked(profile, str(id))
+		var offer_id: String = "hero_locked:" + str(id) if locked else "hero:" + str(id)
+		var offer_desc: String = "完成专属挑战《猩红循环》后永久解锁。点击查看试炼。" if locked else str(c.desc)
+		offers.append({"id":offer_id,"tag":"LOCKED" if locked else c.code,"name":c.name,"desc":offer_desc,"color":Color("7d5963") if locked else Color(c.color),"icon":"semmelweis_portrait" if id == "semmelweis" else id})
+	offers.append({"id":"back_challenges" if mode_id == "challenge" else "back_modes","tag":"BACK","name":"返回上一步","desc":"","color":Color("697386")})
+	show_cards(offers)
+
+func show_map_select() -> void:
+	if mode_id == "challenge":
+		var challenge: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
+		if bool(challenge.get("map_fixed", false)):
+			map_id = str(challenge.get("map_id", map_id))
+			show_difficulty_select()
+			return
+	title.text = "// 选择战场区域"
+	info.text = "地图规则会改变危险分布与事件权重。"
+	var offers = []
+	for id in ModeRegistry.MAPS:
+		var item = ModeRegistry.MAPS[id]
+		offers.append({"id":"map:"+id,"tag":"SECTOR","name":item.name,"desc":item.desc+"\n"+item.rule,"color":Color(item.color)})
+	var back_id := "back_challenge_detail" if mode_id == "challenge" and str(ModeRegistry.CHALLENGES.get(challenge_id, {}).get("hero_id", "")) != "" else "back_heroes"
+	offers.append({"id":back_id,"tag":"BACK","name":"返回上一步","desc":"","color":Color("697386")})
+	show_cards(offers)
+
+func show_difficulty_select() -> void:
+	choosing = true
+	title.text = "// 选择作战难度"
+	info.text = "所有挑战从一开始开放普通、困难、极限；沿用常规生存难度倍率。"
+	var offers = []
+	for id in ModeRegistry.DIFFICULTIES:
+		var item = ModeRegistry.DIFFICULTIES[id]
+		offers.append({"id":"difficulty:"+id,"tag":"THREAT","name":item.name,"desc":"生命 %.2fx · 接触伤害 %.2fx · 生成压力 %.2fx" % [item.hp,item.damage,item.pressure],"color":Color("65d6a6") if id == "normal" else (Color("e8a800") if id == "hard" else Color("e8434f"))})
+	var back_id := "back_maps"
+	if mode_id == "challenge":
+		var challenge: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
+		if bool(challenge.get("map_fixed", false)):
+			back_id = "back_challenge_detail" if str(challenge.get("hero_id", "")) != "" else "back_heroes"
+		elif str(challenge.get("hero_id", "")) != "":
+			back_id = "back_maps"
+	offers.append({"id":back_id,"tag":"BACK","name":"返回上一步","desc":"","color":Color("697386")})
+	show_cards(offers)
+
+func start_new_run() -> void:
+	if hero == "semmelweis" and not HeroUnlocks.can_use(profile, hero, mode_id, challenge_id):
+		say("塞梅尔维斯尚未解锁。请先完成专属挑战《猩红循环》。")
+		mode_id = "challenge"
+		challenge_id = "crimson_circulation"
+		show_challenge_detail()
+		return
+	if mode_id == "challenge":
+		var challenge: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
+		if not bool(challenge.get("available", true)):
+			say("该挑战仍在开发中，完成后会开放。")
+			show_challenge_select()
+			return
+		var required_hero := str(challenge.get("hero_id", ""))
+		if required_hero != "" and hero != required_hero:
+			say("本挑战限定角色：" + str(Data.CHARACTERS.get(required_hero, {}).get("name", required_hero)))
+			show_challenge_detail()
+			return
+		if bool(challenge.get("map_fixed", false)) and map_id != str(challenge.get("map_id", "")):
+			map_id = str(challenge.get("map_id", map_id))
+			show_difficulty_select()
+			return
+	run_config = RunConfig.create(mode_id,map_id,difficulty_id,challenge_id,hero,int(Time.get_unix_time_from_system()) + randi())
+	if mode_id == "challenge":
+		RecordStore.register_challenge_start(run_config)
+		if RecordStore.last_error != "": record_write_error = RecordStore.last_error
+	var rng = RandomNumberGenerator.new(); rng.seed = int(run_config.seed)
+	seed(rng.seed)
+	pos = MAP.size / 2
+	hp = 6; max_hp = 6; temp_hearts.clear(); chest_shields.clear(); invincible = 0.0; regen_timer = 0.0; shield_timer = 0.0; still_time = 0.0; freeze_time = 0.0
+	relics.clear(); relic_upgrades.clear(); pending_relic = ""; evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
+	for relic_id in Data.RELICS.keys(): damage_by_relic[relic_id] = 0.0
+	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); guardian_seq = 0; phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); pd_afterimages.clear(); pd_mark_uid = -1; pd_mark_time = 0.0; pd_guard_time = 0.0; pd_return_time = 0.0; pd_echo_cd = 0.0; pd_harvest_used = false; pd_execute_used = false; pd_guard_cd = 0.0; pd_last_cross_attack = ""; phase_chain = 0; phase_chain_timer = 0.0
+	sem_blood = 0.0; sem_cast_time = 0.0; sem_hit_time = 0.0; sem_bolt_cd.clear(); sem_domain_time = 0.0; sem_domain_total = 0.0; sem_domain_pulse = 0.0; sem_domain_kills = 0; sem_domain_clean = true; sem_rune_cd.clear(); sem_runes.clear(); sem_pools.clear(); sem_aftershocks.clear(); sem_rune_burst = 0; sem_rune_window = 0.0; sem_sacrifice_hp = 0; sem_domains_opened = 0; sem_first_domain_done = false; sem_domain_is_first = true; sem_extra_recover_used = false
+	xp = 0; xp_need = 3; xp_bank = 0.0; level = 1; skills.clear(); timers.clear(); shot_count = 0; blade_angle = 0.0
+	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0
+	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
+	event_timer = 180.0; active_event = ""; event_time = 0.0; event_pos = Vector2.ZERO; event_state = ""; event_wave_timer = 0.0; event_waves_spawned = 0; event_target_uid = -1; event_seen.clear(); storm_active = false; energy_fragments = 0; facility_guard_uid = -1; facility_guard_pos = Vector2.ZERO; facility_seal_active = false; facility_seal_timer = 0.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = Vector2.ZERO; pending_chest_relic_bonus = false; map_hazard_timer = 24.0; map_hazards.clear(); facility_nodes.clear(); nearby_facility = -1; active_facility = ""; temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0; temporary_bonus_time = 0.0
+	for facility_id in Catalog.FACILITIES:
+		if facility_nodes.size() >= 3: break
+		var facility_pos = (pos + Vector2.from_angle(randf()*TAU)*randf_range(260.0,480.0)).clamp(Vector2(60,60),MAP.size-Vector2(60,60))
+		facility_nodes.append({"id":facility_id,"pos":facility_pos,"used":false})
+	boss_spawned = false; boss_defeated = false; challenge_wave = 0; challenge_success = false
+	if flame_runner != null:
+		flame_runner.clear()
+		flame_runner = null
+	if flame_branches != null:
+		flame_branches.reset()
+		flame_branches = null
+	if crimson_runner != null:
+		crimson_runner.clear()
+		crimson_runner = null
+	flame_wall_speed_time = 0.0
+	if mode_id == "challenge" and challenge_id == "flame_calamity" and hero == "mage":
+		flame_runner = FlameRunner.new()
+		flame_runner.setup(self)
+		flame_branches = FlameBranches.new(self)
+	if mode_id == "challenge" and challenge_id == "crimson_circulation" and hero == "semmelweis":
+		crimson_runner = CrimsonRunner.new()
+		crimson_runner.setup(self)
+	info.text = ""
+	overlay.visible = false
+	release_sticks()
+	profile.stats.runs = int(profile.stats.get("runs",0)) + 1
+	var used: Array = profile.stats.get("heroes_used",[])
+	if not used.has(hero): used.append(hero)
+	profile.stats.heroes_used = used
+	_save_profile_checked()
+
+func show_base() -> void:
+	title.text = "// 远征基地"
+	var stats = profile.get("stats", {})
+	info.text = "出击次数 %d · 胜利 %d · 累计击杀 %d\n基地目前提供内容查看与存档状态；不提供永久战斗属性加成。" % [int(stats.get("runs",0)),int(stats.get("wins",0)),int(stats.get("kills",0))]
+	show_cards([{"id":"codex","tag":"ARCHIVE","name":"内容档案","desc":"查看已发现内容", "color":Color("55d9e8")},{"id":"achievements","tag":"RECORD","name":"成就与纪录","desc":"查看远征成果", "color":Color("ffd23f")},{"id":"challenge_archive","tag":"CHALLENGES","name":"挑战档案","desc":"各挑战各难度的评级与徽记", "color":Color("b78bff")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
+
+func show_codex() -> void:
+	title.text = "// 战术档案"
+	info.text = "角色档案内按角色展开技能分支；其他资料按类别查看。"
+	show_cards([
+		{"id":"codex_category:heroes","tag":"PERSONNEL","name":"角色总览","desc":"角色资料与专属技能分支", "color":Color("55d9e8")},
+		{"id":"codex_category:relics","tag":"RELICS","name":"藏品档案","desc":"13 件藏品与触发规则", "color":Color("d5b56b")},
+		{"id":"codex_category:enemies","tag":"HOSTILES","name":"敌人档案","desc":"基础敌人与机制精英", "color":Color("c76d72")},
+		{"id":"codex_category:bosses","tag":"BOSS","name":"Boss 档案","desc":"地图终局 Boss", "color":Color("d58b68")},
+		{"id":"codex_category:world","tag":"THEATER","name":"战场档案","desc":"地图、动态事件与设施", "color":Color("69b9a2")},
+		{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"", "color":Color("788394")}
+	])
+
+func set_pinned_back(action: String, label: String = "‹ 返回上一级") -> void:
+	pinned_back_action = action
+	pinned_back_requested = true
+	if is_instance_valid(pinned_back_button):
+		pinned_back_button.text = label
+		pinned_back_button.visible = true
+
+func _on_pinned_back_pressed() -> void:
+	if pinned_back_action != "":
+		choose({"id": pinned_back_action})
+
+func show_codex_category(category: String) -> void:
+	if category == "heroes" or category == "skills":
+		show_hero_roster()
+		return
+	var offers = []
+	match category:
+		"relics":
+			title.text = "// 藏品档案"
+			for id in Data.RELICS:
+				var relic = Data.RELICS[id]
+				var found: Array = profile.get("codex",{}).get("relics",[])
+				var known = found.has(id)
+				offers.append({"id":"codex_entry","tag":str(relic.type)+(" · 已发现" if known else " · 未发现"),"name":relic.name if known else "未知藏品", "desc":relic.desc if known else "在远征中获得该藏品后解锁完整档案。","color":Color("b78bff") if known else Color("596273")})
+		"enemies":
+			title.text = "// 敌人档案"
+			var encountered_enemies: Array = profile.get("codex", {}).get("enemies_encountered", profile.get("codex", {}).get("enemies", []))
+			for id in Data.KINDS:
+				var known_enemy := encountered_enemies.has(id)
+				var enemy_data = Data.KINDS[id]
+				offers.append({"id":"codex_entry","tag":"基础敌人 · "+("已遭遇" if known_enemy else "未遭遇"),"name":id if known_enemy else "未知目标","desc":("生命倍率 %.1f · 移速 %.0f · 接触伤害 %d" % [enemy_data.hp,enemy_data.speed,enemy_data.hit]) if known_enemy else "遭遇该敌人后解锁资料。","color":Color("8b96aa") if known_enemy else Color("596273")})
+			var encountered_elites: Array = profile.get("codex", {}).get("elites_encountered", [])
+			for id in Catalog.ELITES:
+				var elite = Catalog.ELITES[id]
+				var known_elite := encountered_elites.has(id)
+				offers.append({"id":"codex_entry","tag":"机制精英 · "+("已遭遇" if known_elite else "未遭遇"),"name":elite.name if known_elite else "未知精英","desc":("反制："+elite.counter+"\n"+elite.behavior) if known_elite else "遭遇该精英后解锁行为与反制资料。","color":Color("c76d72") if known_elite else Color("596273")})
+		"bosses":
+			title.text = "// Boss 档案"
+			for id in Catalog.BOSSES:
+				var boss = Catalog.BOSSES[id]
+				var defeated_bosses: Array = profile.get("codex",{}).get("bosses",[])
+				var encountered_bosses: Array = profile.get("codex",{}).get("bosses_encountered", [])
+				var encountered_boss := encountered_bosses.has(id) or defeated_bosses.has(id)
+				var defeated_boss := defeated_bosses.has(id)
+				var boss_desc: String = ("阶段："+str(boss.phases)+"\n弱点："+boss.weakness+"\n战斗提示：击破两个弱点节点可解除大部分装甲减伤。") if defeated_boss else ("已遭遇；击败该目标后解锁完整阶段与反制资料。" if encountered_boss else "首次遭遇对应地图终局目标后解锁资料。")
+				offers.append({"id":"codex_entry","tag":ModeRegistry.MAPS[id].name+(" · 已击破" if defeated_boss else (" · 已遭遇" if encountered_boss else " · 未遭遇")),"name":boss.name if encountered_boss else "未识别目标","desc":boss_desc,"color":Color("d58b68") if encountered_boss else Color("596273")})
+		"world":
+			title.text = "// 战场档案"
+			for id in ModeRegistry.MAPS:
+				var map_data = ModeRegistry.MAPS[id]
+				offers.append({"id":"codex_entry","tag":"地图区域","name":map_data.name,"desc":map_data.desc+"\n"+map_data.rule,"color":Color(map_data.color)})
+			for id in Catalog.EVENTS:
+				var event_data = Catalog.EVENTS[id]
+				offers.append({"id":"codex_entry","tag":"动态事件","name":event_data.name,"desc":event_data.effect+"\n奖励："+event_data.reward,"color":Color("d5b56b")})
+			for id in Catalog.FACILITIES:
+				var facility = Catalog.FACILITIES[id]
+				offers.append({"id":"codex_entry","tag":"地图设施","name":facility.name,"desc":facility.effect,"color":Color("69b9a2")})
+	info.text = "档案条目 %d 项。横向滑动浏览；返回入口固定在列表上方。" % offers.size()
+	set_pinned_back("back_codex", "‹ 返回档案分类")
+	show_cards(offers)
+
+func show_hero_roster() -> void:
+	codex_hero_id = ""
+	codex_expanded_branch = ""
+	title.text = "// 角色总览"
+	info.text = "选择角色查看定位、基础资料与专属技能树。技能分支默认收起。"
+	var offers = []
+	for id in Data.CHARACTERS:
+		var c = Data.CHARACTERS[id]
+		offers.append({"id":"codex_hero:"+id,"tag":c.code,"name":c.name,"desc":c.desc,"color":Color(c.color),"icon":"semmelweis_portrait" if id == "semmelweis" else id})
+	set_pinned_back("back_codex", "‹ 返回档案分类")
+	show_cards(offers)
+
+func show_hero_overview(hero_id: String) -> void:
+	codex_hero_id = hero_id
+	var c = Data.CHARACTERS[hero_id]
+	title.text = "// %s  ·  角色总览" % c.code
+	info.text = "%s\n%s\n专属分支 %d 条 · 每条包含两个进化方向。点击分支展开详情。" % [c.name,c.desc,c.exclusive.size()]
+	for child in detail_list.get_children():
+		detail_list.remove_child(child)
+		child.queue_free()
+	set_pinned_back("back_hero_roster", "‹ 返回角色列表")
+	if hero_id == "semmelweis" and textures.has("semmelweis_portrait"):
+		var portrait := TextureRect.new()
+		portrait.texture = textures["semmelweis_portrait"]
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.custom_minimum_size = Vector2(0, 104)
+		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		detail_list.add_child(portrait)
+	for branch in c.exclusive:
+		var row = Button.new()
+		row.custom_minimum_size = Vector2(0,54)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.text = ("▾  " if codex_expanded_branch == branch else "›  ") + str(c.exclusive[branch][0]) + "    Lv.1–10"
+		row.pressed.connect(toggle_codex_branch.bind(hero_id,branch))
+		detail_list.add_child(row)
+		if codex_expanded_branch == branch:
+			var summary = make_label(str(c.exclusive[branch][1]),12,Color("c6cfda"))
+			summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			detail_list.add_child(summary)
+			for evo_id in c.evolutions[branch]:
+				var evo = c.evolutions[branch][evo_id]
+				var evo_label = make_label("◇ %s\n%s" % [evo[0],evo[1]],11,Color("d5b56b"))
+				evo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+				detail_list.add_child(evo_label)
+	detail_scroll.visible = true
+	card_scroll.visible = false
+	relic_scroll.visible = false
+	overlay.visible = true
+
+func toggle_codex_branch(hero_id: String, branch: String) -> void:
+	codex_expanded_branch = "" if codex_expanded_branch == branch else branch
+	show_hero_overview(hero_id)
+
+func show_achievements() -> void:
+	title.text = "// 成就与个人纪录"
+	var ach: Array = profile.get("achievements", [])
+	var names = {"first_run":"初次出击","first_win":"首次胜利","hundred_kills":"百人斩","thousand_kills":"千人斩","level_ten":"构筑成形","first_elite":"精英猎手","first_boss":"终局清除","all_heroes":"全员出战"}
+	var offers = []
+	for id in names:
+		var unlocked = ach.has(id)
+		offers.append({"id":"achievement_entry","tag":"已解锁" if unlocked else "未解锁","name":names[id],"desc":"已达成" if unlocked else "继续远征以达成此目标。","color":Color("ffd23f") if unlocked else Color("697386")})
+	info.text = "已解锁成就：%d / 8 · 累计出击 %d · 胜利 %d · 击杀 %d" % [ach.size(),int(profile.stats.get("runs",0)),int(profile.stats.get("wins",0)),int(profile.stats.get("kills",0))]
+	offers.append({"id":"records","tag":"RECORDS","name":"详细纪录","desc":"按模式与地图查看个人最佳","color":Color("55d9e8")})
+	offers.append({"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")})
+	show_cards(offers)
+
+func format_record_detail(result: Dictionary) -> String:
+	var lines: Array[String] = []
+	lines.append("%s · 击杀 %d · 等级 %d · %s" % [format_time(float(result.get("time", 0.0))), int(result.get("kills", 0)), int(result.get("level", 1)), "完成" if result.get("success", false) else "撤离/失败"])
+	lines.append("伤害 %.0f · 承受伤害 %d · HP损失 %d · 实际治疗 %d" % [float(result.get("damage_dealt", 0.0)), int(result.get("damage_taken", 0)), int(result.get("hp_damage", result.get("damage_taken", 0))), int(result.get("healing", 0))])
+	if result.has("shield_gained"):
+		lines.append("临时护盾：获得 %d · 吸收 %d · 到期 %d · 溢出 %d · 剩余 %d" % [int(result.get("shield_gained", 0)), int(result.get("shield_absorbed", 0)), int(result.get("shield_expired", 0)), int(result.get("shield_overflow", 0)), int(result.get("shield_remaining", 0))])
+	else:
+		lines.append("临时护盾：旧纪录未区分获得/吸收/剩余量")
+	if bool(result.get("boss_spawned", false)):
+		if float(result.get("boss_kill_time", -1.0)) >= 0.0:
+			lines.append("Boss 用时 %.1fs · 预警攻击命中 %d 次" % [float(result.get("boss_kill_time", 0.0)), int(result.get("boss_attack_player_hits", 0))])
+		else:
+			lines.append("Boss 战未完成 · 已遭遇攻击命中 %d 次" % int(result.get("boss_attack_player_hits", 0)))
+		var phase_times: Dictionary = result.get("boss_phase_times", {})
+		var phase_lines: Array[String] = []
+		for phase_key in phase_times: phase_lines.append("阶段%s %.1fs" % [str(phase_key), float(phase_times[phase_key])])
+		if not phase_lines.is_empty(): lines.append("Boss 阶段耗时：" + " · ".join(phase_lines))
+		var weakpoint_times: Array = result.get("boss_weakpoint_break_times", [])
+		if not weakpoint_times.is_empty(): lines.append("弱点破坏时间：" + " · ".join(weakpoint_times.map(func(value): return "%.1fs" % float(value))))
+	var control_sources: Dictionary = result.get("control_by_source", {})
+	if not control_sources.is_empty():
+		var control_lines: Array[String] = []
+		for control_source in control_sources: control_lines.append("%s %.1fs" % [str(control_source), float(control_sources[control_source])])
+		lines.append("有效控制：" + " · ".join(control_lines))
+		lines.append("控制尝试 %d · 有效 %d" % [int(result.get("control_attempts", 0)), int(result.get("control_effective", 0))])
+	var sources: Dictionary = result.get("damage_by_source", {})
+	if sources.is_empty():
+		lines.append("伤害来源：旧纪录未包含来源账本")
+	else:
+		var source_ids = sources.keys()
+		source_ids.sort_custom(func(a, b): return float(sources[a]) > float(sources[b]))
+		var source_names := {"sniper_main":"狙击主炮", "sniper_side_beam":"狙击副光束", "sniper_back":"背射光束", "sniper_trail":"灼痕光束", "sniper_drone":"狙击僚机", "sniper_orbital":"卫星炮", "sniper_mine":"磁轨雷", "engineer_drone":"工程无人机", "engineer_drone_pulse":"无人机脉冲", "engineer_turret":"哨戒炮", "engineer_tesla":"电塔", "engineer_overload":"超载打击", "mage_blade":"环绕火刃", "mage_thunder":"雷击", "mage_thunder_blast":"雷暴范围", "mage_explosion":"爆炸", "mage_cluster":"连锁爆炸", "mage_corona":"日冕热浪", "warden_well":"引力井", "warden_ripple":"震荡波", "knight_slash":"骑士斩击", "knight_dash":"骑士冲锋", "knight_lance":"骑士长枪", "phase_dash":"相位穿梭", "phase_resonance":"共振爆发", "phase_rift_collapse":"裂隙坍缩", "phase_final_resonance":"终末共振", "dimension_hunt_fold_execute":"折跃处决", "electro_fire_net_arc":"电磁火网", "continuous_zone":"持续区域", "projectile":"投射物", "projectile_blast":"弹体爆炸", "area_skill":"范围技能", "mage_bullet":"法师火球", "mage_ember_ring":"余烬环", "engineer_smg":"工程冲锋弹", "warden_orbital":"守望轨道炮", "warden_orbital_zone":"轨道轰炸区", "warden_wave":"震荡波", "knight_singularity":"奇点", "knight_singularity_combo":"迟滞奇点", "phase_riftblade":"相位星刃", "phase_riftblade_back":"星刃回旋", "phase_afterimage":"相位残影", "phase_afterimage_zone":"残影裂隙", "phase_rift":"空间裂隙", "phase_rift_network":"裂隙网络", "magma_burst":"熔核连爆"}
+		var source_lines: Array[String] = []
+		for source_id in source_ids.slice(0, 4):
+			source_lines.append("%s %.0f" % [str(source_names.get(source_id, source_id)), float(sources[source_id])])
+		lines.append("主要伤害来源：" + " · ".join(source_lines))
+	var relic_sources: Dictionary = result.get("damage_by_relic", {})
+	if relic_sources.is_empty():
+		lines.append("藏品伤害贡献：旧纪录未包含该账本")
+	else:
+		var relic_ids = relic_sources.keys().filter(func(id): return float(relic_sources[id]) > 0.0)
+		relic_ids.sort_custom(func(a, b): return float(relic_sources[a]) > float(relic_sources[b]))
+		var relic_lines: Array[String] = []
+		for relic_id in relic_ids.slice(0, 4):
+			relic_lines.append("%s %.0f" % [str(Data.RELICS[relic_id].name) if Data.RELICS.has(relic_id) else str(relic_id), float(relic_sources[relic_id])])
+		lines.append("藏品伤害贡献：" + (" · ".join(relic_lines) if not relic_lines.is_empty() else "本局无直接伤害贡献"))
+		var owned_relics: Array = result.get("relic_ids", [])
+		var indirect_relics: Array[String] = []
+		for relic_id in owned_relics:
+			if float(relic_sources.get(relic_id, 0.0)) <= 0.0 and Data.RELICS.has(relic_id):
+				indirect_relics.append(str(Data.RELICS[relic_id].name))
+		if not indirect_relics.is_empty(): lines.append("辅助/间接效果藏品：" + "、".join(indirect_relics))
+	var healing_sources: Dictionary = result.get("healing_by_source", {})
+	if healing_sources.is_empty():
+		lines.append("治疗来源：旧纪录未包含来源字段")
+	else:
+		var healing_lines: Array[String] = []
+		for source_id in healing_sources:
+			healing_lines.append("%s %d" % [str(source_id), int(healing_sources[source_id])])
+		lines.append("治疗来源：" + " · ".join(healing_lines))
+	var combos: Dictionary = result.get("combo_triggers", {})
+	if combos.is_empty():
+		lines.append("组合触发：无记录")
+	else:
+		var combo_lines: Array[String] = []
+		for combo_id in combos:
+			var combo_name := str(Catalog.COMBO_EVOLUTIONS[combo_id].name) if Catalog.COMBO_EVOLUTIONS.has(combo_id) else str(combo_id)
+			combo_lines.append("%s ×%d" % [combo_name, int(combos[combo_id])])
+		lines.append("组合触发：" + " · ".join(combo_lines))
+	return "\n".join(lines)
+
+func show_records() -> void:
+	title.text = "// 个人纪录"
+	var rec := RecordStore.load_all()
+	var offers: Array = []
+	for mode in ["survival", "infinite", "challenge_best"]:
+		var mode_records = rec.get(mode, {})
+		if not mode_records is Dictionary:
+			continue
+		for key in mode_records:
+			var result = mode_records[key]
+			if not result is Dictionary:
+				continue
+			var tag := "CHALLENGE" if mode == "challenge_best" else str(mode).to_upper()
+			var desc := "%s · 击杀 %d · 等级 %d" % [format_time(float(result.get("time",0.0))),int(result.get("kills",0)),int(result.get("level",1))]
+			if mode == "challenge_best":
+				desc += " · " + str({"clear":"通关","bronze":"铜章","silver":"银章","gold":"金章"}.get(str(result.get("rating_tier","clear")), "未评级"))
+			offers.append({"id":"record_entry","tag":tag,"name":str(key),"desc":desc,"record_data":result.duplicate(true),"color":Color("55d9e8")})
+	var legacy: Dictionary = rec.get("legacy_unclassified", {})
+	info.text = "已保存最佳纪录 %d 条。挑战最佳成绩按挑战、难度与规则版本分别保存。" % offers.size()
+	if not legacy.is_empty():
+		info.text += "\n另有 %d 条旧挑战纪录保留在待分类区，原始数据未删除。" % legacy.size()
+	if RecordStore.write_protected or record_write_error != "":
+		info.text += "\n纪录文件写入异常：" + (record_write_error if record_write_error != "" else RecordStore.last_error)
+	if offers.is_empty():
+		offers.append({"id":"record_entry","tag":"EMPTY","name":"暂无纪录","desc":"完成一次远征后会在这里显示个人最佳。","color":Color("697386")})
+	offers.append({"id":"back_achievements","tag":"BACK","name":"返回成就","desc":"","color":Color("697386")})
+	show_cards(offers)
+
+func show_settings() -> void:
+	title.text = "// 系统设置"
+	info.text = "音效：%s · 震动：%s\n摇杆尺寸：%.0f%% · 位置偏移：%d / %d\n本地档案自动备份最近三份；局内进度不保存。" % ["开启" if settings_sfx else "关闭","开启" if settings_vibration else "关闭",joystick_scale*100.0,int(joystick_offset.x),int(joystick_offset.y)]
+	if profile_write_error != "" or SaveManager.write_protected: info.text += "\n档案写入状态：" + (profile_write_error if profile_write_error != "" else SaveManager.last_error)
+	show_cards([{"id":"toggle_sfx","tag":"AUDIO","name":"音效："+("开启" if settings_sfx else "关闭"),"desc":"切换界面与战斗音效","color":Color("55d9e8")},{"id":"toggle_vibration","tag":"HAPTIC","name":"震动："+("开启" if settings_vibration else "关闭"),"desc":"仅在支持震动的设备生效","color":Color("8b96aa")},{"id":"stick_size_down","tag":"CONTROL","name":"缩小摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"stick_size_up","tag":"CONTROL","name":"放大摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"aim_left","tag":"LAYOUT","name":"瞄准区左移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_right","tag":"LAYOUT","name":"瞄准区右移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_up","tag":"LAYOUT","name":"瞄准区上移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_down","tag":"LAYOUT","name":"瞄准区下移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"layout_reset","tag":"LAYOUT","name":"恢复默认触控布局","desc":"尺寸与位置恢复默认","color":Color("697386")},{"id":"layout_editor","tag":"LAYOUT","name":"编辑触控布局","desc":"拖动移动区、瞄准区与界面按钮；预览后保存","color":Color("55d9e8")},{"id":"backup_create","tag":"BACKUP","name":"立即创建备份","desc":"手动保存当前本地档案","color":Color("8b96aa")},{"id":"backup_restore","tag":"RESTORE","name":"恢复历史备份","desc":"选择备份并二次确认","color":Color("e8a800")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
+
+func show_layout_editor() -> void:
+	choosing = true
+	release_sticks()
+	layout_draft = touch_layout.duplicate(true)
+	layout_original_scale = joystick_scale
+	layout_selected_control = "aim_center"
+	pinned_back_button.visible = false
+	pinned_back_action = ""
+	title.text = "// 触控布局编辑器"
+	info.text = "选择一个控制区域后，在预览中拖动它。拖动范围受安全边界限制；保存前会检查重叠。"
+	card_scroll.visible = false
+	relic_scroll.visible = false
+	for child in detail_list.get_children():
+		detail_list.remove_child(child)
+		child.queue_free()
+	layout_preview = Control.new()
+	layout_preview.custom_minimum_size = Vector2(480, 210)
+	layout_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout_preview.mouse_filter = Control.MOUSE_FILTER_STOP
+	layout_preview.draw.connect(_draw_layout_preview)
+	layout_preview.gui_input.connect(_on_layout_preview_input)
+	detail_list.add_child(layout_preview)
+	_add_layout_button("aim_center", "瞄准摇杆")
+	_add_layout_button("move_center", "移动区域")
+	_add_layout_button("pause_center", "暂停按钮")
+	_add_layout_button("facility_center", "设施按钮")
+	_add_layout_button("size_down", "缩小瞄准摇杆")
+	_add_layout_button("size_up", "放大瞄准摇杆")
+	_add_layout_button("reset", "重置预览")
+	_add_layout_button("save", "保存布局")
+	_add_layout_button("cancel", "取消返回")
+	detail_scroll.visible = true
+	overlay.visible = true
+	layout_preview.queue_redraw()
+
+func _add_layout_button(action: String, label_text: String) -> void:
+	var button := Button.new()
+	button.text = label_text
+	button.custom_minimum_size = Vector2(0, 38)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(_layout_editor_action.bind(action))
+	detail_list.add_child(button)
+
+func _layout_editor_action(action: String) -> void:
+	match action:
+		"aim_center", "move_center", "pause_center", "facility_center":
+			layout_selected_control = action
+			info.text = "当前调整：" + {"aim_center":"瞄准摇杆","move_center":"移动区域","pause_center":"暂停按钮","facility_center":"设施按钮"}[action] + "。在预览区拖动。"
+		"size_down":
+			if layout_selected_control == "aim_center": joystick_scale = maxf(0.75, joystick_scale - 0.05)
+			else:
+				var scale_key := str({"move_center":"move_scale", "pause_center":"pause_scale", "facility_center":"facility_scale"}.get(layout_selected_control, "move_scale"))
+				layout_draft[scale_key] = maxf(0.75, float(layout_draft.get(scale_key, 1.0)) - 0.05)
+		"size_up":
+			if layout_selected_control == "aim_center": joystick_scale = minf(1.35, joystick_scale + 0.05)
+			else:
+				var scale_key := str({"move_center":"move_scale", "pause_center":"pause_scale", "facility_center":"facility_scale"}.get(layout_selected_control, "move_scale"))
+				layout_draft[scale_key] = minf(1.35, float(layout_draft.get(scale_key, 1.0)) + 0.05)
+		"reset":
+			layout_draft = _default_touch_layout()
+			joystick_scale = 1.0
+		"save":
+			var issue := _validate_touch_layout(layout_draft)
+			if issue != "":
+				info.text = issue
+				return
+			touch_layout = layout_draft.duplicate(true)
+			joystick_offset = Vector2.ZERO
+			profile.settings.touch_layout = touch_layout.duplicate(true)
+			profile.settings.joystick_scale = joystick_scale
+			profile.settings.joystick_offset = [0.0, 0.0]
+			if not _save_profile_checked():
+				info.text = "保存失败：" + SaveManager.last_error
+				return
+			apply_touch_layout()
+			show_settings()
+			return
+		"cancel":
+			joystick_scale = layout_original_scale
+			show_settings()
+			return
+	if is_instance_valid(layout_preview): layout_preview.queue_redraw()
+
+func _validate_touch_layout(layout: Dictionary) -> String:
+	var points := {}
+	for key in ["aim_center", "move_center", "pause_center", "facility_center"]:
+		var value = layout.get(key, [])
+		if not value is Array or value.size() < 2:
+			return "布局数据不完整，请重置后重新调整。"
+		var point := Vector2(float(value[0]), float(value[1]))
+		if point.x < 0.06 or point.x > 0.94 or point.y < 0.08 or point.y > 0.92:
+			return "有控制区域超出安全边界，请拖回预览区域内。"
+		points[key] = point
+	if points.aim_center.distance_to(points.pause_center) < 0.16 or points.aim_center.distance_to(points.facility_center) < 0.18:
+		return "瞄准摇杆与按钮重叠，请拉开距离。"
+	if points.move_center.distance_to(points.aim_center) < 0.34:
+		return "移动区域与瞄准区域过近，请分开左右操作区。"
+	if absf(points.move_center.x - points.facility_center.x) < 0.48 and absf(points.move_center.y - points.facility_center.y) < 0.42:
+		return "设施按钮落在移动触控区域内，请调整位置。"
+	if absf(points.move_center.x - points.pause_center.x) < 0.48 and absf(points.move_center.y - points.pause_center.y) < 0.42:
+		return "暂停按钮落在移动触控区域内，请调整位置。"
+	if points.pause_center.distance_to(points.facility_center) < 0.18:
+		return "暂停按钮与设施按钮重叠，请拉开距离。"
+	for scale_key in ["move_scale", "pause_scale", "facility_scale"]:
+		var scale_value := float(layout.get(scale_key, 1.0))
+		if scale_value < 0.75 or scale_value > 1.35: return "控件尺寸超出允许范围，请重置或微调。"
+	return ""
+
+func _on_layout_preview_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		layout_dragging = event.pressed
+		if event.pressed: _move_layout_control(event.position)
+	elif event is InputEventScreenDrag and layout_dragging:
+		_move_layout_control(event.position)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		layout_dragging = event.pressed
+		if event.pressed: _move_layout_control(event.position)
+	elif event is InputEventMouseMotion and layout_dragging:
+		_move_layout_control(event.position)
+
+func _move_layout_control(local_position: Vector2) -> void:
+	if not is_instance_valid(layout_preview) or layout_preview.size.x <= 0.0 or layout_preview.size.y <= 0.0:
+		return
+	var point := (local_position / layout_preview.size).clamp(Vector2(0.06, 0.08), Vector2(0.94, 0.92))
+	layout_draft[layout_selected_control] = [point.x, point.y]
+	layout_preview.queue_redraw()
+
+func _draw_layout_preview() -> void:
+	if not is_instance_valid(layout_preview):
+		return
+	var canvas := layout_preview
+	var size := canvas.size
+	canvas.draw_rect(Rect2(Vector2.ZERO, size), Color("101827"), true)
+	canvas.draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), Color("53677d"), false, 1.0)
+	var move := _layout_preview_point("move_center") * size
+	var aim := _layout_preview_point("aim_center") * size
+	var pause := _layout_preview_point("pause_center") * size
+	var facility := _layout_preview_point("facility_center") * size
+	var move_scale := float(layout_draft.get("move_scale", 1.0))
+	var pause_scale := float(layout_draft.get("pause_scale", 1.0))
+	var facility_scale := float(layout_draft.get("facility_scale", 1.0))
+	canvas.draw_rect(Rect2(move - Vector2(size.x * 0.23, size.y * 0.32) * move_scale, Vector2(size.x * 0.46, size.y * 0.64) * move_scale), Color(0.25, 0.75, 0.95, 0.10), true)
+	canvas.draw_circle(aim, 18.0 * joystick_scale, Color(0.20, 0.85, 1.0, 0.25))
+	canvas.draw_arc(aim, 18.0 * joystick_scale, 0.0, TAU, 32, Color("55d9e8"), 2.0)
+	canvas.draw_rect(Rect2(pause - Vector2(22, 10) * pause_scale, Vector2(44, 20) * pause_scale), Color("d5b56b"), true)
+	canvas.draw_rect(Rect2(facility - Vector2(22, 10) * facility_scale, Vector2(44, 20) * facility_scale), Color("69b9a2"), true)
+	canvas.draw_string(ThemeDB.fallback_font, move + Vector2(-24, 4), "移动区", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
+	canvas.draw_string(ThemeDB.fallback_font, aim + Vector2(-24, 4), "瞄准", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
+	canvas.draw_string(ThemeDB.fallback_font, pause + Vector2(-18, 4), "暂停", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
+	canvas.draw_string(ThemeDB.fallback_font, facility + Vector2(-18, 4), "交互", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
+
+func _layout_preview_point(key: String) -> Vector2:
+	var value = layout_draft.get(key, _default_touch_layout()[key])
+	return Vector2(float(value[0]), float(value[1]))
+
+func show_backup_list() -> void:
+	title.text = "// 选择要恢复的备份"
+	var offers = []
+	for backup_name in SaveManager.list_backups():
+		offers.append({"id":"restore_backup:"+backup_name,"tag":"LOCAL BACKUP","name":backup_name,"desc":"恢复前会自动备份当前档案。","color":Color("e8a800")})
+	if offers.is_empty(): info.text = "目前没有可恢复的历史备份。"
+	offers.append({"id":"back_settings","tag":"BACK","name":"返回设置","desc":"","color":Color("697386")})
+	show_cards(offers)
+
+func format_time(value: float) -> String:
+	return "%02d:%02d" % [int(value)/60,int(value)%60]
+
+func phase_attack_path_intersects(start: Vector2, finish: Vector2, attack: Dictionary) -> bool:
+	var danger_start: Vector2 = attack.get("origin", Vector2.ZERO)
+	var danger_end: Vector2 = danger_start + attack.get("direction", Vector2.RIGHT) * float(attack.get("length", 0.0))
+	if Geometry2D.segment_intersects_segment(start, finish, danger_start, danger_end) != null:
+		return true
+	var a := Geometry2D.get_closest_point_to_segment(start, danger_start, danger_end)
+	var b := Geometry2D.get_closest_point_to_segment(finish, danger_start, danger_end)
+	var c := Geometry2D.get_closest_point_to_segment(danger_start, start, finish)
+	var d := Geometry2D.get_closest_point_to_segment(danger_end, start, finish)
+	var distance := minf(minf(a.distance_to(start), b.distance_to(finish)), minf(c.distance_to(danger_start), d.distance_to(danger_end)))
+	return distance <= float(attack.get("width", 0.0)) * 0.5 + 20.0
+
+func register_phase_dash_candidate(start: Vector2, finish: Vector2) -> void:
+	if mode_id != "challenge" or challenge_id != "phase_dodge" or float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0:
+		return
+	var attacks: Array = phase_dodge_state.get("attacks", [])
+	for attack in attacks:
+		if not bool(attack.get("active", false)) or bool(attack.get("hit", false)) or bool(attack.get("crossed", false)):
+			continue
+		var time_to_impact := float(attack.get("time_to_impact", 9.0))
+		if time_to_impact < -0.10 or time_to_impact > 0.30:
+			continue
+		if phase_attack_path_intersects(start, finish, attack):
+			attack["cross_candidate"] = true
+
+func award_phase_crossing(attack: Dictionary) -> void:
+	var attack_id := str(attack.get("id", ""))
+	var crossed_ids: Array = phase_dodge_state.get("crossed_attack_ids", [])
+	if attack_id == "" or crossed_ids.has(attack_id) or bool(attack.get("hit", false)):
+		return
+	crossed_ids.append(attack_id)
+	phase_dodge_state["crossed_attack_ids"] = crossed_ids
+	phase_dodge_state["last_crossed_id"] = attack_id
+	phase_dodge_state["effective_crossings"] = int(phase_dodge_state.get("effective_crossings", 0)) + 1
+	var crossing_gain := 25.0
+	if lv("pd_echo") > 0 and skills.has("pd_echo_charge"):
+		crossing_gain += 10.0
+	phase_dodge_state["meter"] = minf(100.0, float(phase_dodge_state.get("meter", 0.0)) + crossing_gain)
+	if float(phase_dodge_state.meter) >= 100.0 and float(phase_dodge_state.get("exposed_time", 0.0)) <= 0.0:
+		phase_dodge_state["pending_time"] = 8.0
+	say("精准相位穿越！破绽值 +%d" % int(crossing_gain))
+	_apply_phase_branch_on_crossing()
+	try_open_phase_exposure()
+
+func _apply_phase_branch_on_crossing() -> void:
+	var tuning: Dictionary = ChallengeSkills.PHASE_TUNING
+	if lv("pd_afterimage") > 0:
+		var count := 2 if skills.has("pd_afterimage_double") else 1
+		for index in count:
+			pd_afterimages.append({
+				"pos": pos,
+				"wait": float(tuning.afterimage_delay) + 0.12 * float(index),
+				"damage": bp("pd_afterimage") * float(tuning.afterimage_damage),
+				"lure": bool(skills.has("pd_afterimage_lure") and index == count - 1)
+			})
+	if lv("pd_mark") > 0:
+		var mark_target := int(phase_dodge_state.get("exposed_uid", -1))
+		if mark_target < 0:
+			# Priority is boss > elite > ordinary, matching the level spec, so a
+			# mark always lands on something the player can actually fight.
+			var nearest_elite := -1
+			var nearest_any := -1
+			var best := 99999.0
+			var best_any := 99999.0
+			for enemy in enemies:
+				if float(enemy.get("hp", 0.0)) <= 0.0:
+					continue
+				var dist: float = Vector2(enemy.pos).distance_to(pos)
+				if bool(enemy.get("boss", false)) or bool(enemy.get("elite", false)):
+					if dist < best:
+						best = dist
+						nearest_elite = int(enemy.get("uid", -1))
+				elif dist < best_any:
+					best_any = dist
+					nearest_any = int(enemy.get("uid", -1))
+			mark_target = nearest_elite if nearest_elite >= 0 else nearest_any
+		if mark_target >= 0:
+			pd_mark_uid = mark_target
+			# 追猎印记: stronger but shorter; the base mark keeps its duration.
+			var hunt_mark := skills.has("pd_mark_hunt")
+			pd_mark_time = float(tuning.mark_time) * (0.7 if hunt_mark else 1.0)
+			pd_mark_strength = 0.10 if hunt_mark else float(tuning.mark_bonus)
+	if lv("pd_guard") > 0:
+		pd_guard_time = float(tuning.guard_time) + (0.5 if skills.has("pd_guard_dusk") else 0.0)
+		# 临界偏移: independent cooldown, only under 35% HP.
+		if skills.has("pd_guard_critical") and hp <= int(ceil(float(max_hp) * 0.35)) and pd_guard_cd <= 0.0:
+			pd_guard_time += float(tuning.guard_time)
+			pd_guard_cd = 8.0
+	if lv("pd_echo") > 0 and pd_echo_cd <= 0.0:
+		var refund := float(tuning.echo_refund)
+		# 连续相位: chaining a different attack instance refunds a little more.
+		var this_attack := str(phase_dodge_state.get("last_crossed_id", ""))
+		if skills.has("pd_echo_chain") and this_attack != "" and this_attack != pd_last_cross_attack:
+			refund += 6.0
+		pd_last_cross_attack = this_attack
+		phase_charge = minf(280.0, phase_charge + refund)
+		pd_echo_cd = float(tuning.echo_cd)
+	if lv("pd_counter") > 0:
+		pd_return_time = float(tuning.return_window)
+
+func _update_pd_afterimages(delta: float) -> void:
+	if pd_afterimages.is_empty():
+		return
+	var remaining: Array = []
+	for image in pd_afterimages:
+		image["wait"] = float(image.get("wait", 0.0)) - delta
+		if float(image.wait) > 0.0:
+			remaining.append(image)
+			continue
+		var center := Vector2(image.pos)
+		var radius := 44.0
+		var damage := float(image.get("damage", 0.0))
+		for enemy in enemies:
+			if float(enemy.get("hp", 0.0)) <= 0.0:
+				continue
+			if bool(enemy.get("boss", false)):
+				continue
+			if Vector2(enemy.pos).distance_to(center) <= radius:
+				hit(enemy, damage, "pd_afterimage", false, false)
+		if bool(image.get("lure", false)):
+			# 诱敌回刺: small retaliation instead of a taunt.
+			fx.append({"type": "ring", "pos": center, "radius": radius + 12.0, "life": 0.25, "color": Color("b07cff")})
+			for enemy in enemies:
+				if float(enemy.get("hp", 0.0)) <= 0.0 or bool(enemy.get("boss", false)):
+					continue
+				if Vector2(enemy.pos).distance_to(center) <= radius + 12.0:
+					hit(enemy, bp("pd_afterimage") * 0.5, "pd_afterimage_lure", false, false)
+		fx.append({"type": "ring", "pos": center, "radius": radius, "life": 0.22, "color": Color("9b7bff")})
+	# Hard cap so a long fight cannot accumulate ghosts.
+	while remaining.size() > 12:
+		remaining.pop_front()
+	pd_afterimages = remaining
+
+func try_open_phase_exposure() -> void:
+	if float(phase_dodge_state.get("meter", 0.0)) < 100.0 or float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0:
+		return
+	var target: Dictionary = {}
+	for enemy in enemies:
+		if float(enemy.get("hp", 0.0)) <= 0.0:
+			continue
+		if bool(enemy.get("boss", false)):
+			target = enemy
+			break
+		if bool(enemy.get("elite", false)) and target.is_empty():
+			target = enemy
+	if target.is_empty():
+		return
+	phase_dodge_state["exposed_uid"] = int(target.get("uid", -1))
+	phase_dodge_state["exposed_time"] = 4.0
+	phase_dodge_state["pending_time"] = 0.0
+	phase_dodge_state["meter"] = 0.0
+	phase_dodge_state["exposure_count"] = int(phase_dodge_state.get("exposure_count", 0)) + 1
+	pd_harvest_used = false
+	pd_execute_used = false
+	fx.append({"type":"ring", "pos":target.pos, "radius":64.0, "life":0.35, "color":Color("55d9e8")})
+	say("目标进入破绽窗口！伤害提高 20%")
+
+func update_phase_dodge_challenge(delta: float) -> void:
+	if phase_dodge_state.is_empty():
+		return
+	pd_echo_cd = maxf(0.0, pd_echo_cd - delta)
+	pd_guard_cd = maxf(0.0, pd_guard_cd - delta)
+	pd_mark_time = maxf(0.0, pd_mark_time - delta)
+	pd_guard_time = maxf(0.0, pd_guard_time - delta)
+	pd_return_time = maxf(0.0, pd_return_time - delta)
+	_update_pd_afterimages(delta)
+	var exposed_time := float(phase_dodge_state.get("exposed_time", 0.0))
+	if exposed_time > 0.0:
+		var exposed_uid := int(phase_dodge_state.get("exposed_uid", -1))
+		var target_alive := enemies.any(func(enemy): return int(enemy.get("uid", -2)) == exposed_uid and float(enemy.get("hp", 0.0)) > 0.0)
+		if not target_alive:
+			phase_dodge_state["exposed_time"] = 0.0
+			phase_dodge_state["exposed_uid"] = -1
+			phase_dodge_state["meter"] = 0.0
+		else:
+			phase_dodge_state["exposed_time"] = maxf(0.0, exposed_time - delta)
+			if float(phase_dodge_state.exposed_time) <= 0.0:
+				phase_dodge_state["exposed_uid"] = -1
+				phase_dodge_state["meter"] = 0.0
+	var attacks: Array = phase_dodge_state.get("attacks", [])
+	for attack in attacks:
+		if float(attack.get("warn_remaining", 0.0)) > 0.0:
+			attack["warn_remaining"] = maxf(0.0, float(attack.warn_remaining) - delta)
+			if float(attack.warn_remaining) <= 0.0:
+				attack["active"] = true
+				attack["time_to_impact"] = 0.30
+		elif bool(attack.get("active", false)):
+			var time_to_impact := float(attack.get("time_to_impact", 0.0)) - delta
+			attack["time_to_impact"] = time_to_impact
+			if time_to_impact <= 0.0 and not bool(attack.get("resolved", false)):
+				var danger_end: Vector2 = attack.origin + attack.direction * float(attack.length)
+				var closest := Geometry2D.get_closest_point_to_segment(pos, attack.origin, danger_end)
+				if closest.distance_to(pos) <= float(attack.width) * 0.5 + 10.0:
+					attack["hit"] = true
+					hurt_player(1, "phase_attack", str(attack.id))
+				attack["resolved"] = true
+			if time_to_impact < -0.10:
+				if bool(attack.get("cross_candidate", false)) and not bool(attack.get("hit", false)):
+					attack["crossed"] = true
+					if float(phase_dodge_state.get("exposed_time", 0.0)) <= 0.0:
+						award_phase_crossing(attack)
+	attacks = attacks.filter(func(attack): return float(attack.get("time_to_impact", 9.0)) >= -0.10 or float(attack.get("warn_remaining", 0.0)) > 0.0)
+	phase_dodge_state["attacks"] = attacks
+	if float(phase_dodge_state.get("exposed_time", 0.0)) <= 0.0:
+		var pending_time := float(phase_dodge_state.get("pending_time", 0.0))
+		if pending_time > 0.0:
+			phase_dodge_state["pending_time"] = maxf(0.0, pending_time - delta)
+			try_open_phase_exposure()
+			if float(phase_dodge_state.get("pending_time", 0.0)) <= 0.0 and int(phase_dodge_state.get("exposed_uid", -1)) < 0:
+				phase_dodge_state["meter"] = maxf(0.0, float(phase_dodge_state.get("meter", 0.0)) - 20.0 * delta)
+		var attack_timer := float(phase_dodge_state.get("attack_timer", 0.0)) - delta
+		if attack_timer <= 0.0 and time < 390.0:
+			var angle := randf() * TAU
+			var origin := (pos + Vector2.from_angle(angle) * 260.0).clamp(Vector2(40, 40), MAP.size - Vector2(40, 40))
+			var seq := int(phase_dodge_state.get("attack_seq", 0)) + 1
+			phase_dodge_state["attack_seq"] = seq
+			var attack_id := str(run_config.get("run_id", "run")) + "-phase-" + str(seq)
+			attacks = phase_dodge_state.get("attacks", [])
+			attacks.append({"id":attack_id,"origin":origin,"direction":origin.direction_to(pos),"length":320.0,"width":34.0,"warn_remaining":1.2,"time_to_impact":0.30,"active":false,"resolved":false,"hit":false,"cross_candidate":false,"crossed":false})
+			phase_dodge_state["attacks"] = attacks
+			phase_dodge_state["attack_timer"] = 4.5
+		else:
+			phase_dodge_state["attack_timer"] = maxf(0.0, attack_timer)
+	try_open_phase_exposure()
+
+func update_mode_rules(delta: float) -> void:
+	if mode_id == "survival" and time >= 1200.0 and not boss_spawned:
+		spawn_boss(); boss_spawned = true; say("终局警报：地图 Boss 已进入战场！")
+	elif mode_id == "infinite":
+		var stage = int(time / 300.0) + 1
+		if int((time-delta)/300.0) < int(time/300.0):
+			say("无限模式 · 阶段 %d" % stage)
+			var reinforcement_count := mini(1 + int((stage - 2) / 2), 3)
+			for reinforcement_index in reinforcement_count:
+				spawn_elite()
+			spawn_timer = 0.0
+	elif mode_id == "challenge":
+		var challenge = ModeRegistry.CHALLENGES[challenge_id]
+		if float(challenge.get("time", -1.0)) > 0.0 and time >= float(challenge.time):
+			finish_run(false, "挑战超时")
+			return
+		if challenge_id == "breakout" and kills >= int(challenge.kills) and not boss_spawned:
+			spawn_boss(); boss_spawned = true; say("悬赏目标出现！")
+		if challenge_id == "trial" and int(time/90.0) > challenge_wave and challenge_wave < 5:
+			challenge_wave += 1; say("精英试炼 · 第 %d / 5 波" % challenge_wave)
+			for i in 2 + challenge_wave: spawn_elite()
+			if challenge_wave == 5 and not boss_spawned: spawn_boss(); boss_spawned = true
+		if challenge_id == "machine" and time >= 540.0 and not boss_spawned:
+			spawn_boss(); boss_spawned = true; say("机械军团核心已出现！")
+		if challenge_id == "phase_dodge":
+			update_phase_dodge_challenge(delta)
+			if time >= 390.0 and not boss_spawned:
+				spawn_boss()
+				boss_spawned = true
+				say("裂隙猎手已锁定目标！")
+		if challenge_id == "crimson_circulation" and time >= 240.0 and not boss_spawned:
+			spawn_boss()
+			boss_spawned = true
+			say("无脉之核现身！重建循环并击败核心。")
+		if challenge_id == "crimson_circulation" and crimson_runner != null:
+			crimson_runner.update(delta)
+			crimson_runner.update_cooldowns(delta)
+			crimson_runner.update_runes(delta)
+		if challenge_id == "flame_calamity":
+			if flame_runner != null:
+				flame_runner.update(delta)
+			if flame_branches != null:
+				flame_branches.update(delta)
+			if time >= 420.0 and not boss_spawned:
+				spawn_boss()
+				boss_spawned = true
+				say("烬灾之心现身！剩余火种为其提供防护。")
+	if mode_id == "survival" and time >= 1800.0 and not boss_defeated:
+		finish_run(false,"终局时间耗尽")
+	update_events(delta)
+
+func update_events(delta: float) -> void:
+	if mode_id == "challenge" or boss_spawned:
+		return
+	event_timer -= delta
+	if active_event == "":
+		var scheduled_event := ""
+		if time >= 180.0 and not event_seen.has("drop"): scheduled_event = "drop"
+		elif map_id == "rift" and time >= 240.0 and not event_seen.has("fracture"): scheduled_event = "fracture"
+		elif time >= 300.0 and not event_seen.has("bounty"): scheduled_event = "bounty"
+		elif time >= 360.0 and not event_seen.has("storm"): scheduled_event = "storm"
+		elif time >= 480.0 and not event_seen.has("seal"): scheduled_event = "seal"
+		if scheduled_event != "":
+			active_event = scheduled_event
+			event_seen[scheduled_event] = true
+		elif event_timer <= 0.0:
+			var keys = Catalog.EVENTS.keys()
+			if map_id != "rift": keys.erase("fracture")
+			active_event = str(keys.pick_random())
+		if active_event != "":
+			event_timer = 240.0
+			event_pos = (pos + Vector2.from_angle(randf() * TAU) * randf_range(180.0, 260.0)).clamp(Vector2(40, 40), MAP.size - Vector2(40, 40))
+			match active_event:
+				"drop":
+					event_state = "drop_warning"; event_time = 4.0
+					if randf() < 0.25: event_target_uid = spawn_elite(event_pos)
+				"storm": event_state = "storm_warning"; event_time = 5.0
+				"seal": event_state = "seal_warning"; event_time = 5.0
+				"bounty":
+					event_state = "bounty"; event_time = 30.0; event_target_uid = spawn_elite()
+					if event_target_uid >= 0: event_pos = _enemy_position_by_uid(event_target_uid)
+				"fracture": event_state = "fracture_warning"; event_time = 3.0
+			say("战场事件：%s · 标记区域已出现" % Catalog.EVENTS[active_event].name)
+	if active_event == "": return
+	if event_target_uid >= 0 and event_state in ["bounty", "fracture_ambush"]: event_pos = _enemy_position_by_uid(event_target_uid)
+	match event_state:
+		"drop_warning":
+			event_time -= delta
+			if event_time <= 0.0: event_state = "drop_ready"; event_time = 45.0; say("空投已落地，补给位置已标记！")
+		"drop_ready":
+			event_time -= delta
+			if pos.distance_to(event_pos) < 34.0: resolve_event()
+			elif event_time <= 0.0:
+				_remove_event_target(); _clear_event("空投已撤离。")
+		"storm_warning":
+			event_time -= delta
+			if event_time <= 0.0: event_state = "storm_active"; event_time = 35.0; storm_active = true; say("能量风暴开始！边界内敌人加速，经验价值提高。")
+		"storm_active":
+			event_time -= delta
+			if event_time <= 0.0:
+				storm_active = false; xp += 8; _clear_event("能量风暴结束，获得经验补给。")
+		"seal_warning":
+			event_time -= delta
+			if event_time <= 0.0: event_state = "seal_ready"; event_time = 45.0; say("封印核心已显现，靠近后启动防守。")
+		"seal_ready":
+			event_time -= delta
+			if pos.distance_to(event_pos) < 38.0:
+				event_state = "seal_defense"; event_time = 25.0; event_wave_timer = 0.0; event_waves_spawned = 0; say("封印防守开始：守住三波敌潮！")
+			elif event_time <= 0.0: _clear_event("封印核心消失。")
+		"seal_defense":
+			if pos.distance_to(event_pos) <= 180.0: event_time -= delta
+			event_wave_timer -= delta
+			if event_wave_timer <= 0.0 and event_waves_spawned < 3:
+				event_waves_spawned += 1; event_wave_timer = 8.0
+				for i in 2 + event_waves_spawned: spawn_enemy(pick_kind(), event_pos + Vector2.from_angle(randf() * TAU) * randf_range(90.0, 150.0))
+				if event_waves_spawned == 3: spawn_elite()
+			if event_time <= 0.0:
+				chests.append({"pos":event_pos, "taken":false, "relic_bonus":true}); _clear_event("封印核心守卫已清除，奖励箱已解锁。")
+		"bounty":
+			event_time -= delta
+			if event_time <= 0.0:
+				_remove_event_target(); _clear_event("悬赏目标撤离，未获得奖励。")
+		"fracture_warning":
+			event_time -= delta
+			if event_time <= 0.0: event_state = "fracture_ready"; event_time = 45.0; say("空间裂隙路径稳定，穿越后会触发伏击。")
+		"fracture_ready":
+			event_time -= delta
+			if pos.distance_to(event_pos) < 34.0: resolve_event()
+			elif event_time <= 0.0: _clear_event("空间裂隙已闭合。")
+		"fracture_ambush":
+			event_time -= delta
+			if event_time <= 0.0:
+				_remove_event_target(); _clear_event("伏击目标逃离，裂隙奖励失效。")
+
+func _enemy_position_by_uid(uid: int) -> Vector2:
+	for enemy in enemies:
+		if int(enemy.get("uid", -1)) == uid: return enemy.pos
+	return event_pos
+
+func _remove_event_target() -> void:
+	if event_target_uid >= 0:
+		enemies = enemies.filter(func(enemy): return int(enemy.get("uid", -1)) != event_target_uid)
+	event_target_uid = -1
+
+func _clear_event(message_text: String) -> void:
+	active_event = ""; event_state = ""; event_time = 0.0; event_target_uid = -1; storm_active = false
+	if message_text != "": say(message_text)
+
+func update_facilities(delta: float) -> void:
+	if facility_seal_active:
+		if pos.distance_to(facility_seal_pos) <= 170.0: facility_seal_timer -= delta
+		facility_seal_wave_timer -= delta
+		if facility_seal_wave_timer <= 0.0 and facility_seal_waves < 2:
+			facility_seal_waves += 1; facility_seal_wave_timer = 10.0
+			for wave_enemy in 2 + facility_seal_waves:
+				spawn_enemy(pick_kind(), facility_seal_pos + Vector2.from_angle(randf() * TAU) * randf_range(90.0, 140.0))
+			if facility_seal_waves == 2: spawn_elite()
+		if facility_seal_timer <= 0.0:
+			facility_seal_active = false
+			chests.append({"pos":facility_seal_pos, "taken":false})
+			say("封印核心防守成功，奖励箱已解锁。")
+	temporary_bonus_time = maxf(0.0,temporary_bonus_time-delta)
+	if temporary_bonus_time <= 0.0: temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0
+	nearby_facility = -1
+	for i in facility_nodes.size():
+		if not facility_nodes[i].used and pos.distance_to(facility_nodes[i].pos) < 58.0:
+			nearby_facility = i; break
+	facility_button.visible = nearby_facility >= 0 and not choosing and not paused and not dead
+	if nearby_facility >= 0: facility_button.text = "交互 · " + str(Catalog.FACILITIES[facility_nodes[nearby_facility].id].name)
+
+func open_facility() -> void:
+	if nearby_facility < 0: return
+	active_facility = str(facility_nodes[nearby_facility].id)
+	title.text = "// 地图设施：" + str(Catalog.FACILITIES[active_facility].name)
+	info.text = Catalog.FACILITIES[active_facility].effect + "\n" + Catalog.FACILITIES[active_facility].limit + "\n能量碎片：" + str(energy_fragments)
+	var offers = []
+	match active_facility:
+		"altar":
+			offers = [{"id":"facility:altar_damage","tag":"TRADE","name":"牺牲生命·强化伤害","desc":"支付 1 HP，伤害 +12%，持续 120 秒","color":Color("ff875c")},{"id":"facility:altar_area","tag":"TRADE","name":"牺牲生命·扩张范围","desc":"支付 1 HP，范围 +15%，持续 120 秒","color":Color("b78bff") }]
+		"repair":
+			if energy_fragments > 0:
+				if hp < max_hp: offers.append({"id":"facility:repair_hp","tag":"REPAIR · 1 碎片","name":"恢复生命","desc":"消耗 1 能量碎片，回复 2 HP","color":Color("65d6a6")})
+				if temp_hearts.size() < TEMP_CAP: offers.append({"id":"facility:repair_shield","tag":"REPAIR · 1 碎片","name":"临时护盾","desc":"消耗 1 能量碎片，获得 2 点限时生命","color":Color("55d9e8")})
+			else:
+				offers = [{"id":"facility_no_resource","tag":"LOCKED","name":"能量碎片不足","desc":"击败精英或累计击杀敌人以获得能量碎片。","color":Color("697386")}]
+		"seal":
+			offers = [{"id":"facility:seal","tag":"RISK","name":"启动封印核心","desc":"召唤两波精英，成功防守后获得高价值奖励","color":Color("e8a800")}]
+		"warehouse":
+			offers = [{"id":"facility:warehouse_supply","tag":"SUPPLY","name":"安全补给","desc":"获得 1 点临时生命","color":Color("65d6a6")},{"id":"facility:warehouse_experience","tag":"EXPERIENCE","name":"回收经验","desc":"立即获得 12 点经验","color":Color("55d9e8")},{"id":"facility:warehouse_risk","tag":"RISK","name":"开启风险宝箱","desc":"召唤守卫精英，击败后获得藏品宝箱","color":Color("e8434f")}]
+	offers.append({"id":"facility_cancel","tag":"LEAVE","name":"暂不互动","desc":"不消耗设施次数","color":Color("697386")})
+	choosing = true; release_sticks(); show_cards(offers)
+
+func resolve_facility_action(action: String) -> void:
+	if nearby_facility < 0 or facility_nodes[nearby_facility].used: return
+	var facility_index := nearby_facility
+	match action:
+		"altar_damage":
+			if hp <= 1: say("生命不足，无法支付祭坛代价。"); return
+			hp -= 1; run_damage_taken += 1; run_hp_damage += 1; temporary_damage_bonus = 0.12; temporary_area_bonus = 0.0; temporary_bonus_time = 120.0
+		"altar_area":
+			if hp <= 1: say("生命不足，无法支付祭坛代价。"); return
+			hp -= 1; run_damage_taken += 1; run_hp_damage += 1; temporary_area_bonus = 0.15; temporary_damage_bonus = 0.0; temporary_bonus_time = 120.0
+		"repair_hp":
+			if energy_fragments <= 0: say("能量碎片不足。"); return
+			energy_fragments -= 1; heal(2, "facility_repair")
+		"repair_shield":
+			if energy_fragments <= 0: say("能量碎片不足。"); return
+			energy_fragments -= 1; add_temp(2)
+		"seal":
+			facility_seal_active = true; facility_seal_timer = 20.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = facility_nodes[facility_index].pos; say("封印核心启动：守住两波敌潮和一名精英！")
+		"warehouse_supply": add_temp(1)
+		"warehouse_experience": xp += 12
+		"warehouse_risk":
+			var warehouse_pos: Vector2 = facility_nodes[facility_index].pos
+			var guard_spawn_pos := warehouse_pos + pos.direction_to(warehouse_pos) * 220.0
+			facility_guard_uid = spawn_elite(guard_spawn_pos)
+			if facility_guard_uid < 0: say("当前战场过于拥挤，暂时无法召唤守卫。"); return
+			facility_guard_pos = warehouse_pos
+	facility_nodes[facility_index].used = true
+	active_facility = ""; overlay.visible = false; choosing = false; release_sticks()
+
+func update_map_hazards(delta: float) -> void:
+	if mode_id == "challenge" and challenge_id == "crimson_circulation":
+		map_hazards.clear()
+		return
+	map_hazard_timer -= delta
+	if map_hazard_timer <= 0.0:
+		map_hazard_timer = 38.0 if map_id == "industrial" else 32.0
+		var center = (pos + Vector2.from_angle(randf()*TAU)*randf_range(110.0,240.0)).clamp(Vector2(50,50),MAP.size-Vector2(50,50))
+		map_hazards.append({"pos":center,"radius":62.0 if map_id != "rift" else 72.0,"warning":1.4,"life":2.2,"active":false})
+		say("地图危险预警！观察地面标记并移动。")
+	for hazard in map_hazards:
+		if not hazard.active:
+			hazard.warning -= delta
+			if hazard.warning <= 0.0: hazard.active = true
+		else:
+			hazard.life -= delta
+			if pos.distance_to(hazard.pos) < hazard.radius:
+				if map_id == "industrial": hurt_player(1)
+				elif map_id == "wastes":
+					if invincible <= 0.0: hurt_player(1)
+				else:
+					pos = pos.move_toward(hazard.pos,delta*38.0)
+	map_hazards = map_hazards.filter(func(h): return not h.active or h.life > 0.0)
+
+func resolve_event() -> void:
+	var event_id := active_event
+	match event_id:
+		"drop":
+			add_temp(1); gems.append({"pos":event_pos,"value":12,"pulled":false}); energy_fragments += 1; _remove_event_target(); _clear_event("空投补给已回收！")
+		"fracture":
+			phase_charge = minf(280.0, phase_charge + 80.0); xp += 12
+			event_target_uid = spawn_elite()
+			if event_target_uid >= 0:
+				event_pos = _enemy_position_by_uid(event_target_uid); event_state = "fracture_ambush"; event_time = 45.0; say("空间裂变穿越成功！伏击精英出现。")
+			else: _clear_event("空间裂变穿越成功！")
+
+func spawn_elite(at: Vector2 = Vector2(-1.0, -1.0)) -> int:
+	var elite_type: String = Catalog.ELITES.keys().pick_random()
+	if at.x < 0.0 or at.y < 0.0: at = pos + Vector2.from_angle(randf()*TAU)*380.0
+	var before_count = enemies.size()
+	spawn_enemy("tank", at, true, elite_type)
+	if enemies.size() > before_count:
+		enemies[-1].speed *= float(Catalog.ELITES[elite_type].speed)
+		return int(enemies[-1].uid)
+	return -1
+
+func spawn_boss() -> void:
+	var at = pos + Vector2(0,-340)
+	var before_count = enemies.size()
+	spawn_enemy("tank",at)
+	if enemies.size() <= before_count: return
+	var boss = enemies[-1]
+	boss.boss = true; boss.elite = true; boss.boss_phase = 1; boss.boss_timer = 2.0
+	var boss_difficulty = ModeRegistry.DIFFICULTIES[difficulty_id]
+	boss.hp = 1800.0 * float(boss_difficulty.hp); boss.max_life = boss.hp; boss.size = 46.0; boss.speed = 24.0
+	boss.boss_name = Catalog.BOSSES.get(map_id, Catalog.BOSSES["industrial"]).name
+	if mode_id == "challenge" and challenge_id == "phase_dodge":
+		boss.boss_name = "裂隙猎手"
+	elif mode_id == "challenge" and challenge_id == "flame_calamity":
+		boss.boss_name = "烬灾之心"
+		boss.hp = 2000.0 * float(boss_difficulty.hp); boss.max_life = boss.hp
+		boss.speed = 20.0
+	elif mode_id == "challenge" and challenge_id == "crimson_circulation":
+		boss.boss_name = "无脉之核"
+		boss.hp = 1350.0 * float(boss_difficulty.hp); boss.max_life = boss.hp
+		boss.speed = 20.0
+		var crimson_adds: Array = []
+		for candidate in enemies:
+			if int(candidate.get("uid", -1)) != int(boss.get("uid", -2)) and not bool(candidate.get("boss", false)) and float(candidate.get("hp", 0.0)) > 0.0:
+				crimson_adds.append(candidate)
+		crimson_adds.sort_custom(func(a, b): return Vector2(a.pos).distance_to(pos) < Vector2(b.pos).distance_to(pos))
+		while crimson_adds.size() > 6:
+			enemies.erase(crimson_adds.pop_back())
+	boss.boss_map = map_id
+	var encountered_bosses: Array = profile.get("codex", {}).get("bosses_encountered", [])
+	if not encountered_bosses.has(map_id):
+		encountered_bosses.append(map_id); profile.codex.bosses_encountered = encountered_bosses; _save_profile_checked()
+	boss.weak_node_hps = []
+	# Weak-point armour belongs to the three map-boss challenges. The two
+	# character challenges bring their own boss mechanics (exposure window and
+	# seed guard layers), so a 65% armour multiplier on top would break the
+	# numbers frozen in design 5.1.5.
+	var boss_has_weak_points := mode_id != "challenge" or challenge_id in ["breakout", "trial", "machine"]
+	if boss_has_weak_points:
+		for node_index in int(Catalog.BOSSES[map_id].get("weakness_nodes", 2)):
+			boss.weak_node_hps.append(90.0)
+	boss.weak_nodes = boss.weak_node_hps.size()
+	boss.boss_warning = false
+	boss.boss_attack_spec = []
+	boss.boss_attack_origin = boss.pos
+	boss.boss_attack_seq = 0
+	boss.boss_phase_started_at = time
+	boss_started_at = time
+
+## Every number a rating tier can reference, gathered once. Flame seed timings
+## are derived here so the tier table in ModeRegistry stays declarative.
+func rating_metrics() -> Dictionary:
+	var metrics := {
+		"time": time,
+		"breakout_kill_time": breakout_kill_time,
+		"boss_kill_time": boss_kill_time,
+		"boss_attack_player_hits": boss_attack_player_hits,
+		"hp_damage": run_hp_damage,
+		"effective_crossings": int(phase_dodge_state.get("effective_crossings", 0)),
+		"exposure_count": int(phase_dodge_state.get("exposure_count", 0)),
+		"attack_hits": int(phase_dodge_state.get("attack_hits", 0)),
+		"extinguish_success": 0,
+		"env_hp": 0,
+		"fast_seeds": 0,
+		"mid_seeds": 0,
+		"gold_seeds": 0
+	}
+	if challenge_id == "crimson_circulation" and crimson_runner != null:
+		metrics.merge(crimson_runner.metrics(), true)
+	if challenge_id == "flame_calamity" and flame_runner != null:
+		metrics["extinguish_success"] = int(flame_runner.state.get("extinguish_success", 0))
+		metrics["env_hp"] = int(flame_runner.state.get("env_damage_taken", 0))
+		var stamps: Array = flame_runner.state.get("seed_destroyed_at", [])
+		var open_times: Array = ChallengeSkills.FLAME_TUNING.seed_open_at
+		for index in mini(stamps.size(), 3):
+			var elapsed := float(stamps[index]) - float(open_times[index])
+			if elapsed <= 90.0:
+				metrics["fast_seeds"] = int(metrics["fast_seeds"]) + 1
+			if elapsed <= 75.0:
+				metrics["mid_seeds"] = int(metrics["mid_seeds"]) + 1
+			if elapsed <= 60.0:
+				metrics["gold_seeds"] = int(metrics["gold_seeds"]) + 1
+	return metrics
+
+func calculate_challenge_rating(success: bool) -> Dictionary:
+	if mode_id != "challenge":
+		return {"tier":"none", "conditions":{}}
+	if not success:
+		return {"tier":"failed", "conditions":{}}
+	var metrics := rating_metrics()
+	var conditions := {}
+	for tier in ["bronze", "silver", "gold"]:
+		conditions[tier] = ModeRegistry.tier_met(challenge_id, tier, metrics)
+	return {"tier": ModeRegistry.best_tier(challenge_id, metrics), "conditions":conditions}
+
+func build_challenge_reward_events(rating_tier: String) -> Array:
+	var rank := {"clear":0, "bronze":1, "silver":2, "gold":3}
+	var current_rank := int(rank.get(rating_tier, -1))
+	var rewards: Array = []
+	if current_rank < 0:
+		return rewards
+	var ids: Dictionary = ModeRegistry.reward_ids(challenge_id)
+	var prefix := challenge_id + ":" + difficulty_id
+	var run_tag := str(run_config.get("run_id", ""))
+	rewards.append({"reward_id":prefix+":clear", "unlock_id":str(ids.get("archive", "challenge_archive_" + challenge_id)), "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":"clear", "run_id":run_tag})
+	for tier in ["bronze", "silver", "gold"]:
+		if int(rank[tier]) <= current_rank:
+			rewards.append({"reward_id":prefix+":"+tier, "unlock_id":str(ids.get("badge", "badge_" + challenge_id)) + "_" + tier, "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":tier, "run_id":run_tag})
+	if rating_tier == "gold":
+		rewards.append({"reward_id":prefix+":gold_title", "unlock_id":str(ids.get("title", "title_" + challenge_id)), "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":"gold_title", "run_id":run_tag})
+	var hero_unlock_id := str(ids.get("hero_unlock", ""))
+	if hero_unlock_id != "":
+		rewards.append({"reward_id":prefix+":hero_unlock", "unlock_id":"hero:" + hero_unlock_id, "challenge_id":challenge_id, "difficulty_id":difficulty_id, "tier":"clear", "run_id":run_tag})
+	return rewards
+
+func challenge_result_metrics() -> Dictionary:
+	var metrics := {
+		"breakout_kill_time":breakout_kill_time,
+		"boss_started_at":boss_started_at,
+		"boss_fight_time":boss_kill_time,
+		"boss_attack_player_hits":boss_attack_player_hits,
+		"hp_damage":run_hp_damage,
+		"trial_wave":challenge_wave,
+		"phase_effective_crossings":int(phase_dodge_state.get("effective_crossings", 0)),
+		"phase_exposure_count":int(phase_dodge_state.get("exposure_count", 0)),
+		"phase_attack_hits":int(phase_dodge_state.get("attack_hits", 0))
+	}
+	if crimson_runner != null:
+		metrics.merge(crimson_runner.metrics(), true)
+	return metrics
+
+func resolve_pending_run_end() -> void:
+	if pending_run_result.is_empty():
+		return
+	var resolved_result := pending_run_result.duplicate(true)
+	pending_run_result.clear()
+	_finalize_run(bool(resolved_result.success), str(resolved_result.reason))
+
+func _run_end_priority(success: bool, reason: String) -> int:
+	if hp <= 0 or reason == "玩家阵亡" or reason.contains("关键目标失败"):
+		return 4
+	if reason == "主动撤离":
+		return 0
+	if reason.contains("超时") or reason.contains("耗尽"):
+		return 3
+	if reason.contains("失败"):
+		return 4
+	if success:
+		return 1
+	return 2
+
+func finish_run(success: bool, reason: String) -> void:
+	if dead:
+		return
+	if hp <= 0:
+		success = false
+		reason = "玩家阵亡"
+	var candidate := {"success":success, "reason":reason, "priority":_run_end_priority(success, reason)}
+	if pending_run_result.is_empty() or int(candidate.priority) > int(pending_run_result.get("priority", -1)):
+		pending_run_result = candidate
+
+
+func _reason_id_for(success: bool, reason: String) -> String:
+	if success:
+		return "cleared"
+	if reason.contains("主动撤离"):
+		return "aborted_by_player"
+	if reason.contains("阵亡") or reason.contains("死亡"):
+		return "player_dead"
+	if mode_id == "challenge" and boss_started_at >= 0.0 and boss_kill_time < 0.0:
+		return "boss_alive_at_deadline"
+	if reason.contains("时间") or reason.contains("超时") or reason.contains("耗尽") or reason.contains("倒计时"):
+		return "time_expired"
+	return "objective_failed"
+
+func _finalize_run(success: bool, reason: String) -> void:
+	if dead: return
+	if boss_started_at >= 0.0 and boss_kill_time < 0.0:
+		for enemy in enemies:
+			if enemy.get("boss", false):
+				var phase_key := str(int(enemy.get("boss_phase", 1)))
+				boss_phase_times[phase_key] = float(boss_phase_times.get(phase_key, 0.0)) + maxf(0.0, time - float(enemy.get("boss_phase_started_at", time)))
+				break
+	dead = true; choosing = true; paused = false; release_sticks()
+	challenge_success = success
+	var challenge_rating := calculate_challenge_rating(success)
+	if reason == "主动撤离":
+		challenge_rating = {"tier":"none", "conditions":{}}
+	var rating_tier := str(challenge_rating.get("tier", "none"))
+	var reward_events := build_challenge_reward_events(rating_tier)
+	run_result = {"rating_tier":rating_tier,"rating_conditions":challenge_rating.get("conditions", {}),"reward_events":reward_events,"challenge_metrics":challenge_result_metrics(),"run_id":run_config.get("run_id", ""),"mode_id":mode_id,"map_id":map_id,"difficulty_id":difficulty_id,"challenge_id":challenge_id,"hero_id":hero,"time":time,"kills":kills,"level":level,"healing":run_healing_total,"healing_by_source":healing_by_source.duplicate(true),"damage_dealt":run_damage_total,"damage_taken":run_damage_taken,"hp_damage":run_hp_damage,"shield_gained":run_shield_gained,"shield_absorbed":run_shield_absorbed,"shield_expired":run_shield_expired,"shield_overflow":run_shield_overflow,"shield_remaining":temp_hearts.size() + chest_shields.size(),"control_by_source":control_by_source.duplicate(true),"control_attempts":run_control_attempts,"control_effective":run_control_effective,"boss_phase_times":boss_phase_times.duplicate(true),"boss_weakpoint_break_times":boss_weakpoint_break_times.duplicate(true),"boss_attack_player_hits":boss_attack_player_hits,"boss_kill_time":boss_kill_time,"boss_spawned":boss_started_at >= 0.0,"damage_by_source":damage_by_source.duplicate(true),"damage_by_relic":damage_by_relic.duplicate(true),"relic_ids":relics.keys(),"relic_upgrades":relic_upgrades.duplicate(true),"combo_triggers":run_combo_triggers.duplicate(true),"success":success,"reason":reason,"reason_id":_reason_id_for(success, reason),"blood_sacrifice_hp":sem_sacrifice_hp,"domains_opened":sem_domains_opened,"seed":run_config.get("seed",0),"rules_version":run_config.get("rules_version",2),"started_at":run_config.get("started_at",0.0),"finished_at":Time.get_unix_time_from_system()}
+	if mode_id == "challenge" and reason == "主动撤离":
+		RecordStore.register_challenge_abandon(run_result)
+	else:
+		RecordStore.submit(run_result)
+	if RecordStore.last_error != "": record_write_error = RecordStore.last_error
+	else: record_write_error = ""
+	DevLog.write_run(run_result)
+	profile.stats.kills = int(profile.stats.get("kills",0)) + kills
+	profile.stats.healing = int(profile.stats.get("healing",0)) + run_healing_total
+	profile.stats.damage_dealt = float(profile.stats.get("damage_dealt", 0.0)) + run_damage_total
+	profile.stats.damage_taken = int(profile.stats.get("damage_taken", 0)) + run_damage_taken
+	profile.stats.hp_damage = int(profile.stats.get("hp_damage", 0)) + run_hp_damage
+	profile.stats.shield_gained = int(profile.stats.get("shield_gained", 0)) + run_shield_gained
+	profile.stats.shield_absorbed = int(profile.stats.get("shield_absorbed", 0)) + run_shield_absorbed
+	profile.stats.shield_expired = int(profile.stats.get("shield_expired", 0)) + run_shield_expired
+	profile.stats.shield_overflow = int(profile.stats.get("shield_overflow", 0)) + run_shield_overflow
+	profile.stats.control_attempts = int(profile.stats.get("control_attempts", 0)) + run_control_attempts
+	profile.stats.control_effective = int(profile.stats.get("control_effective", 0)) + run_control_effective
+	var lifetime_control: Dictionary = profile.stats.get("control_by_source", {})
+	for control_source in control_by_source: lifetime_control[control_source] = float(lifetime_control.get(control_source, 0.0)) + float(control_by_source[control_source])
+	profile.stats.control_by_source = lifetime_control
+	profile.stats.boss_attack_hits = int(profile.stats.get("boss_attack_hits", 0)) + boss_attack_player_hits
+	profile.stats.boss_weakpoint_breaks = int(profile.stats.get("boss_weakpoint_breaks", 0)) + boss_weakpoint_break_times.size()
+	var lifetime_phase_times: Dictionary = profile.stats.get("boss_phase_times", {})
+	for phase_key in boss_phase_times: lifetime_phase_times[phase_key] = float(lifetime_phase_times.get(phase_key, 0.0)) + float(boss_phase_times[phase_key])
+	profile.stats.boss_phase_times = lifetime_phase_times
+	if boss_kill_time >= 0.0:
+		var boss_bests: Dictionary = profile.stats.get("boss_kill_times_best", {})
+		var previous_best := float(boss_bests.get(map_id, 0.0))
+		if previous_best <= 0.0 or boss_kill_time < previous_best: boss_bests[map_id] = boss_kill_time
+		profile.stats.boss_kill_times_best = boss_bests
+	var lifetime_damage: Dictionary = profile.stats.get("damage_by_source", {})
+	for source_id in damage_by_source:
+		lifetime_damage[source_id] = float(lifetime_damage.get(source_id, 0.0)) + float(damage_by_source[source_id])
+	profile.stats.damage_by_source = lifetime_damage
+	var lifetime_relic_damage: Dictionary = profile.stats.get("damage_by_relic", {})
+	for relic_id in damage_by_relic:
+		lifetime_relic_damage[relic_id] = float(lifetime_relic_damage.get(relic_id, 0.0)) + float(damage_by_relic[relic_id])
+	profile.stats.damage_by_relic = lifetime_relic_damage
+	var lifetime_combos: Dictionary = profile.stats.get("combo_triggers", {})
+	for combo_id in run_combo_triggers:
+		lifetime_combos[combo_id] = int(lifetime_combos.get(combo_id, 0)) + int(run_combo_triggers[combo_id])
+	profile.stats.combo_triggers = lifetime_combos
+	var lifetime_heals: Dictionary = profile.stats.get("healing_by_source", {})
+	for source_id in healing_by_source:
+		lifetime_heals[source_id] = int(lifetime_heals.get(source_id, 0)) + int(healing_by_source[source_id])
+	profile.stats.healing_by_source = lifetime_heals
+	var seen_bosses: Array = profile.codex.get("bosses",[])
+	if boss_defeated and not seen_bosses.has(map_id): seen_bosses.append(map_id)
+	profile.codex.bosses = seen_bosses
+	var seen_heroes: Array = profile.codex.get("heroes",[])
+	if not seen_heroes.has(hero): seen_heroes.append(hero)
+	profile.codex.heroes = seen_heroes
+	if success: profile.stats.wins = int(profile.stats.get("wins",0)) + 1
+	profile.stats.max_level = maxi(int(profile.stats.get("max_level", 0)), level)
+	var achievements: Array = profile.get("achievements",[])
+	var unlocks = {"first_run":int(profile.stats.runs)>=1,"first_win":int(profile.stats.wins)>=1,"hundred_kills":int(profile.stats.kills)>=100,"thousand_kills":int(profile.stats.kills)>=1000,"level_ten":int(profile.stats.get("max_level", 0))>=10,"first_elite":int(profile.stats.get("elite_kills",0))>0,"first_boss":int(profile.stats.get("boss_kills",0))>0,"all_heroes":profile.stats.get("heroes_used",[]).size()>=Data.CHARACTERS.size()}
+	for id in unlocks:
+		if unlocks[id] and not achievements.has(id): achievements.append(id)
+	profile.achievements = achievements
+	var semmelweis_unlock_granted := HeroUnlocks.grant_after_trial(profile, hero, mode_id, challenge_id, success)
+	var profile_saved := _save_profile_checked()
+	if semmelweis_unlock_granted and not profile_saved:
+		var unlock_section: Dictionary = profile.get("unlocks", {})
+		var unlocked_heroes: Array = unlock_section.get("heroes", [])
+		unlocked_heroes.erase("semmelweis")
+		unlock_section["heroes"] = unlocked_heroes
+		profile["unlocks"] = unlock_section
+	title.text = "// 远征完成" if success else "// 信号丢失"
+	info.text = "%s\n%s · %s · %s\n生存 %s · 等级 %d · 击杀 %d" % [reason,ModeRegistry.MODES[mode_id].name,ModeRegistry.MAPS[map_id].name,Data.CHARACTERS[hero].name,format_time(time),level,kills]
+	var result_cards := []
+	if mode_id == "challenge":
+		var rating_names := {"clear":"通关", "bronze":"铜章", "silver":"银章", "gold":"金章", "failed":"未评级", "none":"未评级"}
+		info.text += "\n挑战评级：" + str(rating_names.get(rating_tier, "未评级"))
+		var best_key := "%s:%s:v%d" % [str(challenge_id), str(difficulty_id), int(run_config.get("rules_version", 2))]
+		var best_record: Dictionary = RecordStore.load_all().get("challenge_best", {}).get(best_key, {})
+		if not best_record.is_empty() and bool(best_record.get("success", false)):
+			info.text += "\n历史最佳：" + str(rating_names.get(best_record.get("rating_tier", "clear"), "通关")) + " · " + format_time(float(best_record.get("time", 0.0)))
+		var rating_conditions: Dictionary = run_result.get("rating_conditions", {})
+		if not rating_conditions.is_empty():
+			var marks: Array = []
+			for tier_key in ["bronze", "silver", "gold"]:
+				if rating_conditions.has(tier_key):
+					marks.append("%s%s" % [str(rating_names.get(tier_key, tier_key)), " 已达成" if bool(rating_conditions[tier_key]) else " 未达成"])
+			if not marks.is_empty():
+				info.text += "\n评级条件：" + " · ".join(marks)
+		var metrics: Dictionary = run_result.get("challenge_metrics", {})
+		if challenge_id == "phase_dodge":
+			info.text += "\n有效穿越 %d 次 · 破绽触发 %d 次" % [int(metrics.get("phase_effective_crossings", 0)), int(metrics.get("phase_exposure_count", 0))]
+		elif challenge_id == "flame_calamity" and flame_runner != null:
+			info.text += "\n火种 %d/3 · 环境火焰伤害 %d" % [flame_runner.seeds_destroyed(), int(flame_runner.state.get("env_damage_taken", 0))]
+		elif challenge_id == "crimson_circulation":
+			info.text += "\n循环节点 %d/3 · 节点失守 %d 次 · 污染伤害 %d · Boss 打断 %d 次" % [int(metrics.get("crimson_nodes_activated", 0)), int(metrics.get("crimson_node_breaks", 0)), int(metrics.get("crimson_contamination_damage", 0)), int(metrics.get("crimson_boss_interrupts", 0))]
+		if success and record_write_error == "":
+			info.text += "\n挑战记录与可解锁奖励已提交（重复奖励不会重复发放）"
+		if challenge_id == "crimson_circulation" and success:
+			if semmelweis_unlock_granted and profile_saved:
+				sfx("crimson_unlock")
+				crimson_unlock_flash = 2.0
+				info.text += "\n塞梅尔维斯已永久解锁！"
+				result_cards.append({"id":"codex_hero:semmelweis","tag":"NEW HERO","name":"查看塞梅尔维斯档案","desc":"新角色已加入可用角色名单","color":Color("c34c66")})
+			elif not HeroUnlocks.is_unlocked(profile, "semmelweis"):
+				info.text += "\n角色解锁存档未成功；胜利纪录保留后可在此重试。"
+				result_cards.append({"id":"retry_semmelweis_unlock","tag":"SAVE RETRY","name":"重试角色解锁存档","desc":"不重打挑战；从已保存的首通纪录恢复解锁","color":Color("a84a5c")})
+		elif success:
+			info.text += "\n奖励保存未确认，请保留本次结果并检查纪录文件。"
+		result_cards.append({"id":"retry_run","tag":"RETRY","name":"重新挑战","desc":"保留本关与当前难度；新局使用新的随机种子","color":Color("e8a800")})
+		result_cards.append({"id":"back_challenge_list","tag":"CHALLENGES","name":"返回挑战列表","desc":"查看其他挑战任务","color":Color("b78bff")})
+	else:
+		result_cards.append({"id":"retry_run","tag":"REDEPLOY","name":"再次出击","desc":"重新选择模式与角色","color":Color("e8a800")})
+		result_cards.append({"id":"back_menu","tag":"EXIT","name":"返回主菜单","desc":"查看基地与纪录","color":Color("697386")})
+	if profile_write_error != "": info.text += "\n档案写入失败：" + profile_write_error
+	if record_write_error != "": info.text += "\n纪录写入失败：" + record_write_error
+	if crimson_runner != null:
+		crimson_runner.clear()
+		crimson_runner = null
+	show_cards(result_cards)
+
+func level_up() -> void:
+	xp -= xp_need
+	level += 1
+	sfx("level")
+	xp_need = 3 + level * 2 + int(level * level / 12.0)
+	choosing = true; choose_delay = 0.4; release_sticks()
+	title.text = "// 战术升级  Lv.%d" % level
+	info.text = "专属候选 2 项 + 通用候选 3 项；进化占用专属槽位。"
+	var skill_data := active_skill_data()
+	var exclusive = skill_data.get("exclusive", Data.CHARACTERS[hero].exclusive)
+	var evolutions = skill_data.get("evolutions", Data.CHARACTERS[hero].evolutions)
+	for delayed_branch in evolution_delay.keys(): evolution_delay[delayed_branch] = maxi(0,int(evolution_delay[delayed_branch])-1)
+	for branch in evolutions:
+		if lv(branch) >= 3 and not evos_owned(branch) and int(evolution_delay.get(branch,0)) <= 0 and not evolution_queue.has(branch): evolution_queue.append(branch)
+	var offers: Array = []
+	if not evolution_queue.is_empty():
+		var branch = evolution_queue.pop_front()
+		pending_evolution_branch = branch
+		for evo_id in evolutions[branch]:
+			if not skills.has(evo_id): offers.append({"id":evo_id,"tag":"进化·"+exclusive[branch][0],"name":evolutions[branch][evo_id][0],"desc":evolutions[branch][evo_id][1],"color":Color("e8a800")})
+	if offers.size() < 2:
+		var branches = exclusive.keys().filter(func(k): return lv(k) < 10)
+		var focus := str(skill_data.get("focus", ""))
+		if focus != "" and branches.has(focus):
+			# A challenge pool may name its damage branch. Keeping it in the
+			# offer list every level is what makes the boss window reachable;
+			# without it four branches at two slots dilute it to about half.
+			branches.erase(focus)
+			branches.shuffle()
+			branches.push_front(focus)
+		else:
+			branches.shuffle()
+		for branch in branches:
+			if offers.size() >= 2: break
+			if not offers.any(func(o): return o.id == branch):
+				var upcoming = lv(branch)+1
+				offers.append({"id":branch,"tag":"专属·觉醒" if upcoming in [5,10] else "角色专属","name":"%s %d" % [exclusive[branch][0],upcoming],"desc":exclusive[branch][1],"color":CHAR_COLOR()})
+	for combo_id in Catalog.COMBO_EVOLUTIONS:
+		var combo = Catalog.COMBO_EVOLUTIONS[combo_id]
+		if skills.has(combo_id): continue
+		if combo.requires.all(func(req): return exclusive.has(req) and lv(req) >= 3 and evos_owned(req)):
+			var combo_offer = {"id":combo_id,"tag":"组合进化","name":combo.name,"desc":combo.desc,"color":Color("ffca5c")}
+			if offers.size() >= 2: offers[1] = combo_offer
+			else: offers.append(combo_offer)
+			break
+	var pool = Data.COMMON.keys().filter(func(k): return lv(k) < Data.COMMON[k].max)
+	pool.shuffle()
+	for common_id in pool:
+		if offers.size() >= 5: break
+		if not offers.any(func(o): return o.id == common_id): offers.append({"id":common_id,"tag":"通用强化","name":"%s %d" % [Data.COMMON[common_id].name,lv(common_id)+1],"desc":Data.COMMON[common_id].desc,"color":Color("3d4652")})
+	while offers.size() < 5:
+		var fallback_id = "resource_supply_" + str(offers.size())
+		offers.append({"id":fallback_id,"tag":"资源补给","name":"战地补给","desc":"回复 2 生命并获得 1 点限时生命","color":Color("65d6a6")})
+	show_cards(offers)
+
+func evos_owned(branch: String) -> bool:
+	var choices = active_skill_data().get("evolutions", Data.CHARACTERS[hero].evolutions).get(branch,{})
+	for evo_id in choices:
+		if skills.has(evo_id): return true
+	return false
+
+func make_label(text: String, font_size: int, color: Color) -> Label:
+	var label = Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if font_size < 18:
+		label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+func card_style(color: Color, fill: Color) -> StyleBoxFlat:
+	var style = StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = color.darkened(0.12)
+	style.border_width_top = 2
+	style.border_width_bottom = 1
+	style.border_width_left = 1
+	style.border_width_right = 1
+	style.corner_radius_top_left = 5
+	style.corner_radius_top_right = 5
+	style.corner_radius_bottom_left = 5
+	style.corner_radius_bottom_right = 5
+	style.corner_detail = 4
+	return style
+
+func show_cards(offers: Array) -> void:
+	if pinned_back_requested:
+		pinned_back_requested = false
+	else:
+		pinned_back_button.visible = false
+		pinned_back_action = ""
+	detail_scroll.visible = false
+	card_scroll.visible = true
+	if not paused:
+		relic_scroll.visible = false
+	for child in card_row.get_children():
+		card_row.remove_child(child)
+		child.queue_free()
+	card_buttons.clear()
+	cards = offers
+	for i in offers.size():
+		var offer = offers[i]
+		var button = Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		var compact_cards = offers.size() <= 2 and (offers[0].id == "resume" or offers[0].id == "start_run" or offers[0].id == "confirm_restart")
+		button.custom_minimum_size = Vector2(118, 78 if compact_cards else 132)
+		button.disabled = choose_delay > 0.0
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		button.add_theme_stylebox_override("normal", card_style(offer.color, Color("151a33")))
+		button.add_theme_stylebox_override("hover", card_style(offer.color, Color("252d55")))
+		button.add_theme_stylebox_override("pressed", card_style(Color.WHITE, Color("353f72")))
+		button.pressed.connect(choose.bind(offer))
+		card_row.add_child(button)
+		card_buttons.append(button)
+		var layout = VBoxContainer.new()
+		layout.set_anchors_preset(Control.PRESET_FULL_RECT)
+		layout.offset_left = 7
+		layout.offset_right = -7
+		layout.offset_top = 14
+		layout.offset_bottom = -6
+		layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layout.add_theme_constant_override("separation", 8)
+		button.add_child(layout)
+		layout.add_child(make_label(offer.tag, 10, offer.color.lightened(0.35)))
+		if offer.has("icon"):
+			var picture = TextureRect.new()
+			# 角色/敌人图标与藏品图标由不同字典提供；宝箱卡片必须优先查藏品图标，
+			# 并使用安全查询，避免字典缺键导致 show_cards 中断、choosing=true 却没有弹窗。
+			var icon_id := str(offer.icon)
+			if relic_textures.has(icon_id):
+				picture.texture = relic_textures[icon_id]
+			elif textures.has(icon_id):
+				picture.texture = textures[icon_id]
+			else:
+				picture.visible = false
+			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			picture.custom_minimum_size = Vector2(0, 48)
+			picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			layout.add_child(picture)
+		layout.add_child(make_label(offer.name, 15, Color.WHITE))
+		layout.add_child(make_label(offer.desc, 11, Color("aab0d0")))
+	overlay.visible = true
+
+func choose(offer: Dictionary) -> void:
+	var id = str(offer.id)
+	if id == "start_run": show_mode_select(); return
+	if id == "base": show_base(); return
+	if id == "codex": show_codex(); return
+	if id.begins_with("codex_category:"): show_codex_category(id.trim_prefix("codex_category:")); return
+	if id.begins_with("codex_hero:"): show_hero_overview(id.trim_prefix("codex_hero:")); return
+	if id == "back_codex": show_codex(); return
+	if id == "back_hero_roster": show_hero_roster(); return
+	if id == "back_challenges": show_challenge_select(); return
+	if id == "record_entry":
+		info.text = format_record_detail(offer.get("record_data", {})); return
+	if id == "codex_entry" or id == "achievement_entry":
+		info.text = str(offer.get("desc","")); return
+	if id == "achievements": show_achievements(); return
+	if id == "challenge_archive": show_challenge_archive(); return
+	if id == "records": show_records(); return
+	if id == "settings": show_settings(); return
+	if id == "layout_editor": show_layout_editor(); return
+	if id == "toggle_vibration":
+		settings_vibration = not settings_vibration; profile.settings.vibration = settings_vibration; _save_profile_checked(); show_settings(); return
+	if id == "stick_size_down":
+		joystick_scale = maxf(0.75,joystick_scale-0.1); profile.settings.joystick_scale = joystick_scale; _save_profile_checked(); show_settings(); return
+	if id == "stick_size_up":
+		joystick_scale = minf(1.35,joystick_scale+0.1); profile.settings.joystick_scale = joystick_scale; _save_profile_checked(); show_settings(); return
+	if id in ["aim_left","aim_right","aim_up","aim_down"]:
+		var shift = Vector2.ZERO
+		if id == "aim_left": shift.x = -10.0
+		elif id == "aim_right": shift.x = 10.0
+		elif id == "aim_up": shift.y = -10.0
+		else: shift.y = 10.0
+		joystick_offset = (joystick_offset + shift).clamp(Vector2(-70,-50),Vector2(70,50))
+		profile.settings.joystick_offset = [joystick_offset.x,joystick_offset.y]; _save_profile_checked(); show_settings(); return
+	if id == "layout_reset":
+		joystick_scale = 1.0; joystick_offset = Vector2.ZERO; touch_layout = _default_touch_layout(); profile.settings.joystick_scale = 1.0; profile.settings.joystick_offset = [0.0,0.0]; profile.settings.touch_layout = touch_layout.duplicate(true); _save_profile_checked(); apply_touch_layout(); show_settings(); return
+	if id == "toggle_sfx":
+		settings_sfx = not settings_sfx; profile.settings.sfx = settings_sfx; _save_profile_checked(); show_settings(); return
+	if id == "backup_info":
+		info.text = "档案与设置保存在 user://profile.json；个人最佳纪录单独保存在 records.json。档案自动备份最近三份，局内进度不保存。恢复档案备份不会覆盖独立个人纪录。"; return
+	if id == "backup_create":
+		var backup_name = SaveManager.create_manual_backup()
+		info.text = "备份已创建：" + backup_name if backup_name != "" else "备份创建失败，请检查存储空间。"
+		return
+	if id == "backup_restore": show_backup_list(); return
+	if id == "back_settings": show_settings(); return
+	if id.begins_with("restore_backup:"):
+		pending_restore = id.trim_prefix("restore_backup:")
+		title.text = "// 确认恢复备份？"
+		info.text = "将使用 %s 覆盖设置、解锁、成就与累计统计。当前档案会先自动备份；独立个人最佳纪录不会被本次恢复覆盖。" % pending_restore
+		show_cards([{"id":"confirm_restore","tag":"CONFIRM","name":"确认恢复","desc":"覆盖当前本地档案","color":Color("e8434f")},{"id":"cancel_restore","tag":"CANCEL","name":"取消","desc":"返回备份列表","color":Color("697386")}]); return
+	if id == "confirm_restore":
+		if SaveManager.restore_backup(pending_restore):
+			profile = SaveManager.load_profile()
+			profile_write_error = ""
+			settings_sfx = bool(profile.get("settings", {}).get("sfx", true))
+			settings_vibration = bool(profile.get("settings", {}).get("vibration", true))
+			joystick_scale = clampf(float(profile.get("settings", {}).get("joystick_scale", 1.0)), 0.75, 1.35)
+			var restored_offset: Array = profile.get("settings", {}).get("joystick_offset", [0.0, 0.0])
+			joystick_offset = Vector2(float(restored_offset[0]), float(restored_offset[1])) if restored_offset.size() >= 2 else Vector2.ZERO
+			var restored_layout = profile.get("settings", {}).get("touch_layout", _default_touch_layout())
+			touch_layout = restored_layout.duplicate(true) if restored_layout is Dictionary else _default_touch_layout()
+			if int(touch_layout.get("version", 0)) != 1 or _validate_touch_layout(touch_layout) != "":
+				profile.settings.touch_layout_invalid_backup = touch_layout.duplicate(true)
+				touch_layout = _default_touch_layout()
+				profile.settings.touch_layout = touch_layout.duplicate(true)
+				_save_profile_checked()
+			apply_touch_layout()
+			info.text = "备份恢复完成，音效、震动和触控布局已重新加载。"
+		else: info.text = "备份恢复失败；当前档案保持不变。"
+		pending_restore = ""; show_settings(); return
+	if id == "cancel_restore": pending_restore = ""; show_backup_list(); return
+	if id == "back_menu": show_main_menu(); return
+	if id == "back_modes": show_mode_select(); return
+	if id == "back_challenges": show_challenge_select(); return
+	if id == "back_challenge_detail": show_challenge_detail(); return
+	if id == "back_heroes": show_heroes(); return
+	if id == "back_maps": show_map_select(); return
+	if id == "back_setup":
+		if mode_id == "challenge": show_challenge_detail()
+		else: show_map_select()
+		return
+	if id == "challenge_begin":
+		var challenge: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
+		var required_hero := str(challenge.get("hero_id", ""))
+		if required_hero != "":
+			hero = required_hero
+			show_map_select()
+		else:
+			show_heroes()
+		return
+	if id == "back_achievements": show_achievements(); return
+	if id.begins_with("mode:"):
+		mode_id = id.trim_prefix("mode:")
+		difficulty_id = "normal"
+		if mode_id == "challenge": show_challenge_select()
+		else: show_heroes()
+		return
+	if id.begins_with("challenge:"):
+		challenge_id = id.trim_prefix("challenge:"); show_challenge_detail(); return
+	if id.begins_with("hero_locked:"):
+		var locked_hero := id.trim_prefix("hero_locked:")
+		if locked_hero == "semmelweis":
+			mode_id = "challenge"
+			challenge_id = "crimson_circulation"
+			show_challenge_detail()
+		return
+	if id.begins_with("hero:"):
+		hero = id.trim_prefix("hero:")
+		if not HeroUnlocks.can_use(profile, hero, mode_id, challenge_id):
+			info.text = "塞梅尔维斯尚未解锁。完成《猩红循环》后即可使用。"
+			return
+		if mode_id == "challenge" and challenge_id == "machine" and hero != "engineer":
+			info.text = "机械军团挑战限定星舰工程师。请选择工程师。"; return
+		show_map_select(); return
+	if id.begins_with("map:"):
+		map_id = id.trim_prefix("map:")
+		if mode_id == "survival" or mode_id == "challenge": show_difficulty_select()
+		else: start_new_run()
+		return
+	if id.begins_with("difficulty:"):
+		difficulty_id = id.trim_prefix("difficulty:"); start_new_run(); return
+	if id.begins_with("facility:"):
+		resolve_facility_action(id.trim_prefix("facility:")); return
+	if id == "facility_cancel":
+		active_facility = ""; overlay.visible = false; choosing = false; release_sticks(); return
+	if id == "facility_no_resource":
+		say("能量碎片不足，击败精英或累计击杀敌人后再来。"); return
+	if id.begins_with("resource_supply_"):
+		heal(2, "resource_supply"); add_temp(1); overlay.visible = false; choosing = false; release_sticks(); return
+	if id.begins_with("relic:"):
+		grant_relic(id.trim_prefix("relic:")); return
+	if id == "skip_relic":
+		pending_relic = ""; overlay.visible = false; choosing = false; release_sticks(); return
+	if id.begins_with("chest_"):
+		match id:
+			"chest_heal": heal(2, "chest_heal")
+			"chest_shield": add_temp(2)
+			"chest_refresh": heal(1, "chest_refresh"); add_temp(1)
+		overlay.visible = false; choosing = false; release_sticks(); return
+	if id == "cancel_restart":
+		restart_confirm_open = false; paused = true; title.text = "// 作战暂停"; show_pause_cards(); return
+	if id == "confirm_restart": finish_run(false,"主动撤离"); return
+	if id == "retry_semmelweis_unlock":
+		var durable_clear := HeroUnlocks.has_successful_trial_record(RecordStore.load_all())
+		if not bool(run_result.get("success", false)) or challenge_id != "crimson_circulation" or not durable_clear:
+			info.text = "未找到可恢复的有效首通纪录；请勿关闭本次结果页面。"
+			return
+		HeroUnlocks.grant_after_trial(profile, "semmelweis", "challenge", "crimson_circulation", true)
+		if _save_profile_checked():
+			sfx("crimson_unlock")
+			crimson_unlock_flash = 2.0
+			info.text += "\n塞梅尔维斯已永久解锁！"
+			title.text = "// 角色解锁成功"
+			show_cards([{"id":"retry_run","tag":"REPLAY","name":"再次挑战","desc":"已解锁角色，可重玩本关","color":Color("a84a5c")},{"id":"back_challenge_list","tag":"CHALLENGES","name":"返回挑战列表","desc":"继续其他挑战","color":Color("b78bff")}])
+		else:
+			var unlock_section: Dictionary = profile.get("unlocks", {})
+			var unlocked_heroes: Array = unlock_section.get("heroes", [])
+			unlocked_heroes.erase("semmelweis")
+			unlock_section["heroes"] = unlocked_heroes
+			profile["unlocks"] = unlock_section
+			info.text += "\n仍未能写入角色解锁；已保存的胜利纪录不会丢失。"
+		return
+	if id == "retry_run":
+		var now_seconds := float(Time.get_ticks_msec()) / 1000.0
+		if now_seconds < retry_guard_until:
+			# Single-tap only: ignore repeats until the new run is initialised.
+			return
+		retry_guard_until = now_seconds + 1.0
+		if mode_id == "challenge": start_new_run()
+		else: show_mode_select()
+		return
+	if id == "back_challenge_list":
+		show_challenge_select()
+		return
+	if id == "crimson_rules":
+		title.text = "// 猩红循环 · 试炼规则"
+		info.text = "五分钟内击败无脉之核。\n\n血液飞弹命中与击杀可积累血液。靠近循环节点并保持 0.75 秒可激活：首次消耗 20 血液，失守后重新激活消耗 15；离开范围或受到攻击会中断。\n\n同时激活两个节点后，每 10 秒回流 2 点血液，整局最多 20 点。心脏提高血液获取，左血管延长领域，右血管扩大术阵。\n\n02:30 起出现血红污染，观察地面预警并移动；血红之域可以清除当前污染区域。\n\n无脉之核会切断节点、释放血液喷涌，并蓄力发动可被攻击打断的逆向循环。全部三个节点激活可削弱首次逆向循环。"
+		show_cards([{"id":"crimson_rules_back","tag":"BACK","name":"返回暂停菜单","desc":"继续查看或恢复战斗","color":Color("697386")}])
+		return
+	if id == "crimson_rules_back":
+		title.text = "// 作战暂停"
+		show_pause_cards()
+		return
+	if id == "resume": toggle_pause(); return
+	if id == "restart" and paused:
+		restart_confirm_open = true; title.text = "// 确认撤离？"; info.text = "离开将结束当前对局，未结算进度不会保留。"
+		show_cards([{"id":"confirm_restart","tag":"CONFIRM","name":"确认撤离","desc":"结束当前对局","color":Color("e8434f")},{"id":"cancel_restart","tag":"CANCEL","name":"返回暂停","desc":"继续当前对局","color":Color("697386")}]); return
+	if choose_delay > 0.0 or not choosing: return
+	if id.begins_with("hero:"): return
+	if pending_evolution_branch != "":
+		var pending_choices = active_skill_data().get("evolutions", Data.CHARACTERS[hero].evolutions).get(pending_evolution_branch,{})
+		if not pending_choices.has(id): evolution_delay[pending_evolution_branch] = 3
+		pending_evolution_branch = ""
+	if Catalog.COMBO_EVOLUTIONS.has(id):
+		skills[id] = 1
+		var seen_combos: Array = profile.get("codex",{}).get("skills",[])
+		if not seen_combos.has(id): seen_combos.append(id)
+		profile.codex.skills = seen_combos
+		say("组合进化已完成：%s" % Catalog.COMBO_EVOLUTIONS[id].name)
+	elif Data.COMMON.has(id) and lv(id) >= int(Data.COMMON[id].max): return
+	else: skills[id] = mini(lv(id) + 1,10)
+	var seen_skills: Array = profile.get("codex",{}).get("skills",[])
+	if not seen_skills.has(id): seen_skills.append(id)
+	profile.codex.skills = seen_skills
+	_save_profile_checked()
+	if id == "heart": max_hp = mini(max_hp + 1, HP_CAP); heal(1, "upgrade_heart")
+	elif id == "supply": heal(2, "upgrade_supply"); add_temp(1)
+	overlay.visible = false; choosing = false; restart_confirm_open = false; release_sticks()
+
+func game_over() -> void:
+	finish_run(false,"玩家阵亡")
+
+# ================= HUD =================
+func panel_shape(rect: Rect2) -> void:
+	var cut = 10.0
+	var a = rect.position
+	var b = rect.end
+	hud.draw_colored_polygon(PackedVector2Array([a, Vector2(b.x - cut, a.y), Vector2(b.x, a.y + cut), b, Vector2(a.x + cut, b.y), Vector2(a.x, b.y - cut)]), Color(0.06, 0.08, 0.17, 0.85))
+	hud.draw_rect(Rect2(a, Vector2(3, rect.size.y - cut)), CHAR_COLOR())
+
+func text_at(at: Vector2, text: String, font_size: int, color: Color = Color.WHITE, width: float = -1, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	hud.draw_string(ThemeDB.fallback_font, at, text, align, width, font_size, color)
+
+func draw_crimson_interact_button() -> void:
+	var rect := _crimson_interact_rect()
+	var cost: int = crimson_runner.nearest_interactable_cost() if crimson_runner != null else 0
+	var nearby: bool = cost > 0
+	var available: bool = nearby and crimson_runner.has_interactable_node()
+	var pressed := bool(get_meta("cc_interact_pressed", false))
+	var fill := Color("7d283d", 0.94) if available else Color("35323a", 0.72)
+	if pressed and available:
+		fill = Color("a83c56", 0.98)
+	hud.draw_rect(rect, fill, true)
+	hud.draw_rect(rect, Color("f2b5c1", 0.95) if available else Color("777078", 0.65), false, 2.0)
+	var label := "靠近循环节点"
+	if nearby and not available:
+		label = "血液不足 · 需要 %d" % cost
+	elif available:
+		label = "按住 · 激活节点" if not pressed else "保持按住…"
+		label += " · %d 血液" % cost
+	hud.draw_string(ThemeDB.fallback_font, rect.position + Vector2(8, 33), label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 16, 14, Color("fff0f3") if available else Color("aaa1a5"))
+
+func draw_hud() -> void:
+	if hero == "":
+		return
+	var width = hud.size.x
+	hud.draw_rect(Rect2(0, 0, width, 4), Color("14182e"))
+	hud.draw_rect(Rect2(0, 0, width * clampf(float(xp) / xp_need, 0.0, 1.0), 4), Color("4de1ff"))
+	panel_shape(Rect2(6, 10, 200, 42))
+	text_at(Vector2(16, 23), "%s  Lv.%d" % [Data.CHARACTERS[hero].name, level], 11)
+	for i in max_hp:
+		hud.draw_rect(Rect2(16 + i * 12, 30, 10, 12), Color("ff5468") if i < hp else Color("3a3f5c"))
+	for i in chest_shields.size():
+		hud.draw_rect(Rect2(16 + i * 12, 46, 10, 6), Color("55d9e8"))
+		hud.draw_rect(Rect2(16 + i * 12, 53, 10.0 * chest_shields[i] / 10.0, 2), Color("55d9e8"))
+	for i in temp_hearts.size():
+		hud.draw_rect(Rect2(16 + i * 12, 61, 10, 8), Color("ffc62e"))
+		hud.draw_rect(Rect2(16 + i * 12, 65, 10.0 * temp_hearts[i] / TEMP_TIME, 2), Color("ffc62e"))
+	if hero == "semmelweis":
+		hud.draw_rect(Rect2(16, 72, 120, 6), Color("3a1e26"))
+		hud.draw_rect(Rect2(16, 72, 120.0 * sem_blood / SEM_BLOOD_MAX, 6), Color("c94b63"))
+		var blood_label := "血液 %d / 100" % int(sem_blood)
+		if sem_domain_time > 0.0:
+			blood_label = "血红之域 %.1fs" % sem_domain_time
+		elif sem_blood >= SEM_BLOOD_MAX and hp < 2:
+			blood_label = "生命不足，无法开启领域"
+		elif sem_blood >= SEM_BLOOD_MAX:
+			blood_label = "领域就绪"
+		text_at(Vector2(16, 90), blood_label, 9, Color("ffc9d3"))
+	panel_shape(Rect2(width / 2 - 50, 10, 100, 30))
+	var hud_kind := "elapsed"
+	if mode_id == "challenge":
+		hud_kind = str(ModeRegistry.CHALLENGES[challenge_id].get("hud", "timer"))
+	var time_text := format_time(time)
+	if hud_kind == "waves":
+		time_text = "第 %d / %d 波" % [maxi(1, challenge_wave), int(ModeRegistry.CHALLENGES[challenge_id].get("waves", 5))]
+	elif hud_kind != "elapsed":
+		var limit := float(ModeRegistry.CHALLENGES[challenge_id].get("time", 0.0))
+		if limit > 0.0:
+			time_text = format_time(maxf(0.0, limit - time))
+	text_at(Vector2(width / 2 - 50, 32), time_text, 20, Color.WHITE, 100, HORIZONTAL_ALIGNMENT_CENTER)
+	var mode_label = "常规" if mode_id == "survival" else ("无限·阶段 %d" % (int(time/300.0)+1) if mode_id == "infinite" else str(ModeRegistry.CHALLENGES[challenge_id].name))
+	if mode_id == "challenge" and challenge_id == "crimson_circulation" and crimson_runner != null:
+		mode_label += " · 节点 %d/3" % crimson_runner.active_node_count()
+	text_at(Vector2(width / 2 - 105, 52), mode_label + " · " + str(ModeRegistry.MAPS[map_id].name), 8, Color("c8cbe0"), 210, HORIZONTAL_ALIGNMENT_CENTER)
+	if active_event != "": text_at(Vector2(width/2-110,72),"事件："+str(Catalog.EVENTS[active_event].name)+" · "+str(ceil(event_time))+"s",10,Color("ffc62e"),220,HORIZONTAL_ALIGNMENT_CENTER)
+	if facility_seal_active: text_at(Vector2(width/2-100,112),"封印防守 · "+str(ceil(facility_seal_timer))+"s",10,Color("e8a800"),200,HORIZONTAL_ALIGNMENT_CENTER)
+	for enemy in enemies:
+		if enemy.get("boss",false):
+			var boss_bar_label := str(enemy.boss_name)
+			if int(enemy.get("weak_nodes", 0)) > 0:
+				boss_bar_label += "  ·  弱点节点 " + str(enemy.get("weak_nodes", 0))
+			hud.draw_rect(Rect2(width/2-100,82,200,6),Color("392b3b")); hud.draw_rect(Rect2(width/2-100,82,200.0*maxf(0.0,enemy.hp/enemy.max_life),6),Color("ef5364")); text_at(Vector2(width/2-100,98),boss_bar_label,9,Color("ffb7c0"),200,HORIZONTAL_ALIGNMENT_CENTER); break
+	panel_shape(Rect2(width - 118, 10, 112, 30))
+	text_at(Vector2(width - 108, 30), "击败  %d" % kills, 14)
+	text_at(Vector2(width - 108, 50), "能量碎片 %d" % energy_fragments, 9, Color("55d9e8"), 108, HORIZONTAL_ALIGNMENT_LEFT)
+	# 藏品栏：边框颜色代表状态
+	var index = 0
+	for id in relics:
+		var state = relic_state(id)
+		var at = Vector2(8 + (index % 5) * 34, 74 + int(index / 5.0) * 40)
+		hud.draw_rect(Rect2(at, Vector2(30, 26)), Color(0.06, 0.08, 0.17, 0.85))
+		hud.draw_rect(Rect2(at, Vector2(30, 26)), state[1], false, 2)
+		if relic_textures.has(id):
+			hud.draw_texture_rect(relic_textures[id], Rect2(at + Vector2(4, 2), Vector2(22, 22)), false)
+		text_at(at + Vector2(-2, 36), state[0], 8, state[1], 34, HORIZONTAL_ALIGNMENT_CENTER)
+		index += 1
+	if mode_id == "challenge" and challenge_id == "phase_dodge":
+		hud.draw_rect(Rect2(8, 188, 112, 6), Color("26364b"))
+		hud.draw_rect(Rect2(8, 188, 112.0 * float(phase_dodge_state.get("meter", 0.0)) / 100.0, 6), Color("55d9e8"))
+		text_at(Vector2(8, 204), "破绽值 %d/100 · 穿越 %d · 窗口 %0.1fs" % [int(phase_dodge_state.get("meter", 0.0)), int(phase_dodge_state.get("effective_crossings", 0)), float(phase_dodge_state.get("exposed_time", 0.0))], 9, Color("a5f4ff"))
+	if mode_id == "challenge" and challenge_id == "crimson_circulation":
+		draw_crimson_interact_button()
+	if mode_id == "challenge" and challenge_id == "flame_calamity" and flame_runner != null:
+		var seeds_done := int(flame_runner.seeds_destroyed())
+		hud.draw_rect(Rect2(8, 188, 112, 6), Color("392b3b"))
+		hud.draw_rect(Rect2(8, 188, 112.0 * float(seeds_done) / 3.0, 6), Color("ff9c45"))
+		text_at(Vector2(8, 204), "灾厄火种 %d/3 · 核心防护 %d 层" % [seeds_done, 3 - seeds_done], 9, Color("ffb07a"))
+		if flame_branches != null:
+			var branch_line := ""
+			if lv("fc_resonance") > 0:
+				branch_line = "共鸣 %d/100" % int(flame_branches.charge)
+			if lv("fc_ritual") > 0:
+				var top_stacks := 0.0
+				for uid in flame_branches.ritual:
+					var ritual_entry: Dictionary = flame_branches.ritual[uid]
+					top_stacks = maxf(top_stacks, float(ritual_entry.get("stacks", 0.0)))
+				if branch_line != "":
+					branch_line += " · "
+				branch_line += "仪式 %d" % int(top_stacks)
+			if branch_line != "":
+				text_at(Vector2(8, 220), branch_line, 9, Color("ffd9a8"))
+	if hero == "phase":
+		hud.draw_rect(Rect2(8, 158, 112, 5), Color("26364b"))
+		hud.draw_rect(Rect2(8, 158, 112.0 * phase_charge / 280.0, 5), Color("55d9e8"))
+		text_at(Vector2(8, 174), "相位充能  %d%%  ·  连锁 %d/5" % [int(phase_charge / 2.8), phase_chain], 9, Color("a5f4ff"))
+	# 右下瞄准摇杆
+	var c = stick_center()
+	hud.draw_circle(c, STICK_RADIUS, Color(1, 1, 1, 0.1))
+	hud.draw_arc(c, STICK_RADIUS, 0, TAU, 32, Color(CHAR_COLOR(), 0.8), 2)
+	hud.draw_circle(c + aim_stick * STICK_RADIUS, 14, Color(CHAR_COLOR(), 0.8))
+	text_at(c + Vector2(-40, 50), "手动瞄准" if aim_finger >= 0 else "自动瞄准", 10, Color("c8cbe0"), 80, HORIZONTAL_ALIGNMENT_CENTER)
+	if message_time > 0:
+		text_at(Vector2(0, hud.size.y - 14), message, 12, Color("ffc62e"), width, HORIZONTAL_ALIGNMENT_CENTER)
+	if crimson_unlock_flash > 0.0:
+		var reveal_ratio := clampf(crimson_unlock_flash / 2.0, 0.0, 1.0)
+		var reveal_center := Vector2(width * 0.5, hud.size.y * 0.42)
+		hud.draw_rect(Rect2(Vector2.ZERO, hud.size), Color(0.48, 0.035, 0.12, 0.10 * reveal_ratio), true)
+		hud.draw_arc(reveal_center, 38.0 + (1.0 - reveal_ratio) * 70.0, 0.0, TAU, 48, Color("ffb8c6", reveal_ratio), 4.0)
+		hud.draw_rect(Rect2(reveal_center - Vector2(5, 20), Vector2(10, 40)), Color("ffd6df", reveal_ratio))
+		hud.draw_rect(Rect2(reveal_center - Vector2(20, 5), Vector2(40, 10)), Color("ffd6df", reveal_ratio))
+		text_at(reveal_center + Vector2(-130, 54), "塞梅尔维斯 · 永久解锁", 15, Color("fff0f3", reveal_ratio), 260, HORIZONTAL_ALIGNMENT_CENTER)
+
+# ================= 场景绘制 =================
+func box(center: Vector2, size: float, color: Color) -> void:
+	draw_rect(Rect2((center - Vector2(size, size) / 2).round(), Vector2(size, size)), color)
+
+func sprite(id: String, center: Vector2, width: float, tint: Color = Color.WHITE) -> void:
+	if id == "semmelweis" and textures.has("semmelweis_sheet"):
+		var frame := 0
+		if sem_hit_time > 0.0:
+			frame = 4
+		elif sem_domain_time > 0.0:
+			frame = 3 if int(time * 8.0) % 2 == 0 else 2
+		elif sem_cast_time > 0.0:
+			frame = 2
+		elif move_stick.length() > 0.1:
+			frame = 5 if int(time * 8.0) % 2 == 0 else 1
+		else:
+			frame = int(time * 2.4) % 2
+		var sheet: Texture2D = textures["semmelweis_sheet"]
+		var sprite_size := Vector2(width, width * 1.25)
+		var source := Rect2(frame * 16, 0, 16, 20)
+		draw_texture_rect_region(sheet, Rect2((center - sprite_size / 2.0).round(), sprite_size), source, tint)
+		return
+	# A missing sheet must never abort _draw; fall back to a plain marker so
+	# the rest of the frame still renders.
+	if not textures.has(id):
+		draw_circle(center, width * 0.4, Color(CHAR_COLOR()))
+		return
+	var texture = textures[id]
+	var size = Vector2(width, width * texture.get_height() / texture.get_width())
+	draw_texture_rect(texture, Rect2((center - size / 2).round(), size), false, tint)
+
+func draw_space() -> void:
+	var bg = Color("0b0d22")
+	if map_id == "wastes": bg = Color("21130f")
+	elif map_id == "rift": bg = Color("100f25")
+	elif map_id == "crimson_clinic": bg = Color("170b16")
+	draw_rect(MAP, bg)
+	for n in [[Vector2(350, 300), 230.0, Color("3b1f6b")], [Vector2(1200, 850), 280.0, Color("0f4a66")], [Vector2(1150, 220), 170.0, Color("5c1f4a")]]:
+		for i in 4:
+			draw_circle(n[0], n[1] * (1.0 - i * 0.2), Color(n[2], 0.12))
+	if map_id == "industrial":
+		for x in range(80,1600,160): draw_line(Vector2(x,0),Vector2(x,1200),Color(0.32,0.38,0.48,0.14),2)
+		for y in range(80,1200,160): draw_line(Vector2(0,y),Vector2(1600,y),Color(0.32,0.38,0.48,0.14),2)
+	elif map_id == "wastes":
+		for i in range(9): draw_arc(Vector2(240+i*145,300+(i%3)*250),70+(i%4)*18,0.2,2.8,24,Color(0.9,0.48,0.2,0.12),5)
+	elif map_id == "crimson_clinic":
+		for x in range(80, 1600, 80):
+			draw_line(Vector2(x, 0), Vector2(x, 1200), Color("a13b55", 0.08), 1.0)
+		for y in range(80, 1200, 80):
+			draw_line(Vector2(0, y), Vector2(1600, y), Color("a13b55", 0.08), 1.0)
+		draw_rect(Rect2(118, 214, 84, 52), Color("2a1420"))
+		draw_rect(Rect2(118, 214, 84, 52), Color("874052", 0.55), false, 2.0)
+		draw_rect(Rect2(154, 222, 12, 36), Color("bd526c", 0.65))
+		draw_rect(Rect2(142, 234, 36, 12), Color("bd526c", 0.65))
+		draw_rect(Rect2(1398, 214, 84, 52), Color("2a1420"))
+		draw_rect(Rect2(1398, 214, 84, 52), Color("874052", 0.55), false, 2.0)
+		draw_rect(Rect2(1434, 222, 12, 36), Color("bd526c", 0.65))
+		draw_rect(Rect2(1422, 234, 36, 12), Color("bd526c", 0.65))
+		draw_rect(Rect2(118, 934, 84, 52), Color("2a1420"))
+		draw_rect(Rect2(118, 934, 84, 52), Color("874052", 0.55), false, 2.0)
+		draw_rect(Rect2(154, 942, 12, 36), Color("bd526c", 0.65))
+		draw_rect(Rect2(142, 954, 36, 12), Color("bd526c", 0.65))
+		draw_rect(Rect2(1398, 934, 84, 52), Color("2a1420"))
+		draw_rect(Rect2(1398, 934, 84, 52), Color("874052", 0.55), false, 2.0)
+		draw_rect(Rect2(1434, 942, 12, 36), Color("bd526c", 0.65))
+		draw_rect(Rect2(1422, 954, 36, 12), Color("bd526c", 0.65))
+	else:
+		for i in range(10): draw_arc(Vector2(800,600),90+i*52,0,TAU,64,Color(0.48,0.4,0.9,0.10),2)
+	for s in stars:
+		draw_rect(Rect2(s[0], Vector2(s[1], s[1])), Color(0.85, 0.9, 1.0, s[2]))
+	draw_circle(Vector2(1380, 360), 60, Color("2a3566"))
+	draw_circle(Vector2(1362, 345), 40, Color("364380"))
+	draw_arc(Vector2(1380, 360), 88, 0.2, 2.9, 32, Color("5a66a8"), 4)
+	draw_circle(Vector2(260, 940), 38, Color("5a3550"))
+	draw_rect(MAP, Color("4de1ff"), false, 4)
+
+
+func _draw_flame_branches() -> void:
+	if flame_branches == null:
+		return
+	for zone in flame_branches.embers:
+		var ember_pos := Vector2(zone.pos)
+		var ember_radius := float(zone.radius)
+		# Ember reads as a cool, broken ring so it never looks like live fire.
+		draw_circle(ember_pos, ember_radius, Color(0.42, 0.20, 0.13, 0.24))
+		draw_arc(ember_pos, ember_radius, 0, TAU, 18, Color(0.58, 0.32, 0.22, 0.60), 2.0)
+		for speck in 3:
+			var angle := TAU * float(speck) / 3.0 + float(zone.life) * 0.8
+			draw_rect(Rect2(ember_pos + Vector2.from_angle(angle) * ember_radius * 0.5 - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color("c98a5a"))
+	for wall in flame_branches.walls:
+		var wall_pos := Vector2(wall.pos)
+		var fading := clampf(float(wall.life) / 2.5, 0.0, 1.0)
+		if str(wall.get("kind", "line")) == "ring":
+			draw_arc(wall_pos, float(wall.radius), 0, TAU, 26, Color(1.0, 0.61, 0.27, 0.70), 4.0)
+			draw_arc(wall_pos, float(wall.radius) - 4.0, 0, TAU, 26, Color(1.0, 0.85, 0.55, 0.55 * fading), 2.0)
+		else:
+			var direction := Vector2(wall.dir).normalized()
+			var half := direction * float(wall.length) * 0.5
+			draw_line(wall_pos - half, wall_pos + half, Color(1.0, 0.61, 0.27, 0.70), 5.0)
+			draw_line(wall_pos - half, wall_pos + half, Color(1.0, 0.85, 0.55, 0.85 * fading), 2.0)
+
+func _draw_flame_nodes() -> void:
+	# Edges first so node discs sit on top of their connections.
+	for node in flame_runner.nodes:
+		for link in node.links:
+			if int(link) < int(node.index):
+				continue
+			var other = flame_runner.nodes[int(link)]
+			var lit := int(node.status) == 2 or int(other.status) == 2
+			draw_line(Vector2(node.pos), Vector2(other.pos), Color(0.55, 0.30, 0.16, 0.45 if lit else 0.18), 3.0)
+	for node in flame_runner.nodes:
+		var status := int(node.status)
+		var node_pos := Vector2(node.pos)
+		var radius := float(node.radius)
+		match status:
+			0:
+				draw_arc(node_pos, radius, 0, TAU, 28, Color(0.42, 0.36, 0.30, 0.45), 2.0)
+			1:
+				# Pre-burn: dashed ring + cross, readable without relying on colour.
+				for segment in 8:
+					var a0 := TAU * float(segment) / 8.0
+					draw_arc(node_pos, radius, a0, a0 + TAU / 16.0, 6, Color("ffb03a"), 3.0)
+				draw_line(node_pos - Vector2(6, 6), node_pos + Vector2(6, 6), Color("ffb03a"), 2.0)
+				draw_line(node_pos + Vector2(-6, 6), node_pos + Vector2(6, -6), Color("ffb03a"), 2.0)
+			2:
+				draw_circle(node_pos, radius, Color(1.0, 0.61, 0.27, 0.14))
+				draw_arc(node_pos, radius, 0, TAU, 28, Color("ff9c45"), 3.0)
+				draw_arc(node_pos, radius * 0.55, 0, TAU, 20, Color(1.0, 0.72, 0.32, 0.55), 2.0)
+			3:
+				draw_circle(node_pos, radius * 0.35, Color(0.45, 0.22, 0.14, 0.30))
+				draw_arc(node_pos, radius * 0.35, 0, TAU, 16, Color(0.55, 0.32, 0.22, 0.55), 2.0)
+	for seed in flame_runner.seeds:
+		var seed_pos := Vector2(seed.pos)
+		if bool(seed.destroyed):
+			draw_arc(seed_pos, 30.0, 0, TAU, 20, Color(0.30, 0.30, 0.30, 0.5), 2.0)
+			continue
+		if time < float(seed.open_at):
+			draw_arc(seed_pos, 34.0, 0, TAU, 24, Color(0.45, 0.45, 0.55, 0.6), 2.0)
+			continue
+		var max_hp := maxf(float(seed.max_hp), 1.0)
+		var ratio := clampf(float(seed.hp) / max_hp, 0.0, 1.0)
+		draw_rect(Rect2(seed_pos + Vector2(-34, -46), Vector2(68, 5)), Color("392b3b"))
+		draw_rect(Rect2(seed_pos + Vector2(-34, -46), Vector2(68.0 * ratio, 5)), Color("ff9c45"))
+		draw_arc(seed_pos, 34.0, 0, TAU, 24, Color("ff9c45"), 2.0)
+
+func _draw() -> void:
+	draw_space()
+	if active_event != "":
+		var marker_radius := 180.0 if active_event == "storm" else (130.0 if active_event == "seal" else 24.0)
+		draw_circle(event_pos, marker_radius, Color(1.0,0.78,0.2,0.08)); draw_arc(event_pos,marker_radius,0,TAU,32,Color("ffc62e"),3)
+		if active_event == "fracture": draw_line(pos, event_pos, Color(0.55, 0.40, 1.0, 0.75), 4.0)
+	if mode_id == "challenge" and challenge_id == "crimson_circulation" and crimson_runner != null:
+		draw_rect(Rect2(Vector2.ZERO, MAP.size), Color(0.16, 0.025, 0.055, 0.22))
+		for grid_x in range(80, int(MAP.size.x), 80):
+			draw_line(Vector2(grid_x, 0), Vector2(grid_x, MAP.size.y), Color("9c3a55", 0.10), 1.0)
+		for grid_y in range(80, int(MAP.size.y), 80):
+			draw_line(Vector2(0, grid_y), Vector2(MAP.size.x, grid_y), Color("9c3a55", 0.10), 1.0)
+		draw_arc(MAP.size * 0.5, 330.0, 0.0, TAU, 64, Color("a63e5a", 0.18), 5.0)
+		draw_arc(MAP.size * 0.5, 350.0, 0.0, TAU, 64, Color("a63e5a", 0.10), 2.0)
+		draw_rect(Rect2(Vector2(24, 24), MAP.size - Vector2(48, 48)), Color("b04a64", 0.24), false, 2.0)
+		crimson_runner.draw_world()
+	if mode_id == "challenge" and challenge_id == "phase_dodge":
+		for attack in phase_dodge_state.get("attacks", []):
+			var attack_end: Vector2 = attack.origin + attack.direction * float(attack.length)
+			var warning_color := Color("ffc62e") if float(attack.get("warn_remaining", 0.0)) > 0.0 else Color("ff5368")
+			draw_line(attack.origin, attack_end, Color(warning_color, 0.58), float(attack.width))
+			draw_line(attack.origin, attack_end, Color("fff0c2", 0.75), 2.0)
+	for image in pd_afterimages:
+		var ghost := Vector2(image.pos)
+		draw_circle(ghost, 16.0, Color(0.60, 0.45, 1.0, 0.18))
+		draw_arc(ghost, 16.0, 0, TAU, 16, Color(0.70, 0.58, 1.0, 0.65), 2.0)
+	for zone in delayed_zones:
+		var zone_pos := Vector2(zone.pos)
+		var zone_radius := float(zone.get("radius", 50.0))
+		var zone_color := Color(str(zone.get("color", "b07cff")))
+		if not bool(zone.get("detonated", false)):
+			var warn_left := maxf(float(zone.get("warn", 0.0)), 0.0)
+			var warn_total := maxf(float(zone.get("warn_total", warn_left)), 0.001)
+			var ratio := clampf(warn_left / warn_total, 0.0, 1.0)
+			draw_arc(zone_pos, zone_radius, 0, TAU, 30, Color(zone_color, 0.50), 3.0)
+			# Shrinking ring + cross: timing stays readable without relying on colour.
+			draw_arc(zone_pos, zone_radius * ratio, 0, TAU, 26, Color(zone_color, 0.90), 2.0)
+			draw_line(zone_pos + Vector2(-6, 0), zone_pos + Vector2(6, 0), Color(zone_color, 0.70), 2.0)
+			draw_line(zone_pos + Vector2(0, -6), zone_pos + Vector2(0, 6), Color(zone_color, 0.70), 2.0)
+		else:
+			draw_circle(zone_pos, zone_radius, Color(zone_color, 0.35))
+			draw_arc(zone_pos, zone_radius, 0, TAU, 30, Color(zone_color, 0.90), 3.0)
+	if flame_runner != null:
+		_draw_flame_nodes()
+		_draw_flame_branches()
+	for facility in facility_nodes:
+		if not facility.used:
+			draw_rect(Rect2(facility.pos-Vector2(8,8),Vector2(16,16)),Color("55d9e8")); draw_arc(facility.pos,14,0,TAU,20,Color("55d9e8"),2)
+	for hazard in map_hazards:
+		var hazard_color = Color("ff9c45") if map_id == "wastes" else (Color("55d9e8") if map_id == "rift" else Color("f4e45c"))
+		draw_circle(hazard.pos,hazard.radius,Color(hazard_color,0.12 if hazard.active else 0.05))
+		draw_arc(hazard.pos,hazard.radius,0,TAU,28,hazard_color,3 if not hazard.active else 1)
+	if hero == "semmelweis":
+		if sem_domain_time > 0.0:
+			var domain_radius := _sem_domain_radius()
+			var domain_ratio := clampf(sem_domain_time / maxf(sem_domain_total, 0.001), 0.0, 1.0)
+			draw_circle(pos, domain_radius, Color(0.79, 0.29, 0.39, 0.10))
+			draw_arc(pos, domain_radius, 0, TAU, 48, Color("c94b63"), 3.0)
+			draw_arc(pos, domain_radius * domain_ratio, 0, TAU, 40, Color(1.0, 0.55, 0.62, 0.85), 2.0)
+			draw_arc(pos, domain_radius * 0.72, 0, TAU, 40, Color(0.86, 0.28, 0.40, 0.28), 1.5)
+			for seal_index in range(8):
+				var seal_angle: float = time * 0.75 + TAU * float(seal_index) / 8.0
+				var seal_pos: Vector2 = pos + Vector2.from_angle(seal_angle) * domain_radius * 0.88
+				draw_rect(Rect2((seal_pos - Vector2(2, 2)).round(), Vector2(4, 4)), Color("f2a0ad"))
+				draw_line(seal_pos + Vector2(-4, 0), seal_pos + Vector2(4, 0), Color("8f203c", 0.8), 1.0)
+		for rune in sem_runes:
+			if not bool(rune.get("done", false)):
+				draw_arc(Vector2(rune.pos), float(rune.radius), 0, TAU, 20, Color(0.85, 0.30, 0.42, 0.55), 2.0)
+				draw_line(Vector2(rune.pos) + Vector2(-5, 0), Vector2(rune.pos) + Vector2(5, 0), Color("f2a0ad", 0.8), 1.5)
+				draw_line(Vector2(rune.pos) + Vector2(0, -5), Vector2(rune.pos) + Vector2(0, 5), Color("f2a0ad", 0.8), 1.5)
+		for pool in sem_pools:
+			draw_circle(Vector2(pool.pos), float(pool.radius), Color(0.62, 0.13, 0.22, 0.28))
+	for z in zones:
+		draw_circle(z.pos, z.radius, Color(z.color, 0.18))
+		draw_arc(z.pos, z.radius, 0, TAU, 24, Color(z.color, 0.6), 1)
+	for trail in slash_trails:
+		var alpha := clampf(float(trail.life) / 0.7, 0.0, 1.0)
+		draw_line(trail.from, trail.to, Color(0.55, 0.42, 1.0, alpha * 0.65), float(trail.width))
+	for t in turrets:
+		match t.kind:
+			"gun":
+				box(t.pos, 12, Color("8890a8"))
+				box(t.pos + Vector2(0, -5), 7, Color("ffd23f"))
+			"tesla":
+				draw_line(t.pos + Vector2(0, 7), t.pos + Vector2(0, -9), Color("8890a8"), 4)
+				draw_circle(t.pos + Vector2(0, -10), 5, Color("6fd8ff"))
+			"repair":
+				draw_arc(t.pos, t.radius, 0, TAU, 24, Color(0.3, 1.0, 0.5, 0.5), 1)
+				draw_rect(Rect2(t.pos - Vector2(2, 7), Vector2(4, 14)), Color("4dff88"))
+				draw_rect(Rect2(t.pos - Vector2(7, 2), Vector2(14, 4)), Color("4dff88"))
+			"mine":
+				box(t.pos, 8, Color("35d0ff"))
+				box(t.pos, 3, Color.RED)
+	for g in gems:
+		draw_colored_polygon(PackedVector2Array([g.pos + Vector2(0, -4), g.pos + Vector2(3, 0), g.pos + Vector2(0, 4), g.pos + Vector2(-3, 0)]), Color("4de1ff"))
+	for h in hearts:
+		box(h.pos, 9, Color.WHITE)
+		box(h.pos, 5, Color("ff5468"))
+	for c in chests:
+		box(c.pos, 14, Color("ffc62e"))
+		box(c.pos, 6, Color("7a4a12"))
+	for e in enemies:
+		if e.kind == "shooter" and e.seen and e.timer < 0.6:
+			draw_line(e.pos, e.pos + e.aim * 300.0, Color(1, 0.2, 0.2, 0.4), 1)
+		if e.kind == "dasher" and e.state == 1:
+			draw_line(e.pos, e.pos + e.aim * 180.0, Color(1, 0.4, 0.9, 0.5), 3)
+		if float(e.get("cooperative_mark_time", 0.0)) > 0.0:
+			draw_arc(e.pos, e.size + 6.0, 0, TAU, 20, Color("f0d27a"), 2)
+		if e.elite:
+			draw_arc(e.pos, e.size, 0, TAU, 20, Color("ffc62e"), 2)
+		if e.get("boss",false):
+			draw_arc(e.pos, e.size+7.0, 0, TAU, 28, Color("ff5368"), 3)
+			if e.get("boss_warning", false):
+				var warning_origin: Vector2 = e.get("boss_attack_origin", e.pos)
+				for shot_spec in e.get("boss_attack_spec", []):
+					var warning_end: Vector2 = warning_origin + shot_spec.direction * shot_spec.speed * shot_spec.life
+					draw_line(warning_origin, warning_end, Color(1.0, 0.30, 0.25, 0.55), 5.0)
+			for node in _boss_weak_node_positions(e):
+				draw_circle(node.pos, float(node.radius), Color("55d9e8")); draw_arc(node.pos, 11.0, 0, TAU, 16, Color("b8f7ff"), 2)
+		if e.get("shield_time",0.0) > 0.0 and e.get("shield_hp", 0.0) > 0.0:
+			draw_arc(e.pos,e.size+3.0,0,TAU,20,Color("55d9e8"),2)
+		var tint = Color(0.55, 0.75, 1.0) if e.slow_time > 0 or e.stun > 0 else Color.WHITE
+		if bool(e.get("seed", false)):
+			# Fire seed reads as a brazier, not a creature: hollow disc + core.
+			draw_circle(e.pos, e.size, Color(1.0, 0.61, 0.27, 0.16))
+			draw_arc(e.pos, e.size, 0, TAU, 24, Color("ff9c45"), 2)
+			box(e.pos, 9, Color("ffb03a"))
+			box(e.pos, 4, Color("fff0c2"))
+		else:
+			sprite(e.kind, e.pos, e.size * 1.5, tint)
+		if str(e.get("boss_name", "")) == "无脉之核":
+			# Hand-authored chunky pixel silhouette; no smooth vector dependency.
+			draw_rect(Rect2(e.pos + Vector2(-20, -20), Vector2(40, 40)), Color("351321"))
+			draw_rect(Rect2(e.pos + Vector2(-12, -28), Vector2(24, 8)), Color("b83d5c"))
+			draw_rect(Rect2(e.pos + Vector2(-28, -12), Vector2(8, 24)), Color("b83d5c"))
+			draw_rect(Rect2(e.pos + Vector2(20, -12), Vector2(8, 24)), Color("b83d5c"))
+			draw_rect(Rect2(e.pos + Vector2(-12, 20), Vector2(24, 8)), Color("b83d5c"))
+			draw_rect(Rect2(e.pos + Vector2(-12, -12), Vector2(24, 24)), Color("a52c4c"))
+			draw_rect(Rect2(e.pos + Vector2(-4, -8), Vector2(8, 16)), Color("ffb6c4"))
+			draw_rect(Rect2(e.pos + Vector2(-8, -4), Vector2(16, 8)), Color("ffb6c4"))
+			draw_rect(Rect2(e.pos + Vector2(-32, -32), Vector2(8, 8)), Color("c34c66"))
+			draw_rect(Rect2(e.pos + Vector2(24, -32), Vector2(8, 8)), Color("c34c66"))
+			draw_rect(Rect2(e.pos + Vector2(-32, 24), Vector2(8, 8)), Color("c34c66"))
+			draw_rect(Rect2(e.pos + Vector2(24, 24), Vector2(8, 8)), Color("c34c66"))
+
+	if hero != "":
+		draw_arc(pos, 14, 0, TAU, 24, Color(CHAR_COLOR(), 0.7), 1)
+		if invincible <= 0 or int(invincible * 12) % 2 == 0:
+			sprite(hero, pos, 22)
+		if aim_stick.length() > 0.25:
+			draw_line(pos + aim_stick.normalized() * 18, pos + aim_stick.normalized() * 60, Color(1, 1, 1, 0.6), 2)
+	for s in shots:
+		draw_circle(s.pos, s.size / 2 + 1, s.color)
+		box(s.pos, 2, Color.WHITE)
+	for s in enemy_shots:
+		if str(s.get("type", "")) == "disruptor_zone":
+			draw_circle(s.pos, float(s.radius), Color(1.0, 0.38, 0.20, 0.12))
+			draw_arc(s.pos, float(s.radius), 0.0, TAU, 32, Color("ff875d"), 2.0)
+		else:
+			draw_circle(s.pos, 5, Color("b6ff5c"))
+			box(s.pos, 3, Color.WHITE)
+	for p in blade_positions():
+		draw_circle(p, blade_size() / 2 + 1, Color("ff7a2f"))
+	for a in phase_afterimages:
+		draw_circle(a.pos, 12.0, Color(0.35, 0.9, 1.0, 0.28))
+	if hero == "phase" and phase_charge >= 280.0:
+		draw_arc(pos, 24.0, 0, TAU, 24, Color("8bf4ff"), 2)
+	if hero == "sniper" and lv("drone") > 0:
+		box(pos + Vector2(24, -18), 6, Color("35d0ff"))
+		if skills.has("evo_twin"):
+			box(pos + Vector2(-24, -18), 6, Color("35d0ff"))
+	if hero == "engineer" and lv("drone") > 0:
+		draw_circle(pos + Vector2.from_angle(time * 2.0) * 30.0, 5.0, Color("ffd23f"))
+		if skills.has("evo_swarm"):
+			draw_circle(pos + Vector2.from_angle(time * 2.0 + PI) * 30.0, 5.0, Color("ffd23f"))
+	for f in fx:
+		match f.type:
+			"ring":
+				draw_circle(f.pos, f.radius, f.color)
+			"beam":
+				draw_line(f.pos, f.to, Color(0.3, 0.85, 1.0, 0.6), f.width)
+				draw_line(f.pos, f.to, Color.WHITE, 2)
+			"bolt":
+				draw_line(f.pos + Vector2(0, -140), f.pos, Color("fff36b"), 3)
+			"arc":
+				draw_arc(f.pos, f.radius * 0.8, f.angle - f.half, f.angle + f.half, 24, Color(0.5, 1.0, 0.75, 0.8), 8)

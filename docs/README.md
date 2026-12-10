@@ -1,0 +1,45 @@
+# 文档索引
+
+按用途分四组。带 **权威** 标记的文档是实现与验收的唯一依据，其余为背景资料。
+
+## 权威
+
+| 文档 | 内容 |
+|---|---|
+| [1.0_IMPLEMENTATION_TRACKER.md](1.0_IMPLEMENTATION_TRACKER.md) | **当前实施状态**。已完成项、未完成项、P0/P1/P2 清单。改动前先看这里。 |
+| [RELEASE_BLOCKERS.md](RELEASE_BLOCKERS.md) | 发布阻塞项。CI 绿不等于可发布。 |
+| [CRIMSON_CIRCULATION_SPEC.md](CRIMSON_CIRCULATION_SPEC.md) | 猩红循环关卡规格（塞梅尔维斯解锁试炼） |
+| [CRIMSON_BALANCE_BASELINE.md](CRIMSON_BALANCE_BASELINE.md) | 猩红循环实测数值：跑图成本、污染伤害、Boss 击杀耗时与窗口余量 |
+
+## 结构与状态
+
+| 文档 | 内容 |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 模块职责、依赖方向、扩展点，以及哪些地方**不要**重构 |
+| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | 源码级实现状态，按系统分类 |
+| [VFX_RESOURCE_SELECTION_AND_INTEGRATION.md](VFX_RESOURCE_SELECTION_AND_INTEGRATION.md) | 表现层特效选型与接入规格（纯表现，不改战斗数值；二进制素材尚未导入） |
+
+## 测试
+
+| 文档 | 内容 |
+|---|---|
+| [../TEST_REPORT.md](../TEST_REPORT.md) | 当前测试套件清单与运行方式（仓库根目录） |
+
+## 历史存档
+
+`docs/archive/` 下是恢复期与 0.9 阶段的记录，**不作为当前依据**，仅供追溯。
+
+| 文档 | 内容 |
+|---|---|
+| [0.9_PHASE_A_AUDIT.md](archive/0.9_PHASE_A_AUDIT.md) | 0.9 阶段 A 基线审计 |
+| [0.9_TEST_MATRIX.md](archive/0.9_TEST_MATRIX.md) | 0.9 测试矩阵 |
+| [RECOVERY_STATUS.md](archive/RECOVERY_STATUS.md) | 源码恢复过程与可声称边界 |
+| [REBUILD_NOTES.md](archive/REBUILD_NOTES.md) | 重建记录 |
+| [RELIC_INVENTORY_CORRECTION_AUDIT.md](archive/RELIC_INVENTORY_CORRECTION_AUDIT.md) | 遗物库存上限修正审计 |
+
+## 约定
+
+1. **不写"已实现"除非有测试或代码证据。** 设计稿存在 ≠ 功能存在。
+2. **CI 通过 ≠ 真机通过。** 涉及触屏、帧率、内存的结论必须标注实测状态。
+3. **挑战专属内容不进全局表。** 新增挑战强化写 `data/challenge_skills.gd`，逻辑写 `challenges/`，不得改写 `Data.CHARACTERS`。
+4. 数值调整只改 `challenge_skills.gd` 里的 TUNING 常量，不改玩法循环。

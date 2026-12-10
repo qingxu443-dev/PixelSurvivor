@@ -1,0 +1,11 @@
+.godot/
+.export/
+export.cfg
+export_presets.cfg
+*.apk
+*.aab
+*.log
+user://
+
+__pycache__/
+*.pyc
