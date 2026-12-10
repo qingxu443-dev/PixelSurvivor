@@ -166,6 +166,8 @@ var parry_cooldown = 0.0
 
 # 塞梅尔维斯：血液、血红之域与血色小术阵
 var sem_blood := 0.0
+var sem_cast_time := 0.0
+var sem_hit_time := 0.0
 var sem_bolt_cd: Dictionary = {}
 var sem_domain_time := 0.0
 var sem_domain_total := 0.0
@@ -765,6 +767,7 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
 		sfx("phase")
 		return
 	sfx("hurt")
+	if hero == "semmelweis": sem_hit_time = 0.28
 	if settings_vibration and OS.has_feature("mobile"):
 		Input.vibrate_handheld(45)
 	invincible = 0.8 + 0.1 * mini(lv("guard"),3)
@@ -1327,6 +1330,8 @@ func aim_dir(reach: float) -> Vector2:
 	return pos.direction_to(target.pos)
 
 func attack(delta: float) -> void:
+	sem_cast_time = maxf(0.0, sem_cast_time - delta)
+	sem_hit_time = maxf(0.0, sem_hit_time - delta)
 	var intervals = {"mage": 0.65, "sniper": 1.5, "engineer": 0.28, "warden": 0.9, "knight": 0.82, "phase": 0.85, "semmelweis": 0.9}
 	var overclock_factor = 0.9 if int(relic_upgrades.get("overclock",0)) == 0 else 0.85
 	var interval = intervals[hero] * (1.0 - 0.06 * mini(lv("rate"),5)) * (overclock_factor if relics.has("overclock") else 1.0)
@@ -1339,6 +1344,7 @@ func attack(delta: float) -> void:
 		timers["main"] = interval
 		shot_count += 1
 		main_attack(dir)
+		if hero == "semmelweis": sem_cast_time = 0.22
 		sfx("shot")
 	match hero:
 		"mage": mage_skills(delta)
@@ -3022,7 +3028,7 @@ func show_heroes() -> void:
 	var offers = []
 	for id in Data.CHARACTERS:
 		var c = Data.CHARACTERS[id]
-		offers.append({"id":"hero:"+id,"tag":c.code,"name":c.name,"desc":c.desc,"color":Color(c.color),"icon":id})
+		offers.append({"id":"hero:"+id,"tag":c.code,"name":c.name,"desc":c.desc,"color":Color(c.color),"icon":"semmelweis_portrait" if id == "semmelweis" else id})
 	offers.append({"id":"back_challenges" if mode_id == "challenge" else "back_modes","tag":"BACK","name":"返回上一步","desc":"","color":Color("697386")})
 	show_cards(offers)
 
@@ -3088,7 +3094,7 @@ func start_new_run() -> void:
 	relics.clear(); relic_upgrades.clear(); pending_relic = ""; evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
 	for relic_id in Data.RELICS.keys(): damage_by_relic[relic_id] = 0.0
 	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); guardian_seq = 0; phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); pd_afterimages.clear(); pd_mark_uid = -1; pd_mark_time = 0.0; pd_guard_time = 0.0; pd_return_time = 0.0; pd_echo_cd = 0.0; pd_harvest_used = false; pd_execute_used = false; pd_guard_cd = 0.0; pd_last_cross_attack = ""; phase_chain = 0; phase_chain_timer = 0.0
-	sem_blood = 0.0; sem_bolt_cd.clear(); sem_domain_time = 0.0; sem_domain_total = 0.0; sem_domain_pulse = 0.0; sem_domain_kills = 0; sem_domain_clean = true; sem_rune_cd.clear(); sem_runes.clear(); sem_pools.clear(); sem_aftershocks.clear(); sem_rune_burst = 0; sem_rune_window = 0.0; sem_sacrifice_hp = 0; sem_domains_opened = 0; sem_first_domain_done = false; sem_domain_is_first = true; sem_extra_recover_used = false
+	sem_blood = 0.0; sem_cast_time = 0.0; sem_hit_time = 0.0; sem_bolt_cd.clear(); sem_domain_time = 0.0; sem_domain_total = 0.0; sem_domain_pulse = 0.0; sem_domain_kills = 0; sem_domain_clean = true; sem_rune_cd.clear(); sem_runes.clear(); sem_pools.clear(); sem_aftershocks.clear(); sem_rune_burst = 0; sem_rune_window = 0.0; sem_sacrifice_hp = 0; sem_domains_opened = 0; sem_first_domain_done = false; sem_domain_is_first = true; sem_extra_recover_used = false
 	xp = 0; xp_need = 3; xp_bank = 0.0; level = 1; skills.clear(); timers.clear(); shot_count = 0; blade_angle = 0.0
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
@@ -3205,7 +3211,7 @@ func show_hero_roster() -> void:
 	var offers = []
 	for id in Data.CHARACTERS:
 		var c = Data.CHARACTERS[id]
-		offers.append({"id":"codex_hero:"+id,"tag":c.code,"name":c.name,"desc":c.desc,"color":Color(c.color),"icon":id})
+		offers.append({"id":"codex_hero:"+id,"tag":c.code,"name":c.name,"desc":c.desc,"color":Color(c.color),"icon":"semmelweis_portrait" if id == "semmelweis" else id})
 	set_pinned_back("back_codex", "‹ 返回档案分类")
 	show_cards(offers)
 
@@ -3218,6 +3224,14 @@ func show_hero_overview(hero_id: String) -> void:
 		detail_list.remove_child(child)
 		child.queue_free()
 	set_pinned_back("back_hero_roster", "‹ 返回角色列表")
+	if hero_id == "semmelweis" and textures.has("semmelweis_portrait"):
+		var portrait := TextureRect.new()
+		portrait.texture = textures["semmelweis_portrait"]
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.custom_minimum_size = Vector2(0, 104)
+		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		detail_list.add_child(portrait)
 	for branch in c.exclusive:
 		var row = Button.new()
 		row.custom_minimum_size = Vector2(0,54)
@@ -4702,6 +4716,21 @@ func box(center: Vector2, size: float, color: Color) -> void:
 	draw_rect(Rect2((center - Vector2(size, size) / 2).round(), Vector2(size, size)), color)
 
 func sprite(id: String, center: Vector2, width: float, tint: Color = Color.WHITE) -> void:
+	if id == "semmelweis" and textures.has("semmelweis_sheet"):
+		var frame := 0
+		if sem_hit_time > 0.0:
+			frame = 4
+		elif sem_domain_time > 0.0:
+			frame = 3 if int(time * 8.0) % 2 == 0 else 2
+		elif sem_cast_time > 0.0:
+			frame = 2
+		else:
+			frame = int(time * 2.4) % 2
+		var sheet: Texture2D = textures["semmelweis_sheet"]
+		var sprite_size := Vector2(width, width * 1.25)
+		var source := Rect2(frame * 16, 0, 16, 20)
+		draw_texture_rect_region(sheet, Rect2((center - sprite_size / 2.0).round(), sprite_size), source, tint)
+		return
 	# A missing sheet must never abort _draw; fall back to a plain marker so
 	# the rest of the frame still renders.
 	if not textures.has(id):
@@ -4852,9 +4881,17 @@ func _draw() -> void:
 			draw_circle(pos, domain_radius, Color(0.79, 0.29, 0.39, 0.10))
 			draw_arc(pos, domain_radius, 0, TAU, 48, Color("c94b63"), 3.0)
 			draw_arc(pos, domain_radius * domain_ratio, 0, TAU, 40, Color(1.0, 0.55, 0.62, 0.85), 2.0)
+			draw_arc(pos, domain_radius * 0.72, 0, TAU, 40, Color(0.86, 0.28, 0.40, 0.28), 1.5)
+			for seal_index in range(8):
+				var seal_angle := time * 0.75 + TAU * float(seal_index) / 8.0
+				var seal_pos := pos + Vector2.from_angle(seal_angle) * domain_radius * 0.88
+				draw_rect(Rect2((seal_pos - Vector2(2, 2)).round(), Vector2(4, 4)), Color("f2a0ad"))
+				draw_line(seal_pos + Vector2(-4, 0), seal_pos + Vector2(4, 0), Color("8f203c", 0.8), 1.0)
 		for rune in sem_runes:
 			if not bool(rune.get("done", false)):
 				draw_arc(Vector2(rune.pos), float(rune.radius), 0, TAU, 20, Color(0.85, 0.30, 0.42, 0.55), 2.0)
+				draw_line(Vector2(rune.pos) + Vector2(-5, 0), Vector2(rune.pos) + Vector2(5, 0), Color("f2a0ad", 0.8), 1.5)
+				draw_line(Vector2(rune.pos) + Vector2(0, -5), Vector2(rune.pos) + Vector2(0, 5), Color("f2a0ad", 0.8), 1.5)
 		for pool in sem_pools:
 			draw_circle(Vector2(pool.pos), float(pool.radius), Color(0.62, 0.13, 0.22, 0.28))
 	for z in zones:
