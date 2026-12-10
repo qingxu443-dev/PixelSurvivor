@@ -98,11 +98,13 @@ func _run() -> void:
 	_click_card("codex_category:relics")
 	_expect((game.get("cards") as Array).size() >= 13, "relic archive lists all relic entries")
 	_expect(bool(game.get("pinned_back_button").visible), "archive back control remains pinned")
+	_expect(int(game.get("card_scroll").horizontal_scroll_mode) == ScrollContainer.SCROLL_MODE_AUTO, "archive cards support horizontal scrolling")
 	_expect(int(game.get("pinned_back_button").get_index()) < int(game.get("card_scroll").get_index()), "pinned back control is above the card scroller")
 	game.get("pinned_back_button").pressed.emit()
 	_click_card("codex_category:heroes")
 	_click_card("codex_hero:phase")
 	_expect(bool(game.get("detail_scroll").visible), "hero branch detail scroller is visible")
+	_expect(int(game.get("detail_scroll").vertical_scroll_mode) == ScrollContainer.SCROLL_MODE_AUTO, "hero details support vertical scrolling")
 	_expect(not bool(game.get("card_scroll").visible), "hero details replace horizontal cards")
 	_expect((game.get("detail_list").get_child_count()) >= 6, "hero branches populate vertical detail list")
 	game.get("pinned_back_button").pressed.emit()
@@ -135,6 +137,18 @@ func _run() -> void:
 	_expect(str(game.get("info").text).contains("备份"), "manual backup action reports result")
 	_click_card("backup_restore")
 	_expect(str(game.get("title").text).contains("备份"), "backup list opens")
+	var backup_cards: Array = game.get("cards")
+	var restore_id := ""
+	for backup_offer in backup_cards:
+		if str(backup_offer.get("id", "")).begins_with("restore_backup:"):
+			restore_id = str(backup_offer.id)
+			break
+	_expect(restore_id != "", "manual backup appears in restore list")
+	if restore_id != "":
+		game.call("choose", {"id":restore_id})
+		_expect(str(game.get("title").text).contains("确认恢复"), "backup restore requires confirmation")
+		_click_card("cancel_restore")
+		_expect(str(game.get("title").text).contains("备份"), "backup restore can be cancelled safely")
 
 	# Machine challenge enforces the engineer-only rule.
 	game.call("show_main_menu")
@@ -249,12 +263,29 @@ func _run() -> void:
 	game.call("open_facility")
 	_click_card("facility:seal")
 	_expect(bool(game.get("facility_seal_active")), "facility seal starts defense encounter")
+	game.set("facility_seal_pos", game.get("pos"))
+	game.set("facility_seal_timer", 1.0)
+	game.set("facility_seal_wave_timer", 0.0)
+	game.call("update_facilities", 1.1)
+	_expect(not bool(game.get("facility_seal_active")) and not (game.get("chests") as Array).is_empty(), "facility seal defense completes and grants reward chest")
 
 	game.set("facility_nodes", [{"id":"warehouse","pos":game.get("pos") + Vector2(260,0),"used":false}])
 	game.set("nearby_facility", 0)
 	game.call("open_facility")
 	_click_card("facility:warehouse_experience")
 	_expect(int(game.get("xp")) >= 12, "warehouse experience option grants experience")
+	game.set("facility_nodes", [{"id":"warehouse","pos":game.get("pos") + Vector2(260,0),"used":false}])
+	game.set("nearby_facility", 0)
+	game.call("open_facility")
+	_click_card("facility:warehouse_risk")
+	var guard_uid := int(game.get("facility_guard_uid"))
+	_expect(guard_uid >= 0, "warehouse risk option summons a guard")
+	for guard in game.get("enemies"):
+		if int(guard.get("uid", -1)) == guard_uid:
+			guard.hp = 0.0
+			break
+	game.call("cleanup", 0.1)
+	_expect(int(game.get("facility_guard_uid")) == -1 and not (game.get("chests") as Array).is_empty(), "warehouse guard defeat unlocks risk reward chest")
 
 	# Defeating the actual boss through hit() and cleanup() must trigger the victory result.
 	await _new_run("survival", "mage")
