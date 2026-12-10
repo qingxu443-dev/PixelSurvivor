@@ -79,6 +79,7 @@ func _run() -> void:
 	clear_game.set("map_id", "crimson_clinic")
 	clear_game.set("difficulty_id", "normal")
 	clear_game.call("start_new_run")
+	SaveManager.write_protected = true
 	clear_game.set_process(false)
 	clear_game.set_physics_process(false)
 	clear_game.set("hp", 9999)
