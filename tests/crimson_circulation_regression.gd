@@ -202,7 +202,8 @@ func _run() -> void:
 	expect(int(runner.boss_reverse_cast_uid) >= 0, "Reverse Circulation begins a cast")
 	expect(absf(float(runner.boss_reverse_cast_timer) - 2.4) < 0.01, "three nodes extend the first Reverse Circulation warning")
 	expect(absf(float(runner.boss_reverse_shield_ratio) - 0.068) < 0.001, "three nodes weaken the first Reverse Circulation shield")
-	runner.interrupt_boss_cast(boss)
+	game.call("hit", boss, 1.0, "sem_bolt")
+	expect(int(runner.boss_reverse_cast_uid) == -1, "a real Semmelweis hit through the shared damage pipeline interrupts Reverse Circulation")
 	# Blood Surge is a distinct warned area attack. Isolate the scheduler from
 	# the preceding cast and prior telegraphs so this checks the attack contract,
 	# not residual state from the first two attacks.
