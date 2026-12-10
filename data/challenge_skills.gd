@@ -119,3 +119,67 @@ const POOLS := {
 	"phase_dodge": PHASE_DODGE,
 	"flame_calamity": FLAME_CALAMITY
 }
+
+# A challenge pool may only load when mode, challenge and character all match.
+# Keeping the required hero in data (not in main.gd) means a pool can never be
+# loaded for the wrong character, even if an entry path is added later.
+const POOL_HERO := {
+	"machine": "engineer",
+	"phase_dodge": "phase",
+	"flame_calamity": "mage"
+}
+
+# Frozen tuning from the 1.0 design decision section 5.1.5. Values are the
+# first-round prototype baseline; balance passes change numbers, not the loop.
+const PHASE_TUNING := {
+	"meter_max": 100.0,
+	"crossing_gain": 25.0,
+	"exposure_time": 4.0,
+	"exposure_bonus": 0.20,
+	"pending_hold": 8.0,
+	"pending_decay": 20.0,
+	"window_before": 0.30,
+	"window_after": 0.10,
+	"dash_distance": 180.0,
+	"boss_at": 390.0,
+	"afterimage_damage": 0.35,
+	"afterimage_delay": 0.55,
+	"mark_bonus": 0.06,
+	"mark_time": 2.0,
+	"harvest_bonus": 0.35,
+	"guard_time": 0.6,
+	"guard_reduce": 0.15,
+	"return_bonus": 0.15,
+	"return_window": 1.5,
+	"echo_refund": 12.0,
+	"echo_cd": 2.5
+}
+
+const FLAME_TUNING := {
+	"duration": 600.0,
+	"boss_at": 420.0,
+	"pre_burn": 1.2,
+	"burn_time": 6.0,
+	"ember_time": 3.0,
+	"spread_interval": 3.0,
+	"node_cap": 5,
+	"nodes_by_difficulty": {"normal": 9, "hard": 11, "extreme": 13},
+	"seed_durations": [900.0, 1100.0, 1300.0],
+	"seed_open_at": [0.0, 180.0, 300.0],
+	"seed_flame_ratio": 1.0,
+	"seed_other_ratio": 0.6,
+	"player_burn_per_second": 0.75,
+	"player_burn_grace": 0.5,
+	"enemy_burn_normal": 0.015,
+	"enemy_burn_elite": 0.008,
+	"enemy_burn_boss": 0.0035,
+	"boss_hp": 2000.0,
+	"boss_guard_per_seed": 0.15,
+	"extinguish_time": 4.0,
+	"extinguish_break_radius": 70.0,
+	"burst_radius": 70.0,
+	"devour_interval": 5.0,
+	"devour_max": 3,
+	"overload_time": 3.0,
+	"overload_bonus": 0.25
+}

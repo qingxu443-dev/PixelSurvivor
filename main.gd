@@ -8,6 +8,7 @@ const ChallengeSkills = preload("res://data/challenge_skills.gd")
 const RecordStore = preload("res://systems/record_store.gd")
 const SaveManager = preload("res://systems/save_manager.gd")
 const Catalog = preload("res://data/content_catalog.gd")
+const FlameRunner = preload("res://challenges/flame_calamity_runner.gd")
 
 const MAP := Rect2(0, 0, 1600, 1200)
 const HP_CAP := 10
@@ -79,6 +80,8 @@ var challenge_wave := 0
 var challenge_success := false
 var breakout_kill_time := -1.0
 var phase_dodge_state: Dictionary = {}
+var flame_runner = null
+var flame_burst_chaining := false
 var guardian_seq := 0
 var run_result: Dictionary = {}
 var pending_run_result: Dictionary = {}
@@ -115,6 +118,13 @@ var phase_guard_used := false
 var phase_guard_hit_count := 0
 var phase_return_used := false
 var phase_mark_uid := -1
+var pd_afterimages: Array = []
+var pd_mark_uid := -1
+var pd_mark_time := 0.0
+var pd_guard_time := 0.0
+var pd_return_time := 0.0
+var pd_echo_cd := 0.0
+var pd_harvest_used := false
 var phase_mark_timer := 0.0
 var healing_by_source: Dictionary = {}
 var run_healing_total := 0
@@ -601,8 +611,13 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func active_skill_data() -> Dictionary:
+	# Isolation rule: mode + challenge + character must all match before a
+	# challenge pool is used. Anything else falls back to the global character
+	# table so a misconfigured entry can never leak a challenge pool.
 	if mode_id == "challenge" and ChallengeSkills.POOLS.has(challenge_id):
-		return ChallengeSkills.POOLS[challenge_id]
+		var required_hero := str(ChallengeSkills.POOL_HERO.get(challenge_id, ""))
+		if required_hero == "" or required_hero == hero:
+			return ChallengeSkills.POOLS[challenge_id]
 	return Data.CHARACTERS.get(hero, {})
 
 func lv(id: String) -> int:
@@ -685,6 +700,10 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
 	amount = int(ceil(float(amount) * float(ModeRegistry.DIFFICULTIES[difficulty_id].get("damage", 1.0))))
 	if hp <= 0 or invincible > 0:
 		return
+	if lv("pd_guard") > 0 and pd_guard_time > 0.0:
+		# 相位护层: short, non-stacking mitigation window after a crossing.
+		amount = maxi(1, int(floor(float(amount) * (1.0 - float(ChallengeSkills.PHASE_TUNING.guard_reduce)))))
+		pd_guard_time = 0.0
 	if hero == "phase" and lv("phase_guard") > 0 and phase_guard_timer > 0.0 and not phase_guard_used:
 		if skills.has("phase_guard_phase_return") and not phase_return_used:
 			phase_return_used = true
@@ -896,12 +915,34 @@ func hit_weak_node(boss: Dictionary, node_index: int, amount: float, source_id: 
 		if boss.weak_nodes == 0: say("Boss 装甲解除！现在可以直接攻击本体。")
 	return dealt
 
+const FIRE_SOURCES := ["explode", "magma_burst", "mage_bullet", "mage_explosion", "mage_ember_ring", "mage_corona", "mage_burn", "mage_blade", "mage_cluster"]
+
+func is_fire_source(source_id: String) -> bool:
+	return FIRE_SOURCES.has(source_id)
+
 func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = false, allow_combo_triggers: bool = true) -> float:
 	if float(e.get("hp", 0.0)) <= 0.0: return 0.0
 	var hp_before := maxf(float(e.get("hp", 0.0)), 0.0)
 	if mode_id == "challenge" and challenge_id == "machine" and hero == "engineer": amount *= 1.35
-	if mode_id == "challenge" and challenge_id == "phase_dodge" and float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0 and int(e.get("uid", -1)) == int(phase_dodge_state.get("exposed_uid", -2)):
-		amount *= 1.20
+	if e.get("seed", false):
+		# Fire seeds only open after their scheduled time; non-fire damage is
+		# reduced but still able to progress the objective.
+		if bool(e.get("invulnerable", false)):
+			return 0.0
+		if not is_fire_source(source_id):
+			amount *= float(ChallengeSkills.FLAME_TUNING.seed_other_ratio)
+	if float(e.get("overload_time", 0.0)) > 0.0 and is_fire_source(source_id):
+		amount *= 1.0 + float(ChallengeSkills.FLAME_TUNING.overload_bonus)
+	if mode_id == "challenge" and challenge_id == "flame_calamity" and bool(e.get("boss", false)) and flame_runner != null:
+		amount *= flame_runner.boss_damage_multiplier()
+	if mode_id == "challenge" and challenge_id == "phase_dodge":
+		if float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0 and int(e.get("uid", -1)) == int(phase_dodge_state.get("exposed_uid", -2)):
+			amount *= 1.0 + float(ChallengeSkills.PHASE_TUNING.exposure_bonus)
+			if lv("pd_harvest") > 0 and not pd_harvest_used:
+				pd_harvest_used = true
+				amount += bp("pd_harvest") * float(ChallengeSkills.PHASE_TUNING.harvest_bonus)
+		if lv("pd_mark") > 0 and pd_mark_time > 0.0 and int(e.get("uid", -1)) == pd_mark_uid:
+			amount *= 1.0 + float(ChallengeSkills.PHASE_TUNING.mark_bonus)
 	var base_crit := 0.06 * mini(lv("crit"), 5)
 	var relic_crit := 0.0
 	if relics.has("prism"): relic_crit = 0.12 if int(relic_upgrades.get("prism",0)) == 0 else 0.15
@@ -944,7 +985,13 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 		amount += bp("dimension_hunt") * 0.65
 		e.hunt_echo_cd = 1.25
 		fx.append({"type": "ring", "pos": e.pos, "radius": 24.0, "life": 0.16, "color": Color("f0d27a")})
+	if flame_runner != null and not bool(e.get("seed", false)) and is_fire_source(source_id):
+		flame_runner.ignite_at(Vector2(e.pos))
 	e.hp -= amount
+	if mode_id == "challenge" and challenge_id == "flame_calamity" and bool(e.get("boss", false)) and flame_runner != null and flame_runner.boss_locked():
+		# The Ember Heart cannot die while a seed still powers it.
+		if e.hp < 1.0:
+			e.hp = 1.0
 	if e.get("boss", false) and e.hp <= 0.0:
 		e.boss_warning = false
 		e.boss_attack_spec = []
@@ -1291,11 +1338,15 @@ func main_attack(dir: Vector2) -> void:
 		"knight":
 			knight_slash(dir)
 		"phase":
+			var return_bonus := 1.0
+			if lv("pd_return") > 0 and pd_return_time > 0.0:
+				return_bonus = 1.0 + float(ChallengeSkills.PHASE_TUNING.return_bonus)
+				pd_return_time = 0.0
 			if phase_charge >= 280.0:
 				phase_dash(dir)
 			else:
 				for d in spread(dir, 1 + mini(lv("riftblade"), 2), 0.12):
-					add_shot(pos, d, bp("riftblade") * 0.8, {"pierce": 999 if skills.has("evo_voidpierce") else 1, "color": Color("75e9ff")}, "phase_riftblade")
+					add_shot(pos, d, bp("riftblade") * 0.8 * return_bonus, {"pierce": 999 if skills.has("evo_voidpierce") else 1, "color": Color("75e9ff")}, "phase_riftblade")
 				if skills.has("evo_dualphase"):
 					add_shot(pos, -dir, bp("riftblade") * 0.55, {"color": Color("b18cff")}, "phase_riftblade_back")
 	if hero == "phase" and skills.has("rift_slash") and phase_charge >= 280.0:
@@ -1675,8 +1726,17 @@ func spawn(delta: float) -> void:
 		spawn_timer = maxf(0.35,WAVE_INTERVAL / pressure)
 		var count = mini(int((WAVE_BASE + int(time / 20.0) * pressure)),24)
 		if mode_id == "challenge" and challenge_id == "trial": count = 1 + challenge_wave
+		if mode_id == "challenge" and challenge_id == "phase_dodge" and boss_spawned:
+			# Final hunt: ordinary enemies drop to support pressure so they never
+			# cover the boss warning lanes.
+			count = maxi(1, int(count / 2.0))
 		for i in count:
 			if enemies.size() < 180: spawn_enemy(pick_kind(),pos + Vector2.from_angle(randf()*TAU)*randf_range(340,440))
+		if flame_runner != null and randf() < 0.35:
+			_spawn_flame_special()
+		if mode_id == "challenge" and challenge_id == "phase_dodge" and not boss_spawned and randf() < 0.06:
+			# Pursuit elites give the player a real target to prioritise.
+			spawn_elite()
 	ring_timer -= delta
 	if ring_timer <= 0.0 and mode_id != "challenge":
 		ring_timer = RING_INTERVAL / pressure
@@ -1684,6 +1744,50 @@ func spawn(delta: float) -> void:
 		for i in count:
 			if enemies.size() < 180: spawn_enemy("grunt",pos + Vector2.from_angle(TAU*i/count)*230.0)
 		say("包围潮来袭！")
+
+func _spawn_flame_special() -> void:
+	# Flame Calamity roster. Roles are flags on ordinary enemies so the whole
+	# spawn/hit/kill pipeline keeps working unchanged. Health uses the same
+	# growth curve as spawn_enemy so the numbers stay on the existing scale.
+	var at: Vector2 = pos + Vector2.from_angle(randf() * TAU) * randf_range(340.0, 440.0)
+	var growth := 1.0 + minf(time / 180.0, 3.0)
+	var base_hp := 12.0 * growth * float(ModeRegistry.DIFFICULTIES[difficulty_id].hp)
+	var before := enemies.size()
+	var roll := randf()
+	if time < 180.0 or roll < 0.40:
+		spawn_enemy("runner", at)
+		if enemies.size() <= before: return
+		var swarm = enemies[-1]
+		swarm["flame_role"] = "swarm"
+		swarm.hp = base_hp * 0.6; swarm.max_life = swarm.hp
+		swarm.speed *= 1.25
+		return
+	if roll < 0.68:
+		spawn_enemy("tank", at)
+		if enemies.size() <= before: return
+		var devourer = enemies[-1]
+		devourer["flame_role"] = "devourer"
+		devourer["elite"] = true
+		devourer.hp = base_hp * 3.0; devourer.max_life = devourer.hp
+		devourer["devour_count"] = 0
+		devourer["devour_timer"] = 5.0
+		devourer["overload_time"] = 0.0
+		return
+	if roll < 0.88:
+		spawn_enemy("tank", at)
+		if enemies.size() <= before: return
+		var extinguisher = enemies[-1]
+		extinguisher["flame_role"] = "extinguisher"
+		extinguisher["elite"] = true
+		extinguisher.hp = base_hp * 2.4; extinguisher.max_life = extinguisher.hp
+		extinguisher["extinguish_target"] = -1
+		extinguisher["extinguish_progress"] = 0.0
+		return
+	spawn_enemy("runner", at)
+	if enemies.size() <= before: return
+	var burster = enemies[-1]
+	burster["flame_role"] = "burster"
+	burster.hp = base_hp * 1.8; burster.max_life = burster.hp
 
 func pick_kind() -> String:
 	var weights: Dictionary = {}
@@ -1740,6 +1844,24 @@ func spawn_enemy(kind: String, at: Vector2, force_elite: bool = false, forced_el
 			profile.codex.elites_encountered = elite_encountered
 			_save_profile_checked()
 
+func spawn_fixed_entity(kind: String, at: Vector2, size: float = 26.0) -> Dictionary:
+	# Stationary objective entity: no distance guard, no elite roll, no codex
+	# entry. Used by challenge runners for seeds and anchors.
+	if not Data.KINDS.has(kind):
+		return {}
+	var p: Vector2 = at.clamp(Vector2.ZERO, MAP.size)
+	var data = Data.KINDS[kind]
+	next_uid += 1
+	var entity := {"uid": next_uid, "kind": kind, "pos": p, "hp": 12.0, "max_life": 12.0, "elite": false,
+		"speed": 0.0, "size": size, "blade_cd": 0.0, "seen": false, "aim": Vector2.ZERO, "timer": 0.0, "state": 0,
+		"slow": 0.0, "slow_time": 0.0, "slow_source": "", "stun": 0.0, "stun_source": "", "elite_type": "", "boss": false,
+		"boss_phase": 1, "boss_timer": 2.0, "shield_time": 0.0, "shield_hp": 0.0, "devoured_xp": 0, "burn_time":0.0,
+		"combo_cd":0.0, "orbit_cd":0.0, "prism_cd":0.0, "rift_cd":0.0, "electro_cd":0.0, "stasis_cd":0.0,
+		"maintenance_stamp":-99.0, "hunt_echo_cd":0.0, "cooperative_mark_time":0.0, "cooperative_mark_cd":0.0,
+		"taunt_pos":Vector2.ZERO, "taunt_uid":"", "taunt_time":0.0, "taunt_attack_cd":0.0, "fixed": true}
+	enemies.append(entity)
+	return entity
+
 func _build_boss_attack_spec(boss_map: String, phase: int, toward: Vector2, weak_nodes: int) -> Array:
 	var spec: Array = []
 	if boss_map == "industrial":
@@ -1764,6 +1886,8 @@ func _build_boss_attack_spec(boss_map: String, phase: int, toward: Vector2, weak
 func update_enemies(delta: float) -> void:
 	for e in enemies:
 		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if bool(e.get("fixed", false)):
 			continue
 		e.blade_cd -= delta
 		if e.slow_time > 0.0:
@@ -1915,6 +2039,8 @@ func update_enemies(delta: float) -> void:
 func separate_enemies() -> void:
 	var grid = {}
 	for e in enemies:
+		if bool(e.get("fixed", false)):
+			continue
 		var cell = Vector2i(e.pos / 32.0)
 		for x in range(-1, 2):
 			for y in range(-1, 2):
@@ -1975,6 +2101,24 @@ func update_pickups(delta: float) -> void:
 				break
 
 func on_kill(e: Dictionary) -> void:
+	if bool(e.get("seed", false)):
+		if flame_runner != null:
+			flame_runner.on_seed_killed(e)
+		return
+	if str(e.get("flame_role", "")) == "burster" and not flame_burst_chaining:
+		# One-shot burst. The guard flag stops burster-to-burster chains.
+		flame_burst_chaining = true
+		var burst_center: Vector2 = e.pos
+		var burst_radius := float(ChallengeSkills.FLAME_TUNING.burst_radius)
+		fx.append({"type": "ring", "pos": burst_center, "radius": burst_radius, "life": 0.35, "color": Color("ff8a3d")})
+		if pos.distance_to(burst_center) <= burst_radius:
+			hurt_player(1, "flame_burst")
+		for other in enemies:
+			if other == e or float(other.get("hp", 0.0)) <= 0.0:
+				continue
+			if Vector2(other.pos).distance_to(burst_center) <= burst_radius:
+				hit(other, float(other.get("max_life", 1.0)) * 0.15, "flame_burst", false, false)
+		flame_burst_chaining = false
 	kills += 1
 	if mode_id == "challenge" and challenge_id == "breakout" and kills >= 120 and breakout_kill_time < 0.0:
 		breakout_kill_time = time
@@ -2190,7 +2334,7 @@ func start_new_run() -> void:
 	hp = 6; max_hp = 6; temp_hearts.clear(); chest_shields.clear(); invincible = 0.0; regen_timer = 0.0; shield_timer = 0.0; still_time = 0.0; freeze_time = 0.0
 	relics.clear(); relic_upgrades.clear(); pending_relic = ""; evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
 	for relic_id in Data.RELICS.keys(): damage_by_relic[relic_id] = 0.0
-	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); guardian_seq = 0; phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); phase_chain = 0; phase_chain_timer = 0.0
+	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); guardian_seq = 0; phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); pd_afterimages.clear(); pd_mark_uid = -1; pd_mark_time = 0.0; pd_guard_time = 0.0; pd_return_time = 0.0; pd_echo_cd = 0.0; pd_harvest_used = false; phase_chain = 0; phase_chain_timer = 0.0
 	xp = 0; xp_need = 3; xp_bank = 0.0; level = 1; skills.clear(); timers.clear(); shot_count = 0; blade_angle = 0.0
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); next_uid = 0
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
@@ -2200,6 +2344,12 @@ func start_new_run() -> void:
 		var facility_pos = (pos + Vector2.from_angle(randf()*TAU)*randf_range(260.0,480.0)).clamp(Vector2(60,60),MAP.size-Vector2(60,60))
 		facility_nodes.append({"id":facility_id,"pos":facility_pos,"used":false})
 	boss_spawned = false; boss_defeated = false; challenge_wave = 0; challenge_success = false
+	if flame_runner != null:
+		flame_runner.clear()
+		flame_runner = null
+	if mode_id == "challenge" and challenge_id == "flame_calamity" and hero == "mage":
+		flame_runner = FlameRunner.new()
+		flame_runner.setup(self)
 	info.text = ""
 	overlay.visible = false
 	release_sticks()
@@ -2656,7 +2806,78 @@ func award_phase_crossing(attack: Dictionary) -> void:
 	if float(phase_dodge_state.meter) >= 100.0 and float(phase_dodge_state.get("exposed_time", 0.0)) <= 0.0:
 		phase_dodge_state["pending_time"] = 8.0
 	say("精准相位穿越！破绽值 +25")
+	_apply_phase_branch_on_crossing()
 	try_open_phase_exposure()
+
+func _apply_phase_branch_on_crossing() -> void:
+	var tuning: Dictionary = ChallengeSkills.PHASE_TUNING
+	if lv("pd_afterimage") > 0:
+		var count := 2 if skills.has("pd_double_echo") else 1
+		for index in count:
+			pd_afterimages.append({
+				"pos": pos,
+				"wait": float(tuning.afterimage_delay) + 0.12 * float(index),
+				"damage": bp("pd_afterimage") * float(tuning.afterimage_damage),
+				"lure": bool(skills.has("pd_lure_counter") and index == count - 1)
+			})
+	if lv("pd_mark") > 0:
+		var mark_target := int(phase_dodge_state.get("exposed_uid", -1))
+		if mark_target < 0:
+			var nearest_elite := -1
+			var best := 99999.0
+			for enemy in enemies:
+				if float(enemy.get("hp", 0.0)) <= 0.0:
+					continue
+				if not (bool(enemy.get("boss", false)) or bool(enemy.get("elite", false))):
+					continue
+				var dist: float = Vector2(enemy.pos).distance_to(pos)
+				if dist < best:
+					best = dist
+					nearest_elite = int(enemy.get("uid", -1))
+			mark_target = nearest_elite
+		if mark_target >= 0:
+			pd_mark_uid = mark_target
+			pd_mark_time = float(tuning.mark_time)
+	if lv("pd_guard") > 0:
+		pd_guard_time = float(tuning.guard_time) + (0.5 if skills.has("pd_dusk_layer") else 0.0)
+	if lv("pd_echo") > 0 and pd_echo_cd <= 0.0:
+		phase_charge = minf(280.0, phase_charge + float(tuning.echo_refund))
+		pd_echo_cd = float(tuning.echo_cd)
+	if lv("pd_return") > 0:
+		pd_return_time = float(tuning.return_window)
+
+func _update_pd_afterimages(delta: float) -> void:
+	if pd_afterimages.is_empty():
+		return
+	var remaining: Array = []
+	for image in pd_afterimages:
+		image["wait"] = float(image.get("wait", 0.0)) - delta
+		if float(image.wait) > 0.0:
+			remaining.append(image)
+			continue
+		var center := Vector2(image.pos)
+		var radius := 44.0
+		var damage := float(image.get("damage", 0.0))
+		for enemy in enemies:
+			if float(enemy.get("hp", 0.0)) <= 0.0:
+				continue
+			if bool(enemy.get("boss", false)):
+				continue
+			if Vector2(enemy.pos).distance_to(center) <= radius:
+				hit(enemy, damage, "pd_afterimage", false, false)
+		if bool(image.get("lure", false)):
+			# 诱敌回刺: small retaliation instead of a taunt.
+			fx.append({"type": "ring", "pos": center, "radius": radius + 12.0, "life": 0.25, "color": Color("b07cff")})
+			for enemy in enemies:
+				if float(enemy.get("hp", 0.0)) <= 0.0 or bool(enemy.get("boss", false)):
+					continue
+				if Vector2(enemy.pos).distance_to(center) <= radius + 12.0:
+					hit(enemy, bp("pd_afterimage") * 0.5, "pd_lure_counter", false, false)
+		fx.append({"type": "ring", "pos": center, "radius": radius, "life": 0.22, "color": Color("9b7bff")})
+	# Hard cap so a long fight cannot accumulate ghosts.
+	while remaining.size() > 12:
+		remaining.pop_front()
+	pd_afterimages = remaining
 
 func try_open_phase_exposure() -> void:
 	if float(phase_dodge_state.get("meter", 0.0)) < 100.0 or float(phase_dodge_state.get("exposed_time", 0.0)) > 0.0:
@@ -2677,12 +2898,18 @@ func try_open_phase_exposure() -> void:
 	phase_dodge_state["pending_time"] = 0.0
 	phase_dodge_state["meter"] = 0.0
 	phase_dodge_state["exposure_count"] = int(phase_dodge_state.get("exposure_count", 0)) + 1
+	pd_harvest_used = false
 	fx.append({"type":"ring", "pos":target.pos, "radius":64.0, "life":0.35, "color":Color("55d9e8")})
 	say("目标进入破绽窗口！伤害提高 20%")
 
 func update_phase_dodge_challenge(delta: float) -> void:
 	if phase_dodge_state.is_empty():
 		return
+	pd_echo_cd = maxf(0.0, pd_echo_cd - delta)
+	pd_mark_time = maxf(0.0, pd_mark_time - delta)
+	pd_guard_time = maxf(0.0, pd_guard_time - delta)
+	pd_return_time = maxf(0.0, pd_return_time - delta)
+	_update_pd_afterimages(delta)
 	var exposed_time := float(phase_dodge_state.get("exposed_time", 0.0))
 	if exposed_time > 0.0:
 		var exposed_uid := int(phase_dodge_state.get("exposed_uid", -1))
@@ -2772,6 +2999,13 @@ func update_mode_rules(delta: float) -> void:
 				spawn_boss()
 				boss_spawned = true
 				say("裂隙猎手已锁定目标！")
+		if challenge_id == "flame_calamity":
+			if flame_runner != null:
+				flame_runner.update(delta)
+			if time >= 420.0 and not boss_spawned:
+				spawn_boss()
+				boss_spawned = true
+				say("烬灾之心现身！剩余火种为其提供防护。")
 	if mode_id == "survival" and time >= 1800.0 and not boss_defeated:
 		finish_run(false,"终局时间耗尽")
 	update_events(delta)
@@ -3001,6 +3235,10 @@ func spawn_boss() -> void:
 	boss.boss_name = Catalog.BOSSES[map_id].name
 	if mode_id == "challenge" and challenge_id == "phase_dodge":
 		boss.boss_name = "裂隙猎手"
+	elif mode_id == "challenge" and challenge_id == "flame_calamity":
+		boss.boss_name = "烬灾之心"
+		boss.hp = 2000.0 * float(boss_difficulty.hp); boss.max_life = boss.hp
+		boss.speed = 20.0
 	boss.boss_map = map_id
 	var encountered_bosses: Array = profile.get("codex", {}).get("bosses_encountered", [])
 	if not encountered_bosses.has(map_id):
@@ -3039,6 +3277,25 @@ func calculate_challenge_rating(success: bool) -> Dictionary:
 			conditions.bronze = int(phase_dodge_state.get("effective_crossings", 0)) >= 6
 			conditions.silver = int(phase_dodge_state.get("effective_crossings", 0)) >= 10 and int(phase_dodge_state.get("exposure_count", 0)) >= 2
 			conditions.gold = int(phase_dodge_state.get("effective_crossings", 0)) >= 14 and int(phase_dodge_state.get("exposure_count", 0)) >= 3 and int(phase_dodge_state.get("attack_hits", 0)) <= 2
+		"flame_calamity":
+			var fast_seeds := 0
+			var mid_seeds := 0
+			var gold_seeds := 0
+			var stamps: Array = flame_runner.state.get("seed_destroyed_at", []) if flame_runner != null else []
+			var open_times: Array = ChallengeSkills.FLAME_TUNING.seed_open_at
+			for index in mini(stamps.size(), 3):
+				var elapsed := float(stamps[index]) - float(open_times[index])
+				if elapsed <= 90.0:
+					fast_seeds += 1
+				if elapsed <= 75.0:
+					mid_seeds += 1
+				if elapsed <= 60.0:
+					gold_seeds += 1
+			var extinguish := int(flame_runner.state.get("extinguish_success", 0)) if flame_runner != null else 0
+			var env_hp := int(flame_runner.state.get("env_damage_taken", 0)) if flame_runner != null else 0
+			conditions.bronze = fast_seeds >= 1 and extinguish <= 2
+			conditions.silver = mid_seeds >= 2 and extinguish <= 1
+			conditions.gold = gold_seeds >= 3 and extinguish == 0 and env_hp <= 3
 	var tier := "clear"
 	if bool(conditions.bronze):
 		tier = "bronze"
@@ -3188,6 +3445,19 @@ func _finalize_run(success: bool, reason: String) -> void:
 	if mode_id == "challenge":
 		var rating_names := {"clear":"通关", "bronze":"铜章", "silver":"银章", "gold":"金章", "failed":"未评级", "none":"未评级"}
 		info.text += "\n挑战评级：" + str(rating_names.get(rating_tier, "未评级"))
+		var rating_conditions: Dictionary = run_result.get("rating_conditions", {})
+		if not rating_conditions.is_empty():
+			var marks: Array = []
+			for tier_key in ["bronze", "silver", "gold"]:
+				if rating_conditions.has(tier_key):
+					marks.append("%s%s" % [str(rating_names.get(tier_key, tier_key)), " 已达成" if bool(rating_conditions[tier_key]) else " 未达成"])
+			if not marks.is_empty():
+				info.text += "\n评级条件：" + " · ".join(marks)
+		var metrics: Dictionary = run_result.get("challenge_metrics", {})
+		if challenge_id == "phase_dodge":
+			info.text += "\n有效穿越 %d 次 · 破绽触发 %d 次" % [int(metrics.get("phase_effective_crossings", 0)), int(metrics.get("phase_exposure_count", 0))]
+		elif challenge_id == "flame_calamity" and flame_runner != null:
+			info.text += "\n火种 %d/3 · 环境火焰伤害 %d" % [flame_runner.seeds_destroyed(), int(flame_runner.state.get("env_damage_taken", 0))]
 		if success and record_write_error == "":
 			info.text += "\n挑战记录与可解锁奖励已提交（重复奖励不会重复发放）"
 		elif success:
@@ -3533,8 +3803,18 @@ func draw_hud() -> void:
 		hud.draw_rect(Rect2(16 + i * 12, 61, 10, 8), Color("ffc62e"))
 		hud.draw_rect(Rect2(16 + i * 12, 65, 10.0 * temp_hearts[i] / TEMP_TIME, 2), Color("ffc62e"))
 	panel_shape(Rect2(width / 2 - 50, 10, 100, 30))
-	text_at(Vector2(width / 2 - 50, 32), "%02d:%02d" % [int(time) / 60, int(time) % 60], 20, Color.WHITE, 100, HORIZONTAL_ALIGNMENT_CENTER)
-	var mode_label = "常规" if mode_id == "survival" else ("无限·阶段 %d" % (int(time/300.0)+1) if mode_id == "infinite" else "挑战")
+	var hud_kind := "elapsed"
+	if mode_id == "challenge":
+		hud_kind = str(ModeRegistry.CHALLENGES[challenge_id].get("hud", "timer"))
+	var time_text := format_time(time)
+	if hud_kind == "waves":
+		time_text = "第 %d / %d 波" % [maxi(1, challenge_wave), int(ModeRegistry.CHALLENGES[challenge_id].get("waves", 5))]
+	elif hud_kind != "elapsed":
+		var limit := float(ModeRegistry.CHALLENGES[challenge_id].get("time", 0.0))
+		if limit > 0.0:
+			time_text = format_time(maxf(0.0, limit - time))
+	text_at(Vector2(width / 2 - 50, 32), time_text, 20, Color.WHITE, 100, HORIZONTAL_ALIGNMENT_CENTER)
+	var mode_label = "常规" if mode_id == "survival" else ("无限·阶段 %d" % (int(time/300.0)+1) if mode_id == "infinite" else str(ModeRegistry.CHALLENGES[challenge_id].name))
 	text_at(Vector2(width / 2 - 72, 52), mode_label + " · " + str(ModeRegistry.MAPS[map_id].name), 8, Color("c8cbe0"), 144, HORIZONTAL_ALIGNMENT_CENTER)
 	if active_event != "": text_at(Vector2(width/2-110,72),"事件："+str(Catalog.EVENTS[active_event].name)+" · "+str(ceil(event_time))+"s",10,Color("ffc62e"),220,HORIZONTAL_ALIGNMENT_CENTER)
 	if facility_seal_active: text_at(Vector2(width/2-100,112),"封印防守 · "+str(ceil(facility_seal_timer))+"s",10,Color("e8a800"),200,HORIZONTAL_ALIGNMENT_CENTER)
@@ -3559,6 +3839,11 @@ func draw_hud() -> void:
 		hud.draw_rect(Rect2(8, 188, 112, 6), Color("26364b"))
 		hud.draw_rect(Rect2(8, 188, 112.0 * float(phase_dodge_state.get("meter", 0.0)) / 100.0, 6), Color("55d9e8"))
 		text_at(Vector2(8, 204), "破绽值 %d/100 · 穿越 %d · 窗口 %0.1fs" % [int(phase_dodge_state.get("meter", 0.0)), int(phase_dodge_state.get("effective_crossings", 0)), float(phase_dodge_state.get("exposed_time", 0.0))], 9, Color("a5f4ff"))
+	if mode_id == "challenge" and challenge_id == "flame_calamity" and flame_runner != null:
+		var seeds_done := int(flame_runner.seeds_destroyed())
+		hud.draw_rect(Rect2(8, 188, 112, 6), Color("392b3b"))
+		hud.draw_rect(Rect2(8, 188, 112.0 * float(seeds_done) / 3.0, 6), Color("ff9c45"))
+		text_at(Vector2(8, 204), "灾厄火种 %d/3 · 核心防护 %d 层" % [seeds_done, 3 - seeds_done], 9, Color("ffb07a"))
 	if hero == "phase":
 		hud.draw_rect(Rect2(8, 158, 112, 5), Color("26364b"))
 		hud.draw_rect(Rect2(8, 158, 112.0 * phase_charge / 280.0, 5), Color("55d9e8"))
@@ -3604,6 +3889,50 @@ func draw_space() -> void:
 	draw_circle(Vector2(260, 940), 38, Color("5a3550"))
 	draw_rect(MAP, Color("4de1ff"), false, 4)
 
+func _draw_flame_nodes() -> void:
+	# Edges first so node discs sit on top of their connections.
+	for node in flame_runner.nodes:
+		for link in node.links:
+			if int(link) < int(node.index):
+				continue
+			var other = flame_runner.nodes[int(link)]
+			var lit := int(node.status) == 2 or int(other.status) == 2
+			draw_line(Vector2(node.pos), Vector2(other.pos), Color(0.55, 0.30, 0.16, 0.45 if lit else 0.18), 3.0)
+	for node in flame_runner.nodes:
+		var status := int(node.status)
+		var node_pos := Vector2(node.pos)
+		var radius := float(node.radius)
+		match status:
+			0:
+				draw_arc(node_pos, radius, 0, TAU, 28, Color(0.42, 0.36, 0.30, 0.45), 2.0)
+			1:
+				# Pre-burn: dashed ring + cross, readable without relying on colour.
+				for segment in 8:
+					var a0 := TAU * float(segment) / 8.0
+					draw_arc(node_pos, radius, a0, a0 + TAU / 16.0, 6, Color("ffb03a"), 3.0)
+				draw_line(node_pos - Vector2(6, 6), node_pos + Vector2(6, 6), Color("ffb03a"), 2.0)
+				draw_line(node_pos + Vector2(-6, 6), node_pos + Vector2(6, -6), Color("ffb03a"), 2.0)
+			2:
+				draw_circle(node_pos, radius, Color(1.0, 0.61, 0.27, 0.14))
+				draw_arc(node_pos, radius, 0, TAU, 28, Color("ff9c45"), 3.0)
+				draw_arc(node_pos, radius * 0.55, 0, TAU, 20, Color(1.0, 0.72, 0.32, 0.55), 2.0)
+			3:
+				draw_circle(node_pos, radius * 0.35, Color(0.45, 0.22, 0.14, 0.30))
+				draw_arc(node_pos, radius * 0.35, 0, TAU, 16, Color(0.55, 0.32, 0.22, 0.55), 2.0)
+	for seed in flame_runner.seeds:
+		var seed_pos := Vector2(seed.pos)
+		if bool(seed.destroyed):
+			draw_arc(seed_pos, 30.0, 0, TAU, 20, Color(0.30, 0.30, 0.30, 0.5), 2.0)
+			continue
+		if time < float(seed.open_at):
+			draw_arc(seed_pos, 34.0, 0, TAU, 24, Color(0.45, 0.45, 0.55, 0.6), 2.0)
+			continue
+		var max_hp := maxf(float(seed.max_hp), 1.0)
+		var ratio := clampf(float(seed.hp) / max_hp, 0.0, 1.0)
+		draw_rect(Rect2(seed_pos + Vector2(-34, -46), Vector2(68, 5)), Color("392b3b"))
+		draw_rect(Rect2(seed_pos + Vector2(-34, -46), Vector2(68.0 * ratio, 5)), Color("ff9c45"))
+		draw_arc(seed_pos, 34.0, 0, TAU, 24, Color("ff9c45"), 2.0)
+
 func _draw() -> void:
 	draw_space()
 	if active_event != "":
@@ -3616,6 +3945,12 @@ func _draw() -> void:
 			var warning_color := Color("ffc62e") if float(attack.get("warn_remaining", 0.0)) > 0.0 else Color("ff5368")
 			draw_line(attack.origin, attack_end, Color(warning_color, 0.58), float(attack.width))
 			draw_line(attack.origin, attack_end, Color("fff0c2", 0.75), 2.0)
+	for image in pd_afterimages:
+		var ghost := Vector2(image.pos)
+		draw_circle(ghost, 16.0, Color(0.60, 0.45, 1.0, 0.18))
+		draw_arc(ghost, 16.0, 0, TAU, 16, Color(0.70, 0.58, 1.0, 0.65), 2.0)
+	if flame_runner != null:
+		_draw_flame_nodes()
 	for facility in facility_nodes:
 		if not facility.used:
 			draw_rect(Rect2(facility.pos-Vector2(8,8),Vector2(16,16)),Color("55d9e8")); draw_arc(facility.pos,14,0,TAU,20,Color("55d9e8"),2)
@@ -3673,7 +4008,14 @@ func _draw() -> void:
 		if e.get("shield_time",0.0) > 0.0 and e.get("shield_hp", 0.0) > 0.0:
 			draw_arc(e.pos,e.size+3.0,0,TAU,20,Color("55d9e8"),2)
 		var tint = Color(0.55, 0.75, 1.0) if e.slow_time > 0 or e.stun > 0 else Color.WHITE
-		sprite(e.kind, e.pos, e.size * 1.5, tint)
+		if bool(e.get("seed", false)):
+			# Fire seed reads as a brazier, not a creature: hollow disc + core.
+			draw_circle(e.pos, e.size, Color(1.0, 0.61, 0.27, 0.16))
+			draw_arc(e.pos, e.size, 0, TAU, 24, Color("ff9c45"), 2)
+			box(e.pos, 9, Color("ffb03a"))
+			box(e.pos, 4, Color("fff0c2"))
+		else:
+			sprite(e.kind, e.pos, e.size * 1.5, tint)
 	if hero != "":
 		draw_arc(pos, 14, 0, TAU, 24, Color(CHAR_COLOR(), 0.7), 1)
 		if invincible <= 0 or int(invincible * 12) % 2 == 0:
