@@ -78,6 +78,7 @@ var challenge_wave := 0
 var challenge_success := false
 var breakout_kill_time := -1.0
 var run_result: Dictionary = {}
+var pending_run_result: Dictionary = {}
 var pending_restore := ""
 var pos = MAP.size / 2
 var hp = 6
@@ -579,6 +580,13 @@ func _process(delta: float) -> void:
 		separate_enemies()
 		update_pickups(delta)
 		cleanup(delta)
+		if hp <= 0:
+			finish_run(false, "玩家阵亡")
+		if not pending_run_result.is_empty():
+			var resolved_result := pending_run_result.duplicate(true)
+			pending_run_result.clear()
+			_finalize_run(bool(resolved_result.success), str(resolved_result.reason))
+			return
 		if chest_open_pending and not choosing:
 			chest_open_pending = false
 			open_chest()
@@ -2080,7 +2088,7 @@ func start_new_run() -> void:
 	hp = 6; max_hp = 6; temp_hearts.clear(); chest_shields.clear(); invincible = 0.0; regen_timer = 0.0; shield_timer = 0.0; still_time = 0.0; freeze_time = 0.0
 	relics.clear(); relic_upgrades.clear(); pending_relic = ""; evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
 	for relic_id in Data.RELICS.keys(): damage_by_relic[relic_id] = 0.0
-	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; run_combo_triggers.clear(); phase_afterimages.clear(); phase_chain = 0; phase_chain_timer = 0.0
+	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); run_combo_triggers.clear(); phase_afterimages.clear(); phase_chain = 0; phase_chain_timer = 0.0
 	xp = 0; xp_need = 3; xp_bank = 0.0; level = 1; skills.clear(); timers.clear(); shot_count = 0; blade_angle = 0.0
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); next_uid = 0
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
@@ -2809,7 +2817,25 @@ func challenge_result_metrics() -> Dictionary:
 		"trial_wave":challenge_wave
 	}
 
+func _run_end_priority(success: bool, reason: String) -> int:
+	if hp <= 0 or reason == "玩家阵亡":
+		return 4
+	if reason == "主动撤离":
+		return 0
+	if reason.contains("超时") or reason.contains("失败"):
+		return 3
+	if success:
+		return 1
+	return 2
+
 func finish_run(success: bool, reason: String) -> void:
+	if dead:
+		return
+	var candidate := {"success":success, "reason":reason, "priority":_run_end_priority(success, reason)}
+	if pending_run_result.is_empty() or int(candidate.priority) > int(pending_run_result.get("priority", -1)):
+		pending_run_result = candidate
+
+func _finalize_run(success: bool, reason: String) -> void:
 	if dead: return
 	if boss_started_at >= 0.0 and boss_kill_time < 0.0:
 		for enemy in enemies:
