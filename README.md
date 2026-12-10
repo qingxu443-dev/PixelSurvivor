@@ -70,7 +70,7 @@ godot --headless --path . --script res://tests/vfx_sprites_regression.gd
 godot --headless --path . --script res://tests/vfx_skills_regression.gd
 ```
 
-全部 21 个套件跑一遍：
+全部 22 个套件跑一遍：
 
 ```bash
 for t in tests/*.gd; do
