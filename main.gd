@@ -3009,6 +3009,8 @@ func show_challenge_select() -> void:
 				pending = true
 				break
 		var desc := "%s · %s · 最佳 %s%s\n%s" % [role_text, time_text, rating_text, (" · 有未领奖励" if pending else ""), str(item.desc)]
+		if id == "crimson_circulation":
+			desc += "\n塞梅尔维斯：" + ("已永久解锁" if HeroUnlocks.is_unlocked(profile, "semmelweis") else "未解锁 · 首次通关即可永久解锁")
 		offers.append({"id":"challenge:"+id,"tag":"CHALLENGE","name":item.name,"desc":desc,"color":Color("b78bff")})
 	offers.append({"id":"back_modes","tag":"BACK","name":"返回模式选择","desc":"","color":Color("697386")})
 	show_cards(offers)
@@ -4447,6 +4449,7 @@ func _finalize_run(success: bool, reason: String) -> void:
 			if semmelweis_unlock_granted and profile_saved:
 				sfx("crimson_unlock")
 				info.text += "\n塞梅尔维斯已永久解锁！"
+				result_cards.append({"id":"codex_hero:semmelweis","tag":"NEW HERO","name":"查看塞梅尔维斯档案","desc":"新角色已加入可用角色名单","color":Color("c34c66")})
 			elif not HeroUnlocks.is_unlocked(profile, "semmelweis"):
 				info.text += "\n角色解锁存档未成功；胜利纪录保留后可在此重试。"
 				result_cards.append({"id":"retry_semmelweis_unlock","tag":"SAVE RETRY","name":"重试角色解锁存档","desc":"不重打挑战；从已保存的首通纪录恢复解锁","color":Color("a84a5c")})
