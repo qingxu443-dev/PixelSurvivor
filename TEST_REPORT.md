@@ -12,6 +12,7 @@ Last updated: 2026-12-10
 | `git diff --check` | PASS | Whitespace and patch integrity |
 | Godot 4.4.1 headless editor import / script parse | PASS | Project import and GDScript parsing; no `SCRIPT ERROR` / `ERROR` output |
 | Godot 4.4.1 headless main-scene boot | PASS | `main.tscn` starts for a 3-second smoke test without engine errors |
+| `godot --headless --script res://tests/content_audit.gd` | PASS | Engine-level catalog / save-default audit prints `CONTENT AUDIT PASS` |
 
 ## Implemented and statically checked in this recovery pass
 
