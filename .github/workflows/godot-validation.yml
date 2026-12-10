@@ -28,6 +28,22 @@ jobs:
       - name: Report engine version
         run: godot --version
       - name: Import project and parse scripts
-        run: godot --headless --editor --path . --quit
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --editor --path . --quit 2>&1 | tee "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$log"; then
+            echo "Godot reported script or resource errors during import."
+            exit 1
+          fi
       - name: Boot main scene headlessly
-        run: godot --headless --path . --quit-after 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --quit-after 3 2>&1 | tee "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$log"; then
+            echo "Godot reported errors while booting the main scene."
+            exit 1
+          fi
