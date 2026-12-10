@@ -1,10 +1,11 @@
-PixelSurvivor 0.9 source snapshot
+# PixelSurvivor 0.9 source snapshot
 
-The complete recovered Godot project source and current static audit files are stored in artifacts/PixelSurvivor_0.9_source_snapshot.tar.xz.
+The authoritative, directly browsable source is the `dev/0.9` branch. The compressed snapshot at `artifacts/PixelSurvivor_0.9_source_snapshot.tar.xz` is regenerated from that branch by GitHub Actions after source and documentation changes.
 
-Format: XZ-compressed TAR archive
-SHA-256: 1a5393659183d653fae75b28700376ee740c20f33258569e3319ea92949d586c
-Baseline: recovered PixelSurvivor 0.8.1 project plus current 0.9 source changes
-Static checks: source inventory PASS; 128/128 regression assertions PASS; GDScript lexical/indentation heuristic PASS
+- Format: XZ-compressed TAR archive
+- Checksum: `artifacts/PixelSurvivor_0.9_source_snapshot.tar.xz.sha256`
+- Baseline: recovered PixelSurvivor 0.8.1 project plus current 0.9 source changes
+- Static checks: source inventory PASS; 128/128 regression assertions PASS; GDScript sanity heuristic PASS
+- Engine smoke tests: Godot 4.4.1 headless project import / script parse PASS; main-scene boot PASS
 
-Extract with tar -xJf PixelSurvivor_0.9_source_snapshot.tar.xz. The archive contains the source tree; it is a recoverable snapshot, not an Android release build. Godot parser, runtime and Android device validation remain blocked by the missing engine / export toolchain.
+Extract with `tar -xJf PixelSurvivor_0.9_source_snapshot.tar.xz`. The archive is a recoverable source snapshot, not an Android release build. Interactive playtesting, target Godot minor-version confirmation, Android export and real-device validation remain outstanding.
