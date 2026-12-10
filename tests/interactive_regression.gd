@@ -51,7 +51,7 @@ func _run() -> void:
 	_click_card("hero:mage")
 	_expect(str(game.get("title").text).contains("选择战场区域"), "map selection title")
 	_click_card("map:industrial")
-	_expect(str(game.get("title").text).contains("选择生存难度"), "difficulty selection title")
+	_expect(str(game.get("title").text).contains("选择作战难度"), "shared difficulty selection title")
 	_click_card("difficulty:normal")
 	_expect(not bool(game.get("choosing")), "survival selection reaches gameplay")
 
@@ -252,12 +252,13 @@ func _run() -> void:
 	_click_card("back_challenges")
 	_expect(str(game.get("title").text).contains("挑战任务"), "challenge hero back returns to challenge list")
 	_click_card("challenge:machine")
-	_expect((game.get("cards") as Array).size() == 2, "machine challenge only offers engineer plus back")
-	game.call("choose", {"id":"hero:mage"})
-	_expect(str(game.get("title").text).contains("选择出战角色"), "invalid machine-challenge hero is rejected")
-	_click_card("hero:engineer")
+	_expect((game.get("cards") as Array).size() == 2, "machine challenge briefing offers begin and back")
+	_click_card("challenge_begin")
+	_expect(str(game.get("hero")) == "engineer" and str(game.get("title").text).contains("选择战场区域"), "machine challenge locks Engineer before map selection")
 	_click_card("map:industrial")
-	_expect(str(game.get("hero")) == "engineer" and str(game.get("mode_id")) == "challenge", "machine challenge starts with engineer")
+	_expect(str(game.get("title").text).contains("选择作战难度"), "machine map selection reaches shared difficulty")
+	_click_card("difficulty:normal")
+	_expect(str(game.get("hero")) == "engineer" and str(game.get("mode_id")) == "challenge" and not bool(game.get("choosing")), "machine challenge starts with Engineer after shared difficulty")
 
 	# Verify the five elite state-machine archetypes can all be instantiated.
 	for elite_type in ["guardian", "charger", "shaman", "hunter", "devourer"]:
@@ -413,7 +414,8 @@ func _run() -> void:
 	final_boss.hp = 1.0
 	game.call("hit", final_boss, 100.0, "runtime_smoke")
 	game.call("cleanup", 0.1)
-	_expect(bool(game.get("dead")), "run conclusion enters result state")
+	await process_frame
+	_expect(bool(game.get("dead")), "run conclusion enters result state after queued outcome arbitration")
 	_expect(bool((game.get("run_result") as Dictionary).get("success", false)), "run result records victory")
 	_expect(str(game.get("title").text).contains("远征完成"), "victory result screen appears")
 	_click_card("back_menu")
