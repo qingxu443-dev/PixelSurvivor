@@ -6,7 +6,7 @@ const MODE_CHALLENGE := "challenge"
 const RULES_VERSION := 2
 
 static func create(mode_id: String, map_id: String, difficulty_id: String, challenge_id: String, hero_id: String, seed_value: int) -> Dictionary:
-	var run_id := "%d-%d" % [int(Time.get_unix_time_from_system()), seed_value]
+	var run_id := "%d-%d" % [Time.get_ticks_usec(), seed_value]
 	return {
 		"run_id": run_id,
 		"mode_id": mode_id,
