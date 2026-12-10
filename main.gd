@@ -4447,7 +4447,7 @@ func _finalize_run(success: bool, reason: String) -> void:
 			info.text += "\n有效穿越 %d 次 · 破绽触发 %d 次" % [int(metrics.get("phase_effective_crossings", 0)), int(metrics.get("phase_exposure_count", 0))]
 		elif challenge_id == "flame_calamity" and flame_runner != null:
 			info.text += "\n火种 %d/3 · 环境火焰伤害 %d" % [flame_runner.seeds_destroyed(), int(flame_runner.state.get("env_damage_taken", 0))]
-		elif challenge_id == "crimson_circulation" and crimson_runner != null:
+		elif challenge_id == "crimson_circulation":
 			info.text += "\n循环节点 %d/3 · 节点失守 %d 次 · 污染伤害 %d · Boss 打断 %d 次" % [int(metrics.get("crimson_nodes_activated", 0)), int(metrics.get("crimson_node_breaks", 0)), int(metrics.get("crimson_contamination_damage", 0)), int(metrics.get("crimson_boss_interrupts", 0))]
 		if success and record_write_error == "":
 			info.text += "\n挑战记录与可解锁奖励已提交（重复奖励不会重复发放）"
@@ -4469,6 +4469,9 @@ func _finalize_run(success: bool, reason: String) -> void:
 		result_cards.append({"id":"back_menu","tag":"EXIT","name":"返回主菜单","desc":"查看基地与纪录","color":Color("697386")})
 	if profile_write_error != "": info.text += "\n档案写入失败：" + profile_write_error
 	if record_write_error != "": info.text += "\n纪录写入失败：" + record_write_error
+	if crimson_runner != null:
+		crimson_runner.clear()
+		crimson_runner = null
 	show_cards(result_cards)
 
 func level_up() -> void:
