@@ -265,8 +265,8 @@ func _update_boss(delta: float) -> void:
 	if boss_attack_timer > 0.0:
 		return
 	boss_attack_sequence += 1
-	boss_attack_timer = 3.5
-	var attack_type := "surge" if boss_attack_sequence % 3 != 0 else "reverse"
+	boss_attack_timer = 2.8 if float(boss.get("hp", 0.0)) <= float(boss.get("max_life", 1.0)) * 0.30 else 3.5
+	var attack_type := "surge" if boss_attack_sequence % 3 == 2 else ("reverse" if boss_attack_sequence % 3 == 0 else "sever")
 	if attack_type == "reverse":
 		boss_reverse_cast_uid = int(boss.get("uid", -1))
 		boss_reverse_cast_timer = 1.4
@@ -277,12 +277,31 @@ func _update_boss(delta: float) -> void:
 			all_nodes_bonus_used = true
 		boss_reverse_interrupted = false
 		host.call("say", "无脉之核正在逆向循环！集中攻击核心打断蓄力。")
+	elif attack_type == "sever":
+		var target_node := -1
+		var best_distance := INF
+		for index in range(nodes.size()):
+			if not bool(nodes[index].get("active", false)):
+				continue
+			var distance := Vector2(boss.get("pos", Vector2.ZERO)).distance_to(Vector2(nodes[index].pos))
+			if distance < best_distance:
+				best_distance = distance
+				target_node = index
+		var target_pos: Vector2 = Vector2(nodes[target_node].pos) if target_node >= 0 else Vector2(host.get("pos"))
+		boss_attacks.append({"id":boss_attack_sequence, "pos":target_pos, "warning":0.9, "radius":42.0, "active":0.25, "hit":false, "kind":"sever", "node_index":target_node, "applied":false})
+		host.call("say", "无脉之核正在切断血管连接！")
 	else:
 		var target: Vector2 = Vector2(host.get("pos"))
-		boss_attacks.append({"id":boss_attack_sequence, "pos":target, "warning":1.1, "radius":92.0, "active":0.25, "hit":false, "kind":attack_type})
+		boss_attacks.append({"id":boss_attack_sequence, "pos":target, "warning":1.1, "radius":92.0, "active":0.25, "hit":false, "kind":"surge", "node_index":-1, "applied":false})
 	for attack in boss_attacks:
 		attack["warning"] = maxf(0.0, float(attack.get("warning", 0.0)) - delta)
 		if float(attack.warning) <= 0.0 and float(attack.active) > 0.0:
+			if str(attack.get("kind", "")) == "sever" and not bool(attack.get("applied", false)):
+				var node_index := int(attack.get("node_index", -1))
+				if node_index >= 0 and node_index < nodes.size():
+					nodes[node_index]["active"] = false
+					nodes[node_index]["disabled"] = 5.0
+				attack["applied"] = true
 			if not bool(attack.hit) and Vector2(host.get("pos")).distance_to(Vector2(attack.pos)) <= float(attack.radius):
 				host.call("hurt_player", 1, "crimson_boss_" + str(attack.kind))
 				attack["hit"] = true
@@ -335,6 +354,8 @@ func damage_multiplier(enemy: Dictionary, source_id: String) -> float:
 	return 1.0
 
 func on_kill(enemy: Dictionary) -> void:
+	if float(host.get("sem_domain_time")) > 0.0:
+		return
 	if bool(enemy.get("elite", false)) or bool(enemy.get("boss", false)):
 		return
 	if int(host.call("lv", "cc_blood_return")) <= 0:
