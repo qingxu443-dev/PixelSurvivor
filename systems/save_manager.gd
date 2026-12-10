@@ -151,25 +151,32 @@ static func create_manual_backup() -> String:
 	if not DirAccess.dir_exists_absolute(backup_dir_absolute):
 		var make_dir_result := DirAccess.make_dir_recursive_absolute(backup_dir_absolute)
 		if make_dir_result != OK and not DirAccess.dir_exists_absolute(backup_dir_absolute):
-			last_error = "无法创建备份目录。"
+			last_error = "无法创建备份目录（错误码 %d）。" % make_dir_result
 			return ""
 	if not FileAccess.file_exists(PATH):
 		if not save_profile(defaults()):
+			last_error = "当前档案不存在，且无法初始化档案：" + last_error
 			return ""
 	var source := FileAccess.get_file_as_bytes(PATH)
-	var stamp := str(Time.get_unix_time_from_system())
+	if source.is_empty():
+		last_error = "当前档案为空，无法创建手动备份。"
+		return ""
+	var stamp := str(Time.get_unix_time_from_system()) + "_" + str(Time.get_ticks_usec())
 	var name := stamp + "_manual.json"
 	var backup_path := BACKUP_DIR.path_join(name)
 	var file := FileAccess.open(backup_path, FileAccess.WRITE)
 	if file == null:
+		last_error = "无法创建备份文件（错误码 %d）。" % FileAccess.get_open_error()
 		return ""
 	file.store_buffer(source)
 	file.flush()
 	file.close()
 	if FileAccess.get_file_as_bytes(backup_path) != source:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(backup_path))
+		last_error = "手动备份字节校验失败。"
 		return ""
 	_prune_backups()
+	last_error = ""
 	return name
 
 static func list_backups() -> Array[String]:
