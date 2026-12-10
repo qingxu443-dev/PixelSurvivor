@@ -7,6 +7,7 @@ const RunConfig = preload("res://core/run_config.gd")
 const ChallengeSkills = preload("res://data/challenge_skills.gd")
 const RecordStore = preload("res://systems/record_store.gd")
 const SaveManager = preload("res://systems/save_manager.gd")
+const HeroUnlocks = preload("res://core/hero_unlocks.gd")
 const Catalog = preload("res://data/content_catalog.gd")
 const FlameRunner = preload("res://challenges/flame_calamity_runner.gd")
 const FlameBranches = preload("res://challenges/flame_branch_runtime.gd")
@@ -2830,7 +2831,7 @@ func cleanup(delta: float) -> void:
 				profile.codex.bosses = discovered_bosses
 				profile.stats.boss_kills = int(profile.stats.get("boss_kills",0))+1
 				gems.append({"pos":e.pos,"value":30,"pulled":false})
-				if mode_id == "survival" or (mode_id == "challenge" and challenge_id in ["breakout","machine","phase_dodge"]): finish_run(true,"终局目标已击败")
+				if mode_id == "survival" or (mode_id == "challenge" and challenge_id in ["breakout","machine","phase_dodge","crimson_circulation"]): finish_run(true,"终局目标已击败")
 				elif mode_id == "challenge" and challenge_id == "trial" and challenge_wave >= 5: finish_run(true,"五波精英试炼完成")
 			else: on_kill(e)
 			if skills.has("evo_shatter") and e.slow_time > 0 and shattered.size() < 6:
@@ -3028,7 +3029,10 @@ func show_heroes() -> void:
 	var offers = []
 	for id in Data.CHARACTERS:
 		var c = Data.CHARACTERS[id]
-		offers.append({"id":"hero:"+id,"tag":c.code,"name":c.name,"desc":c.desc,"color":Color(c.color),"icon":"semmelweis_portrait" if id == "semmelweis" else id})
+		var locked := id == "semmelweis" and not HeroUnlocks.is_unlocked(profile, id)
+		var offer_id := "hero_locked:" + id if locked else "hero:" + id
+		var offer_desc := "完成专属挑战《猩红循环》后永久解锁。点击查看试炼。" if locked else str(c.desc)
+		offers.append({"id":offer_id,"tag":"LOCKED" if locked else c.code,"name":c.name,"desc":offer_desc,"color":Color("7d5963") if locked else Color(c.color),"icon":"semmelweis_portrait" if id == "semmelweis" else id})
 	offers.append({"id":"back_challenges" if mode_id == "challenge" else "back_modes","tag":"BACK","name":"返回上一步","desc":"","color":Color("697386")})
 	show_cards(offers)
 
@@ -3068,6 +3072,12 @@ func show_difficulty_select() -> void:
 	show_cards(offers)
 
 func start_new_run() -> void:
+	if hero == "semmelweis" and not HeroUnlocks.can_use(profile, hero, mode_id, challenge_id):
+		say("塞梅尔维斯尚未解锁。请先完成专属挑战《猩红循环》。")
+		mode_id = "challenge"
+		challenge_id = "crimson_circulation"
+		show_challenge_detail()
+		return
 	if mode_id == "challenge":
 		var challenge: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
 		if not bool(challenge.get("available", true)):
@@ -3797,6 +3807,10 @@ func update_mode_rules(delta: float) -> void:
 				spawn_boss()
 				boss_spawned = true
 				say("裂隙猎手已锁定目标！")
+		if challenge_id == "crimson_circulation" and time >= 240.0 and not boss_spawned:
+			spawn_boss()
+			boss_spawned = true
+			say("无脉之核现身！重建循环并击败核心。")
 		if challenge_id == "flame_calamity":
 			if flame_runner != null:
 				flame_runner.update(delta)
@@ -4039,6 +4053,10 @@ func spawn_boss() -> void:
 		boss.boss_name = "烬灾之心"
 		boss.hp = 2000.0 * float(boss_difficulty.hp); boss.max_life = boss.hp
 		boss.speed = 20.0
+	elif mode_id == "challenge" and challenge_id == "crimson_circulation":
+		boss.boss_name = "无脉之核"
+		boss.hp = 1350.0 * float(boss_difficulty.hp); boss.max_life = boss.hp
+		boss.speed = 20.0
 	boss.boss_map = map_id
 	var encountered_bosses: Array = profile.get("codex", {}).get("bosses_encountered", [])
 	if not encountered_bosses.has(map_id):
@@ -4254,7 +4272,14 @@ func _finalize_run(success: bool, reason: String) -> void:
 	for id in unlocks:
 		if unlocks[id] and not achievements.has(id): achievements.append(id)
 	profile.achievements = achievements
-	_save_profile_checked()
+	var semmelweis_unlock_granted := HeroUnlocks.grant_after_trial(profile, hero, mode_id, challenge_id, success)
+	var profile_saved := _save_profile_checked()
+	if semmelweis_unlock_granted and not profile_saved:
+		var unlock_section: Dictionary = profile.get("unlocks", {})
+		var unlocked_heroes: Array = unlock_section.get("heroes", [])
+		unlocked_heroes.erase("semmelweis")
+		unlock_section["heroes"] = unlocked_heroes
+		profile["unlocks"] = unlock_section
 	title.text = "// 远征完成" if success else "// 信号丢失"
 	info.text = "%s\n%s · %s · %s\n生存 %s · 等级 %d · 击杀 %d" % [reason,ModeRegistry.MODES[mode_id].name,ModeRegistry.MAPS[map_id].name,Data.CHARACTERS[hero].name,format_time(time),level,kills]
 	var result_cards := []
@@ -4280,6 +4305,11 @@ func _finalize_run(success: bool, reason: String) -> void:
 			info.text += "\n火种 %d/3 · 环境火焰伤害 %d" % [flame_runner.seeds_destroyed(), int(flame_runner.state.get("env_damage_taken", 0))]
 		if success and record_write_error == "":
 			info.text += "\n挑战记录与可解锁奖励已提交（重复奖励不会重复发放）"
+		if challenge_id == "crimson_circulation" and success:
+			if semmelweis_unlock_granted and profile_saved:
+				info.text += "\n塞梅尔维斯已永久解锁！"
+			elif not HeroUnlocks.is_unlocked(profile, "semmelweis"):
+				info.text += "\n角色解锁存档未成功，请保留本次胜利结果并重试。"
 		elif success:
 			info.text += "\n奖励保存未确认，请保留本次结果并检查纪录文件。"
 		result_cards.append({"id":"retry_run","tag":"RETRY","name":"重新挑战","desc":"保留本关与当前难度；新局使用新的随机种子","color":Color("e8a800")})
@@ -4527,8 +4557,18 @@ func choose(offer: Dictionary) -> void:
 		return
 	if id.begins_with("challenge:"):
 		challenge_id = id.trim_prefix("challenge:"); show_challenge_detail(); return
+	if id.begins_with("hero_locked:"):
+		var locked_hero := id.trim_prefix("hero_locked:")
+		if locked_hero == "semmelweis":
+			mode_id = "challenge"
+			challenge_id = "crimson_circulation"
+			show_challenge_detail()
+		return
 	if id.begins_with("hero:"):
 		hero = id.trim_prefix("hero:")
+		if not HeroUnlocks.can_use(profile, hero, mode_id, challenge_id):
+			info.text = "塞梅尔维斯尚未解锁。完成《猩红循环》后即可使用。"
+			return
 		if mode_id == "challenge" and challenge_id == "machine" and hero != "engineer":
 			info.text = "机械军团挑战限定星舰工程师。请选择工程师。"; return
 		show_map_select(); return
