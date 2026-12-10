@@ -83,14 +83,22 @@ func _run() -> void:
 	clear_game.set_process(false)
 	clear_game.set_physics_process(false)
 	clear_game.set("hp", 9999)
-	clear_game.set("time", 239.0)
-	clear_game.set("enemies", [])
-	clear_game.call("_process", 1.0)
+	clear_game.set("max_hp", 9999)
+	clear_game.set("xp", 0)
+	clear_game.set("xp_need", 999999)
+	clear_game.set("spawn_timer", 9999.0)
+	clear_game.set("ring_timer", 9999.0)
+	clear_game.set("event_timer", 9999.0)
 	var clear_boss: Dictionary = {}
-	for enemy in clear_game.get("enemies"):
-		if bool(enemy.get("boss", false)) and str(enemy.get("boss_name", "")) == "无脉之核":
-			clear_boss = enemy
-			break
+	for second in range(299):
+		clear_game.call("_process", 1.0)
+		for enemy in clear_game.get("enemies"):
+			if bool(enemy.get("boss", false)) and str(enemy.get("boss_name", "")) == "无脉之核":
+				clear_boss = enemy
+				clear_boss["hp"] = 1000000.0
+				clear_boss["max_life"] = 1000000.0
+				break
+	expect(absf(float(clear_game.get("time")) - 299.0) < 0.01, "successful scenario advances the real game loop for 4:59")
 	expect(not clear_boss.is_empty(), "successful-clear scenario uses the real boss spawn")
 	if not clear_boss.is_empty():
 		clear_boss["hp"] = 0.0
