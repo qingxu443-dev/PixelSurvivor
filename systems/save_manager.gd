@@ -19,13 +19,19 @@ static func defaults() -> Dictionary:
 		"stats": {"runs": 0, "wins": 0, "kills": 0, "elite_kills": 0, "boss_kills": 0, "heroes_used": [], "max_level": 0, "damage_dealt": 0.0, "damage_taken": 0, "hp_damage": 0, "shield_gained": 0, "shield_absorbed": 0, "shield_expired": 0, "shield_overflow": 0, "boss_attack_hits": 0, "boss_weakpoint_breaks": 0, "boss_phase_times": {}, "boss_kill_times_best": {}, "control_attempts": 0, "control_effective": 0, "control_by_source": {}, "damage_by_source": {}, "damage_by_relic": {}, "combo_triggers": {}, "healing": 0, "healing_by_source": {}}
 	}
 
+static func _parse_json(raw: String) -> Variant:
+	var parser := JSON.new()
+	if parser.parse(raw) != OK:
+		return null
+	return parser.data
+
 static func load_profile() -> Dictionary:
 	write_protected = false
 	last_error = ""
 	if not FileAccess.file_exists(PATH):
 		return defaults()
 	var raw := FileAccess.get_file_as_string(PATH)
-	var parsed = JSON.parse_string(raw)
+	var parsed = _parse_json(raw)
 	if not parsed is Dictionary:
 		return _protect("档案 JSON 损坏；原文件已保留，写入保护已启用。")
 	var profile: Dictionary = parsed.duplicate(true)
@@ -75,7 +81,7 @@ static func _write_dictionary(path: String, value: Dictionary, keep_backup: bool
 	file.flush()
 	file.close()
 	var tmp_text := FileAccess.get_file_as_string(tmp)
-	var tmp_parsed = JSON.parse_string(tmp_text)
+	var tmp_parsed = _parse_json(tmp_text)
 	# Verify exact bytes were written, then verify the file is valid JSON with the expected schema.
 	var tmp_valid := tmp_text == serialized and tmp_parsed is Dictionary
 	if tmp_valid:
@@ -210,7 +216,7 @@ static func restore_backup(name: String) -> bool:
 	var backup_path := BACKUP_DIR.path_join(name)
 	if not FileAccess.file_exists(backup_path):
 		return false
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(backup_path))
+	var parsed = _parse_json(FileAccess.get_file_as_string(backup_path))
 	if not parsed is Dictionary or int(parsed.get("schema_version", 0)) > SCHEMA_VERSION:
 		return false
 	# Keep the current file intact unless a verified backup of it exists first.
