@@ -13,7 +13,7 @@ Last updated: 2026-12-10
 | Godot 4.4.1 headless editor import / script parse | PASS | Project import and GDScript parsing; no `SCRIPT ERROR` / `ERROR` output |
 | Godot 4.4.1 headless main-scene boot | PASS | `main.tscn` starts for a 3-second smoke test without engine errors |
 | Godot gameplay start smoke | PASS | 10 scenarios across six heroes, infinite mode and three challenge templates; run clock advances and enemies spawn without engine errors |
-| Godot interactive regression | PASS | Actual UI button signals, navigation, archives, scrolling configuration, touch movement/aim, combat, upgrades, pause, relic chest, backup creation/list/cancel, boss victory, events and facility rewards |
+| Godot interactive regression | PASS | Actual UI button signals, navigation, archives, scrolling configuration, touch movement/aim, combat, upgrades, pause, relic chest, backup creation/list/confirmed restore/cancel, boss victory, all event waves and facility rewards |
 | Godot mode regression | PASS | Infinite stage transitions, survival 20/30-minute boundaries, breakout boss trigger, five trial waves and machine-challenge timeout |
 | `godot --headless --script res://tests/content_audit.gd` | PASS | Engine-level catalog / save-default audit prints `CONTENT AUDIT PASS` |
 
