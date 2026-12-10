@@ -79,6 +79,7 @@ var challenge_wave := 0
 var challenge_success := false
 var breakout_kill_time := -1.0
 var phase_dodge_state: Dictionary = {}
+var guardian_seq := 0
 var run_result: Dictionary = {}
 var pending_run_result: Dictionary = {}
 var pending_restore := ""
@@ -1378,7 +1379,24 @@ func deploy(kind: String, limit: int, life: float, radius: float) -> void:
 	var same = turrets.filter(func(t): return t.kind == kind)
 	if same.size() >= limit:
 		turrets.erase(same[0])
-	turrets.append({"kind": kind, "pos": pos, "life": life, "timer": 0.3, "radius": radius})
+	var unit := {"kind":kind, "pos":pos, "life":life, "max_life":life, "timer":0.3, "radius":radius, "hp":40.0, "max_hp":40.0}
+	if kind == "guardian":
+		guardian_seq += 1
+		unit["uid"] = "%s-guardian-%d" % [str(run_config.get("run_id", "run")), guardian_seq]
+		unit["hp"] = 80.0 + 12.0 * lv("guardian")
+		unit["max_hp"] = unit["hp"] * (1.5 if skills.has("mc_guardian_fortress") else 1.0)
+		unit["hp"] = unit["max_hp"]
+	turrets.append(unit)
+
+func apply_guardian_taunt(center: Vector2, radius: float, duration: float, guardian_id: String = "") -> void:
+	for enemy in enemies:
+		if bool(enemy.get("boss", false)) or bool(enemy.get("elite", false)) or float(enemy.get("hp", 0.0)) <= 0.0:
+			continue
+		if enemy.pos.distance_to(center) <= radius:
+			enemy["taunt_pos"] = center
+			enemy["taunt_uid"] = guardian_id
+			enemy["taunt_time"] = duration
+			enemy["taunt_attack_cd"] = 0.0
 
 func engineer_skills(delta: float) -> void:
 	# 机械军团挑战将召唤物部署效率提高 20%，主攻击由 attack() 禁用。
@@ -1386,6 +1404,12 @@ func engineer_skills(delta: float) -> void:
 	# 开局自带哨戒炮
 	if ready_timer("turret", 5.0 * deployment_factor, delta):
 		deploy("gun", 1 + mini(int((lv("turret") + 1) / 2.0), 5), 18.0, 170.0)
+	if lv("guardian") > 0 and ready_timer("guardian", 16.0 * deployment_factor, delta):
+		deploy("guardian", 1, 12.0, (145.0 + 8.0 * lv("guardian")) * area())
+		var guardian = turrets.back()
+		if skills.has("mc_guardian_fortress"):
+			guardian["radius"] *= 1.3
+		say("守卫机偶已部署，正在吸引普通敌人。")
 	if lv("tesla") > 0 and ready_timer("tesla", 7.0 * deployment_factor, delta):
 		deploy("tesla", 1 + mini(int(lv("tesla") / 3.0), 3), 16.0, (55.0 + minf(lv("tesla") * 4.0, 35.0)) * area())
 	if lv("repair") > 0 and ready_timer("repair", 14.0 * deployment_factor, delta):
@@ -1415,10 +1439,21 @@ func engineer_skills(delta: float) -> void:
 func update_turrets(delta: float) -> void:
 	for t in turrets:
 		t.life -= delta
+		if t.kind == "guardian" and (t.life <= 0.0 or float(t.get("hp", 0.0)) <= 0.0):
+			if skills.has("mc_guardian_emergency") and not bool(t.get("emergency_triggered", false)):
+				t["emergency_triggered"] = true
+				apply_guardian_taunt(t.pos, float(t.radius) * 1.4, 2.5)
+				fx.append({"type":"ring", "pos":t.pos, "radius":float(t.radius)*1.4, "life":0.25, "color":Color("f4d16b")})
+			t.life = 0.0
+			continue
 		t.timer -= delta
 		if t.timer > 0:
 			continue
 		match t.kind:
+			"guardian":
+				t.timer = 3.8
+				apply_guardian_taunt(t.pos, float(t.radius), 2.8, str(t.get("uid", "")))
+				fx.append({"type":"ring", "pos":t.pos, "radius":float(t.radius), "life":0.18, "color":Color("f4d16b")})
 			"gun":
 				var target = nearest(t.pos, t.radius)
 				if target != null:
@@ -1442,7 +1477,20 @@ func update_turrets(delta: float) -> void:
 				fx.append({"type": "ring", "pos": t.pos, "radius": t.radius, "life": 0.12, "color": Color(0.4, 0.8, 1.0, 0.25)})
 			"repair":
 				t.timer = maxf(5.0 - lv("repair") * 0.3, 2.0)
-				if skills.has("frontline_maintenance"):
+				if mode_id == "challenge" and challenge_id == "machine":
+					var repair_targets = turrets.filter(func(other): return other != t and other.kind in ["gun", "tesla", "guardian"] and other.life > 0.0 and other.life < float(other.get("max_life", other.life)))
+					repair_targets.sort_custom(func(a, b): return a.pos.distance_to(t.pos) < b.pos.distance_to(t.pos))
+					var did_maintenance := false
+					if not repair_targets.is_empty():
+						var repaired = repair_targets[0]
+						repaired.life = minf(float(repaired.get("max_life", repaired.life)), float(repaired.life) + 2.0)
+						repaired.hp = minf(float(repaired.get("max_hp", repaired.hp)), float(repaired.hp) + 12.0)
+						did_maintenance = true
+					if t.pos.distance_to(pos) < t.radius and temp_hearts.size() < TEMP_CAP:
+						add_temp(1)
+						did_maintenance = true
+					if did_maintenance: _record_combo_trigger("frontline_maintenance")
+				elif skills.has("frontline_maintenance"):
 					var repair_targets = turrets.filter(func(other): return other != t and other.kind in ["gun", "tesla"] and other.life > 0.0 and other.life < 18.0)
 					repair_targets.sort_custom(func(a, b): return a.pos.distance_to(t.pos) < b.pos.distance_to(t.pos))
 					var did_maintenance := false
@@ -1668,7 +1716,7 @@ func spawn_enemy(kind: String, at: Vector2, force_elite: bool = false, forced_el
 		"speed": data.speed + minf(time * 0.06, 28.0), "size": data.size * (1.5 if elite else 1.0),
 		"blade_cd": 0.0, "seen": false, "aim": Vector2.ZERO, "timer": 0.0, "state": 0,
 		"slow": 0.0, "slow_time": 0.0, "slow_source": "", "stun": 0.0, "stun_source": "", "elite_type": elite_type, "boss": false,
-		"boss_phase": 1, "boss_timer": 2.0, "shield_time": 0.0, "shield_hp": 0.0, "devoured_xp": 0, "burn_time":0.0, "combo_cd":0.0, "orbit_cd":0.0, "prism_cd":0.0, "rift_cd":0.0, "electro_cd":0.0, "stasis_cd":0.0, "maintenance_stamp":-99.0, "hunt_echo_cd":0.0, "cooperative_mark_time":0.0, "cooperative_mark_cd":0.0})
+		"boss_phase": 1, "boss_timer": 2.0, "shield_time": 0.0, "shield_hp": 0.0, "devoured_xp": 0, "burn_time":0.0, "combo_cd":0.0, "orbit_cd":0.0, "prism_cd":0.0, "rift_cd":0.0, "electro_cd":0.0, "stasis_cd":0.0, "maintenance_stamp":-99.0, "hunt_echo_cd":0.0, "cooperative_mark_time":0.0, "cooperative_mark_cd":0.0, "taunt_pos":Vector2.ZERO, "taunt_uid":"", "taunt_time":0.0, "taunt_attack_cd":0.0})
 	var encountered: Array = profile.get("codex", {}).get("enemies_encountered", [])
 	if not encountered.has(kind):
 		encountered.append(kind)
@@ -1727,8 +1775,14 @@ func update_enemies(delta: float) -> void:
 		var factor = 1.0 - e.slow if e.slow_time > 0 else 1.0
 		var step = delta * factor
 		var storm_speed := 1.15 if storm_active and e.pos.distance_to(event_pos) < 180.0 else 1.0
-		var distance = e.pos.distance_to(pos)
-		var toward = e.pos.direction_to(pos)
+		var taunted := not bool(e.get("boss", false)) and not bool(e.get("elite", false)) and float(e.get("taunt_time", 0.0)) > 0.0
+		if taunted:
+			e["taunt_time"] = maxf(0.0, float(e.taunt_time) - delta)
+			if float(e.taunt_time) <= 0.0:
+				taunted = false
+		var target_pos: Vector2 = e.get("taunt_pos", pos) if taunted else pos
+		var distance = e.pos.distance_to(target_pos)
+		var toward = e.pos.direction_to(target_pos)
 		if e.get("boss",false):
 			var phase = 1 if e.hp > e.max_life*0.68 else (2 if e.hp > e.max_life*0.32 else 3)
 			if phase != e.boss_phase:
@@ -1807,29 +1861,39 @@ func update_enemies(delta: float) -> void:
 						enemy_shots.append({"type":"disruptor_zone", "pos":e.aim, "vel":Vector2.ZERO, "life":2.0, "radius":75.0, "tick":0.1, "damage":1}); e.state = 2; e.timer = 2.0
 					elif e.state == 2 and e.timer <= 0.0:
 						e.state = 0; e.timer = 2.8
-		match e.kind:
-			"shooter":
-				if not e.seen and distance < 230:
-					e.seen = true; e.aim = toward; e.timer = 1.5
-				if e.seen:
+		if taunted:
+			e.pos += toward * e.speed * step * storm_speed
+		else:
+			match e.kind:
+				"shooter":
+					if not e.seen and distance < 230:
+						e.seen = true; e.aim = toward; e.timer = 1.5
+					if e.seen:
+						e.timer -= step
+						if e.timer <= 0:
+							e.timer = maxf(4.5-time/400.0,3.0); enemy_shots.append({"pos":e.pos,"vel":e.aim*130.0,"life":3.5,"damage":1})
+					else: e.pos += toward*e.speed*step*storm_speed
+				"dasher":
 					e.timer -= step
-					if e.timer <= 0:
-						e.timer = maxf(4.5-time/400.0,3.0); enemy_shots.append({"pos":e.pos,"vel":e.aim*130.0,"life":3.5,"damage":1})
-				else: e.pos += toward*e.speed*step*storm_speed
-			"dasher":
-				e.timer -= step
-				if e.state == 0:
+					if e.state == 0:
+						e.pos += toward*e.speed*step*storm_speed
+						if distance < 150 and e.timer <= 0: e.state=1; e.timer=0.7; e.aim=toward
+					elif e.state == 1:
+						if e.timer <= 0: e.state=2; e.timer=0.55
+					else:
+						e.pos += e.aim*330.0*step*storm_speed
+						if e.timer <= 0: e.state=0; e.timer=2.0
+				_:
 					e.pos += toward*e.speed*step*storm_speed
-					if distance < 150 and e.timer <= 0: e.state=1; e.timer=0.7; e.aim=toward
-				elif e.state == 1:
-					if e.timer <= 0: e.state=2; e.timer=0.55
-				else:
-					e.pos += e.aim*330.0*step*storm_speed
-					if e.timer <= 0: e.state=0; e.timer=2.0
-			_:
-				e.pos += toward*e.speed*step*storm_speed
 		e.pos = e.pos.clamp(Vector2.ZERO,MAP.size)
-		if e.pos.distance_to(pos) < e.size/2+6: hurt_player(Data.KINDS[e.kind].hit + mini(int(time/360.0),2))
+		if taunted:
+			e["taunt_attack_cd"] = maxf(0.0, float(e.get("taunt_attack_cd", 0.0)) - delta)
+			var guardian_targets = turrets.filter(func(unit): return unit.kind == "guardian" and str(unit.get("uid", "")) == str(e.get("taunt_uid", "")) and unit.life > 0.0)
+			if not guardian_targets.is_empty() and e.pos.distance_to(target_pos) < 26.0 and float(e.taunt_attack_cd) <= 0.0:
+				guardian_targets[0].hp = maxf(0.0, float(guardian_targets[0].hp) - float(Data.KINDS[e.kind].hit))
+				e["taunt_attack_cd"] = 1.0
+		elif e.pos.distance_to(pos) < e.size/2+6:
+			hurt_player(Data.KINDS[e.kind].hit + mini(int(time/360.0),2))
 
 func separate_enemies() -> void:
 	var grid = {}
@@ -2109,7 +2173,7 @@ func start_new_run() -> void:
 	hp = 6; max_hp = 6; temp_hearts.clear(); chest_shields.clear(); invincible = 0.0; regen_timer = 0.0; shield_timer = 0.0; still_time = 0.0; freeze_time = 0.0
 	relics.clear(); relic_upgrades.clear(); pending_relic = ""; evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
 	for relic_id in Data.RELICS.keys(): damage_by_relic[relic_id] = 0.0
-	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); phase_chain = 0; phase_chain_timer = 0.0
+	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); guardian_seq = 0; phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); phase_chain = 0; phase_chain_timer = 0.0
 	xp = 0; xp_need = 3; xp_bank = 0.0; level = 1; skills.clear(); timers.clear(); shot_count = 0; blade_angle = 0.0
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); next_uid = 0
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
