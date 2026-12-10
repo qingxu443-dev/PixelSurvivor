@@ -758,13 +758,19 @@ func say(text: String) -> void:
 	message_time = 3.0
 
 # ================= 藏品 =================
+func available_relic_pool() -> Array:
+	return Data.RELICS.keys().filter(func(k): return not relics.has(k) or int(relic_upgrades.get(k,0)) < 1)
+
+func award_chest_exhaustion_shield() -> void:
+	chest_shields.append(10.0)
+	run_shield_gained += 1
+
 func open_chest() -> void:
 	var bonus_relic_roll: bool = pending_chest_relic_bonus
 	pending_chest_relic_bonus = false
-	var pool = Data.RELICS.keys().filter(func(k): return not relics.has(k) or int(relic_upgrades.get(k,0)) < 1)
+	var pool := available_relic_pool()
 	if pool.is_empty():
-		chest_shields.append(10.0)
-		run_shield_gained += 1
+		award_chest_exhaustion_shield()
 		say("所有藏品均已收集：获得 10 秒护盾")
 		return
 	var weighted_pool: Array = pool.duplicate()
