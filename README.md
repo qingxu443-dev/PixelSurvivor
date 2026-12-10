@@ -1,21 +1,37 @@
 # PixelSurvivor
 
-Godot 4 mobile roguelite survival game.
+Godot 4 横屏移动端生存 roguelite。角色自动攻击，玩家负责走位与构筑，撑过时限后击败终局 Boss。
 
-## Repository status
+## 完整源码在 `dev/1.0`
 
-This repository is being re-established from the recoverable `v0.8.1` source archive. The previous conversation's complete `0.9` working directory could not be recovered, so historical progress notes are not treated as present source code.
+本仓库的工程源码、数据表、测试与文档都在 **`dev/1.0`** 分支。`main` 只保留这一页说明。
 
-The source baseline and audit notes are being organized locally before the full project tree is committed. The 0.9 implementation will be rebuilt from the approved update plan and committed in reviewable increments.
+| 分支 | 用途 |
+|---|---|
+| `dev/1.0` | 开发主线，当前 1.0 版本全部内容 |
+| `dev/0.9` | 0.9 源码快照，只读，用于对照与回滚 |
+| `main` | 说明页 |
 
-## Project structure
+## 当前进度
 
-- `project.godot` — Godot project entry
-- `main.gd`, `main.tscn` — main game logic and scene
-- `core/`, `systems/`, `data/` — gameplay systems and content
-- `tests/` — static/source audits
-- `docs/` — version plans, audit notes, and test matrix
+1.0「挑战模式玩法深化」已完成五个挑战关卡：
 
-## Validation boundary
+- 限时突围 — 10 分钟击杀 120 人并击败悬赏目标
+- 精英试炼 — 五波精英攻势后击败最终 Boss
+- 机械军团 — 工程师专属，无法普攻，靠召唤物击败核心
+- 极限闪避 — 相位行者专属，精准穿越积累破绽值换取输出窗口
+- 火焰灾厄 — 爆炎术师专属，引燃蔓延火场、摧毁三处火种、击败烬灾之心
 
-Do not treat static source checks as Godot runtime or Android device validation. Engine parsing, scene execution, Android export, and device testing must be reported separately.
+六名可操作角色，36 条技能分支 / 72 个进化，13 件藏品与 8 组组合进化。
+
+## 运行
+
+1. 安装 Godot 4.4.x（4.7 亦可）。
+2. 切到 `dev/1.0`，导入目录并打开 `project.godot`。
+3. 运行主场景。
+
+验证命令与目录说明见 `dev/1.0` 分支的 `README.md`。
+
+## 验证边界
+
+CI 覆盖脚本静态审计、Godot headless 导入/启动、内容审计、开局烟测、交互回归、模式与挑战回归。**CI 通过不等于真机通过**：Android 触屏、多屏幕比例、长局帧率与内存仍需实机验证。
