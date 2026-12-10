@@ -102,7 +102,7 @@ func setup(run_host: Node) -> void:
 
 func clear() -> void:
 	if host != null:
-		for key in ["cc_blood_return_cd", "cc_runes", "cc_rune_cooldowns"]:
+		for key in ["cc_blood_return_cd", "cc_runes", "cc_rune_cooldowns", "cc_interact_required", "cc_interact_pressed"]:
 			if host.has_meta(key):
 				host.remove_meta(key)
 	host = null
