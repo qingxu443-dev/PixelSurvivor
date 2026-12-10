@@ -131,6 +131,7 @@ func _run() -> void:
 	_expect((game.get("cards") as Array).any(func(card): return str(card.get("id", "")) == "relic:phoenix"), "consumed one-time relic can be acquired again")
 	_click_card("relic:phoenix")
 	_expect((game.get("relics") as Dictionary).has("phoenix"), "one-time relic reacquisition equips it again")
+	all_relics["phoenix"] = 0.0
 	# More than six distinct relics can coexist without replacement prompts.
 	var seven_owned: Dictionary = {}
 	for relic_index in 7:
