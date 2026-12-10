@@ -243,7 +243,9 @@ func _run() -> void:
 	game.set("pos", game.get("event_pos"))
 	game.call("update_events", 0.1)
 	_expect(str(game.get("event_state")) == "seal_defense", "seal event starts defense")
-	game.call("update_events", 26.0)
+	for seal_second in range(26):
+		game.call("update_events", 1.0)
+	_expect(int(game.get("event_waves_spawned")) == 3, "seal event completes all three defense waves")
 	_expect(str(game.get("active_event")) == "" and not (game.get("chests") as Array).is_empty(), "seal defense produces reward chest")
 
 	await _new_run("survival", "warden", "rift")
@@ -305,9 +307,11 @@ func _run() -> void:
 	_click_card("facility:seal")
 	_expect(bool(game.get("facility_seal_active")), "facility seal starts defense encounter")
 	game.set("facility_seal_pos", game.get("pos"))
-	game.set("facility_seal_timer", 1.0)
+	game.set("facility_seal_timer", 21.0)
 	game.set("facility_seal_wave_timer", 0.0)
-	game.call("update_facilities", 1.1)
+	for seal_second in range(22):
+		game.call("update_facilities", 1.0)
+	_expect(int(game.get("facility_seal_waves")) == 2, "facility seal completes both defense waves")
 	_expect(not bool(game.get("facility_seal_active")) and not (game.get("chests") as Array).is_empty(), "facility seal defense completes and grants reward chest")
 
 	game.set("facility_nodes", [{"id":"warehouse","pos":game.get("pos") + Vector2(260,0),"used":false}])
