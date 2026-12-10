@@ -1,0 +1,133 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/vfx/railgun_shot/sprite-sheet.png" id="1_24rbr"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vdlc1"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(0, 0, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tap0d"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(160, 0, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_uvh33"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(320, 0, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bw2ie"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(480, 0, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0mb83"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(640, 0, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0getk"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(800, 0, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mucb6"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(960, 0, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_emw4x"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(1120, 0, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_llowj"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(0, 32, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xtdtt"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(160, 32, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v4wog"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(320, 32, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e3x72"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(480, 32, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2w84n"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(640, 32, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_w4t5p"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(800, 32, 160, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ixnjp"]
+atlas = ExtResource("1_24rbr")
+region = Rect2(960, 32, 160, 32)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vdlc1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tap0d")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_uvh33")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bw2ie")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0mb83")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0getk")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mucb6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_emw4x")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_llowj")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xtdtt")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v4wog")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e3x72")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2w84n")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_w4t5p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ixnjp")
+}],
+"loop": 0,
+"name": &"railgun-shot",
+"speed": 16.666666666666668
+}]
+metadata/pvfx_pivot = Vector2(9, 16)
+metadata/pvfx_source_size = Vector2(160, 32)
