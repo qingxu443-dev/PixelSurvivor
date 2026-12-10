@@ -8,6 +8,7 @@ const SHAPES := {
 	"warden": ["....www....", "..ww...ww..", ".w..ooo..w.", "w..oaaao..w", "...awawa...", "...oaaao...", "..aabbbaa..", ".aaabwbaaa.", "..aaabaaa..", ".aaaaaaaaa.", "aaa.aaa.aaa"],
 	"knight":[".....w....b","...ooooo..b","..oaaaaao.b","..obbbbbo.b","..oaaaaao.b",".aaooooaaab","aaaawwaaaww","aaaawwaaa.d","..aaaaaaa..","...aa.aa...","..dd...dd.."],
 	"phase":["....ww.....","...wbbbw...","..wbaaabw..",".wbaaooabw.","wbaaaaaaabw",".wbaababw..","..wbaaabw..","...wbbbw...","....w.w....","...a...a...","..dd...dd.."],
+	"semmelweis": ["....aaa....", "...aabaa...", "..aaaaaaa..", "..owbbbwo..", "..obwbwbo..", ".aaaaaaaaa.", "aaabbbbaaaa", ".aabwwwbaa.", "..aaaaaaa..", "...aa.aa...", "..dd...dd.."],
 	"grunt": ["a.......a", ".a.....a.", "..aaaaa..", ".aaaaaaa.", "aawoaowaa", "aaaaaaaaa", ".adwdwda.", "..aaaaa..", ".a.a.a.a."],
 	"runner": ["....a....", "...aba...", "...aaa...", "d.awawa.d", "ddaaaaadd", "d..aaa..d", "...ada...", "....d....", "....d...."],
 	"shooter": [".....ooo.....", "....obbbo....", "...obwwwbo...", "...obbbbbo...", ".aaaaaaaaaaa.", "aawaawaawaawa", ".ddddddddddd.", "...d.....d..."],
@@ -15,7 +16,7 @@ const SHAPES := {
 	"dasher": ["......a......", ".....aba.....", ".....awa.....", "....aawaa....", "..aaaaaaaaa..", "aaaaadadaaaaa", "a...ada.a...a", ".....b.b.....", ".....w.w....."],
 }
 const COLORS := {
-	"mage": "ff7a2f", "sniper": "35d0ff", "engineer": "ffd23f", "warden": "b78bff", "knight": "7dffb0", "phase": "55d9e8",
+	"mage": "ff7a2f", "sniper": "35d0ff", "engineer": "ffd23f", "warden": "b78bff", "knight": "7dffb0", "phase": "55d9e8", "semmelweis": "c94b63",
 	"grunt": "e8434f", "runner": "ff9d2e", "shooter": "55e06a", "tank": "9a7b66", "dasher": "f04fd0",
 }
 

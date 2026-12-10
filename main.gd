@@ -164,6 +164,26 @@ var phase_chain_timer = 0.0
 var parry_window = 0.0
 var parry_cooldown = 0.0
 
+# 塞梅尔维斯：血液、血红之域与血色小术阵
+var sem_blood := 0.0
+var sem_bolt_cd: Dictionary = {}
+var sem_domain_time := 0.0
+var sem_domain_total := 0.0
+var sem_domain_pulse := 0.0
+var sem_domain_kills := 0
+var sem_domain_clean := true
+var sem_rune_cd: Dictionary = {}
+var sem_runes: Array = []
+var sem_pools: Array = []
+var sem_aftershocks: Array = []
+var sem_rune_burst := 0
+var sem_rune_window := 0.0
+var sem_sacrifice_hp := 0
+var sem_domains_opened := 0
+var sem_first_domain_done := false
+var sem_domain_is_first := true
+var sem_extra_recover_used := false
+
 var xp = 0
 var xp_need = 3
 var xp_bank = 0.0
@@ -779,6 +799,8 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
 		else:
 			hp -= 1
 			run_hp_damage += 1
+			if hero == "semmelweis" and sem_domain_time > 0.0:
+				sem_domain_clean = false
 	if hp <= 0 and relics.has("phoenix"):
 		relics.erase("phoenix")
 		hp = mini(3 if int(relic_upgrades.get("phoenix",0)) == 0 else 4, max_hp)
@@ -991,6 +1013,12 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 		amount = maxf(0.0, amount - absorbed)
 		if e.shield_hp <= 0.0: e.shield_time = 0.0
 	if amount <= 0.0: return 0.0
+	if hero == "semmelweis" and source_id.begins_with("sem_bolt"):
+		# Coagulation milestones only apply to heavy targets and never stack
+		# with themselves; both are plain multipliers on the final amount.
+		if bool(e.get("elite", false)) or bool(e.get("boss", false)):
+			if lv("coagulation") >= 7: amount *= 1.08
+			if skills.has("evo_deep_clot"): amount *= 1.20
 	if hero == "warden" and e.slow_time > 0.0: amount *= 1.0 + 0.08 * lv("chill")
 	if hero == "mage" and lv("explode") > 0: e.burn_time = maxf(float(e.get("burn_time", 0.0)), 1.8)
 	if allow_combo_triggers and skills.has("magma_burst") and hero == "mage" and float(e.get("burn_time", 0.0)) > 0.0 and float(e.get("combo_cd", 0.0)) <= 0.0:
@@ -1178,6 +1206,8 @@ func update_shots(delta: float) -> void:
 					if s.pos.distance_to(node.pos) < float(node.radius) + s.size / 2.0:
 						s.done[e.uid] = true
 						hit_weak_node(e, int(node.index), s.amount, source_id, anchor_bonus)
+						if hero == "semmelweis" and bool(s.get("sem_bolt", false)):
+							_sem_bolt_landed(e)
 						weak_node_hit = true
 						break
 			if weak_node_hit:
@@ -1193,6 +1223,8 @@ func update_shots(delta: float) -> void:
 					hurt_area(s.pos, s.blast, s.amount, s.slow, 0.0, source_id + "_blast", anchor_bonus, allow_combo)
 				else:
 					hit(e, s.amount, source_id, anchor_bonus, allow_combo)
+					if hero == "semmelweis" and bool(s.get("sem_bolt", false)):
+						_sem_bolt_landed(e)
 					if hero == "phase" and skills.has("evo_voidpierce"):
 						add_zone(s.pos, 22.0, bp("riftblade") * 0.18, 1.0, 0.0, 0.0, Color("55d9e8"), "phase_afterimage_zone")
 					if s.slow > 0.0: slow(e, s.slow, 1.2, source_id)
@@ -1295,7 +1327,7 @@ func aim_dir(reach: float) -> Vector2:
 	return pos.direction_to(target.pos)
 
 func attack(delta: float) -> void:
-	var intervals = {"mage": 0.65, "sniper": 1.5, "engineer": 0.28, "warden": 0.9, "knight": 0.82, "phase": 0.85}
+	var intervals = {"mage": 0.65, "sniper": 1.5, "engineer": 0.28, "warden": 0.9, "knight": 0.82, "phase": 0.85, "semmelweis": 0.9}
 	var overclock_factor = 0.9 if int(relic_upgrades.get("overclock",0)) == 0 else 0.85
 	var interval = intervals[hero] * (1.0 - 0.06 * mini(lv("rate"),5)) * (overclock_factor if relics.has("overclock") else 1.0)
 	if skills.has("evo_zeal") and hp >= max_hp * 0.8: interval *= 0.8
@@ -1315,6 +1347,7 @@ func attack(delta: float) -> void:
 		"warden": warden_skills(delta)
 		"knight": knight_skills(delta)
 		"phase": phase_skills(delta)
+		"semmelweis": semmelweis_skills(delta)
 	for a in phase_afterimages:
 		a.wait -= delta
 		if a.wait <= 0:
@@ -1387,6 +1420,28 @@ func main_attack(dir: Vector2) -> void:
 					add_shot(pos, d, bp("riftblade") * 0.8 * return_bonus, {"pierce": blade_pierce, "color": Color("75e9ff")}, "phase_riftblade")
 				if skills.has("evo_dualphase"):
 					add_shot(pos, -dir, bp("riftblade") * 0.55, {"color": Color("b18cff")}, "phase_riftblade_back")
+		"semmelweis":
+			var speed_mult := 1.0
+			if lv("coagulation") >= 2: speed_mult += 0.10
+			if lv("coagulation") >= 6: speed_mult += 0.10
+			var bolt_damage := 0.85 * bp("coagulation")
+			var bolt_pierce := 1
+			if skills.has("evo_deep_clot"):
+				bolt_pierce += 2
+			var bolt_color := Color("e4546b")
+			add_shot(pos, dir, bolt_damage, {"sem_bolt": true, "pierce": bolt_pierce, "vel": dir * 280.0 * speed_mult, "color": bolt_color}, "sem_bolt")
+			if skills.has("evo_twin_clot"):
+				var twin_dir := dir.rotated(0.16)
+				add_shot(pos, twin_dir, bolt_damage * 0.70, {"sem_bolt": true, "pierce": bolt_pierce, "vel": twin_dir * 280.0 * speed_mult, "color": bolt_color}, "sem_bolt")
+			# Lv5 and Lv10 replace each other: only the higher milestone fires.
+			var side_count := 0
+			if lv("coagulation") >= 10 and shot_count % 4 == 0:
+				side_count = 2
+			elif lv("coagulation") >= 5 and shot_count % 5 == 0:
+				side_count = 1
+			for i in side_count:
+				var side_dir := dir.rotated(0.35 if i == 0 else -0.35)
+				add_shot(pos, side_dir, bolt_damage * 0.65, {"sem_bolt": true, "pierce": bolt_pierce, "vel": side_dir * 280.0 * speed_mult, "color": bolt_color}, "sem_bolt")
 	if hero == "phase" and skills.has("rift_slash") and phase_charge >= 280.0:
 		hurt_area(pos,62.0,bp("riftblade")*0.8,0.0,18.0,"phase_charge_burst")
 	anchor_damage_active = false
@@ -1752,6 +1807,322 @@ func phase_skills(delta: float) -> void:
 			add_zone(target.pos, 58.0 + lv("rift") * 5.0, bp("rift") * 0.45, 2.5, 0.2, 65.0, Color("8b63ff"), "phase_rift")
 			if skills.has("evo_network"):
 				add_zone(pos + pos.direction_to(target.pos) * 70.0, 42.0, bp("rift") * 0.3, 2.0, 0.2, 45.0, Color("8b63ff"), "phase_rift_network")
+
+# ================= 塞梅尔维斯 =================
+const SEM_BLOOD_MAX := 100.0
+
+func semmelweis_skills(delta: float) -> void:
+	# Per-target blood gain and rune cooldowns decay independently.
+	for uid in sem_bolt_cd.keys():
+		sem_bolt_cd[uid] = float(sem_bolt_cd[uid]) - delta
+		if float(sem_bolt_cd[uid]) <= 0.0:
+			sem_bolt_cd.erase(uid)
+	for uid in sem_rune_cd.keys():
+		sem_rune_cd[uid] = float(sem_rune_cd[uid]) - delta
+		if float(sem_rune_cd[uid]) <= 0.0:
+			sem_rune_cd.erase(uid)
+	sem_rune_window = maxf(0.0, sem_rune_window - delta)
+	if sem_rune_window <= 0.0:
+		sem_rune_window = 1.0
+		sem_rune_burst = 0
+	if sem_domain_time > 0.0:
+		sem_domain_time = maxf(0.0, sem_domain_time - delta)
+		sem_domain_pulse -= delta
+		while sem_domain_pulse <= 0.0 and sem_domain_time > 0.0:
+			sem_domain_pulse += _sem_pulse_interval()
+			_sem_domain_pulse_hit()
+		if sem_domain_time <= 0.0:
+			_sem_close_domain()
+	elif sem_blood >= SEM_BLOOD_MAX:
+		_sem_try_open_domain()
+	_sem_update_runes(delta)
+	_sem_update_pools(delta)
+	_sem_update_aftershocks(delta)
+
+func _sem_try_open_domain() -> void:
+	# HP=1 keeps the full blood pool: no death by sacrifice, ever.
+	if hp < 2:
+		return
+	sem_blood = 0.0
+	hp -= 1
+	sem_sacrifice_hp += 1
+	sem_domains_opened += 1
+	sem_domain_total = _sem_domain_duration()
+	sem_domain_time = sem_domain_total
+	sem_domain_pulse = 0.0
+	sem_domain_kills = 0
+	sem_domain_clean = true
+	sem_rune_burst = 0
+	sem_domain_is_first = not sem_first_domain_done
+	sem_first_domain_done = true
+	say("血红之域展开")
+	sfx("phase")
+	fx.append({"type": "ring", "pos": pos, "radius": _sem_domain_radius(), "life": 0.35, "color": Color("c94b63")})
+
+func _sem_domain_duration() -> float:
+	var total := 8.0
+	if lv("red_domain") >= 5: total += 1.0
+	if lv("red_domain") >= 8: total += 1.0
+	if lv("red_domain") >= 10: total += 1.0
+	return minf(total, 11.0)
+
+func _sem_pulse_interval() -> float:
+	return 0.9 if lv("red_domain") >= 9 else 1.0
+
+func _sem_domain_radius() -> float:
+	var mult := 1.0
+	if lv("red_domain") >= 2: mult += 0.05
+	if lv("red_domain") >= 4: mult += 0.05
+	if lv("red_domain") >= 7: mult += 0.05
+	if skills.has("evo_broad_rite"): mult += 0.25
+	if skills.has("evo_high_pulse"): mult -= 0.10
+	return 145.0 * maxf(mult, 0.1) * area()
+
+func _sem_pulse_damage() -> float:
+	var amount := 0.40 * bp("red_domain")
+	if skills.has("evo_broad_rite"): amount *= 0.90
+	if skills.has("evo_high_pulse"): amount *= 1.25
+	return amount * _sem_low_hp_bonus()
+
+func _sem_low_hp_bonus() -> float:
+	if hp > 2:
+		return 1.0
+	var bonus := 0.0
+	if lv("sacrifice") >= 2: bonus += 0.08
+	if lv("sacrifice") >= 6: bonus += 0.05
+	if skills.has("evo_danger_bloom"): bonus += 0.20
+	return 1.0 + bonus
+
+func _sem_domain_pulse_hit() -> void:
+	var radius := _sem_domain_radius()
+	var amount := _sem_pulse_damage()
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if Vector2(e.pos).distance_to(pos) <= radius + float(e.get("size", 12.0)) / 2.0:
+			hit(e, amount, "sem_domain_pulse")
+	fx.append({"type": "ring", "pos": pos, "radius": radius, "life": 0.22, "color": Color("d8435c")})
+
+func _sem_close_domain() -> void:
+	sem_domain_time = 0.0
+	# A victory or death frame must not add a second blast on top of the result.
+	if dead:
+		return
+	var radius := 150.0 * _sem_finale_area_mult() * area()
+	var amount := 2.0 * bp("finale")
+	var kill_bonus := 0.0
+	if lv("finale") >= 7 and sem_domain_kills >= 10: kill_bonus += 0.10
+	if lv("finale") >= 9 and sem_domain_kills >= 20: kill_bonus += 0.10
+	if lv("finale") >= 10 and sem_domain_kills >= 30: kill_bonus += 0.15
+	amount *= 1.0 + minf(kill_bonus, 0.35)
+	amount *= _sem_low_hp_bonus()
+	var hits := _sem_blast(pos, radius, amount)
+	if skills.has("evo_aftershock_finale"):
+		sem_aftershocks.append({"pos": pos, "delay": 0.8, "radius": radius * 0.70, "amount": amount * 0.45})
+	_sem_domain_recovery(hits)
+
+func _sem_finale_area_mult() -> float:
+	var mult := 1.0
+	if lv("finale") >= 2: mult += 0.05
+	if lv("finale") >= 4: mult += 0.05
+	if lv("finale") >= 8: mult += 0.05
+	return mult
+
+func _sem_blast(center: Vector2, radius: float, amount: float) -> int:
+	var hits := 0
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if Vector2(e.pos).distance_to(center) > radius + float(e.get("size", 12.0)) / 2.0:
+			continue
+		var dealt := amount
+		if lv("finale") >= 5 and (bool(e.get("elite", false)) or bool(e.get("boss", false))):
+			dealt *= 1.15
+		if skills.has("evo_execution_feast"):
+			if bool(e.get("boss", false)):
+				dealt *= 1.10
+			elif float(e.get("hp", 0.0)) <= float(e.get("max_life", 1.0)) * 0.5:
+				dealt *= 1.35
+		hit(e, dealt, "sem_finale")
+		hits += 1
+	fx.append({"type": "ring", "pos": center, "radius": radius, "life": 0.4, "color": Color("ff5f7a")})
+	return hits
+
+func _sem_domain_recovery(blast_hits: int) -> void:
+	if skills.has("evo_danger_bloom"):
+		return
+	var recover := 0
+	if lv("sacrifice") >= 1:
+		var need := 15
+		if lv("sacrifice") >= 4: need = 12
+		if lv("sacrifice") >= 8: need = 10
+		if lv("sacrifice") >= 5 and sem_domain_clean: need = 8
+		if sem_domain_kills >= need: recover = 1
+	if skills.has("evo_blood_pact") and blast_hits >= 5:
+		recover = 1
+	if lv("sacrifice") >= 10 and sem_domain_is_first and not sem_extra_recover_used and sem_domain_kills >= 20:
+		recover += 1
+		sem_extra_recover_used = true
+	recover = mini(recover, 2)
+	if recover > 0:
+		heal(recover, "sem_domain_recovery")
+	elif lv("sacrifice") >= 7:
+		_sem_add_blood(1.0)
+
+func _sem_update_aftershocks(delta: float) -> void:
+	for a in sem_aftershocks:
+		a.delay = float(a.delay) - delta
+		if float(a.delay) <= 0.0:
+			_sem_blast(Vector2(a.pos), float(a.radius), float(a.amount))
+	sem_aftershocks = sem_aftershocks.filter(func(a): return float(a.delay) > 0.0)
+
+func _sem_rune_cap() -> int:
+	if lv("spreading") >= 10: return 36
+	if lv("spreading") >= 9: return 30
+	return 24
+
+func _sem_rune_interval() -> float:
+	if lv("spreading") >= 7: return 1.0
+	if lv("spreading") >= 4: return 1.1
+	return 1.2
+
+func _sem_rune_radius() -> float:
+	var mult := 1.0
+	if lv("spreading") >= 2: mult += 0.10
+	if lv("spreading") >= 6: mult += 0.10
+	return 38.0 * mult * area()
+
+func _sem_spawn_rune(enemy: Dictionary) -> void:
+	if lv("spreading") <= 0 or sem_domain_time <= 0.0:
+		return
+	if sem_runes.size() >= _sem_rune_cap() or sem_rune_burst >= 5:
+		return
+	var uid := int(enemy.get("uid", -1))
+	if sem_rune_cd.has(uid) and float(sem_rune_cd[uid]) > 0.0:
+		return
+	sem_rune_cd[uid] = _sem_rune_interval()
+	sem_rune_burst += 1
+	sem_runes.append({"pos": Vector2(enemy.pos), "delay": 0.45, "radius": _sem_rune_radius(), "amount": 0.35 * bp("spreading"), "done": false})
+
+func _sem_update_runes(delta: float) -> void:
+	for r in sem_runes:
+		if bool(r.get("done", false)):
+			continue
+		r.delay = float(r.delay) - delta
+		if float(r.delay) > 0.0:
+			continue
+		r.done = true
+		var radius := float(r.radius)
+		var amount := float(r.amount)
+		var center := Vector2(r.pos)
+		var struck: Array = []
+		for e in enemies:
+			if float(e.get("hp", 0.0)) <= 0.0:
+				continue
+			if Vector2(e.pos).distance_to(center) <= radius + float(e.get("size", 12.0)) / 2.0:
+				hit(e, amount, "sem_rune")
+				struck.append(int(e.get("uid", -1)))
+		if lv("spreading") >= 5:
+			var extra := _sem_nearest_unstruck(center, radius, struck)
+			if not extra.is_empty():
+				hit(extra, amount * 0.35, "sem_rune_echo")
+		if skills.has("evo_chain_rune"):
+			var chain = nearest(center, 220.0)
+			if chain != null and not struck.has(int(chain.get("uid", -1))):
+				hit(chain, amount * 0.55, "sem_rune_chain")
+		if skills.has("evo_blood_pool"):
+			sem_pools.append({"pos": center, "time": 1.5, "tick": 0.0, "radius": radius * 0.8, "amount": amount * 0.25, "hits": {}})
+		fx.append({"type": "ring", "pos": center, "radius": radius, "life": 0.22, "color": Color("b8364e")})
+	sem_runes = sem_runes.filter(func(r): return not bool(r.get("done", false)))
+
+func _sem_nearest_unstruck(center: Vector2, radius: float, struck: Array) -> Dictionary:
+	var best: Dictionary = {}
+	var best_dist := INF
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if struck.has(int(e.get("uid", -1))):
+			continue
+		var dist := Vector2(e.pos).distance_to(center)
+		if dist <= radius * 1.6 and dist < best_dist:
+			best_dist = dist
+			best = e
+	return best
+
+func _sem_update_pools(delta: float) -> void:
+	for p in sem_pools:
+		p.time = float(p.time) - delta
+		p.tick = float(p.tick) - delta
+		if float(p.tick) > 0.0:
+			continue
+		p.tick = 0.5
+		var center := Vector2(p.pos)
+		var radius := float(p.radius)
+		var hits: Dictionary = p.hits
+		for e in enemies:
+			if float(e.get("hp", 0.0)) <= 0.0:
+				continue
+			if Vector2(e.pos).distance_to(center) > radius + float(e.get("size", 12.0)) / 2.0:
+				continue
+			var uid := int(e.get("uid", -1))
+			if int(hits.get(uid, 0)) >= 3:
+				continue
+			hits[uid] = int(hits.get(uid, 0)) + 1
+			hit(e, float(p.amount), "sem_blood_pool")
+	sem_pools = sem_pools.filter(func(p): return float(p.time) > 0.0)
+
+func _sem_bolt_landed(enemy: Dictionary) -> void:
+	if hero != "semmelweis":
+		return
+	# Inside the domain bolts feed runes instead of blood.
+	if sem_domain_time > 0.0:
+		_sem_spawn_rune(enemy)
+		return
+	var uid := int(enemy.get("uid", -1))
+	if sem_bolt_cd.has(uid) and float(sem_bolt_cd[uid]) > 0.0:
+		return
+	sem_bolt_cd[uid] = _sem_hit_cd()
+	_sem_add_blood(_sem_hit_blood())
+
+func _sem_hit_blood() -> float:
+	var value := 2.0
+	if lv("circulation") >= 1: value += 1.0
+	if skills.has("evo_fast_cycle"): value += 2.0
+	return value
+
+func _sem_hit_cd() -> float:
+	if skills.has("evo_fast_cycle"): return 0.8
+	if lv("circulation") >= 9: return 0.6
+	if lv("circulation") >= 6: return 0.7
+	return 0.8
+
+func _sem_add_blood(value: float) -> void:
+	# Blood never accrues while the domain is open, and never from healing.
+	if sem_domain_time > 0.0:
+		return
+	sem_blood = clampf(sem_blood + value, 0.0, SEM_BLOOD_MAX)
+
+func _sem_on_kill(e: Dictionary) -> void:
+	if hero != "semmelweis":
+		return
+	if sem_domain_time > 0.0:
+		sem_domain_kills += 1
+		return
+	var value := 0.0
+	if bool(e.get("boss", false)):
+		value = 15.0
+		if lv("circulation") >= 5: value += 5.0
+		if skills.has("evo_precise_bleed"): value += 8.0
+	elif bool(e.get("elite", false)):
+		value = 8.0
+		if lv("circulation") >= 2: value += 2.0
+		if lv("circulation") >= 7: value += 2.0
+		if skills.has("evo_precise_bleed"): value += 8.0
+	else:
+		value = 2.0
+		if lv("circulation") >= 4: value += 1.0
+		if lv("circulation") >= 8: value += 1.0
+	_sem_add_blood(value)
 
 # ================= 怪物 =================
 func spawn(delta: float) -> void:
@@ -2393,6 +2764,8 @@ func on_kill(e: Dictionary) -> void:
 				hit(other, float(other.get("max_life", 1.0)) * 0.15, "flame_burst", false, false)
 		flame_burst_chaining = false
 	kills += 1
+	if hero == "semmelweis":
+		_sem_on_kill(e)
 	if mode_id == "challenge" and challenge_id == "breakout" and kills >= 120 and breakout_kill_time < 0.0:
 		breakout_kill_time = time
 	if e.get("elite", false): energy_fragments += 1
@@ -2715,6 +3088,7 @@ func start_new_run() -> void:
 	relics.clear(); relic_upgrades.clear(); pending_relic = ""; evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
 	for relic_id in Data.RELICS.keys(): damage_by_relic[relic_id] = 0.0
 	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); guardian_seq = 0; phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); pd_afterimages.clear(); pd_mark_uid = -1; pd_mark_time = 0.0; pd_guard_time = 0.0; pd_return_time = 0.0; pd_echo_cd = 0.0; pd_harvest_used = false; pd_execute_used = false; pd_guard_cd = 0.0; pd_last_cross_attack = ""; phase_chain = 0; phase_chain_timer = 0.0
+	sem_blood = 0.0; sem_bolt_cd.clear(); sem_domain_time = 0.0; sem_domain_total = 0.0; sem_domain_pulse = 0.0; sem_domain_kills = 0; sem_domain_clean = true; sem_rune_cd.clear(); sem_runes.clear(); sem_pools.clear(); sem_aftershocks.clear(); sem_rune_burst = 0; sem_rune_window = 0.0; sem_sacrifice_hp = 0; sem_domains_opened = 0; sem_first_domain_done = false; sem_domain_is_first = true; sem_extra_recover_used = false
 	xp = 0; xp_need = 3; xp_bank = 0.0; level = 1; skills.clear(); timers.clear(); shot_count = 0; blade_angle = 0.0
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
@@ -3805,7 +4179,7 @@ func _finalize_run(success: bool, reason: String) -> void:
 		challenge_rating = {"tier":"none", "conditions":{}}
 	var rating_tier := str(challenge_rating.get("tier", "none"))
 	var reward_events := build_challenge_reward_events(rating_tier)
-	run_result = {"rating_tier":rating_tier,"rating_conditions":challenge_rating.get("conditions", {}),"reward_events":reward_events,"challenge_metrics":challenge_result_metrics(),"run_id":run_config.get("run_id", ""),"mode_id":mode_id,"map_id":map_id,"difficulty_id":difficulty_id,"challenge_id":challenge_id,"hero_id":hero,"time":time,"kills":kills,"level":level,"healing":run_healing_total,"healing_by_source":healing_by_source.duplicate(true),"damage_dealt":run_damage_total,"damage_taken":run_damage_taken,"hp_damage":run_hp_damage,"shield_gained":run_shield_gained,"shield_absorbed":run_shield_absorbed,"shield_expired":run_shield_expired,"shield_overflow":run_shield_overflow,"shield_remaining":temp_hearts.size() + chest_shields.size(),"control_by_source":control_by_source.duplicate(true),"control_attempts":run_control_attempts,"control_effective":run_control_effective,"boss_phase_times":boss_phase_times.duplicate(true),"boss_weakpoint_break_times":boss_weakpoint_break_times.duplicate(true),"boss_attack_player_hits":boss_attack_player_hits,"boss_kill_time":boss_kill_time,"boss_spawned":boss_started_at >= 0.0,"damage_by_source":damage_by_source.duplicate(true),"damage_by_relic":damage_by_relic.duplicate(true),"relic_ids":relics.keys(),"relic_upgrades":relic_upgrades.duplicate(true),"combo_triggers":run_combo_triggers.duplicate(true),"success":success,"reason":reason,"reason_id":_reason_id_for(success, reason),"seed":run_config.get("seed",0),"rules_version":run_config.get("rules_version",2),"started_at":run_config.get("started_at",0.0),"finished_at":Time.get_unix_time_from_system()}
+	run_result = {"rating_tier":rating_tier,"rating_conditions":challenge_rating.get("conditions", {}),"reward_events":reward_events,"challenge_metrics":challenge_result_metrics(),"run_id":run_config.get("run_id", ""),"mode_id":mode_id,"map_id":map_id,"difficulty_id":difficulty_id,"challenge_id":challenge_id,"hero_id":hero,"time":time,"kills":kills,"level":level,"healing":run_healing_total,"healing_by_source":healing_by_source.duplicate(true),"damage_dealt":run_damage_total,"damage_taken":run_damage_taken,"hp_damage":run_hp_damage,"shield_gained":run_shield_gained,"shield_absorbed":run_shield_absorbed,"shield_expired":run_shield_expired,"shield_overflow":run_shield_overflow,"shield_remaining":temp_hearts.size() + chest_shields.size(),"control_by_source":control_by_source.duplicate(true),"control_attempts":run_control_attempts,"control_effective":run_control_effective,"boss_phase_times":boss_phase_times.duplicate(true),"boss_weakpoint_break_times":boss_weakpoint_break_times.duplicate(true),"boss_attack_player_hits":boss_attack_player_hits,"boss_kill_time":boss_kill_time,"boss_spawned":boss_started_at >= 0.0,"damage_by_source":damage_by_source.duplicate(true),"damage_by_relic":damage_by_relic.duplicate(true),"relic_ids":relics.keys(),"relic_upgrades":relic_upgrades.duplicate(true),"combo_triggers":run_combo_triggers.duplicate(true),"success":success,"reason":reason,"reason_id":_reason_id_for(success, reason),"blood_sacrifice_hp":sem_sacrifice_hp,"domains_opened":sem_domains_opened,"seed":run_config.get("seed",0),"rules_version":run_config.get("rules_version",2),"started_at":run_config.get("started_at",0.0),"finished_at":Time.get_unix_time_from_system()}
 	if mode_id == "challenge" and reason == "主动撤离":
 		RecordStore.register_challenge_abandon(run_result)
 	else:
@@ -4240,6 +4614,17 @@ func draw_hud() -> void:
 	for i in temp_hearts.size():
 		hud.draw_rect(Rect2(16 + i * 12, 61, 10, 8), Color("ffc62e"))
 		hud.draw_rect(Rect2(16 + i * 12, 65, 10.0 * temp_hearts[i] / TEMP_TIME, 2), Color("ffc62e"))
+	if hero == "semmelweis":
+		hud.draw_rect(Rect2(16, 72, 120, 6), Color("3a1e26"))
+		hud.draw_rect(Rect2(16, 72, 120.0 * sem_blood / SEM_BLOOD_MAX, 6), Color("c94b63"))
+		var blood_label := "血液 %d / 100" % int(sem_blood)
+		if sem_domain_time > 0.0:
+			blood_label = "血红之域 %.1fs" % sem_domain_time
+		elif sem_blood >= SEM_BLOOD_MAX and hp < 2:
+			blood_label = "生命不足，无法开启领域"
+		elif sem_blood >= SEM_BLOOD_MAX:
+			blood_label = "领域就绪"
+		text_at(Vector2(16, 90), blood_label, 9, Color("ffc9d3"))
 	panel_shape(Rect2(width / 2 - 50, 10, 100, 30))
 	var hud_kind := "elapsed"
 	if mode_id == "challenge":
@@ -4317,6 +4702,11 @@ func box(center: Vector2, size: float, color: Color) -> void:
 	draw_rect(Rect2((center - Vector2(size, size) / 2).round(), Vector2(size, size)), color)
 
 func sprite(id: String, center: Vector2, width: float, tint: Color = Color.WHITE) -> void:
+	# A missing sheet must never abort _draw; fall back to a plain marker so
+	# the rest of the frame still renders.
+	if not textures.has(id):
+		draw_circle(center, width * 0.4, Color(CHAR_COLOR()))
+		return
 	var texture = textures[id]
 	var size = Vector2(width, width * texture.get_height() / texture.get_width())
 	draw_texture_rect(texture, Rect2((center - size / 2).round(), size), false, tint)
@@ -4455,6 +4845,18 @@ func _draw() -> void:
 		var hazard_color = Color("ff9c45") if map_id == "wastes" else (Color("55d9e8") if map_id == "rift" else Color("f4e45c"))
 		draw_circle(hazard.pos,hazard.radius,Color(hazard_color,0.12 if hazard.active else 0.05))
 		draw_arc(hazard.pos,hazard.radius,0,TAU,28,hazard_color,3 if not hazard.active else 1)
+	if hero == "semmelweis":
+		if sem_domain_time > 0.0:
+			var domain_radius := _sem_domain_radius()
+			var domain_ratio := clampf(sem_domain_time / maxf(sem_domain_total, 0.001), 0.0, 1.0)
+			draw_circle(pos, domain_radius, Color(0.79, 0.29, 0.39, 0.10))
+			draw_arc(pos, domain_radius, 0, TAU, 48, Color("c94b63"), 3.0)
+			draw_arc(pos, domain_radius * domain_ratio, 0, TAU, 40, Color(1.0, 0.55, 0.62, 0.85), 2.0)
+		for rune in sem_runes:
+			if not bool(rune.get("done", false)):
+				draw_arc(Vector2(rune.pos), float(rune.radius), 0, TAU, 20, Color(0.85, 0.30, 0.42, 0.55), 2.0)
+		for pool in sem_pools:
+			draw_circle(Vector2(pool.pos), float(pool.radius), Color(0.62, 0.13, 0.22, 0.28))
 	for z in zones:
 		draw_circle(z.pos, z.radius, Color(z.color, 0.18))
 		draw_arc(z.pos, z.radius, 0, TAU, 24, Color(z.color, 0.6), 1)

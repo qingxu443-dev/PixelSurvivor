@@ -142,6 +142,25 @@ const CHARACTERS := {
 			"dimension_hunt": {"dimension_hunt_rift_mark": ["裂界印记", "穿梭命中精英或 Boss 后标记，后续攻击触发一次追加伤害"], "dimension_hunt_fold_execute": ["折跃处决", "再次穿梭命中标记目标时消耗印记造成集中爆发"]},
 		},
 	},
+	"semmelweis": {
+		"name": "塞梅尔维斯", "code": "BLOOD", "desc": "以生命开启血红之域，血液积累后爆发范围伤害", "color": "c94b63", "range": 260.0,
+		"exclusive": {
+			"coagulation": ["凝血飞弹", "强化基础飞弹的伤害与弹道质量"],
+			"red_domain": ["血色领域", "强化领域脉冲伤害与覆盖范围"],
+			"circulation": ["血液循环", "提高血液获取效率"],
+			"sacrifice": ["献血仪式", "强化献血后的风险与收益"],
+			"spreading": ["血之蔓延", "强化小术阵的范围、连锁与触发"],
+			"finale": ["终末血宴", "强化领域结束爆发"],
+		},
+		"evolutions": {
+			"coagulation": {"evo_twin_clot": ["双生凝血", "基础飞弹 +1，额外飞弹为 70% 伤害"], "evo_deep_clot": ["深层凝结", "穿透 +2，对精英与 Boss 额外 +20%"]},
+			"red_domain": {"evo_broad_rite": ["广域仪式", "领域范围 +25%，脉冲伤害 -10%"], "evo_high_pulse": ["高压脉冲", "脉冲伤害 +25%，范围 -10%"]},
+			"circulation": {"evo_fast_cycle": ["快速循环", "命中获取 +2，但单敌冷却固定 0.8 秒"], "evo_precise_bleed": ["精准采血", "精英与 Boss 击杀额外 +8 血液"]},
+			"sacrifice": {"evo_blood_pact": ["血契回响", "结束爆发命中至少 5 名敌人时恢复 1 HP"], "evo_danger_bloom": ["危境盛放", "低血时领域伤害 +20%，不再提供回血"]},
+			"spreading": {"evo_chain_rune": ["连锁术阵", "术阵向最近敌人传播一次"], "evo_blood_pool": ["持续血池", "术阵留下 1.5 秒持续伤害"]},
+			"finale": {"evo_execution_feast": ["处决盛宴", "低血量敌人额外受到 35% 伤害"], "evo_aftershock_finale": ["余震终章", "结束爆发后追加一次小范围余震"]},
+		},
+	},
 }
 
 # 藏品：type = passive 常驻 / cond 条件触发 / cool 冷却型 / once 一次性
