@@ -1992,6 +1992,8 @@ func show_challenge_select() -> void:
 	var offers = []
 	for id in ModeRegistry.CHALLENGES:
 		var item = ModeRegistry.CHALLENGES[id]
+		if not bool(item.get("available", true)):
+			continue
 		offers.append({"id":"challenge:"+id,"tag":"CHALLENGE","name":item.name,"desc":item.desc,"color":Color("b78bff")})
 	offers.append({"id":"back_modes","tag":"BACK","name":"返回模式选择","desc":"","color":Color("697386")})
 	show_cards(offers)
@@ -2068,6 +2070,10 @@ func show_difficulty_select() -> void:
 func start_new_run() -> void:
 	if mode_id == "challenge":
 		var challenge: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})
+		if not bool(challenge.get("available", true)):
+			say("该挑战仍在开发中，完成后会开放。")
+			show_challenge_select()
+			return
 		var required_hero := str(challenge.get("hero_id", ""))
 		if required_hero != "" and hero != required_hero:
 			say("本挑战限定角色：" + str(Data.CHARACTERS.get(required_hero, {}).get("name", required_hero)))
