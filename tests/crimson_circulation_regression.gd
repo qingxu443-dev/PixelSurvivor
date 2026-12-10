@@ -172,6 +172,15 @@ func _run() -> void:
 	expect(int(runner.boss_interrupts) == 1, "interrupt is counted exactly once")
 	expect(int(runner.boss_reverse_cast_uid) == -1, "interrupted cast is cancelled")
 
+	game.set("skills", {"cc_domain_resonance":1, "cc_domain_expansion":1})
+	game.set("sem_domain_time", 2.0)
+	var resonance_target := {"uid":9201,"hp":100.0,"pos":Vector2(runner.nodes[0].pos)}
+	expect(absf(runner.damage_multiplier(resonance_target, "sem_domain_pulse") - 1.15) < 0.001, "Domain Resonance boosts pulses near active nodes")
+	runner.on_domain_pulse_hit(3)
+	expect(absf(runner.consume_pulse_expansion() - 1.15) < 0.001, "three pulse hits arm one expanded next pulse")
+	expect(absf(runner.consume_pulse_expansion() - 1.0) < 0.001, "expanded pulse cannot stack or repeat without a new trigger")
+	expect(absf(runner.domain_duration_bonus() - 1.0) < 0.001, "left vessel extends Blood Domain by one second")
+	expect(absf(runner.rune_radius_multiplier() - 1.15) < 0.001, "right vessel expands rune radius by fifteen percent")
 	var metrics: Dictionary = runner.metrics()
 	expect(metrics.has("crimson_nodes_activated") and metrics.has("crimson_boss_interrupts"), "challenge metrics expose stable keys")
 
