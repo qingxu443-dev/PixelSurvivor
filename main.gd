@@ -2176,8 +2176,6 @@ func spawn(delta: float) -> void:
 						living_adds += 1
 				if living_adds >= 6:
 					break
-				if living_adds >= 6:
-					break
 			if enemies.size() < 180: spawn_enemy(pick_kind(),pos + Vector2.from_angle(randf()*TAU)*randf_range(340,440))
 		if mode_id == "challenge" and challenge_id == "phase_dodge" and not boss_spawned and enemies.size() > before_spawn:
 			# Stage roster: hounds first, lancers from 1:00, blockers from 3:00.
