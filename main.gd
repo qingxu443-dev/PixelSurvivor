@@ -5524,13 +5524,41 @@ func codex_branch_detail(hero_id: String, branch: String, accent: Color) -> Pane
 			evo_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			chip_col.add_child(evo_desc)
 			evo_row.add_child(chip)
-	col.add_child(ui_section_label("LEVEL CURVE · 每级实际变化", accent))
-	for level in range(1, 10):
-		var next_level := level + 1
-		var milestone := LevelPips.MILESTONES.has(next_level)
-		var line := make_label("Lv%d → %d    %s" % [level, next_level, SkillText.delta(branch, level)], 10, Color("8ee6a8") if milestone else Color("a4b2c4"))
-		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		col.add_child(line)
+	col.add_child(ui_section_label("LEVEL CURVE · 升级前 → 升级后", accent))
+	# 塞梅尔维斯走三列表格（等级 / before→after / Δ），数字全部来自
+	# SemRules.preview()；其他角色仍用一行一句的旧版式，行为不变。
+	var use_rule_rows := hero_id == "semmelweis" and SemRules.BRANCHES.has(branch)
+	if use_rule_rows:
+		var curve := GridContainer.new()
+		curve.columns = 3
+		curve.add_theme_constant_override("h_separation", 10)
+		curve.add_theme_constant_override("v_separation", 3)
+		col.add_child(curve)
+		for header in ["等级", "升级前 → 升级后", "变化"]:
+			curve.add_child(make_label(header, 9, Color("697386")))
+		for level in range(1, 10):
+			var next_level := level + 1
+			var milestone := LevelPips.MILESTONES.has(next_level)
+			var color := Color("8ee6a8") if milestone else Color("a4b2c4")
+			var rows := SemRules.preview(branch, level)
+			var before_after := "—"
+			var delta_text := "—"
+			if not rows.is_empty():
+				var parts: Array = []
+				for row in rows.slice(0, 2):
+					parts.append(SemRules.row_text(row, true))
+				before_after = " · ".join(parts)
+				delta_text = SemRules.row_delta_text(rows[0])
+			curve.add_child(make_label("Lv%d→%d" % [level, next_level], 9, color))
+			curve.add_child(make_label(before_after, 9, color))
+			curve.add_child(make_label(delta_text, 9, Color("7fe0b4") if milestone else Color("6f8fa8")))
+	else:
+		for level in range(1, 10):
+			var next_level := level + 1
+			var milestone := LevelPips.MILESTONES.has(next_level)
+			var line := make_label("Lv%d → %d    %s" % [level, next_level, SkillText.delta(branch, level)], 10, Color("8ee6a8") if milestone else Color("a4b2c4"))
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			col.add_child(line)
 	return panel
 
 func toggle_codex_branch(hero_id: String, branch: String) -> void:
@@ -6796,7 +6824,7 @@ func level_up() -> void:
 			if offers.size() >= 2: break
 			if not offers.any(func(o): return o.id == branch):
 				var upcoming = lv(branch)+1
-				offers.append({"id":branch,"tag":"专属·觉醒" if upcoming in [5,10] else "角色专属","name":"%s %d" % [exclusive[branch][0],upcoming],"desc":exclusive[branch][1],"delta":SkillText.delta(branch, lv(branch)),"color":CHAR_COLOR()})
+				offers.append({"id":branch,"tag":"专属·觉醒" if upcoming in [5,10] else "角色专属","name":"%s %d" % [exclusive[branch][0],upcoming],"desc":exclusive[branch][1],"delta":SkillText.delta(branch, lv(branch)),"rows":SemRules.preview(branch, lv(branch)),"color":CHAR_COLOR()})
 	for combo_id in Catalog.COMBO_EVOLUTIONS:
 		var combo = Catalog.COMBO_EVOLUTIONS[combo_id]
 		if skills.has(combo_id): continue
@@ -7005,9 +7033,18 @@ func show_cards(offers: Array) -> void:
 		var inner_w := (118.0 if compact_cards else card_w) - 18.0
 		var per_line := maxf(floor(inner_w / 10.0 * 0.9), 5.0)
 		var desc_lines: float = clampf(ceil(float(str(item.get("desc", "")).length()) / per_line), 1.0, 7.0)
-		var delta_text := str(item.get("delta", ""))
-		# "→ " 前缀也占两个字符；不计进去，最后两三个字就会掉到卡片外面。
-		var delta_lines: float = ceil((float(delta_text.length()) + 2.0) / per_line) if delta_text != "" else 0.0
+		var rows: Array = item.get("rows", [])
+		var delta_lines := 0.0
+		if not rows.is_empty():
+			# 结构化 before/after 行在 9 px 下比正文多放约 15% 的字，逐行估算再合计。
+			for row in rows.slice(0, 2):
+				delta_lines += ceil(float(SemRules.row_text(row, true).length()) / (per_line * 1.15))
+			if rows.size() == 1:
+				delta_lines += 1.0
+		else:
+			var delta_text := str(item.get("delta", ""))
+			# "→ " 前缀也占两个字符；不计进去，最后两三个字就会掉到卡片外面。
+			delta_lines = ceil((float(delta_text.length()) + 2.0) / per_line) if delta_text != "" else 0.0
 		# 10 px / 9 px 字号的实际行高约 15 px（不是字号的 1.3 倍），
 		# 基数 70 覆盖标签行、名称行、行距与上下内边距。
 		# 基数里再留 6 px 余量：7 张角色卡被挤到最小宽度 100 px 时，描述会多折
@@ -7067,8 +7104,19 @@ func show_cards(offers: Array) -> void:
 		# 不用 clip_text：它会把 Label 的最小高度压成 1 px，文字直接消失。
 		desc_label.max_lines_visible = 4
 		layout.add_child(desc_label)
-		# "下一级"用一行绿字单独标出来：玩家不需要自己算这一级到底加了什么。
-		if str(offer.get("delta", "")) != "":
+		# 塞梅尔维斯：直接给"升级前 → 升级后"的真实数值，最多两行，
+		# 数据来自 SemRules.preview()，与运行时、图鉴同一份规则。
+		var rows: Array = offer.get("rows", [])
+		if not rows.is_empty():
+			for row in rows.slice(0, 2):
+				var row_label := make_label(SemRules.row_text(row, true), 9, Color("7fe0b4"))
+				row_label.max_lines_visible = 1
+				layout.add_child(row_label)
+			if rows.size() == 1:
+				var delta_label := make_label(SemRules.row_delta_text(rows[0]), 9, Color("6f8fa8"))
+				delta_label.max_lines_visible = 1
+				layout.add_child(delta_label)
+		elif str(offer.get("delta", "")) != "":
 			var delta_label := make_label("→ " + str(offer.delta), 9, Color("7fe0b4"))
 			delta_label.max_lines_visible = 2
 			layout.add_child(delta_label)

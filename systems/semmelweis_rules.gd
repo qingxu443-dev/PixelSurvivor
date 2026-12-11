@@ -479,6 +479,36 @@ static func recovery_need(sacrifice_level: int) -> int:
 	return 12
 
 
+## 把一行预览压成一条可放进卡片的短句："飞弹伤害倍率 1.00→1.12×"。
+static func row_text(row: Dictionary, compact: bool = false) -> String:
+	var unit := str(row.get("unit", ""))
+	var before := float(row.get("before", 0.0))
+	var after := float(row.get("after", 0.0))
+	var label := str(row.get("label", ""))
+	if compact:
+		label = label.replace("倍率", "").replace("额外", "").strip_edges()
+	if unit == "%":
+		return "%s %.0f→%.0f%%" % [label, before, after]
+	if unit == "×":
+		return "%s %.2f→%.2f×" % [label, before, after]
+	if unit == "":
+		return "%s %.2f→%.2f" % [label, before, after]
+	return "%s %.1f→%.1f%s" % [label, before, after, unit]
+
+
+## 一行预览的变化量："Δ +0.12×" / "Δ +2 Blood"。
+static func row_delta_text(row: Dictionary) -> String:
+	var unit := str(row.get("unit", ""))
+	var delta := float(row.get("delta", 0.0))
+	var sign_text := "+" if delta >= 0.0 else ""
+	if unit == "%":
+		return "Δ %s%.0fpp" % [sign_text, delta]
+	if unit == "×":
+		return "Δ %s%.2f×" % [sign_text, delta]
+	return "Δ %s%.1f%s" % [sign_text, delta, unit]
+
+
+
 ## 一级一句话（skill_text 直接调用，禁止再写第二份公式）。
 static func level_effect(branch: String, level: int) -> String:
 	var rows := preview(branch, level - 1, {})
