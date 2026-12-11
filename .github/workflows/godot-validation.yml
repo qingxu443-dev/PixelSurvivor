@@ -70,7 +70,7 @@ jobs:
           echo "Clean import pass (strict)..."
           log="$(mktemp)"
           godot --headless --editor --path . --quit 2>&1 | tee "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log"; then
             echo "Godot reported script or resource errors during import."
             exit 1
           fi
@@ -80,7 +80,7 @@ jobs:
           set -euo pipefail
           log="$(mktemp)"
           godot --headless --path . --quit-after 3 2>&1 | tee "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log"; then
             echo "Godot reported errors while booting the main scene."
             exit 1
           fi
@@ -92,7 +92,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/content_audit.gd 2>&1 | tee "$log"
           grep -q "CONTENT AUDIT PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log"; then
             echo "Godot content audit reported engine errors."
             exit 1
           fi
@@ -103,7 +103,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/runtime_smoke.gd 2>&1 | tee "$log"
           grep -q "RUNTIME SMOKE PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log"; then
             echo "Runtime smoke scenarios reported failures."
             exit 1
           fi
@@ -114,7 +114,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/interactive_regression.gd 2>&1 | tee "$log"
           grep -q "INTERACTIVE REGRESSION PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|REGRESSION FAILURE:|INTERACTIVE REGRESSION FAILED:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'REGRESSION FAILURE:|INTERACTIVE REGRESSION FAILED:'; then
             echo "Interactive regression reported failures."
             exit 1
           fi
@@ -125,7 +125,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/mode_regression.gd 2>&1 | tee "$log"
           grep -q "MODE REGRESSION PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|MODE REGRESSION FAILURE:|MODE REGRESSION FAILED:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'MODE REGRESSION FAILURE:|MODE REGRESSION FAILED:'; then
             echo "Mode regression reported failures."
             exit 1
           fi
@@ -136,7 +136,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/record_store_regression.gd 2>&1 | tee "$log"
           grep -q "RECORD STORE REGRESSION PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|RECORD STORE REGRESSION FAILURE:|RECORD STORE REGRESSION FAILED:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'RECORD STORE REGRESSION FAILURE:|RECORD STORE REGRESSION FAILED:'; then
             echo "RecordStore regression reported failures."
             exit 1
           fi
@@ -148,7 +148,7 @@ jobs:
           log="$(mktemp)"
           timeout 90s godot --headless --path . --script res://tests/record_store_disk_regression.gd 2>&1 | tee "$log"
           grep -q "RECORD STORE DISK REGRESSION PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|RECORD STORE DISK REGRESSION FAILURE:|RECORD STORE DISK REGRESSION FAIL:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'RECORD STORE DISK REGRESSION FAILURE:|RECORD STORE DISK REGRESSION FAIL:'; then
             echo "On-disk RecordStore regression reported failures."
             exit 1
           fi
@@ -159,7 +159,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/hero_unlock_regression.gd 2>&1 | tee "$log"
           grep -q "HERO UNLOCK REGRESSION PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|HERO UNLOCK FAILURE:|HERO UNLOCK REGRESSION FAILED:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'HERO UNLOCK FAILURE:|HERO UNLOCK REGRESSION FAILED:'; then
             echo "Hero unlock regression reported failures."
             exit 1
           fi
@@ -170,7 +170,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/semmelweis_unlock_flow_regression.gd 2>&1 | tee "$log"
           grep -q "SEMMELWEIS UNLOCK FLOW REGRESSION PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|SEMMELWEIS UNLOCK FLOW FAILURE:|SEMMELWEIS UNLOCK FLOW REGRESSION FAILED:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'SEMMELWEIS UNLOCK FLOW FAILURE:|SEMMELWEIS UNLOCK FLOW REGRESSION FAILED:'; then
             echo "Semmelweis unlock flow regression reported failures."
             exit 1
           fi
@@ -181,7 +181,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/save_migration_regression.gd 2>&1 | tee "$log"
           grep -q "SAVE MIGRATION REGRESSION PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|SAVE MIGRATION REGRESSION FAILURE:|SAVE MIGRATION REGRESSION FAIL:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'SAVE MIGRATION REGRESSION FAILURE:|SAVE MIGRATION REGRESSION FAIL:'; then
             echo "On-disk SaveManager regression reported failures."
             exit 1
           fi
@@ -192,7 +192,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/relic_inventory_regression.gd 2>&1 | tee "$log"
           grep -q "RELIC INVENTORY REGRESSION PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|RELIC INVENTORY REGRESSION FAILURE:|RELIC INVENTORY REGRESSION FAILED:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'RELIC INVENTORY REGRESSION FAILURE:|RELIC INVENTORY REGRESSION FAILED:'; then
             echo "Relic inventory regression reported failures."
             exit 1
           fi
@@ -203,7 +203,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/phase_dodge_regression.gd 2>&1 | tee "$log"
           grep -q "PHASE DODGE PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|PHASE DODGE FAILURE:|PHASE DODGE FAIL:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'PHASE DODGE FAILURE:|PHASE DODGE FAIL:'; then
             echo "Phase Dodge regression reported failures."
             exit 1
           fi
@@ -214,7 +214,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/crimson_circulation_regression.gd 2>&1 | tee "$log"
           grep -q "CRIMSON CIRCULATION REGRESSION PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|CRIMSON CIRCULATION FAILURE:|CRIMSON CIRCULATION REGRESSION FAILED:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'CRIMSON CIRCULATION FAILURE:|CRIMSON CIRCULATION REGRESSION FAILED:'; then
             echo "Crimson Circulation regression reported failures."
             exit 1
           fi
@@ -225,7 +225,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/crimson_full_flow_regression.gd 2>&1 | tee "$log"
           grep -q "CRIMSON FULL FLOW REGRESSION PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|CRIMSON FULL FLOW FAILURE:|CRIMSON FULL FLOW REGRESSION FAILED:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'CRIMSON FULL FLOW FAILURE:|CRIMSON FULL FLOW REGRESSION FAILED:'; then
             echo "Crimson full-flow regression reported failures."
             exit 1
           fi
@@ -236,7 +236,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/flame_calamity_regression.gd 2>&1 | tee "$log"
           grep -q "FLAME CALAMITY PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|FLAME CALAMITY FAILURE:|FLAME CALAMITY FAIL:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'FLAME CALAMITY FAILURE:|FLAME CALAMITY FAIL:'; then
             echo "Flame Calamity regression reported failures."
             exit 1
           fi
@@ -247,7 +247,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/challenge_content_regression.gd 2>&1 | tee "$log"
           grep -q "CHALLENGE CONTENT PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|CHALLENGE CONTENT FAILURE:|CHALLENGE CONTENT FAIL:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'CHALLENGE CONTENT FAILURE:|CHALLENGE CONTENT FAIL:'; then
             echo "Challenge content regression reported failures."
             exit 1
           fi
@@ -258,7 +258,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/audio_manager_regression.gd 2>&1 | tee "$log"
           grep -q "AUDIO MANAGER REGRESSION PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|AUDIO FAILURE:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'AUDIO FAILURE:'; then
             echo "Audio manager regression reported failures."
             exit 1
           fi
@@ -269,7 +269,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/hero_balance_regression.gd 2>&1 | tee "$log"
           grep -q "HERO BALANCE REGRESSION PASSED" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|BALANCE FAILURE:' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'BALANCE FAILURE:'; then
             echo "Hero balance regression reported failures."
             exit 1
           fi
@@ -280,7 +280,7 @@ jobs:
           log="$(mktemp)"
           godot --headless --path . --script res://tests/probes/theme_audit.gd 2>&1 | tee "$log"
           grep -q "THEME AUDIT PASS" "$log"
-          if grep -E 'SCRIPT ERROR:|ERROR:|THEME AUDIT FAIL' "$log"; then
+          if ! bash tests/ci_strict_grep.sh "$log" 'THEME AUDIT FAIL'; then
             echo "Theme audit reported failures."
             exit 1
           fi
