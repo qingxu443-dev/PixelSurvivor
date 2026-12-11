@@ -833,7 +833,10 @@ func apply_touch_layout() -> void:
 	facility_button.position = facility_center - facility_size / 2.0
 	facility_button.size = facility_size
 	if is_instance_valid(focus_button):
-		var focus_center := facility_center + Vector2(0.0, facility_size.y + 6.0)
+		# 集火按钮放在右下角瞄准摇杆正上方：右手拇指从摇杆上移一小段即可点到，
+		# 避免与左上角的「交互」按钮贴得太近造成误触。
+		var aim_center := safe.position + _layout_point("aim_center", Vector2(0.90, 0.82)) * safe.size
+		var focus_center := aim_center + Vector2(0.0, -(STICK_RADIUS * 1.6 + 40.0))
 		focus_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		focus_button.position = focus_center - facility_size / 2.0
 		focus_button.size = facility_size
@@ -1396,6 +1399,20 @@ func _boss_weak_node_positions(boss: Dictionary) -> Array:
 			var node_pos: Vector2 = boss.pos + Vector2.from_angle(time * 0.8 + TAU * float(node_index) / 2.0) * 58.0
 			result.append({"index": node_index, "pos": node_pos, "radius": 8.0})
 	return result
+
+## 集火优先斩断弱点：返回 boss 距发射点最近的存活弱点节点位置（无弱点则返回 boss 中心）。
+func _weak_node_aim(boss: Dictionary, from: Vector2) -> Vector2:
+	var nodes := _boss_weak_node_positions(boss)
+	if nodes.is_empty():
+		return boss.pos
+	var best: Vector2 = boss.pos
+	var best_d := 1.0e9
+	for node in nodes:
+		var d: float = (node.pos as Vector2).distance_to(from)
+		if d < best_d:
+			best_d = d
+			best = node.pos
+	return best
 
 func hit_weak_node(boss: Dictionary, node_index: int, amount: float, source_id: String, anchor_bonus: bool = false) -> float:
 	var node_hps: Array = boss.get("weak_node_hps", [])
@@ -2334,7 +2351,12 @@ func main_attack(dir: Vector2) -> void:
 				var found := false
 				for e in enemies:
 					if int(e.get("uid", -1)) == target_id:
-						target_pos = e.pos
+						# 集火优先斩断 Boss 弱点：刃直接瞄准最近的存活弱点节点，
+						# 弹体命中判定会自动把这一击结算到该弱点上，先解除装甲再打本体。
+						if bool(e.get("boss", false)) and int(e.get("weak_nodes", 0)) > 0:
+							target_pos = _weak_node_aim(e, pos)
+						else:
+							target_pos = e.pos
 						found = true
 						break
 				if not found: continue

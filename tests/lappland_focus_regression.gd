@@ -40,6 +40,7 @@ func _run() -> void:
 	_test_tap_to_focus()
 	_test_manual_priority()
 	_test_focus_release()
+	_test_weakpoint_priority()
 
 	game.free()
 	if failures.is_empty():
@@ -161,3 +162,38 @@ func _test_focus_release() -> void:
 			e["pos"] = Vector2(game.get("pos").x + 1500.0, game.get("pos").y)
 	game.call("lappland_skills", 0.016)
 	expect(not bool(game.get("lappland_focus_manual")), "a target leaving the range releases the manual focus")
+
+
+func _test_weakpoint_priority() -> void:
+	# 集火目标是带弱点节点的首领时，刃应瞄准最近的存活弱点节点，
+	# 先解除装甲再打本体，而不是直接飞向首领中心。
+	var enemies: Array = game.get("enemies")
+	enemies.clear()
+	var player_pos: Vector2 = game.get("pos")
+	var boss := _enemy(201, player_pos + Vector2(300, 0), false, true)
+	boss["weak_node_hps"] = [90.0, 90.0]
+	boss["weak_nodes"] = 2
+	enemies.append(boss)
+	game.set("lappland_focus_id", "201")
+	game.set("lappland_focus_manual", true)
+	# 直接验证瞄准辅助：给定带弱点的 boss，返回的应是弱点节点位置而非 boss 中心。
+	var aim: Vector2 = game.call("_weak_node_aim", boss, player_pos)
+	expect(aim.distance_to(boss["pos"]) > 40.0, "weak-point aiming offsets from the boss body")
+	expect(aim.distance_to(player_pos) > 0.0, "weak-point aim point is a real position")
+	# 没有弱点节点时，瞄准点回退到 boss 中心。
+	var bare_boss := _enemy(202, player_pos + Vector2(300, 0), false, true)
+	bare_boss["weak_node_hps"] = []
+	bare_boss["weak_nodes"] = 0
+	var bare_aim: Vector2 = game.call("_weak_node_aim", bare_boss, player_pos)
+	expect(bare_aim.distance_to(bare_boss["pos"]) < 0.001, "no weak nodes falls back to the boss body")
+	# 刃实际飞向弱点节点：四刃的飞行方向不应再是「直指 boss 中心」。
+	game.set("shots", [])
+	game.call("main_attack", Vector2.RIGHT)
+	var shots: Array = game.get("shots")
+	var weakpoint_shot := false
+	for s in shots:
+		if str(s.get("source_id", "")) == "lappland_blade":
+			var vel: Vector2 = s["vel"]
+			if vel.normalized().dot((aim - player_pos).normalized()) > 0.9:
+				weakpoint_shot = true
+	expect(weakpoint_shot, "at least one blade flies toward the weak point, not the boss centre")
