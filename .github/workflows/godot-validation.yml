@@ -220,6 +220,28 @@ jobs:
             echo "1.2 map layout bridge regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 threat budget regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/threat_budget_regression.gd 2>&1 | tee "$log"
+          grep -q "THREAT BUDGET REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'THREAT BUDGET FAILURE:|THREAT BUDGET REGRESSION FAILED:'; then
+            echo "1.2 threat budget regression reported failures."
+            exit 1
+          fi
+      - name: Run 1.2 elite affix regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/elite_affix_regression.gd 2>&1 | tee "$log"
+          grep -q "ELITE AFFIX REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'ELITE AFFIX FAILURE:|ELITE AFFIX REGRESSION FAILED:'; then
+            echo "1.2 elite affix regression reported failures."
+            exit 1
+          fi
       - name: Run 1.2 enemy roster regression
         shell: bash
         run: |

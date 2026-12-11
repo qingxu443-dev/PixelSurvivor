@@ -221,3 +221,37 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 
 - `tests/map_layout_1_2_regression.gd` 扩到 **56 断言**：新增 12 个房间、每个设施点开放/可达/不同格、至少两间房可落设施、城区主题与通过校验、城区出生与撤离台可走且连通、城区同样给出设施点。
 - 本地全量 **52/52 PASS，91.6 s**；`content_audit` / `mode_regression` / `extraction_mode_regression`(40) / `extraction_variant_regression` / `ui_layout_regression`(66) 单跑全绿；静态审计 0 failure（`gdscript_sanity` 121 文件）。
+
+## 10. 追加 11：威胁预算 + 精英词缀（§29.2 / §91.3 / §21.2）
+
+**改动前的事实**：撤离模式的敌人压力只有两个旋钮——`base_wave_count × 阶段压力` 和 `elite_chance`。没有预算概念，没有职责上限，同一份压力可以同时来自波次和事件；精英只是"更大更硬"，没有一个可识别的第二条机制。审计里 `threat_budget` / `affix` 两个词在仓库命中数都是 0。
+
+**新增两个纯数据模块**
+
+| 模块 | 内容 |
+|---|---|
+| `systems/threat_budget.gd` | §91.3 全字段骨架（`encounter_id` / `threat_budget` / `spawn_window` / `max_alive_count` / `role_caps` / `elite_budget` / `elite_alive_cap` / `hazard_budget` / `reinforcement_budget` / `cooldown_between_waves` / `difficulty_profile`）；阶段基础预算 explore 7 → countdown 28；难度系数 normal 1.0 / hard 1.15 / extreme 1.3；五类压力来源（mission / alarm / dwell / high_risk / boss）各有 step 与 cap；`can_spawn()` 同时看预算、职责上限、同屏上限、精英上限；`tick()` 按 0.45/s 回收、喘息期 +1.6/s；`release()` 击杀返还 |
+| `systems/elite_affixes.gd` | 6 个词缀（装甲外壳 / 狂暴 / 迅捷 / 隐匿 / 增援 / 设施干扰），带 tags；`MAX_AFFIXES=2`；禁配表 `berserk+swift`、`stealth+sabotage`，另加"同组 reinforce 只能有一个"；`roll()` 确定性抽取（先抽一个，再抽合法搭档，抽不到就停在一个）；`modifiers()` 汇总倍率；`tier()` 1/2/3 与奖励倍率 1.0/1.15/1.3 封顶 |
+
+**接线（`main.gd`）**
+
+- `_start_extraction_run()` 建预算并 `EncounterDirector.attach_budget()`；`_director_overrides()` 保持城区加压不变。
+- `EncounterDirector.spawn_wave()` 里预算只是**闸门**：忙不过来就 `break` 并记 `budget_exhausted`；精英预算不够时这一波降级成普通敌人而不是整波作废。未挂预算的调度器（生存/无限/挑战 + 全部既有回归）走原路径，行为一字不变。
+- `_update_threat_budget()` 每帧回写存活统计、按"离出生点 >760 px"加 `high_risk`、按"20 秒内位移 <60 px"加 `dwell`、在"刚刚清空"那一下给一次喘息（长时间空场不继续补贴）。
+- 精英出场时按 `EncounterDirector.drain_affix_state()` 抽词缀并落到实例：速度/生命/承伤倍率、隐匿透明度、增援护卫（最多 2 个、受同屏上限约束）、设施干扰半径；HUD 层用头顶色块标出词缀。
+- 设施干扰的运行时效果：干扰精英活着且距撤离台 <260 px 时，`_update_extraction()` 传给 `ExtractionFlow.update()` 的 delta ×1.25，即守点与倒计时同步被拖快——反制方式就是先杀它。
+- `hit()` 里加 `affix_damage_taken`，装甲外壳按 0.72 承伤；兼容表保证它不会和第二个减伤词缀叠成无敌。
+
+**取舍与边界**
+
+- 数值全是 PLACEHOLDER。预案原话是"预算值必须实测，不在本节虚构固定数值"，所以这里冻结的是**结构与口径**（谁能涨、涨到哪封顶、什么时候停），不是平衡值。
+- 预算只做减法（限流），不做"预算换更强敌人"的加权抽卡。原因是现有 ROSTER 只有 6 种，按预算换强度会立刻退化成"总是刷装甲守卫"。
+- 词缀没有做"控制抗性"独立表：`ELITE_ARCHETYPES` 的 `lure_resist` 继续负责诱导抗性，控制/减速按统一规则走（预案要求"不因词缀改规则"），因此词缀不提供抗性加成。
+- 增援词的护卫是 `looter`，没有独立 AI；不新增召唤物类型，避免同时开"单位上限"和"新敌人"两摊。
+- 仍未做：三名新精英原型的行为脚本（现用 1.1 五套精英行为挂 1.2 的三种 role）、两名新 Boss、`hazard_budget` / `reinforcement_budget` 只在字段层存在、没有独立的事件池消耗方。
+
+**验证**
+
+- 新增 `tests/threat_budget_regression.gd`（49 断言）：字段齐全、阶段上限递增、来源 cap、`threat_budget` 硬上限、扣减/返还、职责与精英与同屏上限、喘息快于基础恢复、长时间空场不为负、调度器挂预算后波次被裁且记 `budget_exhausted`、未挂预算不出现预算事件、同种子同预算同波次同 spend。
+- 新增 `tests/elite_affix_regression.gd`（52 断言）：目录与上限、三类禁配（含顺序无关）、300 次抽取全合法且存在双词缀、同状态重放一致、倍率相乘与威胁倍率封顶、奖励按 tier 封顶、调度器 `affix_state` 同种子同步且 `dispose()` 复位。
+- 本地全量 **54/54 PASS，94.2 s**；静态审计 0 failure（`gdscript_sanity` 125 文件）。

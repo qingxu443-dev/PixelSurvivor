@@ -11,6 +11,8 @@ const ExtractionRules = preload("res://core/extraction_rules.gd")
 const MissionGraph = preload("res://systems/mission_graph.gd")
 const ExtractionFlow = preload("res://systems/extraction_flow.gd")
 const EncounterDirector = preload("res://systems/encounter_director.gd")
+const ThreatBudget = preload("res://systems/threat_budget.gd")
+const EliteAffixes = preload("res://systems/elite_affixes.gd")
 const RewardLedger = preload("res://systems/reward_ledger.gd")
 const ChallengeBriefing = preload("res://core/challenge_briefing.gd")
 const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
@@ -136,6 +138,10 @@ var extraction_pad_pos := Vector2.ZERO
 var extraction_interact := ""
 var extraction_resolved := false
 var extraction_spawn_timer := 0.0
+## 威胁预算用：滞留判定锚点与累计时间，以及"刚刚清空"的边沿标记。
+var threat_idle_anchor := Vector2.ZERO
+var threat_idle_time := 0.0
+var threat_was_empty := false
 const EXTRACTION_CELL := 40.0
 # ===== 1.2 地图布局（WP3→WP4）=====
 # 只有撤离模式会填这张表；旧模式的 world_map 保持空字典，所有碰撞/寻路调用
@@ -1869,6 +1875,10 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 	var mark_bonus := _tactical_marker_bonus(int(e.get("uid", -1)))
 	if mark_bonus > 0.0:
 		amount *= 1.0 + mark_bonus
+	# 精英词缀「装甲外壳」：按词缀表降低承伤，词缀组合已由兼容表限制，不会叠成无敌。
+	var affix_guard := float(e.get("affix_damage_taken", 1.0))
+	if affix_guard < 1.0:
+		amount *= affix_guard
 	# 1.2 震荡弹匣：普攻命中概率减速普通敌人（精英减半，Boss 仅反馈）。
 	if _relic_1_2_held("shock_magazine") and source_id != "" and not source_id.begins_with("relic_"):
 		_apply_shock_magazine(e)
@@ -4870,6 +4880,11 @@ func _start_extraction_run() -> void:
 	extraction_flow = ExtractionFlow.create(extraction_ctx, rules, extraction_mission)
 	extraction_ledger = RewardLedger.create(str(run_config.run_id))
 	extraction_director = EncounterDirector.create(str(run_config.run_id), int(run_config.seed), _director_overrides())
+	# 威胁预算：撤离模式的敌人压力统一从这本账支出（§29.2 / §91.3）。
+	EncounterDirector.attach_budget(extraction_director, ThreatBudget.create("extraction:" + map_id, difficulty_id))
+	threat_idle_anchor = pos
+	threat_idle_time = 0.0
+	threat_was_empty = true
 	extraction_resolved = false
 	extraction_interact = ""
 	extraction_spawn_timer = 0.0
@@ -4978,18 +4993,102 @@ func _spawn_extraction_wave(delta: float) -> void:
 		var role_id := str(entry["kind"])
 		var kind := _extraction_kind_for(role_id, str(entry.get("variant", "")))
 		var is_elite := bool(entry.get("elite", false))
+		var before_count := enemies.size()
 		spawn_enemy(kind, at, is_elite, _extraction_elite_type_for(role_id) if is_elite else "")
-		if is_elite:
+		if is_elite and enemies.size() > before_count:
+			# 精英词缀：同种子回放抽到同一组，兼容表在 systems/elite_affixes.gd。
+			var affix_state: Dictionary = EncounterDirector.drain_affix_state(extraction_director)
+			var affixes := EliteAffixes.roll(affix_state)
+			extraction_director["affix_state"] = affix_state
+			_apply_elite_affixes(enemies[-1], affixes)
 			var elite_def: Dictionary = Catalog.ELITES.get(_extraction_elite_type_for(role_id), {})
-			say("战术精英介入：" + str(elite_def.get("name", kind)))
+			say("战术精英介入：" + str(elite_def.get("name", kind)) + "（" + EliteAffixes.label(affixes) + "）")
+
+
+## 词缀的运行时效果：只改能读懂的那几项（速度/生命/减伤/透明度/增援数量/设施干扰）。
+func _apply_elite_affixes(e: Dictionary, affixes: Array) -> void:
+	if affixes.is_empty():
+		return
+	var mods := EliteAffixes.modifiers(affixes)
+	e["affixes"] = affixes
+	e["affix_tier"] = int(mods["tier"])
+	e["affix_damage_taken"] = float(mods["damage_taken"])
+	e["affix_alpha"] = float(mods["alpha"])
+	e["affix_pad_pressure"] = float(mods["pad_pressure"])
+	e["affix_pad_radius"] = float(mods["pad_radius"])
+	e["speed"] = float(e["speed"]) * float(mods["speed"])
+	e["hp"] = float(e["hp"]) * float(mods["hp"])
+	e["max_life"] = float(e["max_life"]) * float(mods["hp"])
+	# 增援：只带一次护卫，且受同屏上限约束，不做无限增援。
+	for index in range(mini(int(mods["adds"]), 2)):
+		if enemies.size() >= 26:
+			break
+		var offset := Vector2.from_angle(TAU * float(index) / 2.0) * 52.0
+		spawn_enemy("looter", Vector2(e["pos"]) + offset)
+
+
+## 设施干扰：精英活着且贴在撤离台附近时，守点与倒计时的节奏被拖慢/催快。
+func _sabotage_pressure() -> float:
+	if extraction_flow.is_empty():
+		return 0.0
+	var pressure := 0.0
+	for enemy in enemies:
+		if float(enemy.get("hp", 0.0)) <= 0.0 or float(enemy.get("affix_pad_pressure", 0.0)) <= 0.0:
+			continue
+		var radius := float(enemy.get("affix_pad_radius", 260.0))
+		if Vector2(enemy["pos"]).distance_to(extraction_pad_pos) <= radius:
+			pressure = maxf(pressure, float(enemy["affix_pad_pressure"]))
+	return pressure
+
+## 威胁预算推进：存活统计回写、来源加成、清空后的喘息（§29.2）。
+## 注意预算只影响"还能不能再放人"，不改任何既有数值。
+func _update_threat_budget(delta: float) -> void:
+	if extraction_director.is_empty():
+		return
+	var budget: Dictionary = extraction_director.get("budget", {})
+	if budget.is_empty():
+		return
+	var alive_roles: Dictionary = {}
+	var alive_total := 0
+	for enemy in enemies:
+		if float(enemy.get("hp", 0.0)) <= 0.0:
+			continue
+		alive_total += 1
+		var kind := str(enemy.get("kind", ""))
+		var role := EncounterDirector.role_of(kind)
+		if role == "":
+			role = "chase"
+		alive_roles[role] = int(alive_roles.get(role, 0)) + 1
+		if bool(enemy.get("elite", false)):
+			alive_roles["elite"] = int(alive_roles.get("elite", 0)) + 1
+	ThreatBudget.tick(budget, delta, alive_total, alive_roles)
+	# 高风险区域：离出生点足够远时缓慢加压，鼓励走深而不是贴边磨。
+	if world_map.has("spawn") and pos.distance_to(world_map["spawn"]) > 760.0:
+		ThreatBudget.add_pressure(budget, "high_risk", delta * 0.25)
+	# 滞留：20 秒内几乎没位移视为原地蹲守，缓慢加压（不能靠挂机把威胁清零）。
+	if pos.distance_to(threat_idle_anchor) > 60.0:
+		threat_idle_anchor = pos
+		threat_idle_time = 0.0
+	else:
+		threat_idle_time += delta
+		if threat_idle_time > 20.0:
+			ThreatBudget.add_pressure(budget, "dwell", delta * 0.12)
+	# 快速清理：只在"刚刚清空"这一下给喘息，长时间空场不继续补贴。
+	if alive_total == 0 and not threat_was_empty:
+		ThreatBudget.grant_respite(budget)
+	threat_was_empty = alive_total == 0
+
 
 ## 每帧推进撤离状态机，并把事件翻译成既有 UI / 音频反馈。
 func _update_extraction(delta: float) -> void:
 	if extraction_flow.is_empty() or extraction_resolved:
 		return
+	_update_threat_budget(delta)
 	var hold_radius := float((extraction_flow.get("rules", {}) as Dictionary).get("hold_radius", 96.0))
 	ExtractionFlow.set_player_in_hold(extraction_flow, pos.distance_to(extraction_pad_pos) <= hold_radius)
-	for event in ExtractionFlow.update(extraction_flow, delta):
+	# 设施干扰词缀：撤离台附近的干扰精英会把守点/倒计时推进速度改掉（+25%）。
+	var flow_delta := delta * (1.0 + _sabotage_pressure())
+	for event in ExtractionFlow.update(extraction_flow, flow_delta):
 		match event:
 			"beacon_complete":
 				say("信标已启动，守住撤离区。")
@@ -5036,6 +5135,9 @@ func _extraction_interact() -> void:
 			if MissionGraph.interact(extraction_mission, "main", extraction_ctx):
 				RunContext.transition(extraction_ctx, RunContext.PHASE_OBJECTIVE)
 				ExtractionFlow.set_signal_available(extraction_flow, true)
+				# 主任务完成即加压一档：拿到目标后压力上台阶，而不是原样继续。
+				if not extraction_director.is_empty():
+					ThreatBudget.add_pressure(extraction_director.get("budget", {}), "mission")
 				say("信标终端已启动，前往撤离台。")
 				sfx("extraction_signal_ready")
 				# 1.2 便携电容：完成设施交互恢复技能冷却（撤离入口）。
@@ -7801,6 +7903,12 @@ func _draw() -> void:
 			draw_arc(e.pos, e.size + 6.0, 0, TAU, 20, Color("f0d27a"), 2)
 		if e.elite:
 			draw_arc(e.pos, e.size, 0, TAU, 20, Color("ffc62e"), 2)
+			# 词缀标记：精英头顶按词缀色点出识别色块（隐匿在透明度上也看得出来）。
+			var affix_list: Array = e.get("affixes", [])
+			for affix_index in range(affix_list.size()):
+				var affix_spec: Dictionary = EliteAffixes.AFFIXES.get(str(affix_list[affix_index]), {})
+				var pip: Vector2 = Vector2(e["pos"]) + Vector2(-5.0 + 10.0 * float(affix_index), -float(e["size"]) - 9.0)
+				box(pip, 5, Color(str(affix_spec.get("color", "ffc62e"))))
 		if e.get("boss",false):
 			draw_arc(e.pos, e.size+7.0, 0, TAU, 28, Color("ff5368"), 3)
 			if e.get("boss_warning", false):
@@ -7813,6 +7921,9 @@ func _draw() -> void:
 		if e.get("shield_time",0.0) > 0.0 and e.get("shield_hp", 0.0) > 0.0:
 			draw_arc(e.pos,e.size+3.0,0,TAU,20,Color("55d9e8"),2)
 		var tint = Color(0.55, 0.75, 1.0) if e.slow_time > 0 or e.stun > 0 else Color.WHITE
+		var affix_alpha := float(e.get("affix_alpha", 1.0))
+		if affix_alpha < 1.0:
+			tint = Color(tint.r, tint.g, tint.b, tint.a * affix_alpha)
 		if bool(e.get("seed", false)):
 			# Fire seed reads as a brazier, not a creature: hollow disc + core.
 			soft_disc(e.pos, e.size, Color(1.0, 0.61, 0.27), 0.16, 4)

@@ -8,6 +8,8 @@ extends RefCounted
 const SCHEMA_VERSION := 1
 const PLACEHOLDER := true
 
+const ThreatBudget = preload("res://systems/threat_budget.gd")
+
 ## 三类 1.2 战术精英。signal_jammer 干扰撤离信号、hold_breaker 压迫守点区、
 ## path_hunter 追踪玩家路径；Boss 永不因猎印改变阶段脚本或仇恨。
 ## role 是三类语义，ROSTER 里每个具名敌人挂到其中一个 role 上：
@@ -80,8 +82,21 @@ static func create(run_id: String, seed_value: int, overrides: Dictionary = {}) 
 		"active_count": 0,
 		"events": [],
 		"boss": {},
+		# 威胁预算：默认不挂。挂上后刷怪要过预算与职责上限，未挂时行为与 1.1 一致。
+		"budget": {},
+		# 精英词缀抽取状态：同种子回放必须抽到同一组词缀。
+		"affix_state": {"state": absi(seed_value) + 7},
 		"disposed": false,
 	}
+
+
+## 给调度器挂一份威胁预算（见 systems/threat_budget.gd）。
+static func attach_budget(d: Dictionary, budget: Dictionary) -> void:
+	d["budget"] = budget
+
+
+static func drain_affix_state(d: Dictionary) -> Dictionary:
+	return d.get("affix_state", {"state": 1})
 
 
 static func validate(d: Dictionary) -> Array:
@@ -100,6 +115,10 @@ static func validate(d: Dictionary) -> Array:
 		problems.append("elite_chance out of range")
 	if float(config.get("boss_enrage_ratio", 0.0)) <= 0.0 or float(config.get("boss_enrage_ratio", 0.0)) >= 1.0:
 		problems.append("boss_enrage_ratio out of range")
+	var budget: Dictionary = d.get("budget", {})
+	if not budget.is_empty():
+		for problem in ThreatBudget.validate(budget):
+			problems.append("budget: " + str(problem))
 	return problems
 
 
@@ -174,6 +193,7 @@ static func spawn_wave(d: Dictionary, phase: String, occupied: Array, hold_cells
 	if int(d.get("elite_cooldown", 0)) <= 0 and phase != "explore" and _next(d) < float(config["elite_chance"]):
 		elite_pending = true
 	var tries := int(config["spawn_tries"])
+	var budget: Dictionary = d.get("budget", {})
 	var placed := 0
 	while placed < want and tries > 0:
 		tries -= 1
@@ -190,16 +210,33 @@ static func spawn_wave(d: Dictionary, phase: String, occupied: Array, hold_cells
 			var ids: Array = ELITE_ARCHETYPES.keys()
 			ids.sort()
 			kind = str(ids[int(_next(d) * ids.size())])
-			threat = float(ELITE_ARCHETYPES[kind]["threat"])
-			elite = true
-			# 先定 role 再定身份：精英的贴图必须是它那个 role 的成员，
-			# 否则「干扰信号的精英」会长成装甲守卫的样子。
-			var members: Array = role_members(str((ELITE_ARCHETYPES[kind] as Dictionary)["role"]))
-			variant = str(members[int(_next(d) * members.size())])
-			d["elite_cooldown"] = int(config["elite_cooldown_waves"])
-			(d["events"] as Array).append("elite_spawned")
+			var elite_role := role_of(kind)
+			# 预算不够、同屏精英已达上限时，这一波退化成普通敌人，而不是整波作废。
+			if not budget.is_empty() and not ThreatBudget.can_spawn(budget, phase, elite_role, true):
+				elite_pending = false
+				kind = "grunt"
+				d["elite_cooldown"] = maxi(int(d.get("elite_cooldown", 0)), 1)
+				variant = _weighted_roster_kind(d)
+			else:
+				threat = float(ELITE_ARCHETYPES[kind]["threat"])
+				elite = true
+				# 先定 role 再定身份：精英的贴图必须是它那个 role 的成员，
+				# 否则「干扰信号的精英」会长成装甲守卫的样子。
+				var members: Array = role_members(str((ELITE_ARCHETYPES[kind] as Dictionary)["role"]))
+				variant = str(members[int(_next(d) * members.size())])
+				d["elite_cooldown"] = int(config["elite_cooldown_waves"])
+				(d["events"] as Array).append("elite_spawned")
 		else:
 			variant = _weighted_roster_kind(d)
+		if not budget.is_empty():
+			var role := role_of(variant)
+			if role == "":
+				role = "chase"
+			if not ThreatBudget.can_spawn(budget, phase, role, elite):
+				# 预算耗尽时优先停止新增威胁，而不是继续堆单位（§29.2）。
+				(d["events"] as Array).append("budget_exhausted")
+				break
+			ThreatBudget.commit(budget, role, elite)
 		out.append({
 			"id": "%s:w%d:%d" % [str(d["run_id"]), int(d["wave_index"]), placed],
 			"kind": kind,
@@ -335,5 +372,12 @@ static func dispose(d: Dictionary) -> void:
 	d["wave_index"] = 0
 	d["elite_cooldown"] = 0
 	d["rng_state"] = absi(int(d.get("seed", 0))) + 1
+	d["affix_state"] = {"state": absi(int(d.get("seed", 0))) + 7}
+	var budget: Dictionary = d.get("budget", {})
+	if not budget.is_empty():
+		budget["spent"] = 0.0
+		budget["alive_total"] = 0
+		budget["alive_roles"] = {}
+		(budget["events"] as Array).clear()
 	(d["events"] as Array).clear()
 	d["disposed"] = true
