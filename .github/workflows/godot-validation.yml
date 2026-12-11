@@ -9,7 +9,18 @@ on:
       - '**/*.gd'
       - '**/*.py'
       - '**/*.tscn'
+      - '**/*.tres'
+      - '**/*.import'
+      - '**/*.png'
+      - '**/*.ogg'
+      - '**/*.wav'
       - 'project.godot'
+      - 'assets/**'
+      - 'addons/**'
+      - 'systems/**'
+      - 'data/**'
+      - 'core/**'
+      - 'challenges/**'
       - 'docs/**'
       - 'README.md'
       - 'TEST_REPORT.md'
@@ -42,7 +53,7 @@ jobs:
       - name: Install Godot 4 validation engine
         uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.4.1
+          version: 4.7.2
           use-dotnet: false
       - name: Report engine version
         run: godot --version
@@ -233,8 +244,42 @@ jobs:
             echo "Challenge content regression reported failures."
             exit 1
           fi
+      - name: Run audio manager regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/audio_manager_regression.gd 2>&1 | tee "$log"
+          grep -q "AUDIO MANAGER REGRESSION PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|AUDIO FAILURE:' "$log"; then
+            echo "Audio manager regression reported failures."
+            exit 1
+          fi
+      - name: Run hero balance regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/hero_balance_regression.gd 2>&1 | tee "$log"
+          grep -q "HERO BALANCE REGRESSION PASSED" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|BALANCE FAILURE:' "$log"; then
+            echo "Hero balance regression reported failures."
+            exit 1
+          fi
+      - name: Run theme audit (warm-gold palette, 9-slice, font)
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/probes/theme_audit.gd 2>&1 | tee "$log"
+          grep -q "THEME AUDIT PASS" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|THEME AUDIT FAIL' "$log"; then
+            echo "Theme audit reported failures."
+            exit 1
+          fi
       - name: Run source inventory and regression audits
         run: |
           python3 tests/source_audit.py
           python3 tests/regression_audit.py
           python3 tests/gdscript_sanity.py
+          python3 tests/upgrade_audit.py
