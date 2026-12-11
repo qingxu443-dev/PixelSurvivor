@@ -230,6 +230,28 @@ jobs:
             echo "1.2 extraction flow regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 encounter director regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/encounter_director_regression.gd 2>&1 | tee "$log"
+          grep -q "ENCOUNTER DIRECTOR REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'ENCOUNTER FAILURE:|ENCOUNTER DIRECTOR REGRESSION FAILED:'; then
+            echo "1.2 encounter director regression reported failures."
+            exit 1
+          fi
+      - name: Run 1.2 hero spec and challenge framework regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/hero_spec_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "HERO SPEC 1.2 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'HERO SPEC FAILURE:|HERO SPEC 1.2 REGRESSION FAILED:'; then
+            echo "1.2 hero spec regression reported failures."
+            exit 1
+          fi
       - name: Run Semmelweis unlock flow regression
         shell: bash
         run: |
