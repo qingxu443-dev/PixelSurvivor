@@ -25,8 +25,15 @@ const THEMES := {
 	"industrial": {"name": "废弃工业区", "floor": "131722", "wall": "2b3442", "edge": "5d7186"},
 	"wastes": {"name": "灰烬荒原", "floor": "1a120d", "wall": "3a2a20", "edge": "8b5f3c"},
 	"rift": {"name": "裂隙带", "floor": "10101f", "wall": "262043", "edge": "6b5ab5"},
+	"city": {"name": "失控城区", "floor": "161310", "wall": "3d3428", "edge": "a08a5f"},
 }
 const DEFAULT_THEME := {"name": "未知区域", "floor": "101522", "wall": "232a36", "edge": "5b6a80"}
+
+## 每张图自己的模块配比：工业区是厂房（房间为主），城区是街区（路口更密、房间更碎）。
+## 不写在 map_generator 里，是因为「哪张图长什么样」属于地图层，不是生成器规则。
+const MAP_WEIGHTS := {
+	"city": {"facility_room": 2, "crossroads": 2},
+}
 
 
 static func theme_for(map_id: String) -> Dictionary:
@@ -36,7 +43,7 @@ static func theme_for(map_id: String) -> Dictionary:
 ## 生成一局的布局。失败时退回"全开放"布局并把失败原因留在 problems 里，
 ## 而不是让一局游戏在软锁地图上开始。
 static func build(map_id: String, seed_value: int) -> Dictionary:
-	var layout := MapGenerator.generate(seed_value, CHUNKS_X, CHUNKS_Y)
+	var layout := MapGenerator.generate(seed_value, CHUNKS_X, CHUNKS_Y, MAP_WEIGHTS.get(map_id, {}))
 	_seal_border(layout)
 	var problems := MapNavigation.validate_navigation(layout, [])
 	var data := _pack(map_id, seed_value, layout, problems.is_empty())
@@ -139,6 +146,8 @@ static func _pack(map_id: String, seed_value: int, layout: Dictionary, valid: bo
 		pad = cell_center(extractions[0])
 	var device := _pick_device(layout, spawn, pad)
 	var theme := theme_for(map_id)
+	var rooms := _rooms(layout)
+	var facilities := _facility_spots(layout, rooms, spawn)
 	return {
 		"schema_version": SCHEMA_VERSION,
 		"generator_version": GENERATOR_VERSION,
@@ -155,6 +164,8 @@ static func _pack(map_id: String, seed_value: int, layout: Dictionary, valid: bo
 		"spawn": spawn,
 		"device": device,
 		"pad": pad,
+		"rooms": rooms,
+		"facility_spots": facilities,
 		"theme": theme,
 		"nav_ok": valid,
 		"fallback": false,
@@ -366,6 +377,73 @@ static func next_waypoint(layout: Dictionary, from: Vector2, to: Vector2) -> Vec
 		if point.distance_to(from) > CELL * 0.55:
 			return point
 	return to
+
+
+## 每个模块在世界里的位置与类型，供设施/事件按房间摆放。
+static func _rooms(layout: Dictionary) -> Array:
+	var out: Array = []
+	for p in layout.get("placements", []):
+		var entry: Dictionary = p
+		var origin: Vector2i = entry.get("origin", Vector2i.ZERO)
+		out.append({
+			"chunk_id": str(entry.get("chunk_id", "")),
+			"cx": int(entry.get("cx", 0)),
+			"cy": int(entry.get("cy", 0)),
+			"center": cell_center(origin + Vector2i(MapChunks.GRID / 2, MapChunks.GRID / 2)),
+		})
+	return out
+
+
+## 设施落位：出生房间与撤离平台之外，每个房间给一个点，优先用房间自带的交互格。
+## 早先是「玩家脚下随机撒 260~480 px」，会甩进墙里、也会三个设施挤在同一间房。
+static func _facility_spots(layout: Dictionary, rooms: Array, spawn: Vector2) -> Array:
+	var out: Array = []
+	var spawn_cell := cell_of(spawn)
+	var pad := Vector2.ZERO
+	var extractions: Array = layout.get("extraction_points", [])
+	if not extractions.is_empty():
+		pad = cell_center(extractions[0])
+	var probe := {
+		"blockers": _blockers_of(layout),
+		"width": int(layout.get("width", WIDTH)),
+		"height": int(layout.get("height", HEIGHT)),
+	}
+	for room in rooms:
+		var entry: Dictionary = room
+		var center: Vector2 = entry["center"]
+		if center.distance_to(spawn) < CELL * 2.0:
+			continue
+		if pad != Vector2.ZERO and center.distance_to(pad) < CELL * 2.0:
+			continue
+		var at := center
+		if str(entry["chunk_id"]) == "facility_room":
+			# facility_room 的 (3,2) 就是它自带的交互格，落在那里语义最正。
+			var origin := Vector2i(int(entry["cx"]) * MapChunks.GRID, int(entry["cy"]) * MapChunks.GRID)
+			var console := origin + Vector2i(3, 2)
+			if MapGenerator.is_walkable(layout, console.x, console.y):
+				at = cell_center(console)
+		if blocks_point(probe, at):
+			# 房间中心正好压在隔断上时退到格心之外，绝不把设施放进墙里。
+			at = snap_to_open(probe, at, 18.0)
+			if blocks_point(probe, at):
+				continue
+		if MapNavigation.find_path(layout, spawn_cell, cell_of(at)).is_empty():
+			continue
+		out.append(at)
+		if out.size() >= 4:
+			break
+	return out
+
+
+static func _blockers_of(layout: Dictionary) -> Dictionary:
+	var blockers := {}
+	var cells: Array = layout.get("cells", [])
+	for y in range(cells.size()):
+		var row := str(cells[y])
+		for x in range(row.length()):
+			if MapChunks.semantic_of(row.substr(x, 1)) == MapChunks.SEM_BLOCKING:
+				blockers[_key(Vector2i(x, y))] = true
+	return blockers
 
 
 static func summary(data: Dictionary) -> String:

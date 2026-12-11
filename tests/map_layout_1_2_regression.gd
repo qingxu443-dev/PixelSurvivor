@@ -145,6 +145,37 @@ func _initialize() -> void:
 			break
 	expect(stress_ok, "eight seeds all give a walkable spawn → pad route")
 
+	# 房间清单与设施落位：设施只能在「出生房间与撤离平台之外」的可达房间里。
+	expect((data["rooms"] as Array).size() == 12, "4x3 chunks produce twelve rooms")
+	var spots: Array = data["facility_spots"]
+	expect(not spots.is_empty(), "the layout offers facility spots")
+	var spots_ok := true
+	var seen_cells: Dictionary = {}
+	for spot in spots:
+		var point: Vector2 = spot
+		if MapLayout.blocks_point(data, point):
+			spots_ok = false
+			break
+		if MapNavigation.find_path(layout, MapLayout.cell_of(data["spawn"]), MapLayout.cell_of(point)).is_empty():
+			spots_ok = false
+			break
+		var key := str(MapLayout.cell_of(point))
+		if seen_cells.has(key):
+			spots_ok = false
+			break
+		seen_cells[key] = true
+	expect(spots_ok, "every facility spot is open, reachable and in its own room")
+	expect(spots.size() >= 2, "at least two rooms can host a facility")
+
+	# 失控城区：同一套几何规则，不同的模块配比与主题。
+	var city := MapLayout.build("city", 20261211)
+	expect(str(city["theme"]["name"]) == "失控城区", "city keeps its own theme")
+	expect(not bool(city["fallback"]), "city layout passes validation")
+	expect(not MapLayout.blocks_point(city, city["spawn"]), "city spawn is walkable")
+	expect(not MapLayout.blocks_point(city, city["pad"]), "city pad is walkable")
+	expect(not (city["facility_spots"] as Array).is_empty(), "city layout offers facility spots")
+	expect(not MapNavigation.find_path(city["layout"], MapLayout.cell_of(city["spawn"]), MapLayout.cell_of(city["pad"])).is_empty(), "city spawn reaches the pad")
+
 	expect(MapChunks.WALKABLE.has(MapChunks.SEM_SPAWN), "spawn cells are walkable")
 	expect(str(MapLayout.summary(data)).contains("hash="), "summary exposes the layout hash for reproduction")
 

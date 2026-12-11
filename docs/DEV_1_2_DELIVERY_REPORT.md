@@ -184,10 +184,40 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 - 敌人仍按各自原逻辑直线移动，寻路只做"这一帧被墙挡住"的位移重定向；贴墙摩擦、门口拥堵是已知现象，没有做 NavMesh 或流场。
 - 冲刺类技能（相位突进、猎杀精英的锁定冲刺）可能在拐角擦过墙体一帧，下一次 `resolve` 会推回来，没有做连续碰撞检测。
 - 在露天地图里 `resolve()` 每帧对每个单位最多查 4 格，40 敌人的开销可忽略；寻路按 `NAV_FRAME_BUDGET=4` 排队，不会出现整帧全图 BFS。
-- 「失控城区」这张新地图、10 类设施的主题分布、路线角色（主/快捷/高危/迂回/撤离）**仍未做**，本次只把生成器接进了既有三张图。
+- 「失控城区」这张新地图、10 类设施的主题分布、路线角色（主/快捷/高危/迂回/撤离）**仍未做**，本次只把生成器接进了既有三张图。（其中"失控城区"与设施按房间落位已在追加 10 补上，路线角色仍未做。）
 
 **验证**
 
 - 新套件 `tests/map_layout_1_2_regression.gd`：46 断言，覆盖同种子同哈希（MAP-001）、版本化与换种子换哈希（MAP-002）、出生/终端/平台三点可走通（MAP-012/013）、全封死地图必须回退（MAP-014 雏形）、圆心入墙必被推出（MAP-005）、外圈封闭、越界视为墙（MAP-016）、40 px 占用格一致性、8 个种子的动线压力。
 - 本地全量：**52/52 PASS，110.9 s**；`extraction_mode_regression` 三局均打印真实 `layout_hash`（如 `industrial seed=3489130955 hash=27035003 walls=103`），确认走的是生成布局而不是回退分支。
 - 静态审计 0 failure（`gdscript_sanity` 121 文件）。
+
+## 9. 追加 10：失控城区落地 + 设施按房间落位
+
+**为什么做这两件**：预案 §1 把撤离场地定为"废弃工业区 / 失控城区"两张，仓库只有工业区；预案 §89.6 要求城区是"密集街区、波次更凶"，此前没有任何差异。设施这边更实际：三个撤离设施原本是"玩家脚下 260~480 px 随机撒点 + 吸附"，会三个挤一屋、会甩到隔断另一侧，接上墙体后这个缺陷直接变成"设施在墙里摸不到"。
+
+**改动**
+
+| 事项 | 落点 |
+|---|---|
+| 第 7 张地图 `city`（失控城区，仅撤离可选）+ 每张图的 `modes` 白名单 + `maps_for(mode_id)` | `core/mode_registry.gd` |
+| 地图选择列表按模式过滤（撤离只出工业区/城区；挑战图不进常规列表） | `main.gd:show_map_select()` |
+| `generate()` 增加第 4 个参数 `weights`（默认空 = 行为不变），`_pick_chunk` 透传，`_weight_of()` 优先级：调用方配比 → 全局 `CHUNK_WEIGHTS` → 1（显式 0 可排除） | `systems/map_generator.gd` |
+| 城市主题（暖褐地面 161310 / 墙 3d3428 / 描边 a08a5f）与每图 `MAP_WEIGHTS`（city = 房间 2 : 路口 2，街头更碎），拼图时传入生成器 | `systems/map_layout_1_2.gd:THEMES / MAP_WEIGHTS` |
+| `rooms`（12 个模块的世界中心与类型）与 `facility_spots`（跳过出生房与撤离房，`facility_room` 优先取本地 (3,2) 控制台格，校验可走 + BFS 可达 + 不重复，最多 4 个） | `map_layout_1_2.gd:_rooms() / _facility_spots()` |
+| 设施实际落位改由布局给点 | `main.gd:_place_extraction_facilities()`，在 `_start_extraction_run()` 内调用 |
+| 城区调度加压：`base_wave_count 4 / max_concurrent 26 / elite_chance 0.42`，其余地图沿用默认 | `main.gd:_director_overrides()` → `EncounterDirector.create()` |
+| 城区底色分支 | `main.gd:draw_space()` |
+| 地图数 6→7、撤离恰 2 张、survival 不含 city 的断言 | `tests/content_audit.gd` |
+
+**取舍**
+
+- 城市模块配比刻意做得比工业区"更碎"（房间:路口 = 2:2），代价是城区更容易出现单格门与死路，靠 `MapNavigation.validate_navigation()` 与全开放回退兜底，仍属"能跑、不精致"。
+- `facility_spots` 上限 4，是因为撤离设施目前正好 4 类；多出来的房间留给后续的物资点/事件点，不在这里预埋。
+- 设施点位只保证"开放 + 可达 + 不同房间"，没有做"三个设施之间距离最大化"，也不考虑离撤离台的远近分布；这是下一步路线角色（主/快捷/高危）的活。
+- 挑战图（诊所/森林/月猎）与荒原/裂隙被标成不进撤离列表，只是白名单，它们的场地仍是各自手写布局，不接生成器。
+
+**验证**
+
+- `tests/map_layout_1_2_regression.gd` 扩到 **56 断言**：新增 12 个房间、每个设施点开放/可达/不同格、至少两间房可落设施、城区主题与通过校验、城区出生与撤离台可走且连通、城区同样给出设施点。
+- 本地全量 **52/52 PASS，91.6 s**；`content_audit` / `mode_regression` / `extraction_mode_regression`(40) / `extraction_variant_regression` / `ui_layout_regression`(66) 单跑全绿；静态审计 0 failure（`gdscript_sanity` 121 文件）。

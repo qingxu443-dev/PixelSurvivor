@@ -183,12 +183,23 @@ const CHALLENGES := {
 }
 const MAPS := {
 	"industrial": {"name":"废弃工业区", "desc":"机械精英活跃；周期性危险电区。", "rule":"电区会在地面预警后短暂放电。", "color":"68758c"},
-	"wastes": {"name":"灼热荒原", "desc":"灼烧地带与火焰事件；持续移动更安全。", "rule":"每隔一段时间出现灼热地带。", "color":"b66b3d"},
-	"rift": {"name":"相位遗迹", "desc":"空间裂隙改变战场位置与敌群路线。", "rule":"裂隙周期性牵引附近单位。", "color":"7863b5"},
-	"crimson_clinic": {"name":"猩红医疗设施", "desc":"失控的血液循环实验场。", "rule":"激活循环节点，清理血红污染并击败无脉之核。", "color":"8e354c"},
-	"winter_forest": {"name":"冬季腐化森林", "desc":"枯木与冻土之间，旧日的守誓仍在这里徘徊。", "rule":"点亮枯枝节点，唤起枯冠猎主。", "color":"7d8f86"},
-	"moon_hunt": {"name":"月下猎场", "desc":"月光下的开阔猎场，刃痕在空气里留下轨迹。", "rule":"撑过四段压制，斩落狩场主宰。", "color":"5f7fa8"}
+	"wastes": {"name":"灼热荒原", "desc":"灼烧地带与火焰事件；持续移动更安全。", "rule":"每隔一段时间出现灼热地带。", "color":"b66b3d", "modes":["survival","infinite","challenge"]},
+	"rift": {"name":"相位遗迹", "desc":"空间裂隙改变战场位置与敌群路线。", "rule":"裂隙周期性牵引附近单位。", "color":"7863b5", "modes":["survival","infinite","challenge"]},
+	"city": {"name":"失控城区", "desc":"街道被路障与监控切成碎块；巡逻密度高于工业区。", "rule":"城区街网更窄，敌人波次更密，适合短促交战。", "color":"8d7f5e", "modes":["extraction"]},
+	"crimson_clinic": {"name":"猩红医疗设施", "desc":"失控的血液循环实验场。", "rule":"激活循环节点，清理血红污染并击败无脉之核。", "color":"8e354c", "modes":["challenge"]},
+	"winter_forest": {"name":"冬季腐化森林", "desc":"枯木与冻土之间，旧日的守誓仍在这里徘徊。", "rule":"点亮枯枝节点，唤起枯冠猎主。", "color":"7d8f86", "modes":["challenge"]},
+	"moon_hunt": {"name":"月下猎场", "desc":"月光下的开阔猎场，刃痕在空气里留下轨迹。", "rule":"撑过四段压制，斩落狩场主宰。", "color":"5f7fa8", "modes":["challenge"]}
 }
+
+
+## 某模式可选的地图：没写 modes 的地图对所有模式开放（工业区就是这么用的）。
+static func maps_for(mode_id: String) -> Array:
+	var out: Array = []
+	for id in MAPS:
+		var modes: Array = MAPS[id].get("modes", [])
+		if modes.is_empty() or modes.has(mode_id):
+			out.append(str(id))
+	return out
 const DIFFICULTIES := {
 	"normal": {"name":"普通", "hp":1.0, "damage":1.0, "pressure":1.0},
 	"hard": {"name":"困难", "hp":1.25, "damage":1.15, "pressure":1.15},

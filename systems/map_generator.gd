@@ -21,7 +21,7 @@ const MAX_PLACEMENT_ATTEMPTS := 12
 const CHUNK_WEIGHTS := {"facility_room": 4, "crossroads": 1}
 
 
-static func generate(seed_value: int, width_chunks: int = 3, height_chunks: int = 3) -> Dictionary:
+static func generate(seed_value: int, width_chunks: int = 3, height_chunks: int = 3, weights: Dictionary = {}) -> Dictionary:
 	var layout_rng := _stream(seed_value, "layout")
 	var library := MapChunks.chunks()
 	# 生成器只使用四向连通模块，保证任意拼接都处于同一连通分量；
@@ -45,7 +45,7 @@ static func generate(seed_value: int, width_chunks: int = 3, height_chunks: int 
 				forced = "facility_room"
 			elif cx == width_chunks - 1 and cy == height_chunks - 1:
 				forced = "extraction_pad"
-			var pick := forced if forced != "" else _pick_chunk(library, ids, layout_rng, chosen, cx, cy, width_chunks, height_chunks)
+			var pick := forced if forced != "" else _pick_chunk(library, ids, layout_rng, chosen, cx, cy, width_chunks, height_chunks, weights)
 			chosen["%d,%d" % [cx, cy]] = pick
 			placements.append({
 				"cx": cx, "cy": cy, "chunk_id": pick,
@@ -83,12 +83,12 @@ static func _stream(seed_value: int, purpose: String) -> RandomNumberGenerator:
 	return rng
 
 
-static func _pick_chunk(library: Dictionary, ids: Array, rng: RandomNumberGenerator, chosen: Dictionary, cx: int, cy: int, width_chunks: int, height_chunks: int) -> String:
+static func _pick_chunk(library: Dictionary, ids: Array, rng: RandomNumberGenerator, chosen: Dictionary, cx: int, cy: int, width_chunks: int, height_chunks: int, weights: Dictionary = {}) -> String:
 	var candidates: Array = ids.duplicate()
 	for _attempt in range(MAX_PLACEMENT_ATTEMPTS):
 		if candidates.is_empty():
 			break
-		var candidate := _weighted_pick(candidates, rng)
+		var candidate := _weighted_pick(candidates, rng, weights)
 		candidates.erase(candidate)
 		if _compatible(library, chosen, candidate, cx, cy):
 			return candidate
@@ -96,17 +96,23 @@ static func _pick_chunk(library: Dictionary, ids: Array, rng: RandomNumberGenera
 	return "crossroads"
 
 
-## 按 CHUNK_WEIGHTS 抽一个候选；权重之和为零时退回等概率。
-static func _weighted_pick(candidates: Array, rng: RandomNumberGenerator) -> String:
+## 按权重抽一个候选：调用方传入的配比优先，其次用全局 CHUNK_WEIGHTS，最后是 1。
+static func _weighted_pick(candidates: Array, rng: RandomNumberGenerator, weights: Dictionary = {}) -> String:
 	var total := 0
 	for id in candidates:
-		total += maxi(int(CHUNK_WEIGHTS.get(str(id), 1)), 1)
+		total += _weight_of(str(id), weights)
 	var roll := rng.randi_range(1, maxi(total, 1))
 	for id in candidates:
-		roll -= maxi(int(CHUNK_WEIGHTS.get(str(id), 1)), 1)
+		roll -= _weight_of(str(id), weights)
 		if roll <= 0:
 			return str(id)
 	return str(candidates[candidates.size() - 1])
+
+
+static func _weight_of(id: String, weights: Dictionary) -> int:
+	if weights.has(id):
+		return maxi(int(weights[id]), 0)
+	return maxi(int(CHUNK_WEIGHTS.get(id, 1)), 1)
 
 
 static func _compatible(library: Dictionary, chosen: Dictionary, candidate: String, cx: int, cy: int) -> bool:

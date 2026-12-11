@@ -4670,7 +4670,8 @@ func show_map_select() -> void:
 	title.text = "// 选择战场区域"
 	info.text = "地图规则会改变危险分布与事件权重。"
 	var offers = []
-	for id in ModeRegistry.MAPS:
+	# 地图按模式过滤：撤离只开放废弃工业区与失控城区，挑战图不进常规选择列表。
+	for id in ModeRegistry.maps_for(mode_id):
 		var item = ModeRegistry.MAPS[id]
 		offers.append({"id":"map:"+id,"tag":"SECTOR","name":item.name,"desc":item.desc+"\n"+item.rule,"color":Color(item.color)})
 	var back_id := "back_challenge_detail" if mode_id == "challenge" and str(ModeRegistry.CHALLENGES.get(challenge_id, {}).get("hero_id", "")) != "" else "back_heroes"
@@ -4868,10 +4869,11 @@ func _start_extraction_run() -> void:
 	])
 	extraction_flow = ExtractionFlow.create(extraction_ctx, rules, extraction_mission)
 	extraction_ledger = RewardLedger.create(str(run_config.run_id))
-	extraction_director = EncounterDirector.create(str(run_config.run_id), int(run_config.seed))
+	extraction_director = EncounterDirector.create(str(run_config.run_id), int(run_config.seed), _director_overrides())
 	extraction_resolved = false
 	extraction_interact = ""
 	extraction_spawn_timer = 0.0
+	_place_extraction_facilities()
 	# 终端与撤离台来自 1.2 的布局层：终端在离出生点最远的交互房间，
 	# 撤离台在右下模块，两者之间由生成器保证真实可走的路线（MAP-012/013）。
 	if not world_map.is_empty():
@@ -4889,6 +4891,24 @@ func _start_extraction_run() -> void:
 		say("信号静默：自动扫描与远距离标记已关闭，仅保留主任务与危险预警。")
 	else:
 		say("限时撤离：抵达信标终端完成任务，然后在撤离台启动信标。")
+
+## 撤离模式的调度覆盖：城区是密集街区，波次与并发上限比工业区高一档（预案 89.6）。
+## 其余地图沿用 EncounterDirector.DEFAULT_CONFIG 的占位值，不做每图特调。
+func _director_overrides() -> Dictionary:
+	if map_id == "city":
+		return {"base_wave_count": 4, "max_concurrent": 26, "elite_chance": 0.42}
+	return {}
+
+
+## 设施落位：不再是「玩家脚下随机撒 260~480 px」，而是按布局房间走，
+## 三个设施一定落在不同房间、一定可达、一定不在墙里。
+func _place_extraction_facilities() -> void:
+	var spots: Array = world_map.get("facility_spots", [])
+	if spots.is_empty():
+		return
+	for i in range(mini(spots.size(), facility_nodes.size())):
+		facility_nodes[i]["pos"] = spots[i]
+
 
 ## 撤离模式敌人类型映射：调度器用战术语义名，主流程用既有敌种。
 ## 撤离调度条目 → 场上贴图键。
@@ -7493,6 +7513,7 @@ func draw_space() -> void:
 	elif map_id == "crimson_clinic": bg = Color("170b16")
 	elif map_id == "winter_forest": bg = Color("101a18")
 	elif map_id == "moon_hunt": bg = Color("0d1424")
+	elif map_id == "city": bg = Color("161310")
 	draw_rect(MAP, bg)
 	# 撤离模式有真实墙体：地面 + 墙块 + 外墙描边。旧模式继续走下面的程序化装饰，
 	# 两套画法不混用，避免墙体被星云圆斑盖成一片糊。
