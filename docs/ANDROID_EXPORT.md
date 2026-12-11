@@ -28,10 +28,26 @@ godot --headless --path . --export-debug Android /tmp/pv_test.apk
 
 Godot 读到了预设 `Android` 并开始导出，随后只报三件事：`android_debug.apk` / `android_release.apk` 模板不存在、`platform-tools` 缺失、`build-tools` 缺失。也就是说预设本身语法与键名是有效的，缺的是环境。**这不等于导出成功，也不等于装到手机能跑。**
 
+### 1.1 复验（2026-12-11）
+
+用本地 **Godot 4.7.2.stable** 重跑同一命令，预设被正常读取、资源扫描完成，最终报四个缺口后退出，`build/` 无 APK 产物：
+
+```
+No export template found at .../export_templates/4.7.2.stable/android_debug.apk
+No export template found at .../export_templates/4.7.2.stable/android_release.apk
+Invalid Android SDK path in Editor Settings. Missing 'platform-tools' directory!
+Invalid Android SDK path in Editor Settings. Missing 'build-tools' directory!
+ERROR: Project export for preset "Android" failed.
+```
+
+结论与之前一致：**预设有效，环境缺三样（4.7.2 导出模板、SDK platform-tools、SDK build-tools）；沙箱内无法产出 APK，Android 实机验收仍未完成。** 版本预设已随 1.1 升到 `version/name=1.1` / `version/code=2`。
+
 ## 补环境
 
-1. **导出模板。** 编辑器里 `Editor → Manage Export Templates → Download and Install`，版本必须与编辑器完全一致（本仓库在 4.4.1 CI 与 4.7.2 本地都跑过，模板要跟着你用来导出的那个版本）。装完确认目录存在：
+1. **导出模板。** 编辑器里 `Editor → Manage Export Templates → Download and Install`，版本必须与你用来导出的 Godot 完全一致（本仓库 CI 与本地自 1.1 起统一为 4.7.2）。装完确认目录存在：
    `~/.local/share/godot/export_templates/<version>/android_debug.apk`、`android_release.apk`。
+   1.1 起本地与 CI 统一为 **Godot 4.7.2**，模板目录须为
+   `~/.local/share/godot/export_templates/4.7.2.stable/`。
 
 2. **Android SDK。** 需要 `platform-tools`（adb）与 `build-tools`（apksigner）。在 `Editor → Editor Settings → Export → Android` 里填 SDK 路径。Android Studio 的默认位置即可。
 
