@@ -7,6 +7,7 @@ const Main = preload("res://main.gd")
 const AudioMgr = preload("res://systems/audio_manager.gd")
 const VfxLibrary = preload("res://systems/vfx_library.gd")
 const Feedback = preload("res://core/extraction_feedback.gd")
+const EntityFeedback = preload("res://core/entity_feedback.gd")
 
 var failures: Array[String] = []
 var assertions := 0
@@ -24,6 +25,7 @@ func _initialize() -> void:
 	_test_asset_files()
 	_test_import_settings()
 	_test_audio_policies()
+	_test_entity_feedback()
 	_test_visual_redundancy()
 	if failures.is_empty():
 		print("FEEDBACK MAPPING REGRESSION PASS (%d assertions)" % assertions)
@@ -54,7 +56,7 @@ func _test_mapping_integrity() -> void:
 		var e := Feedback.for_event(event_id)
 		expect(Main.SFX_PATHS.has(str(e["sfx"])), "event %s references a registered sfx key" % str(event_id))
 	expect(Main.SFX_PATHS.has(Feedback.FALLBACK_SFX), "fallback sfx exists in SFX_PATHS")
-	expect(Main.SFX_PATHS.size() == 25, "SFX_PATHS now holds 25 entries, got %d" % Main.SFX_PATHS.size())
+	expect(Main.SFX_PATHS.size() == 55, "SFX_PATHS now holds 55 entries (25 + 30 entity sfx), got %d" % Main.SFX_PATHS.size())
 
 
 func _test_asset_files() -> void:
@@ -108,6 +110,41 @@ func _test_audio_policies() -> void:
 	expect(mgr.priority_of("unknown_key") == AudioMgr.PRIORITY_DEFAULT, "unknown key still uses the default priority")
 	expect(mgr.priority_of("hurt") > mgr.priority_of("hit"), "legacy priority ordering is preserved")
 	expect(mgr.priority_of("extraction_countdown_warn") > mgr.priority_of("extraction_countdown_tick"), "countdown warning outranks the tick")
+
+
+func _test_entity_feedback() -> void:
+	expect(EntityFeedback.validate().is_empty(), "entity feedback mapping validates: " + str(EntityFeedback.validate()))
+	var keys: Array = EntityFeedback.keys()
+	expect(keys.size() == 30, "30 entity sfx are registered, got %d" % keys.size())
+	expect(EntityFeedback.by_category("facility").size() == 12, "twelve facility cues")
+	expect(EntityFeedback.by_category("enemy").size() == 9, "nine enemy cues")
+	expect(EntityFeedback.by_category("boss").size() == 6, "six boss cues")
+	expect(EntityFeedback.by_category("world").size() == 3, "three world cues")
+	var loops: Array = EntityFeedback.loop_keys()
+	expect(loops == ["foe_drone_approach", "world_facility_hum"], "only the two ambience cues loop, got " + str(loops))
+	# 实体键不得与撤离状态机键重名，否则两条反馈链会互相节流。
+	var taken: Dictionary = Feedback.audio_registration()
+	for key in keys:
+		expect(not taken.has(key), "entity key does not collide with a state-machine key: " + str(key))
+		var meta: Dictionary = EntityFeedback.for_key(key)
+		expect(bool(meta["loop"]) == loops.has(key), "loop flag matches the loop key list: " + str(key))
+		expect(Main.SFX_PATHS.has(key), "entity key exists in SFX_PATHS: " + str(key))
+		var path := str(Main.SFX_PATHS.get(key, ""))
+		expect(path == "res://assets/audio/sfx/%s.ogg" % str(key), "entity sfx file name mirrors its key: " + str(key))
+		expect(FileAccess.file_exists(path), "entity sfx file exists: " + path)
+		expect(FileAccess.file_exists(path + ".import"), "entity sfx has an import file: " + str(key))
+	var policies: Dictionary = EntityFeedback.audio_registration()
+	expect(policies.size() == 30, "entity audio policies cover all 30 keys")
+	for key in policies:
+		expect(str(policies[key]["bus"]) == EntityFeedback.BUS_SFX, "entity cue routes to the SFX bus: " + str(key))
+		expect(str(policies[key]["integration"]) == EntityFeedback.INTEGRATION_STATE, "integration stays pending until WP3/WP4: " + str(key))
+	# BGM：5 首全齐；撤离两层（探索 / 守点）必须在册且有文件。
+	expect(Main.BGM_PATHS.size() == 5, "five bgm tracks are registered, got %d" % Main.BGM_PATHS.size())
+	for bgm_id in ["title", "combat", "ending", "extraction", "extraction_hold"]:
+		expect(Main.BGM_PATHS.has(bgm_id), "bgm id is registered: " + str(bgm_id))
+		var bgm_path := str(Main.BGM_PATHS.get(bgm_id, ""))
+		expect(FileAccess.file_exists(bgm_path), "bgm file exists: " + bgm_path)
+		expect(FileAccess.file_exists(bgm_path + ".import"), "bgm has an import file: " + str(bgm_id))
 
 
 func _test_visual_redundancy() -> void:

@@ -5,6 +5,7 @@ const Art = preload("res://art.gd")
 const ModeRegistry = preload("res://core/mode_registry.gd")
 const RunConfig = preload("res://core/run_config.gd")
 const ExtractionFeedback = preload("res://core/extraction_feedback.gd")
+const EntityFeedback = preload("res://core/entity_feedback.gd")
 const RunContext = preload("res://core/run_context.gd")
 const ExtractionRules = preload("res://core/extraction_rules.gd")
 const MissionGraph = preload("res://systems/mission_graph.gd")
@@ -581,12 +582,50 @@ const SFX_PATHS := {
 	"extraction_fail": "res://assets/audio/sfx/extraction_fail.ogg",
 	"extraction_signal_ready": "res://assets/audio/sfx/extraction_signal_ready.ogg",
 	"extraction_elite": "res://assets/audio/sfx/extraction_elite.ogg",
+	# 1.2 WP11 第二批：场景实体反馈 30 条（同 open-game-sfx-index，CC0 1.0）。
+	# 键名与 core/entity_feedback.gd 的 ENTITY_FEEDBACK 一一对应；其中 fac_alarm_trigger /
+	# foe_summoner_chant 由云主机转码并裁切（源为 OGA WAV），其余 28 条是索引原文件逐字节复制。
+	# 实体本身要到 WP3（设施）/ WP4（敌人）才落地，现阶段这些键没有调用点。
+	"fac_power_on": "res://assets/audio/sfx/fac_power_on.ogg",
+	"fac_power_off": "res://assets/audio/sfx/fac_power_off.ogg",
+	"fac_valve_open": "res://assets/audio/sfx/fac_valve_open.ogg",
+	"fac_valve_lock": "res://assets/audio/sfx/fac_valve_lock.ogg",
+	"fac_alarm_trigger": "res://assets/audio/sfx/fac_alarm_trigger.ogg",
+	"fac_alarm_clear": "res://assets/audio/sfx/fac_alarm_clear.ogg",
+	"fac_terminal_access": "res://assets/audio/sfx/fac_terminal_access.ogg",
+	"fac_terminal_denied": "res://assets/audio/sfx/fac_terminal_denied.ogg",
+	"fac_jam_enter": "res://assets/audio/sfx/fac_jam_enter.ogg",
+	"fac_jam_exit": "res://assets/audio/sfx/fac_jam_exit.ogg",
+	"fac_transfer_online": "res://assets/audio/sfx/fac_transfer_online.ogg",
+	"fac_transfer_lost": "res://assets/audio/sfx/fac_transfer_lost.ogg",
+	"foe_drone_approach": "res://assets/audio/sfx/foe_drone_approach.ogg",
+	"foe_drone_down": "res://assets/audio/sfx/foe_drone_down.ogg",
+	"foe_jammer_cast": "res://assets/audio/sfx/foe_jammer_cast.ogg",
+	"foe_bomber_arm": "res://assets/audio/sfx/foe_bomber_arm.ogg",
+	"foe_bomber_detonate": "res://assets/audio/sfx/foe_bomber_detonate.ogg",
+	"foe_guard_step": "res://assets/audio/sfx/foe_guard_step.ogg",
+	"foe_guard_plate": "res://assets/audio/sfx/foe_guard_plate.ogg",
+	"foe_summoner_chant": "res://assets/audio/sfx/foe_summoner_chant.ogg",
+	"foe_looter_grab": "res://assets/audio/sfx/foe_looter_grab.ogg",
+	"boss_warden_enter": "res://assets/audio/sfx/boss_warden_enter.ogg",
+	"boss_warden_phase": "res://assets/audio/sfx/boss_warden_phase.ogg",
+	"boss_warden_weak": "res://assets/audio/sfx/boss_warden_weak.ogg",
+	"boss_overseer_enter": "res://assets/audio/sfx/boss_overseer_enter.ogg",
+	"boss_overseer_phase": "res://assets/audio/sfx/boss_overseer_phase.ogg",
+	"boss_overseer_weak": "res://assets/audio/sfx/boss_overseer_weak.ogg",
+	"world_gate_open": "res://assets/audio/sfx/world_gate_open.ogg",
+	"world_gate_close": "res://assets/audio/sfx/world_gate_close.ogg",
+	"world_facility_hum": "res://assets/audio/sfx/world_facility_hum.ogg",
 }
 
 const BGM_PATHS := {
 	"title": "res://assets/audio/bgm/title.ogg",
 	"combat": "res://assets/audio/bgm/combat.ogg",
 	"ending": "res://assets/audio/bgm/ending.ogg",
+	# 1.2 WP11 第二批：Juhani Junkala 包里此前未接入的两首（Level 2 / Level 3），
+	# 云主机 libvorbis q5 转码，与既有三首同源同调式，切曲不会出现音色断层。
+	"extraction": "res://assets/audio/bgm/extraction.ogg",
+	"extraction_hold": "res://assets/audio/bgm/extraction_hold.ogg",
 }
 
 # 每个角色的普攻音色。骑士是挥砍，用剑声而不是枪声。
@@ -732,6 +771,15 @@ func _register_audio_throttles() -> void:
 		audio_mgr.set_priority(sfx_key, int(policy["priority"]))
 		audio_mgr.set_throttle(sfx_key, float(policy["throttle"]))
 		audio_mgr.set_concurrency_limit(sfx_key, int(policy["concurrency"]))
+	# 1.2 WP11 第二批：场景实体（设施 / 敌人 / Boss / 门禁）的优先级、冷却与并发上限。
+	# 实体本身由 WP3/WP4 落地，现阶段这些键不会被播放；登记放在这里，是为了实体接线时
+	# 不再改动音频策略代码，也避免实体代码自己散写一套节流参数。
+	var entity_policies: Dictionary = EntityFeedback.audio_registration()
+	for entity_key in entity_policies:
+		var entity_policy: Dictionary = entity_policies[entity_key]
+		audio_mgr.set_priority(entity_key, int(entity_policy["priority"]))
+		audio_mgr.set_throttle(entity_key, float(entity_policy["throttle"]))
+		audio_mgr.set_concurrency_limit(entity_key, int(entity_policy["concurrency"]))
 
 ## 音量调节：每次 ±10%， clamp 到 0..1，随即持久化到 profile。
 func _adjust_volume(action: String) -> void:
@@ -4578,7 +4626,8 @@ func start_new_run() -> void:
 	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); guardian_seq = 0; phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); pd_afterimages.clear(); pd_mark_uid = -1; pd_mark_time = 0.0; pd_guard_time = 0.0; pd_return_time = 0.0; pd_echo_cd = 0.0; pd_harvest_used = false; pd_execute_used = false; pd_guard_cd = 0.0; pd_last_cross_attack = ""; phase_chain = 0; phase_chain_timer = 0.0
 	sem_blood = 0.0; hero_cast_time = 0.0; hero_hit_time = 0.0; hero_skill_time = 0.0; sem_bolt_cd.clear(); sem_domain_time = 0.0; sem_domain_total = 0.0; sem_domain_pulse = 0.0; sem_domain_kills = 0; sem_domain_clean = true; sem_rune_cd.clear(); sem_runes.clear(); sem_pools.clear(); sem_aftershocks.clear(); sem_rune_burst = 0; sem_rune_window = 0.0; sem_sacrifice_hp = 0; sem_domains_opened = 0; sem_first_domain_done = false; sem_domain_is_first = true; sem_extra_recover_used = false
 	xp = 0; xp_need = 3; xp_bank = 0.0; level = 1; skills.clear(); timers.clear(); shot_count = 0; blade_angle = 0.0
-	play_bgm("combat")
+	# 1.2 撤离模式有自己的探索层 BGM（Level 2）；挑战与常规对局仍用 combat。
+	play_bgm("extraction" if mode_id == "extraction" else "combat")
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0; _vfx_cd.clear()
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
 	if audio_mgr != null: audio_mgr.on_new_run()
@@ -4715,6 +4764,8 @@ func _update_extraction(delta: float) -> void:
 			"beacon_complete":
 				say("信标已启动，守住撤离区。")
 				sfx("extraction_signal_ready")
+				# 进入守点阶段换紧张层（Level 3）：守点与随后 90 秒倒计时共用同一层。
+				play_bgm("extraction_hold")
 			"hold_interrupted":
 				say("已离开撤离区，守点中断。")
 				sfx("extraction_beacon_interrupt")

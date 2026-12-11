@@ -45,6 +45,22 @@ CC BY 4.0（未采纳）；PVFX Foundry 的 CC0 只覆盖指定文件，不含 V
 | `extraction_fail.ogg` | 撤离失败 / 超时 | `extraction_failure` / `countdown_expired` |
 | `extraction_signal_ready.ogg` | 信号就绪 / 信标完成 | `signal_ready` / `beacon_complete` |
 | `extraction_elite.ogg` | 精英登场 / Boss 弱点 | `elite_spawned` / `boss_weakpoint_opened` |
+| `fac_power_on.ogg` / `fac_power_off.ogg` | 电力节点通电 / 断电 | 设施 `power_node`（WP3 待接） |
+| `fac_valve_open.ogg` / `fac_valve_lock.ogg` | 熔炉阀门开阀 / 闭锁 | 设施 `furnace_valve`（WP3 待接） |
+| `fac_alarm_trigger.ogg` / `fac_alarm_clear.ogg` | 警报塔触发 / 解除 | 设施 `alarm_tower`（WP3 待接，关键预警另需文本） |
+| `fac_terminal_access.ogg` / `fac_terminal_denied.ogg` | 监控终端接入 / 拒绝 | 设施 `surveillance_terminal`（WP3 待接） |
+| `fac_jam_enter.ogg` / `fac_jam_exit.ogg` | 进入 / 离开电子干扰区 | 设施 `jam_zone`（WP3 待接） |
+| `fac_transfer_online.ogg` / `fac_transfer_lost.ogg` | 转移撤离点激活 / 失效 | 设施 `transfer_point`（WP3 待接） |
+| `foe_drone_approach.ogg` / `foe_drone_down.ogg` | 追踪无人机接近（循环）/ 击落 | 敌人 `tracking_drone`（WP4 待接） |
+| `foe_jammer_cast.ogg` | 干扰者施放 | 敌人 `jammer`（WP4 待接） |
+| `foe_bomber_arm.ogg` / `foe_bomber_detonate.ogg` | 自爆倒计时 / 爆炸 | 敌人 `bomber`（WP4 待接） |
+| `foe_guard_step.ogg` / `foe_guard_plate.ogg` | 装甲守卫重步 / 格挡 | 敌人 `armored_guard`（WP4 待接） |
+| `foe_summoner_chant.ogg` | 信号召唤者吟唱 | 敌人 `signal_summoner`（WP4 待接） |
+| `foe_looter_grab.ogg` | 物资掠夺者抢物资 | 敌人 `looter`（WP4 待接） |
+| `boss_warden_enter.ogg` / `boss_warden_phase.ogg` / `boss_warden_weak.ogg` | 熔炉监管者登场 / 阶段 / 弱点 | Boss `furnace_warden`（WP4 待接） |
+| `boss_overseer_enter.ogg` / `boss_overseer_phase.ogg` / `boss_overseer_weak.ogg` | 零号监管 AI 登场 / 阶段 / 弱点 | Boss `overseer_ai`（WP4 待接） |
+| `world_gate_open.ogg` / `world_gate_close.ogg` | 封锁门开 / 关 | 地图门禁实体（WP2 待接） |
+| `world_facility_hum.ogg` | 设施运转底噪（循环） | 设施存活期间的环境层（WP3 待接） |
 
 1.2 第一批 8 条音效全部为 44.1 kHz **单声道** OGG、原样复制仅重命名，SHA-256 与
 `index.json` 官方值一致；逐文件许可、作者、来源页、修改说明见
@@ -52,9 +68,14 @@ CC BY 4.0（未采纳）；PVFX Foundry 的 CC0 只覆盖指定文件，不含 V
 `error_002.ogg` / `switch_001.ogg` 为立体声，已替换为同系列单声道版本
 `error_005.ogg` / `pepSound1.ogg`，保持与 1.1 音频口径一致。
 
+1.2 第二批 30 条同样统一为 44.1 kHz 单声道 OGG（`libvorbis -q:a 4`）；索引里原本
+是立体声的 13 条也在这一轮重编码成单声道，理由与第一批相同。逐文件的上游哈希与
+仓库哈希见 [ASSET_LICENSES.md](ASSET_LICENSES.md)「1.2 第二批素材」。
+
 运行时通过 `main.gd` 的 `SFX_PATHS` 查表加载；任何一个文件缺失都不会报错，
-`setup_audio()` 会退回合成音，所以删掉素材也能跑。新增音效的 bus、优先级、
-冷却与并发上限由 `core/extraction_feedback.gd` 统一登记，且只作用于新增键，
+`setup_audio()` 会退回合成音，所以删掉素材也能跑。撤离状态机新增音效的 bus、优先级、
+冷却与并发上限由 `core/extraction_feedback.gd` 统一登记；场景实体（设施 / 敌人 /
+Boss / 门禁）的 30 条由 `core/entity_feedback.gd` 登记，两者都只作用于新增键，
 不改写 1.1 旧音效参数。
 
 ## 背景音乐 · `assets/audio/bgm/`
@@ -65,8 +86,10 @@ CC BY 4.0（未采纳）；PVFX Foundry 的 CC0 只覆盖指定文件，不含 V
 | 文件 | 场景 |
 | --- | --- |
 | `title.ogg` | 主菜单与所有准备界面（`show_main_menu`） |
-| `combat.ogg` | 对局中（`start_new_run`） |
+| `combat.ogg` | 对局中（`start_new_run`，挑战与常规模式） |
 | `ending.ogg` | 结算页（`finish_run`） |
+| `extraction.ogg` | 撤离对局探索层（`start_new_run` 中 `mode_id == "extraction"` 分流） |
+| `extraction_hold.ogg` | 撤离守点与全局倒计时层（`beacon_complete` 事件切曲） |
 
 ## UI 贴图 · `assets/ui/`
 

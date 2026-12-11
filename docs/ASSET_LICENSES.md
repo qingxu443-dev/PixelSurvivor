@@ -18,7 +18,7 @@
 |---|---|---|---|---|
 | Pixel UI Sci-Fi Free 1.0.2 | 是 | CC BY 4.0 | **必须** | 暖金派生主题，署名行见下 |
 | Open Game SFX Index | 是 | 音效本体 CC0 1.0；索引代码/文档 MIT | 无（建议保留来源） | MIT 只覆盖索引代码，不覆盖音效 |
-| Juhani Junkala — 5 Action Chiptunes | 是 | CC0 1.0 | 无 | 5 首 WAV，已接入 3 首 |
+| Juhani Junkala — 5 Action Chiptunes | 是 | CC0 1.0 | 无 | 5 首 WAV，全部接入（1.1 三首 + 1.2 第二批两首） |
 | Kenney UI Pack 2.0 | 是 | CC0 1.0 | 无 | 灰白底运行时染色 |
 | PVFX Foundry 1.3.0 | 是 | **限定范围 CC0** | 无（pixelfx 工具为 MIT，仅作 credit） | 只覆盖指定文件，不含 VFX Studio 软件与效果程序源码 |
 | Crisp Pixel Free Theme | **否** | 美术 CC BY 4.0 / GDScript MIT | 若采用则必须 | 风格冲突，未采纳 |
@@ -124,6 +124,82 @@
 本批为**第一批**，独立提交，回滚方式为 `git revert <WP11 SHA>`（会同时移除
 `SFX_PATHS` 新键、映射表与 `main.gd` 登记代码；删除上述 11 个二进制文件即可）。
 后续批次按同一模板登记，不得跳过来源 / 许可 / 作者 / 修改 / 使用位置五项。
+
+## 1.2 第二批素材（WP11 第二批，2026-12-11）
+
+来源与第一批相同：`open-game-sfx-index-main.zip`（索引代码 MIT / 音效本体 **CC0 1.0**）、
+`5ActionChiptunesByJuhaniJunkala.zip`（Juhani Junkala Retro Game Music Pack，**CC0 1.0**）。
+**本批不新增署名义务**，作者仍为 Kenney（<https://kenney.nl>）与 Juhani Junkala。
+
+处理方式（与 1.1 / 1.2 第一批口径对齐）：
+
+- 30 条音效统一为 **44.1 kHz 单声道 OGG**，从源解码后用 `libvorbis -q:a 4` 重编码，
+  未重采样、未混音；体积 938 KB → 476 KB。
+- `fac_alarm_trigger`、`foe_summoner_chant` 的源是 OGA WAV：前者裁到 **2.6 s**（尾部
+  0.4 s 淡出，峰值 +1.9 dB 补偿），后者全长保留（峰值 +1.8 dB），再转单声道 OGG。
+- 因为是重编码，仓库文件哈希与上游**不再相同**，所以下表同时记录上游哈希，
+  便于逐条追溯"改的是哪一条、改成什么样"。
+
+### 音效（30 条，`assets/audio/sfx/`）
+
+| 仓库文件 | 原始文件 | 时长 | 上游 SHA-256（前 12） | 仓库 SHA-256（前 12） | 许可 | 来源页 |
+|---|---|---|---|---|---|---|
+| `fac_power_on.ogg` | `audio/digital-audio/powerUp4.ogg` | 0.56 s | `df6992456056` | `83f1f625ba4f` | CC0-1.0 | https://kenney.nl/assets/digital-audio |
+| `fac_power_off.ogg` | `audio/digital-audio/phaserDown2.ogg` | 0.32 s | `0eaadbbc5c25` | `4e303aa5c6aa` | CC0-1.0 | https://kenney.nl/assets/digital-audio |
+| `fac_valve_open.ogg` | `audio/sci-fi-sounds/thrusterFire_001.ogg` | 5.00 s | `924636edc923` | `9801b7d654c5` | CC0-1.0 | https://kenney.nl/assets/sci-fi-sounds |
+| `fac_valve_lock.ogg` | `audio/impact-sounds/impactMetal_heavy_003.ogg` | 0.21 s | `b0f2ba4dabde` | `87463ef8154d` | CC0-1.0 | https://kenney.nl/assets/impact-sounds |
+| `fac_alarm_trigger.ogg` | `audio/oga-levelup-powerup/Alarm.wav` | 2.60 s | `2b12f753ad2d` | `e58a4a099fd5` | CC0-1.0 | OpenGameArt（索引分发，原页面未在索引内单列） |
+| `fac_alarm_clear.ogg` | `audio/digital-audio/lowDown.ogg` | 0.80 s | `e0215fcfd8b9` | `cd7e9d348d98` | CC0-1.0 | https://kenney.nl/assets/digital-audio |
+| `fac_terminal_access.ogg` | `audio/interface-sounds/confirmation_002.ogg` | 0.56 s | `33b17a9a9a23` | `62156929ecfa` | CC0-1.0 | https://kenney.nl/assets/interface-sounds |
+| `fac_terminal_denied.ogg` | `audio/interface-sounds/error_004.ogg` | 0.11 s | `0b574cea597d` | `e7dce89ee479` | CC0-1.0 | https://kenney.nl/assets/interface-sounds |
+| `fac_jam_enter.ogg` | `audio/digital-audio/spaceTrash1.ogg` | 1.46 s | `8f702781627c` | `aba2aa696fb7` | CC0-1.0 | https://kenney.nl/assets/digital-audio |
+| `fac_jam_exit.ogg` | `audio/digital-audio/phaserUp3.ogg` | 0.55 s | `d6edcbde2c71` | `d2fbeb9a8756` | CC0-1.0 | https://kenney.nl/assets/digital-audio |
+| `fac_transfer_online.ogg` | `audio/sci-fi-sounds/forceField_001.ogg` | 0.97 s | `5574e69dd04e` | `b05d1f9d9e06` | CC0-1.0 | https://kenney.nl/assets/sci-fi-sounds |
+| `fac_transfer_lost.ogg` | `audio/sci-fi-sounds/forceField_004.ogg` | 0.95 s | `05609bb296cb` | `7aba1b8b48e0` | CC0-1.0 | https://kenney.nl/assets/sci-fi-sounds |
+| `foe_drone_approach.ogg` | `audio/sci-fi-sounds/spaceEngineSmall_002.ogg` | 5.00 s | `3d7da67ca2d2` | `136b0e725312` | CC0-1.0 | https://kenney.nl/assets/sci-fi-sounds |
+| `foe_drone_down.ogg` | `audio/sci-fi-sounds/explosionCrunch_001.ogg` | 1.36 s | `fdd04d6f0032` | `ad695cdebfa8` | CC0-1.0 | https://kenney.nl/assets/sci-fi-sounds |
+| `foe_jammer_cast.ogg` | `audio/digital-audio/spaceTrash3.ogg` | 1.56 s | `03fd29fd857c` | `f6027c6300e5` | CC0-1.0 | https://kenney.nl/assets/digital-audio |
+| `foe_bomber_arm.ogg` | `audio/interface-sounds/tick_001.ogg` | 0.05 s | `9d057b918024` | `20725f7bbf8d` | CC0-1.0 | https://kenney.nl/assets/interface-sounds |
+| `foe_bomber_detonate.ogg` | `audio/sci-fi-sounds/lowFrequency_explosion_000.ogg` | 2.01 s | `3cb48d86dab6` | `4890f8e79c2a` | CC0-1.0 | https://kenney.nl/assets/sci-fi-sounds |
+| `foe_guard_step.ogg` | `audio/impact-sounds/footstep_concrete_003.ogg` | 0.11 s | `8b513c2f0316` | `89531c444735` | CC0-1.0 | https://kenney.nl/assets/impact-sounds |
+| `foe_guard_plate.ogg` | `audio/impact-sounds/impactMetal_medium_001.ogg` | 0.16 s | `e8a9eaba7c4d` | `4a9b3cd0365e` | CC0-1.0 | https://kenney.nl/assets/impact-sounds |
+| `foe_summoner_chant.ogg` | `audio/oga-levelup-powerup/Rise03.wav` | 1.56 s | `11e9c529952e` | `42a97bdb63e5` | CC0-1.0 | OpenGameArt（索引分发，原页面未在索引内单列） |
+| `foe_looter_grab.ogg` | `audio/interface-sounds/drop_002.ogg` | 0.20 s | `4ac4d1cef7e9` | `74fb3892e890` | CC0-1.0 | https://kenney.nl/assets/interface-sounds |
+| `boss_warden_enter.ogg` | `audio/sci-fi-sounds/lowFrequency_explosion_001.ogg` | 1.01 s | `cdda50600a49` | `f0144e68ef74` | CC0-1.0 | https://kenney.nl/assets/sci-fi-sounds |
+| `boss_warden_phase.ogg` | `audio/impact-sounds/impactBell_heavy_000.ogg` | 1.49 s | `94b8bb5f2d43` | `a5e830fe5c0d` | CC0-1.0 | https://kenney.nl/assets/impact-sounds |
+| `boss_warden_weak.ogg` | `audio/interface-sounds/bong_001.ogg` | 0.13 s | `d21d0f0b7824` | `1d77aad5bb80` | CC0-1.0 | https://kenney.nl/assets/interface-sounds |
+| `boss_overseer_enter.ogg` | `audio/sci-fi-sounds/computerNoise_001.ogg` | 5.00 s | `29b4842f6d8c` | `6448d964991a` | CC0-1.0 | https://kenney.nl/assets/sci-fi-sounds |
+| `boss_overseer_phase.ogg` | `audio/digital-audio/phaseJump4.ogg` | 0.47 s | `90e1c90b9da3` | `aa7b5976fbf4` | CC0-1.0 | https://kenney.nl/assets/digital-audio |
+| `boss_overseer_weak.ogg` | `audio/digital-audio/threeTone2.ogg` | 0.89 s | `124198c80ff2` | `2b93d121a3e9` | CC0-1.0 | https://kenney.nl/assets/digital-audio |
+| `world_gate_open.ogg` | `audio/sci-fi-sounds/doorOpen_001.ogg` | 0.54 s | `8c204ca94eb7` | `0c189f4c616b` | CC0-1.0 | https://kenney.nl/assets/sci-fi-sounds |
+| `world_gate_close.ogg` | `audio/sci-fi-sounds/doorClose_001.ogg` | 0.53 s | `2153e83ff988` | `b879c50e10a1` | CC0-1.0 | https://kenney.nl/assets/sci-fi-sounds |
+| `world_facility_hum.ogg` | `audio/sci-fi-sounds/engineCircular_003.ogg` | 5.00 s | `f592ec530438` | `9a99be6a819e` | CC0-1.0 | https://kenney.nl/assets/sci-fi-sounds |
+
+### 背景音乐（2 首，`assets/audio/bgm/`）
+
+| 仓库文件 | 原始文件 | 时长 | 上游 SHA-256（前 12） | 仓库 SHA-256（前 12） | 许可 | 来源页 |
+|---|---|---|---|---|---|---|
+| `extraction.ogg` | `Juhani Junkala [Retro Game Music Pack] Level 2.wav` | 72.80 s | `c782eccc0634` | `dc0a9c7d72e8` | CC0-1.0 | OpenGameArt — Juhani Junkala Retro Game Music Pack |
+| `extraction_hold.ogg` | `Juhani Junkala [Retro Game Music Pack] Level 3.wav` | 81.90 s | `c30ae8521119` | `4d38cf0d7977` | CC0-1.0 | OpenGameArt — Juhani Junkala Retro Game Music Pack |
+
+两首保留**立体声**（与既有 `title` / `combat` / `ending` 一致），`libvorbis -q:a 5`，
+44.1 kHz；运行时不额外增益，沿用 `bgm_player.volume_db = -16.0`。
+
+### 使用位置与当前状态
+
+- 注册：`main.gd` 的 `SFX_PATHS`（25 → 55）、`BGM_PATHS`（3 → 5）；
+  策略表在 `core/entity_feedback.gd`（30 条，含 `loop` 标记）。
+- **已接线**：`extraction`（撤离对局探索层，`start_new_run` 分流）、
+  `extraction_hold`（`beacon_complete` 起进入守点与倒计时层）。
+- **未接线**：30 条实体音效只做到「资源完成 + 注册完成」，触发点要等 WP3（设施）
+  与 WP4（敌人）的实体存在。按《资源补齐与美术交付验收标准》§10，这部分记为
+  **延期待替换 / 集成未开始**，不得算作已交付。
+
+### 批次与回滚
+
+本批独立提交，回滚 `git revert <TS 第二批 SHA>`；二进制回退需同时删除上述
+32 个 `.ogg` 与对应 `.import`，并把 `SFX_PATHS` / `BGM_PATHS` / `core/entity_feedback.gd`
+一并回退，否则 `feedback_mapping_regression` 会因为键数不符而失败。
 
 ## Crisp Pixel Free Theme（评估后未采纳，未进入发行包）
 
