@@ -5,6 +5,12 @@ const Art = preload("res://art.gd")
 const ModeRegistry = preload("res://core/mode_registry.gd")
 const RunConfig = preload("res://core/run_config.gd")
 const ExtractionFeedback = preload("res://core/extraction_feedback.gd")
+const RunContext = preload("res://core/run_context.gd")
+const ExtractionRules = preload("res://core/extraction_rules.gd")
+const MissionGraph = preload("res://systems/mission_graph.gd")
+const ExtractionFlow = preload("res://systems/extraction_flow.gd")
+const EncounterDirector = preload("res://systems/encounter_director.gd")
+const RewardLedger = preload("res://systems/reward_ledger.gd")
 const ChallengeSkills = preload("res://data/challenge_skills.gd")
 const RecordStore = preload("res://systems/record_store.gd")
 const SaveManager = preload("res://systems/save_manager.gd")
@@ -106,6 +112,20 @@ var map_hazards: Array = []
 var facility_nodes: Array = []
 var nearby_facility := -1
 var active_facility := ""
+# ===== 1.2 限时撤离模式 =====
+# 撤离模式的世界状态。数值全部来自 core/extraction_rules.gd 的占位配置，
+# DEC 冻结前不得当作最终平衡值。
+var extraction_ctx := {}
+var extraction_flow := {}
+var extraction_mission := {}
+var extraction_director := {}
+var extraction_ledger := {}
+var extraction_device_pos := Vector2.ZERO
+var extraction_pad_pos := Vector2.ZERO
+var extraction_interact := ""
+var extraction_resolved := false
+var extraction_spawn_timer := 0.0
+const EXTRACTION_CELL := 40.0
 var temporary_damage_bonus := 0.0
 var temporary_area_bonus := 0.0
 var temporary_bonus_time := 0.0
@@ -2658,6 +2678,10 @@ func _sem_on_kill(e: Dictionary) -> void:
 
 # ================= 怪物 =================
 func spawn(delta: float) -> void:
+	if mode_id == "extraction":
+		# 撤离模式用 1.2 的战术调度器：阶段压力递增、守点区不刷怪。
+		_spawn_extraction_wave(delta)
+		return
 	spawn_timer -= delta
 	var difficulty = ModeRegistry.DIFFICULTIES[difficulty_id]
 	var stage = int(time / 300.0) + 1 if mode_id == "infinite" else 1
@@ -3435,11 +3459,15 @@ func show_main_menu() -> void:
 func show_mode_select() -> void:
 	choosing = true
 	title.text = "// 选择作战模式"
-	info.text = "三种模式独立配置、独立结算与独立纪录。"
+	info.text = "四种模式独立配置、独立结算与独立纪录。"
 	var offers = []
 	for id in ModeRegistry.MODES:
 		var item = ModeRegistry.MODES[id]
-		offers.append({"id":"mode:"+id,"tag":id.to_upper(),"name":item.name,"desc":item.desc,"color":Color("e8a800") if id == "survival" else (Color("55d9e8") if id == "infinite" else Color("b78bff"))})
+		var accent := Color("e8a800")
+		if id == "infinite": accent = Color("55d9e8")
+		elif id == "challenge": accent = Color("b78bff")
+		elif id == "extraction": accent = Color("69b9a2")
+		offers.append({"id":"mode:"+id,"tag":id.to_upper(),"name":item.name,"desc":item.desc,"color":accent})
 	offers.append({"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")})
 	show_cards(offers)
 
@@ -3700,6 +3728,8 @@ func start_new_run() -> void:
 	if mode_id == "challenge" and challenge_id == "crimson_circulation" and hero == "semmelweis":
 		crimson_runner = CrimsonRunner.new()
 		crimson_runner.setup(self)
+	if mode_id == "extraction":
+		_start_extraction_run()
 	info.text = ""
 	overlay.visible = false
 	release_sticks()
@@ -3708,6 +3738,155 @@ func start_new_run() -> void:
 	if not used.has(hero): used.append(hero)
 	profile.stats.heroes_used = used
 	_save_profile_checked()
+
+# ===== 1.2 限时撤离模式 =====
+## 初始化一局撤离：运行上下文、任务图、撤离状态机、敌人调度与奖励账本。
+## 所有数值来自 core/extraction_rules.gd 的占位配置（PLACEHOLDER=true）。
+func _start_extraction_run() -> void:
+	var rules := ExtractionRules.with_overrides({})
+	extraction_ctx = RunContext.create(run_config)
+	RunContext.transition(extraction_ctx, RunContext.PHASE_EXPLORE)
+	extraction_mission = MissionGraph.create([
+		{"id": "main", "label": "启动信标终端", "kind": MissionGraph.KIND_MAIN,
+			"requires": [], "interaction_id": "extraction_device", "reward_id": "mission:main"},
+		{"id": "backup", "label": "备用终端", "kind": MissionGraph.KIND_FALLBACK,
+			"requires": [], "interaction_id": "extraction_device", "reward_id": "mission:backup"},
+	])
+	extraction_flow = ExtractionFlow.create(extraction_ctx, rules, extraction_mission)
+	extraction_ledger = RewardLedger.create(str(run_config.run_id))
+	extraction_director = EncounterDirector.create(str(run_config.run_id), int(run_config.seed))
+	extraction_resolved = false
+	extraction_interact = ""
+	extraction_spawn_timer = 0.0
+	# 终端放在出生点一侧，撤离台放在远端，保证两者之间有真实的跑图距离。
+	var angle := randf() * TAU
+	extraction_device_pos = (pos + Vector2.from_angle(angle) * 260.0).clamp(Vector2(90, 90), MAP.size - Vector2(90, 90))
+	extraction_pad_pos = (pos + Vector2.from_angle(angle + PI) * 520.0).clamp(Vector2(120, 120), MAP.size - Vector2(120, 120))
+	say("限时撤离：抵达信标终端完成任务，然后在撤离台启动信标。")
+
+## 撤离模式敌人类型映射：调度器用战术语义名，主流程用既有敌种。
+func _extraction_kind_for(kind: String) -> String:
+	match kind:
+		"signal_jammer": return "shooter"
+		"hold_breaker": return "tank"
+		"path_hunter": return "runner"
+		_: return "grunt"
+
+## 撤离台占用的格子：调度器绝不在这里刷怪，玩家守点时不会被凭空刷脸。
+func _extraction_hold_cells() -> Array:
+	var out: Array = []
+	var radius := float((extraction_flow.get("rules", {}) as Dictionary).get("hold_radius", 96.0))
+	var span := int(ceil(radius / EXTRACTION_CELL))
+	var center := Vector2i(int(extraction_pad_pos.x / EXTRACTION_CELL), int(extraction_pad_pos.y / EXTRACTION_CELL))
+	for gy in range(center.y - span, center.y + span + 1):
+		for gx in range(center.x - span, center.x + span + 1):
+			var cell_pos := Vector2(float(gx) * EXTRACTION_CELL + EXTRACTION_CELL * 0.5, float(gy) * EXTRACTION_CELL + EXTRACTION_CELL * 0.5)
+			if cell_pos.distance_to(extraction_pad_pos) <= radius:
+				out.append([gx, gy])
+	return out
+
+## 撤离模式专用波次：按阶段压力递增，且守点区永远空着。
+func _spawn_extraction_wave(delta: float) -> void:
+	extraction_spawn_timer -= delta
+	if extraction_spawn_timer > 0.0 or extraction_director.is_empty():
+		return
+	extraction_spawn_timer = 2.4
+	var phase := str((extraction_ctx as Dictionary).get("phase", RunContext.PHASE_EXPLORE))
+	var occupied: Array = []
+	for enemy in enemies:
+		occupied.append([int(enemy.pos.x / EXTRACTION_CELL), int(enemy.pos.y / EXTRACTION_CELL)])
+	# 实际存活数量回写调度器，击杀后并发上限立刻恢复。
+	extraction_director["active_count"] = enemies.size()
+	var wave := EncounterDirector.spawn_wave(
+		extraction_director, phase, occupied, _extraction_hold_cells(),
+		int(MAP.size.x / EXTRACTION_CELL), int(MAP.size.y / EXTRACTION_CELL))
+	for entry in wave:
+		var at := Vector2(float(entry["cell"][0]) * EXTRACTION_CELL + EXTRACTION_CELL * 0.5,
+			float(entry["cell"][1]) * EXTRACTION_CELL + EXTRACTION_CELL * 0.5)
+		var kind := str(entry["kind"])
+		spawn_enemy(_extraction_kind_for(kind), at, kind != "grunt")
+		if kind != "grunt":
+			say("战术精英介入：" + kind)
+
+## 每帧推进撤离状态机，并把事件翻译成既有 UI / 音频反馈。
+func _update_extraction(delta: float) -> void:
+	if extraction_flow.is_empty() or extraction_resolved:
+		return
+	var hold_radius := float((extraction_flow.get("rules", {}) as Dictionary).get("hold_radius", 96.0))
+	ExtractionFlow.set_player_in_hold(extraction_flow, pos.distance_to(extraction_pad_pos) <= hold_radius)
+	for event in ExtractionFlow.update(extraction_flow, delta):
+		match event:
+			"beacon_complete":
+				say("信标已启动，守住撤离区。")
+				sfx("extraction_signal_ready")
+			"hold_interrupted":
+				say("已离开撤离区，守点中断。")
+				sfx("extraction_beacon_interrupt")
+			"countdown_started":
+				say("全局撤离倒计时开始！留在撤离区等待撤离。")
+				sfx("extraction_countdown_warn")
+			"countdown_expired":
+				if ExtractionFlow.hud_state(extraction_flow).get("player_in_hold", false):
+					_resolve_extraction(true, "撤离成功")
+				else:
+					_resolve_extraction(false, "撤离超时")
+			_:
+				pass
+
+## 撤离结算：写结算快照并按复合去重键入账，重复结算不重复发奖。
+func _resolve_extraction(success: bool, reason: String) -> void:
+	if extraction_resolved:
+		return
+	extraction_resolved = true
+	var outcome := ExtractionFlow.REASON_SUCCESS if success else ExtractionFlow.REASON_TIMEOUT
+	var resolution := ExtractionFlow.resolve(extraction_flow, outcome)
+	var claimed := false
+	if success:
+		claimed = RewardLedger.claim_reward(extraction_ledger, "extraction:" + str(outcome))
+		extraction_ctx["reward_claimed"] = claimed
+	sfx("extraction_success" if success else "extraction_fail")
+	say(reason)
+	finish_run(success, reason)
+
+## 交互入口：终端完成任务，撤离台启动信标。
+func _extraction_interact() -> void:
+	match extraction_interact:
+		"device":
+			if MissionGraph.interact(extraction_mission, "main", extraction_ctx):
+				RunContext.transition(extraction_ctx, RunContext.PHASE_OBJECTIVE)
+				ExtractionFlow.set_signal_available(extraction_flow, true)
+				say("信标终端已启动，前往撤离台。")
+				sfx("extraction_signal_ready")
+		"pad":
+			if ExtractionFlow.start_beacon(extraction_flow):
+				say("信标启动中，保持在撤离区。")
+				sfx("extraction_beacon_start")
+			elif not MissionGraph.main_done(extraction_mission):
+				say("主任务未完成，撤离点尚未开放。")
+				sfx("ui_error")
+			else:
+				say("当前无法启动信标。")
+				sfx("ui_error")
+
+## 1.2 撤离模式的世界标记：信标终端与撤离台。
+## 撤离台用"内环 + 十字"而不是只靠颜色，色弱与低亮度下也能读出范围。
+func draw_extraction_markers() -> void:
+	var pulse := 0.5 + 0.5 * sin(time * 3.0)
+	soft_disc(extraction_device_pos, 26.0, Color(0.41, 0.73, 0.64), 0.16, 3)
+	draw_arc(extraction_device_pos, 20.0 + pulse * 5.0, 0.0, TAU, 24, Color(0.41, 0.73, 0.64, 0.85), 2.0)
+	draw_rect(Rect2(extraction_device_pos - Vector2(6, 6), Vector2(12, 12)), Color("bff0dd"))
+	var rules: Dictionary = extraction_flow.get("rules", {})
+	var pad_radius := float(rules.get("hold_radius", 96.0))
+	var pad_color := Color(0.41, 0.73, 0.64, 0.85)
+	var phase := str((extraction_ctx as Dictionary).get("phase", RunContext.PHASE_EXPLORE))
+	if phase == RunContext.PHASE_COUNTDOWN:
+		pad_color = Color(1.0, 0.33, 0.41, 0.9)
+	elif phase == RunContext.PHASE_HOLD or phase == RunContext.PHASE_BEACON:
+		pad_color = Color(1.0, 0.78, 0.2, 0.9)
+	draw_arc(extraction_pad_pos, pad_radius, 0.0, TAU, 48, pad_color, 2.0)
+	draw_arc(extraction_pad_pos, pad_radius * 0.34, 0.0, TAU, 24, pad_color, 2.0)
+	draw_line(extraction_pad_pos + Vector2(-9, 0), extraction_pad_pos + Vector2(9, 0), pad_color, 2.0)
+	draw_line(extraction_pad_pos + Vector2(0, -9), extraction_pad_pos + Vector2(0, 9), pad_color, 2.0)
 
 func show_base() -> void:
 	title.text = "// 远征基地"
@@ -4583,6 +4762,8 @@ func update_mode_rules(delta: float) -> void:
 				say("烬灾之心现身！剩余火种为其提供防护。")
 	if mode_id == "survival" and time >= 1800.0 and not boss_defeated:
 		finish_run(false,"终局时间耗尽")
+	if mode_id == "extraction":
+		_update_extraction(delta)
 	update_events(delta)
 
 func update_events(delta: float) -> void:
@@ -4701,10 +4882,24 @@ func update_facilities(delta: float) -> void:
 	for i in facility_nodes.size():
 		if not facility_nodes[i].used and pos.distance_to(facility_nodes[i].pos) < 58.0:
 			nearby_facility = i; break
-	facility_button.visible = nearby_facility >= 0 and not choosing and not paused and not dead
-	if nearby_facility >= 0: facility_button.text = "交互 · " + str(Catalog.FACILITIES[facility_nodes[nearby_facility].id].name)
+	extraction_interact = ""
+	if mode_id == "extraction" and not extraction_flow.is_empty():
+		if pos.distance_to(extraction_device_pos) < 58.0:
+			extraction_interact = "device"
+		elif pos.distance_to(extraction_pad_pos) < 74.0:
+			extraction_interact = "pad"
+	facility_button.visible = (nearby_facility >= 0 or extraction_interact != "") and not choosing and not paused and not dead
+	if extraction_interact == "device":
+		facility_button.text = "交互 · 信标终端"
+	elif extraction_interact == "pad":
+		facility_button.text = "交互 · 撤离平台"
+	elif nearby_facility >= 0:
+		facility_button.text = "交互 · " + str(Catalog.FACILITIES[facility_nodes[nearby_facility].id].name)
 
 func open_facility() -> void:
+	if extraction_interact != "":
+		_extraction_interact()
+		return
 	if nearby_facility < 0: return
 	active_facility = str(facility_nodes[nearby_facility].id)
 	title.text = "// 地图设施：" + str(Catalog.FACILITIES[active_facility].name)
@@ -5549,7 +5744,9 @@ func choose(offer: Dictionary) -> void:
 		show_map_select(); return
 	if id.begins_with("map:"):
 		map_id = id.trim_prefix("map:")
-		if mode_id == "survival" or mode_id == "challenge": show_difficulty_select()
+		# 1.2：撤离模式与生存/挑战一样可选难度（难度直接决定压力曲线与伤害倍率）；
+		# 无限模式保持既有行为，选图即开局。
+		if mode_id == "survival" or mode_id == "challenge" or mode_id == "extraction": show_difficulty_select()
 		else: start_new_run()
 		return
 	if id.begins_with("difficulty:"):
@@ -5707,6 +5904,24 @@ func draw_hud() -> void:
 	var hud_kind := "elapsed"
 	if mode_id == "challenge":
 		hud_kind = str(ModeRegistry.CHALLENGES[challenge_id].get("hud", "timer"))
+	# 1.2 撤离 HUD：阶段文本 + 进度条 + 危险等级，颜色之外还有文字，不靠单一通道。
+	if mode_id == "extraction" and not extraction_flow.is_empty():
+		var ex_hud := ExtractionFlow.hud_state(extraction_flow)
+		var ex_color := Color("69b9a2")
+		match str(ex_hud.get("danger", "none")):
+			"medium": ex_color = Color("ffc62e")
+			"high": ex_color = Color("ff875c")
+			"critical": ex_color = Color("ff5468")
+		panel_shape(Rect2(width - 232, 10, 226, 86))
+		text_at(Vector2(width - 220, 22), str(ex_hud.get("label", "")), 10, ex_color)
+		hud.draw_rect(Rect2(width - 220, 40, 204, 8), Color("14182e"))
+		hud.draw_rect(Rect2(width - 220, 40, 204.0 * clampf(float(ex_hud.get("progress", 0.0)), 0.0, 1.0), 8), ex_color)
+		var ex_phase := str(ex_hud.get("phase", ""))
+		var ex_detail := "信标就绪" if bool(ex_hud.get("can_start_beacon", false)) else "守点区 %d px" % int(float((extraction_flow.get("rules", {}) as Dictionary).get("hold_radius", 96.0)))
+		if ex_phase == RunContext.PHASE_COUNTDOWN:
+			ex_detail = "撤离倒计时 " + format_time(float(ex_hud.get("countdown_remaining", 0.0)))
+		text_at(Vector2(width - 220, 56), ex_detail, 9, Color("cdd6e6"))
+		text_at(Vector2(width - 220, 70), "主任务：%s · 干扰 %d 次" % ["已完成" if MissionGraph.main_done(extraction_mission) else "未完成", int(ex_hud.get("interrupt_count", 0))], 9, Color("cdd6e6"))
 	var time_text := format_time(time)
 	if hud_kind == "waves":
 		time_text = "第 %d / %d 波" % [maxi(1, challenge_wave), int(ModeRegistry.CHALLENGES[challenge_id].get("waves", 5))]
@@ -5715,7 +5930,10 @@ func draw_hud() -> void:
 		if limit > 0.0:
 			time_text = format_time(maxf(0.0, limit - time))
 	text_at(Vector2(width / 2 - 50, 32), time_text, 20, Color.WHITE, 100, HORIZONTAL_ALIGNMENT_CENTER)
-	var mode_label = "常规" if mode_id == "survival" else ("无限·阶段 %d" % (int(time/300.0)+1) if mode_id == "infinite" else str(ModeRegistry.CHALLENGES[challenge_id].name))
+	var mode_label = "常规"
+	if mode_id == "infinite": mode_label = "无限·阶段 %d" % (int(time/300.0)+1)
+	elif mode_id == "challenge": mode_label = str(ModeRegistry.CHALLENGES.get(challenge_id, {}).get("name", "挑战"))
+	elif mode_id == "extraction": mode_label = "限时撤离"
 	if mode_id == "challenge" and challenge_id == "crimson_circulation" and crimson_runner != null:
 		mode_label += " · 节点 %d/3" % crimson_runner.active_node_count()
 	text_at(Vector2(width / 2 - 105, 52), mode_label + " · " + str(ModeRegistry.MAPS[map_id].name), 8, Color("c8cbe0"), 210, HORIZONTAL_ALIGNMENT_CENTER)
@@ -6031,6 +6249,8 @@ func _draw_flame_nodes() -> void:
 
 func _draw() -> void:
 	draw_space()
+	if mode_id == "extraction" and not extraction_flow.is_empty():
+		draw_extraction_markers()
 	if active_event != "":
 		var marker_radius := 180.0 if active_event == "storm" else (130.0 if active_event == "seal" else 24.0)
 		soft_disc(event_pos, marker_radius, Color(1.0, 0.78, 0.2), 0.10, 4); draw_arc(event_pos,marker_radius,0,TAU,32,Color("ffc62e"),3)

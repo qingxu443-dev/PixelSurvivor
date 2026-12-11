@@ -286,6 +286,17 @@ jobs:
             echo "1.2 feedback mapping regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 extraction mode integration regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/extraction_mode_regression.gd 2>&1 | tee "$log"
+          grep -q "EXTRACTION MODE REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'EXTRACTION MODE FAILURE:|EXTRACTION MODE REGRESSION FAILED:'; then
+            echo "1.2 extraction mode integration regression reported failures."
+            exit 1
+          fi
       - name: Run Semmelweis unlock flow regression
         shell: bash
         run: |

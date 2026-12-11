@@ -14,7 +14,8 @@ extends RefCounted
 const MODES := {
 	"survival": {"name":"常规生存", "desc":"20 分钟后进入终局，击败地图 Boss 获胜。", "target":1200.0},
 	"infinite": {"name":"无限模式", "desc":"每 5 分钟进入新阶段，直到死亡或主动撤离。", "target":-1.0},
-	"challenge": {"name":"挑战模式", "desc":"选择特殊规则与明确目标，独立结算。", "target":-1.0}
+	"challenge": {"name":"挑战模式", "desc":"选择特殊规则与明确目标，独立结算。", "target":-1.0},
+	"extraction": {"name":"限时撤离", "desc":"完成主任务，启动信标，守住撤离点并在全局倒计时结束前撤离。", "target":900.0}
 }
 const CHALLENGES := {
 	"breakout": {

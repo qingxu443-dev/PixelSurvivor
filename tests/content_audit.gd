@@ -42,7 +42,10 @@ func _initialize() -> void:
 	for key in ["enemies_encountered", "elites_encountered", "bosses_encountered"]:
 		if not SaveManager.defaults().codex.has(key): errors.append("codex encounter field missing: " + key)
 	if Data.COMMON.size() != 14: errors.append("expected 14 common upgrades")
-	if Modes.MODES.size() != 3: errors.append("expected 3 modes")
+	if Modes.MODES.size() != 4: errors.append("expected 4 modes")
+	if not Modes.MODES.has("extraction"): errors.append("expected the 1.2 extraction mode")
+	var extraction_mode: Dictionary = Modes.MODES.get("extraction", {})
+	if float(extraction_mode.get("target", 0.0)) <= 0.0: errors.append("extraction mode needs a positive time target")
 	if Modes.MAPS.size() != 4: errors.append("expected 4 maps")
 	if Modes.CHALLENGES.size() != 6: errors.append("expected 6 challenge definitions")
 	var visible_challenges := Modes.CHALLENGES.keys().filter(func(id): return bool(Modes.CHALLENGES[id].get("available", true))).size()
