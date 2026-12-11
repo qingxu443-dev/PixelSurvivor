@@ -15,6 +15,10 @@ const STREAM_SALT := {
 	"event": 307,
 }
 const MAX_PLACEMENT_ATTEMPTS := 12
+## 模块权重：房间为主、路口连接。早先等概率抽取时，十字路口占了多数，
+## 生成的整张图是 1 格宽的迷宫，清群玩法在里面会被同伴堵死；
+## 加权后骨架是「大房间 + 一格门」，走廊只负责把房间连起来。
+const CHUNK_WEIGHTS := {"facility_room": 4, "crossroads": 1}
 
 
 static func generate(seed_value: int, width_chunks: int = 3, height_chunks: int = 3) -> Dictionary:
@@ -25,7 +29,10 @@ static func generate(seed_value: int, width_chunks: int = 3, height_chunks: int 
 	var ids: Array = []
 	for id in library.keys():
 		var tags: Array = library[id].get("tags", [])
-		if tags.has("junction") or tags.has("room") or tags.has("extraction"):
+		# 撤离平台只出现在右下角的强制位：随机位再塞一个，会多出无用的撤离点与控制台。
+		if tags.has("extraction"):
+			continue
+		if tags.has("junction") or tags.has("room"):
 			ids.append(str(id))
 	ids.sort()
 	var placements: Array = []
@@ -81,13 +88,25 @@ static func _pick_chunk(library: Dictionary, ids: Array, rng: RandomNumberGenera
 	for _attempt in range(MAX_PLACEMENT_ATTEMPTS):
 		if candidates.is_empty():
 			break
-		var index := rng.randi_range(0, candidates.size() - 1)
-		var candidate := str(candidates[index])
-		candidates.remove_at(index)
+		var candidate := _weighted_pick(candidates, rng)
+		candidates.erase(candidate)
 		if _compatible(library, chosen, candidate, cx, cy):
 			return candidate
 	# 回退：路口模块四向连通，保证生成器总能收束，避免软锁。
 	return "crossroads"
+
+
+## 按 CHUNK_WEIGHTS 抽一个候选；权重之和为零时退回等概率。
+static func _weighted_pick(candidates: Array, rng: RandomNumberGenerator) -> String:
+	var total := 0
+	for id in candidates:
+		total += maxi(int(CHUNK_WEIGHTS.get(str(id), 1)), 1)
+	var roll := rng.randi_range(1, maxi(total, 1))
+	for id in candidates:
+		roll -= maxi(int(CHUNK_WEIGHTS.get(str(id), 1)), 1)
+		if roll <= 0:
+			return str(id)
+	return str(candidates[candidates.size() - 1])
 
 
 static func _compatible(library: Dictionary, chosen: Dictionary, candidate: String, cx: int, cy: int) -> bool:

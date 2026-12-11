@@ -174,6 +174,9 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 | 子弹被墙吃掉（双向） | `_shot_collide()` / `update_enemy_shots()` |
 | 墙体绘制：地面网格 + 墙块填充 + 只描外墙边 | `main.gd:_draw_world_walls()`，`wall_rects` / `wall_edges` 在生成时预计算 |
 | 三张既有地图各自的墙色/地色主题 | `map_layout_1_2.gd:THEMES` |
+| 模块加权：房间 4 : 路口 1，撤离平台只留在强制位 | `map_generator.gd:CHUNK_WEIGHTS / _weighted_pick()` |
+
+**为什么加权**：等概率抽取时十字路口占多数，生成的整张图是 1 格宽的迷宫——清群玩法在里面会被同伴堵死，30 px 的敌人过 50 px 的门已经要贴着走。加权后骨架变成「6×6 房间 + 1 格门」，走廊只负责连接；`extraction_pad` 也不再参与随机池（原先会在随机位多长出无用撤离点与控制台）。
 
 **边界与取舍（写清楚以免被当成已完成）**
 
