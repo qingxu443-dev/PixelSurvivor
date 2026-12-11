@@ -15,6 +15,7 @@ on:
       - '**/*.ogg'
       - '**/*.wav'
       - 'project.godot'
+      - 'export_presets.cfg'
       - 'assets/**'
       - 'addons/**'
       - 'systems/**'
@@ -291,3 +292,91 @@ jobs:
           python3 tests/gdscript_sanity.py
           python3 tests/upgrade_audit.py
           python3 tests/asset_integrity_audit.py
+
+
+  android-debug-export:
+    name: Build installable Android debug APK
+    needs: godot
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;36.1.0 platforms;android-36'
+
+      - name: Cache Godot Android export templates
+        id: godot-templates-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/4.7.2.stable
+          key: godot-4.7.2-android-export-templates-v1
+
+      - name: Install matching Godot Android export templates
+        if: steps.godot-templates-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/Godot_v4.7.2-stable_export_templates.tpz"
+          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz"
+          curl --fail --location --retry 3 --retry-all-errors "$url" --output "$archive"
+          echo "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  $archive" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/godot-templates" "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          unzip -q "$archive" 'templates/android_debug.apk' 'templates/android_release.apk' -d "$RUNNER_TEMP/godot-templates"
+          install -m 0644 "$RUNNER_TEMP/godot-templates/templates/android_debug.apk" "$HOME/.local/share/godot/export_templates/4.7.2.stable/android_debug.apk"
+          install -m 0644 "$RUNNER_TEMP/godot-templates/templates/android_release.apk" "$HOME/.local/share/godot/export_templates/4.7.2.stable/android_release.apk"
+          printf '4.7.2.stable' > "$HOME/.local/share/godot/export_templates/4.7.2.stable/version.txt"
+
+      - name: Create ephemeral Android debug keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Import project and export Android APK
+        shell: bash
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: \${{ env.HOME }}/.android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          set -euo pipefail
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/build-tools/36.1.0/apksigner"
+          godot --headless --editor --path . --quit
+          mkdir -p build
+          godot --headless --path . --export-debug Android build/PixelSurvivor-debug.apk
+          test -s build/PixelSurvivor-debug.apk
+          "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose build/PixelSurvivor-debug.apk
+          "$ANDROID_HOME/build-tools/36.1.0/aapt" dump badging build/PixelSurvivor-debug.apk | grep -F "package: name='com.qingxu443.pixelsurvivor'"
+          sha256sum build/PixelSurvivor-debug.apk | tee build/PixelSurvivor-debug.apk.sha256
+
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelSurvivor-1.1-Android-debug
+          path: |
+            build/PixelSurvivor-debug.apk
+            build/PixelSurvivor-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
