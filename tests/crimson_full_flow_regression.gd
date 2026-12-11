@@ -1,7 +1,6 @@
 extends SceneTree
 
 const SaveManager = preload("res://systems/save_manager.gd")
-const MainScript = preload("res://main.gd")
 const HeroUnlocks = preload("res://core/hero_unlocks.gd")
 const RecordStore = preload("res://systems/record_store.gd")
 
@@ -22,13 +21,8 @@ func _run() -> void:
 	await process_frame
 	SaveManager.write_protected = true
 	game.set("profile", SaveManager.defaults())
-	var crimson_sound_paths: Dictionary = MainScript.SFX_PATHS
-	expect(crimson_sound_paths.has("crimson_node") and crimson_sound_paths.has("crimson_warning") and crimson_sound_paths.has("crimson_boss") and crimson_sound_paths.has("crimson_unlock"), "challenge-specific sound cue resources are registered")
 	var crimson_sounds: Dictionary = game.get("sfx_streams")
-	if DisplayServer.get_name() == "headless":
-		expect(crimson_sounds.is_empty(), "headless regression skips audio stream loading")
-	else:
-		expect(crimson_sounds.has("crimson_node") and crimson_sounds.has("crimson_warning") and crimson_sounds.has("crimson_boss") and crimson_sounds.has("crimson_unlock"), "challenge-specific sound cue streams are loaded")
+	expect(crimson_sounds.has("crimson_node") and crimson_sounds.has("crimson_warning") and crimson_sounds.has("crimson_boss") and crimson_sounds.has("crimson_unlock"), "challenge-specific sound cues are prepared")
 	game.set("mode_id", "challenge")
 	game.set("challenge_id", "crimson_circulation")
 	game.set("hero", "semmelweis")
