@@ -1,14 +1,9 @@
-# 像素图：用字符画生成贴图。想换造型直接改字符
+# 敌人贴图：用字符画生成。想换造型直接改字符
 # o=描边 a=主色 b=亮色 w=白 d=暗色 .=透明
+#
+# 可玩角色不在这里——他们走下方的 HERO_LOOKS 动作表（16×20、六帧）。
 
 const SHAPES := {
-	"mage": [".....a.....", "....aaa....", "...aabaa...", "..aaaaaaa..", "..ooooooo..", "..owbbbwo..", "..obbbbbo..", ".aaooooaaa.", "aaaaabaaaaa", "..aaa.aaa..", "..dd...dd.."],
-	"sniper": ["...ooooo...", "..oaaaaao..", "..oawwwao..", "..oaaaaao..", "...ooooo...", ".daaabaddww", "dwwwwwwwwww", ".daaaaad...", "...aaaaa...", "...aa.aa...", "..dd...dd.."],
-	"engineer": ["...aaaaa...", "..aabbbaa..", ".aaaaaaaaa.", "..obbbbbo..", "..obwbwbo..", "ddooooooodd", "ddaaawaaadd", "ddaawwwaadd", "..aaaaaaa..", "...aa.aa...", "..dd...dd.."],
-	"warden": ["....www....", "..ww...ww..", ".w..ooo..w.", "w..oaaao..w", "...awawa...", "...oaaao...", "..aabbbaa..", ".aaabwbaaa.", "..aaabaaa..", ".aaaaaaaaa.", "aaa.aaa.aaa"],
-	"knight":[".....w....b","...ooooo..b","..oaaaaao.b","..obbbbbo.b","..oaaaaao.b",".aaooooaaab","aaaawwaaaww","aaaawwaaa.d","..aaaaaaa..","...aa.aa...","..dd...dd.."],
-	"phase":["....ww.....","...wbbbw...","..wbaaabw..",".wbaaooabw.","wbaaaaaaabw",".wbaababw..","..wbaaabw..","...wbbbw...","....w.w....","...a...a...","..dd...dd.."],
-	"semmelweis": ["....aaa....", "...aabaa...", "..aaaaaaa..", "..owbbbwo..", "..obwbwbo..", ".aaaaaaaaa.", "aaabbbbaaaa", ".aabwwwbaa.", "..aaaaaaa..", "...aa.aa...", "..dd...dd.."],
 	"grunt": ["a.......a", ".a.....a.", "..aaaaa..", ".aaaaaaa.", "aawoaowaa", "aaaaaaaaa", ".adwdwda.", "..aaaaa..", ".a.a.a.a."],
 	"runner": ["....a....", "...aba...", "...aaa...", "d.awawa.d", "ddaaaaadd", "d..aaa..d", "...ada...", "....d....", "....d...."],
 	"shooter": [".....ooo.....", "....obbbo....", "...obwwwbo...", "...obbbbbo...", ".aaaaaaaaaaa.", "aawaawaawaawa", ".ddddddddddd.", "...d.....d..."],
@@ -16,9 +11,57 @@ const SHAPES := {
 	"dasher": ["......a......", ".....aba.....", ".....awa.....", "....aawaa....", "..aaaaaaaaa..", "aaaaadadaaaaa", "a...ada.a...a", ".....b.b.....", ".....w.w....."],
 }
 const COLORS := {
-	"mage": "ff7a2f", "sniper": "35d0ff", "engineer": "ffd23f", "warden": "b78bff", "knight": "7dffb0", "phase": "55d9e8", "semmelweis": "c94b63",
 	"grunt": "e8434f", "runner": "ff9d2e", "shooter": "55e06a", "tank": "9a7b66", "dasher": "f04fd0",
 }
+
+## 六个可玩角色的动作表规格。骨架统一（16×20、同一套帧序），只换材质、
+## 头饰与武器，这样六个人站在一起高度和体量一致，像同一套素材而不是拼贴。
+## 帧序与塞梅尔维斯一致：0/1 待机、2 攻击、3 技能、4 受击、5 行走。
+const HERO_LOOKS := {
+	"mage": {
+		"ink": "2a1420", "skin": "f4c7a4", "skin_shadow": "bd8060",
+		"hair": "6d2a17", "hair_light": "c4581f",
+		"coat": "e2601f", "coat_shadow": "99340f", "coat_light": "ff9350",
+		"trim": "a72e4b", "trim_light": "ffb27a", "boot": "2a1616",
+		"metal": "c8b08c", "silhouette": "robe", "head": "hat", "weapon": "staff",
+	},
+	"sniper": {
+		"ink": "14212e", "skin": "f0c8a8", "skin_shadow": "b47f66",
+		"hair": "243a4a", "hair_light": "3f6f86",
+		"coat": "1b7f9e", "coat_shadow": "105569", "coat_light": "59d8f5",
+		"trim": "2b4a8a", "trim_light": "8ee9fb", "boot": "101d26",
+		"metal": "9fb8c6", "silhouette": "coat", "head": "goggles", "weapon": "rifle",
+	},
+	"engineer": {
+		"ink": "2b2210", "skin": "f2c8a0", "skin_shadow": "b8815c",
+		"hair": "3a2a12", "hair_light": "6b4c1e",
+		"coat": "c99416", "coat_shadow": "8a620d", "coat_light": "ffdc63",
+		"trim": "8a4a12", "trim_light": "ffe89a", "boot": "241c10",
+		"metal": "ccd6e0", "silhouette": "armor", "head": "hardhat", "weapon": "wrench",
+	},
+	"warden": {
+		"ink": "1c1630", "skin": "ecc6b2", "skin_shadow": "ad7f7a",
+		"hair": "2e2350", "hair_light": "6a51ad",
+		"coat": "6f4fc4", "coat_shadow": "46308a", "coat_light": "b18bff",
+		"trim": "2a3f8a", "trim_light": "c9afff", "boot": "1c1530",
+		"metal": "a99ad0", "silhouette": "robe", "head": "hood", "weapon": "shield",
+	},
+	"knight": {
+		"ink": "132a1e", "skin": "e9c8a6", "skin_shadow": "ab7d63",
+		"hair": "26442f", "hair_light": "4f8a5f",
+		"coat": "2f9e63", "coat_shadow": "1c6b41", "coat_light": "7dffb0",
+		"trim": "8a2334", "trim_light": "b6ffd0", "boot": "14261c",
+		"metal": "e6efe9", "silhouette": "armor", "head": "helm", "weapon": "sword",
+	},
+	"phase": {
+		"ink": "102834", "skin": "d8f4ff", "skin_shadow": "7fb6c9",
+		"hair": "2b7f96", "hair_light": "8ce8ff",
+		"coat": "2fa3bd", "coat_shadow": "1a6c81", "coat_light": "8bf4ff",
+		"trim": "5a3aa8", "trim_light": "b9f8ff", "boot": "10262d",
+		"metal": "9ee6f4", "silhouette": "coat", "head": "orb", "weapon": "blade", "floating": true,
+	},
+}
+
 
 static func build() -> Dictionary:
 	var textures = {}
@@ -40,7 +83,22 @@ static func build() -> Dictionary:
 	var sem_sheet := _build_semmelweis_sheet()
 	textures["semmelweis_sheet"] = sem_sheet
 	textures["semmelweis_portrait"] = _build_semmelweis_portrait(sem_sheet)
+	textures["semmelweis"] = _idle_frame_texture(sem_sheet)
+	for id in HERO_LOOKS:
+		var sheet := _build_hero_sheet(id)
+		textures[id + "_sheet"] = sheet
+		# 卡片、图鉴头像、结果页都读 textures[id]。直接换成动作表的待机帧，
+		# 静态图和场上动画才不会变成两套画风（原来是 11×11 的字符画，
+		# 和 16×20 的动画表摆在一起像两个游戏）。
+		textures[id] = _idle_frame_texture(sheet)
 	return textures
+
+
+## 从动作表里裁出第 0 帧，当作"静态立绘"用。
+static func _idle_frame_texture(sheet: ImageTexture) -> ImageTexture:
+	var image := Image.create(16, 20, false, Image.FORMAT_RGBA8)
+	image.blit_rect(sheet.get_image(), Rect2i(0, 0, 16, 20), Vector2i.ZERO)
+	return ImageTexture.create_from_image(image)
 
 
 
@@ -48,6 +106,328 @@ static func _paint_pixel_rect(image: Image, frame: int, x: int, y: int, w: int, 
 	for py in range(maxi(0, y), mini(20, y + h)):
 		for px in range(maxi(0, x), mini(16, x + w)):
 			image.set_pixel(frame * 16 + px, py, color)
+
+
+# ================= 六个可玩角色的动作表 =================
+# 帧序与塞梅尔维斯一致：0/1 待机、2 攻击、3 技能、4 受击、5 行走。
+#
+# 骨架刻意照抄她（头 x4-11 / y1-7，躯干 x3-12 / y8-17，脚 y18-19）：
+# 一开始试过"更写实"的 6×6 头 + 4 行腿，结果七个人站一排时她明显比
+# 别人精细一档——她的每一块都有两三层颜色，而别的角色只剩一层。
+# 同样的像素预算下，头大一点、腿短一点反而留得出分层空间。
+#
+# 差异只放三处：材质配色、头饰、武器。这样六个人像一套素材，而不是拼贴。
+
+static func _build_hero_sheet(id: String) -> ImageTexture:
+	var image := Image.create(96, 20, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var look: Dictionary = HERO_LOOKS.get(id, HERO_LOOKS["mage"])
+	for frame in range(6):
+		_paint_hero_frame(image, frame, look)
+	return ImageTexture.create_from_image(image)
+
+
+static func _paint_hero_frame(image: Image, frame: int, look: Dictionary) -> void:
+	# 姿态只动三样：头部呼吸浮动、躯干前后倾、腿的开合。
+	# 幅度都是 1 像素——27 px 高的角色再大就成"抽搐"了。
+	var bob := 0
+	var lean := 0
+	match frame:
+		1: bob = -1
+		2: lean = 1
+		3: bob = -1
+		4: lean = -1
+		# 行走帧也起伏一格：只换两条腿的话一帧只差 8 个像素，
+		# 22 px 的显示尺寸下完全看不出在走路。
+		5: bob = -1
+	_hero_legs(image, frame, look)
+	_hero_torso(image, frame, look, bob, lean)
+	_hero_head(image, frame, look, bob, lean)
+	_hero_weapon(image, frame, look)
+	if frame == 4:
+		# 受击帧不整张变白：三点高光就够读出"被打了一下"，也不会糊掉配色。
+		_paint_pixel_rect(image, frame, 3, 10, 1, 2, Color.WHITE)
+		_paint_pixel_rect(image, frame, 12, 13, 1, 2, Color.WHITE)
+		_paint_pixel_rect(image, frame, 5, 3, 1, 1, Color.WHITE)
+
+
+static func _hero_legs(image: Image, frame: int, look: Dictionary) -> void:
+	var boot := Color(str(look["boot"]))
+	var ink := Color(str(look["ink"]))
+	if bool(look.get("floating", false)):
+		# 相位体没有实体脚：下半身化成一段渐隐尾迹。
+		# 这一条同时也是它和狙击（同样是风衣 + 右手武器）在缩略图里
+		# 唯一拉得开的剪影差异。
+		var glow := Color(str(look["coat_light"]))
+		var fade := Color(str(look["coat_shadow"]))
+		match frame:
+			5:
+				_paint_pixel_rect(image, frame, 4, 17, 4, 2, Color(glow, 0.55))
+				_paint_pixel_rect(image, frame, 9, 18, 3, 1, Color(fade, 0.5))
+			_:
+				_paint_pixel_rect(image, frame, 5, 17, 3, 2, Color(glow, 0.5))
+				_paint_pixel_rect(image, frame, 9, 17, 3, 2, Color(fade, 0.45))
+		return
+	match frame:
+		5:
+			# 行走：一条腿在前、一条在后抬起，与待机帧交替才读得出步态。
+			_paint_pixel_rect(image, frame, 4, 18, 4, 2, boot)
+			_paint_pixel_rect(image, frame, 9, 17, 3, 2, boot)
+		3:
+			# 技能：双脚分开站稳，重心下沉。
+			_paint_pixel_rect(image, frame, 3, 18, 4, 2, boot)
+			_paint_pixel_rect(image, frame, 9, 18, 4, 2, boot)
+		2:
+			# 攻击：前脚跨出半步。
+			_paint_pixel_rect(image, frame, 4, 18, 4, 2, boot)
+			_paint_pixel_rect(image, frame, 10, 18, 3, 2, boot)
+		_:
+			_paint_pixel_rect(image, frame, 5, 18, 3, 2, boot)
+			_paint_pixel_rect(image, frame, 9, 18, 3, 2, boot)
+	_paint_pixel_rect(image, frame, 5, 19, 3, 1, ink)
+	_paint_pixel_rect(image, frame, 9, 19, 3, 1, ink)
+
+
+static func _hero_torso(image: Image, frame: int, look: Dictionary, bob: int, lean: int) -> void:
+	var ink := Color(str(look["ink"]))
+	var coat := Color(str(look["coat"]))
+	var shadow := Color(str(look["coat_shadow"]))
+	var light := Color(str(look["coat_light"]))
+	var trim := Color(str(look["trim"]))
+	var trim_light := Color(str(look["trim_light"]))
+	var x0 := 3 + lean
+	var y0 := 8 + bob
+	# 肩：比躯干宽出 1 px 并单独描边，读起来才不是一根方柱。
+	_paint_pixel_rect(image, frame, x0 - 1, y0, 12, 2, ink)
+	_paint_pixel_rect(image, frame, x0, y0, 10, 2, coat)
+	_paint_pixel_rect(image, frame, x0 - 1, y0 + 2, 12, 1, ink)
+	# 躯干 10×9
+	_paint_pixel_rect(image, frame, x0, y0 + 2, 10, 7, ink)
+	_paint_pixel_rect(image, frame, x0 + 1, y0 + 2, 8, 6, coat)
+	_paint_pixel_rect(image, frame, x0, y0 + 3, 2, 5, shadow)
+	_paint_pixel_rect(image, frame, x0 + 8, y0 + 3, 2, 5, shadow)
+	# 敞开的外套：中间 4 px 深内衬。内衬若也用亮色，整件衣服会糊成一整块
+	# 亮面（第一版就是这么翻车的）；主色要留在两侧，才读得出"衣襟敞开"。
+	_paint_pixel_rect(image, frame, x0 + 3, y0 + 2, 4, 6, trim)
+	_paint_pixel_rect(image, frame, x0 + 3, y0 + 2, 4, 1, trim_light)
+	# 双臂：外套两侧各一条亮竖线。没有这两条，武器看着像浮在手边。
+	_paint_pixel_rect(image, frame, x0 + 2, y0 + 3, 1, 4, light)
+	_paint_pixel_rect(image, frame, x0 + 7, y0 + 3, 1, 4, light)
+	# 腰带：一道横光分开上下身，也是"穿着衣服"最快读出来的信号。
+	_paint_pixel_rect(image, frame, x0 + 1, y0 + 7, 8, 1, Color(trim_light, 0.75))
+	_paint_pixel_rect(image, frame, x0 + 1, y0 + 8, 8, 1, ink)
+	match str(look["silhouette"]):
+		"robe":
+			# 长袍：下摆比躯干再宽 1 px，重心低。
+			_paint_pixel_rect(image, frame, x0 - 1, y0 + 8, 12, 2, ink)
+			_paint_pixel_rect(image, frame, x0, y0 + 8, 10, 1, shadow)
+		"armor":
+			# 短甲：下摆收进裤腰，配一条亮甲缘。
+			_paint_pixel_rect(image, frame, x0 + 1, y0 + 9, 8, 1, light)
+		"coat":
+			# 风衣：后摆向外多出 1 px，跑动时读起来更"轻"。
+			_paint_pixel_rect(image, frame, x0 - 1, y0 + 4, 1, 5, shadow)
+			_paint_pixel_rect(image, frame, x0 + 10, y0 + 4, 1, 5, shadow)
+
+
+static func _hero_head(image: Image, frame: int, look: Dictionary, bob: int, lean: int) -> void:
+	var ink := Color(str(look["ink"]))
+	var skin := Color(str(look["skin"]))
+	var skin_shadow := Color(str(look["skin_shadow"]))
+	var hair := Color(str(look["hair"]))
+	var hair_light := Color(str(look["hair_light"]))
+	var coat := Color(str(look["coat"]))
+	var shadow := Color(str(look["coat_shadow"]))
+	var light := Color(str(look["coat_light"]))
+	var trim := Color(str(look["trim"]))
+	var trim_light := Color(str(look["trim_light"]))
+	var metal := Color(str(look["metal"]))
+	var hx := lean
+	var hy := bob
+	# 脖子：不画这一格，头会像浮在肩膀上。
+	_paint_pixel_rect(image, frame, 7 + hx, 7 + hy, 2, 2, skin_shadow)
+	_paint_pixel_rect(image, frame, 4 + hx, 1 + hy, 8, 7, ink)
+	_paint_pixel_rect(image, frame, 5 + hx, 1 + hy, 6, 3, hair)
+	_paint_pixel_rect(image, frame, 6 + hx, 3 + hy, 4, 5, skin)
+	_paint_pixel_rect(image, frame, 4 + hx, 3 + hy, 2, 6, hair)
+	_paint_pixel_rect(image, frame, 10 + hx, 3 + hy, 2, 6, hair)
+	_paint_pixel_rect(image, frame, 5 + hx, 2 + hy, 2, 1, hair_light)
+	_paint_pixel_rect(image, frame, 8 + hx, 2 + hy, 2, 1, hair_light)
+	_paint_pixel_rect(image, frame, 6 + hx, 4 + hy, 1, 1, skin_shadow)
+	_paint_pixel_rect(image, frame, 9 + hx, 4 + hy, 1, 1, skin_shadow)
+	_paint_pixel_rect(image, frame, 7 + hx, 5 + hy, 1, 1, ink)
+	_paint_pixel_rect(image, frame, 9 + hx, 5 + hy, 1, 1, ink)
+	_paint_pixel_rect(image, frame, 7 + hx, 7 + hy, 2, 1, skin_shadow)
+	match str(look["head"]):
+		"hat":
+			# 法师尖帽：帽尖偏左，帽檐压在眉线上、宽度不超过肩。
+			_paint_pixel_rect(image, frame, 6 + hx, 0 + hy, 4, 1, ink)
+			_paint_pixel_rect(image, frame, 7 + hx, 0 + hy, 2, 1, shadow)
+			_paint_pixel_rect(image, frame, 4 + hx, 1 + hy, 8, 2, shadow)
+			_paint_pixel_rect(image, frame, 5 + hx, 1 + hy, 4, 1, coat)
+			_paint_pixel_rect(image, frame, 4 + hx, 2 + hy, 8, 1, ink)
+		"goggles":
+			# 狙击：护目镜整条压住眼睛，只留一条青色反光。
+			_paint_pixel_rect(image, frame, 4 + hx, 4 + hy, 8, 2, ink)
+			_paint_pixel_rect(image, frame, 5 + hx, 4 + hy, 6, 1, trim_light)
+			_paint_pixel_rect(image, frame, 6 + hx, 4 + hy, 2, 1, Color.WHITE)
+		"hardhat":
+			# 工程师：安全帽前沿与头同宽，帽顶留一道高光。
+			_paint_pixel_rect(image, frame, 5 + hx, 0 + hy, 6, 2, ink)
+			_paint_pixel_rect(image, frame, 6 + hx, 0 + hy, 4, 2, shadow)
+			_paint_pixel_rect(image, frame, 7 + hx, 0 + hy, 2, 1, coat)
+			_paint_pixel_rect(image, frame, 5 + hx, 2 + hy, 6, 1, ink)
+		"hood":
+			# 守望者：兜帽罩到颧骨，两鬓被帽沿吃进去，脸窄一圈。
+			_paint_pixel_rect(image, frame, 5 + hx, 0 + hy, 6, 1, shadow)
+			_paint_pixel_rect(image, frame, 4 + hx, 1 + hy, 8, 3, shadow)
+			_paint_pixel_rect(image, frame, 5 + hx, 1 + hy, 3, 1, light)
+			_paint_pixel_rect(image, frame, 5 + hx, 4 + hy, 1, 3, shadow)
+			_paint_pixel_rect(image, frame, 10 + hx, 4 + hy, 1, 3, shadow)
+		"helm":
+			# 骑士：全盔 + 面甲缝 + 呼吸孔，头顶两格羽饰。
+			_paint_pixel_rect(image, frame, 4 + hx, 1 + hy, 8, 7, ink)
+			_paint_pixel_rect(image, frame, 5 + hx, 1 + hy, 6, 6, metal)
+			_paint_pixel_rect(image, frame, 5 + hx, 1 + hy, 4, 1, Color(metal, 0.75).lightened(0.35))
+			_paint_pixel_rect(image, frame, 5 + hx, 4 + hy, 6, 1, ink)
+			_paint_pixel_rect(image, frame, 6 + hx, 3 + hy, 1, 1, ink)
+			_paint_pixel_rect(image, frame, 9 + hx, 3 + hy, 1, 1, ink)
+			_paint_pixel_rect(image, frame, 5 + hx, 6 + hy, 2, 1, shadow)
+			_paint_pixel_rect(image, frame, 9 + hx, 6 + hy, 2, 1, shadow)
+			_paint_pixel_rect(image, frame, 8 + hx, 0 + hy, 2, 1, trim_light)
+			for corner in [Vector2i(4, 1), Vector2i(11, 1)]:
+				_paint_pixel_rect(image, frame, corner.x + hx, corner.y + hy, 1, 1, Color(0, 0, 0, 0))
+		"orb":
+			# 相位：没有五官。方形会读成"一块白板"，所以按圆形削角。
+			_paint_pixel_rect(image, frame, 6 + hx, 1 + hy, 4, 1, Color(light, 0.8))
+			_paint_pixel_rect(image, frame, 5 + hx, 2 + hy, 6, 4, Color(light, 0.8))
+			_paint_pixel_rect(image, frame, 6 + hx, 6 + hy, 4, 1, Color(light, 0.8))
+			_paint_pixel_rect(image, frame, 5 + hx, 7 + hy, 1, 1, Color(0, 0, 0, 0))
+			_paint_pixel_rect(image, frame, 6 + hx, 2 + hy, 4, 4, trim_light)
+			_paint_pixel_rect(image, frame, 7 + hx, 3 + hy, 2, 2, Color.WHITE)
+			for corner in [Vector2i(4, 1), Vector2i(11, 1), Vector2i(4, 7), Vector2i(11, 7), Vector2i(7, 7)]:
+				_paint_pixel_rect(image, frame, corner.x + hx, corner.y + hy, 1, 1, Color(0, 0, 0, 0))
+
+
+static func _hero_weapon(image: Image, frame: int, look: Dictionary) -> void:
+	var ink := Color(str(look["ink"]))
+	var metal := Color(str(look["metal"]))
+	var light := Color(str(look["coat_light"]))
+	var trim_light := Color(str(look["trim_light"]))
+	var shadow := Color(str(look["coat_shadow"]))
+	match str(look["weapon"]):
+		"staff":
+			# 法杖：竖在左手侧。攻击帧把杖甩到身前，技能帧举高，
+			# 两帧的杖尖位置差 6 px，扫一眼就能分出在做什么。
+			_paint_pixel_rect(image, frame, 1, 6, 2, 12, Color("5e3f22"))
+			_paint_pixel_rect(image, frame, 1, 6, 1, 12, Color("8f6537"))
+			_paint_pixel_rect(image, frame, 1, 5, 2, 1, ink)
+			var orb := Vector2i(0, 2)
+			var orb_size := 3
+			match frame:
+				2:
+					orb = Vector2i(11, 7)
+					orb_size = 4
+					_paint_pixel_rect(image, frame, 3, 10, 8, 2, Color("5e3f22"))
+				3:
+					orb = Vector2i(1, 0)
+					orb_size = 4
+			# 火球：外橙内黄，中心一格纯白当高光。
+			_paint_pixel_rect(image, frame, orb.x, orb.y, orb_size, orb_size, Color("ff7a2f"))
+			_paint_pixel_rect(image, frame, orb.x, orb.y, orb_size - 1, orb_size - 1, Color("ffb45c"))
+			_paint_pixel_rect(image, frame, orb.x + 1, orb.y + 1, 1, 1, Color("fff3d2"))
+			if frame == 3:
+				_paint_pixel_rect(image, frame, 0, 4, 1, 1, Color("ff9350"))
+				_paint_pixel_rect(image, frame, 5, 2, 1, 1, Color("ff9350"))
+		"rifle":
+			# 长枪只在右手侧露出，不横穿身体——之前一条浅色横杠把小人切成两半。
+			match frame:
+				2:
+					# 攻击：枪口前顶 + 枪焰。
+					_paint_pixel_rect(image, frame, 11, 11, 5, 2, ink)
+					_paint_pixel_rect(image, frame, 11, 11, 5, 1, metal)
+					_paint_pixel_rect(image, frame, 15, 10, 1, 3, Color("ffe9a8"))
+					_paint_pixel_rect(image, frame, 10, 10, 2, 1, shadow)
+				3:
+					# 技能：举枪过肩，枪管斜向上。
+					_paint_pixel_rect(image, frame, 11, 9, 2, 1, metal)
+					_paint_pixel_rect(image, frame, 13, 8, 2, 1, metal)
+					_paint_pixel_rect(image, frame, 14, 7, 2, 1, Color("ffe9a8"))
+					_paint_pixel_rect(image, frame, 10, 9, 2, 2, shadow)
+				_:
+					# 待机：枪管贴腰，斜挂在手边。
+					_paint_pixel_rect(image, frame, 11, 13, 4, 1, ink)
+					_paint_pixel_rect(image, frame, 11, 13, 3, 1, metal)
+					_paint_pixel_rect(image, frame, 11, 14, 2, 1, shadow)
+		"wrench":
+			# 扳手：开口朝外。攻击帧抡到身前，技能帧举过头顶。
+			match frame:
+				3:
+					_paint_pixel_rect(image, frame, 12, 2, 2, 8, ink)
+					_paint_pixel_rect(image, frame, 12, 3, 1, 6, metal)
+					_paint_pixel_rect(image, frame, 11, 1, 4, 2, metal)
+					_paint_pixel_rect(image, frame, 13, 1, 1, 1, ink)
+				2:
+					_paint_pixel_rect(image, frame, 11, 8, 3, 1, ink)
+					_paint_pixel_rect(image, frame, 11, 8, 2, 1, metal)
+					_paint_pixel_rect(image, frame, 13, 7, 2, 3, metal)
+					_paint_pixel_rect(image, frame, 14, 8, 1, 1, ink)
+				_:
+					_paint_pixel_rect(image, frame, 12, 10, 2, 6, ink)
+					_paint_pixel_rect(image, frame, 12, 10, 1, 5, metal)
+					_paint_pixel_rect(image, frame, 11, 9, 4, 2, metal)
+					_paint_pixel_rect(image, frame, 13, 9, 1, 1, ink)
+		"shield":
+			# 大盾：挡在左手侧，攻击帧向前顶，技能帧抬起并亮出符文。
+			var sx := 0
+			var sy := 0
+			if frame == 2:
+				sx = 1
+			if frame == 3:
+				sy = -1
+			_paint_pixel_rect(image, frame, sx, 8 + sy, 4, 9, ink)
+			_paint_pixel_rect(image, frame, sx + 1, 9 + sy, 2, 7, metal)
+			_paint_pixel_rect(image, frame, sx + 1, 9 + sy, 2, 2, trim_light)
+			_paint_pixel_rect(image, frame, sx + 1, 12 + sy, 2, 2, trim_light)
+			_paint_pixel_rect(image, frame, sx + 1, 14 + sy, 2, 1, Color(trim_light, 0.55))
+			if frame == 3:
+				_paint_pixel_rect(image, frame, 0, 6, 1, 1, trim_light)
+				_paint_pixel_rect(image, frame, 4, 7, 1, 1, trim_light)
+		"sword":
+			# 阔剑：待机竖在右手，攻击帧横斩，技能帧举过头顶蓄力。
+			# 剑身用冷白而不是角色主色，否则和外套糊在一起读不出"兵器"。
+			match frame:
+				2:
+					_paint_pixel_rect(image, frame, 9, 9, 6, 2, ink)
+					_paint_pixel_rect(image, frame, 9, 9, 6, 1, metal)
+					_paint_pixel_rect(image, frame, 11, 10, 3, 1, Color("c9a24a"))
+					_paint_pixel_rect(image, frame, 8, 8, 2, 3, Color("c9a24a"))
+				3:
+					_paint_pixel_rect(image, frame, 11, 0, 2, 9, ink)
+					_paint_pixel_rect(image, frame, 11, 1, 1, 7, metal)
+					_paint_pixel_rect(image, frame, 10, 8, 4, 2, Color("c9a24a"))
+					_paint_pixel_rect(image, frame, 11, 0, 1, 1, Color.WHITE)
+				_:
+					_paint_pixel_rect(image, frame, 12, 3, 2, 13, ink)
+					_paint_pixel_rect(image, frame, 12, 4, 1, 9, metal)
+					_paint_pixel_rect(image, frame, 11, 13, 4, 2, Color("c9a24a"))
+					_paint_pixel_rect(image, frame, 12, 3, 1, 1, Color.WHITE)
+		"blade":
+			# 相位光刃：右手伸出去的一段虚光，没有实心剑身，用两层透明度叠。
+			match frame:
+				2:
+					_paint_pixel_rect(image, frame, 12, 9, 4, 1, Color.WHITE)
+					_paint_pixel_rect(image, frame, 12, 10, 3, 1, trim_light)
+					_paint_pixel_rect(image, frame, 12, 11, 2, 1, Color(light, 0.7))
+				3:
+					_paint_pixel_rect(image, frame, 12, 6, 3, 1, Color.WHITE)
+					_paint_pixel_rect(image, frame, 13, 7, 2, 2, trim_light)
+					_paint_pixel_rect(image, frame, 0, 6, 3, 1, Color.WHITE)
+					_paint_pixel_rect(image, frame, 0, 7, 2, 2, trim_light)
+				_:
+					_paint_pixel_rect(image, frame, 12, 10, 3, 1, trim_light)
+					_paint_pixel_rect(image, frame, 13, 11, 2, 1, Color(light, 0.6))
+
 
 
 static func _build_semmelweis_sheet() -> ImageTexture:

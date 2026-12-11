@@ -200,8 +200,12 @@ var parry_cooldown = 0.0
 
 # 塞梅尔维斯：血液、血红之域与血色小术阵
 var sem_blood := 0.0
-var sem_cast_time := 0.0
-var sem_hit_time := 0.0
+var hero_cast_time := 0.0
+var hero_hit_time := 0.0
+## 技能演出计时：每个角色有自己的招牌动作（埋雷、布炮台、斩击突进……），
+## 触发时置 0.3 秒，sprite() 据此切到技能帧。和 cast 分开是因为
+## "举杖放火球"和"张开双臂开领域"在动作上差得很远。
+var hero_skill_time := 0.0
 var sem_bolt_cd: Dictionary = {}
 var sem_domain_time := 0.0
 var sem_domain_total := 0.0
@@ -997,7 +1001,9 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
 		sfx("phase")
 		return
 	sfx("hurt")
-	if hero == "semmelweis": sem_hit_time = 0.28
+	# 受击动作对所有角色生效；0.28 秒刚好盖住 0.8 秒无敌帧的三分之一，
+	# 既不糊住整段无敌时间，也足够看清"被打了一下"。
+	hero_hit_time = 0.28
 	if settings_vibration and OS.has_feature("mobile"):
 		Input.vibrate_handheld(45)
 	invincible = 0.8 + 0.1 * mini(lv("guard"),3)
@@ -1603,8 +1609,9 @@ func aim_dir(reach: float) -> Vector2:
 	return pos.direction_to(target.pos)
 
 func attack(delta: float) -> void:
-	sem_cast_time = maxf(0.0, sem_cast_time - delta)
-	sem_hit_time = maxf(0.0, sem_hit_time - delta)
+	hero_cast_time = maxf(0.0, hero_cast_time - delta)
+	hero_hit_time = maxf(0.0, hero_hit_time - delta)
+	hero_skill_time = maxf(0.0, hero_skill_time - delta)
 	var intervals = {"mage": 0.65, "sniper": 1.5, "engineer": 0.28, "warden": 0.9, "knight": 0.82, "phase": 0.85, "semmelweis": 0.9}
 	var overclock_factor = 0.9 if int(relic_upgrades.get("overclock",0)) == 0 else 0.85
 	var interval = intervals[hero] * (1.0 - 0.06 * mini(lv("rate"),5)) * (overclock_factor if relics.has("overclock") else 1.0)
@@ -1618,7 +1625,9 @@ func attack(delta: float) -> void:
 		shot_count += 1
 		vfx_cast(hero, dir)
 		main_attack(dir)
-		if hero == "semmelweis": sem_cast_time = 0.22
+		# 工程师满攻速时 0.18 秒一发，动作时长必须低于间隔的一半，
+		# 否则手臂会一直停在"攻击帧"上，反倒看不出他在开火。
+		hero_cast_time = clampf(interval * 0.45, 0.08, 0.22)
 		sfx(str(HERO_SHOT_SFX.get(hero, "shot_mage")))
 	match hero:
 		"mage": mage_skills(delta)
@@ -1776,6 +1785,7 @@ func mage_skills(delta: float) -> void:
 		for e in near.slice(0, 3 if skills.has("evo_wildfire") else 1):
 			add_zone(e.pos, 32.0 + minf(lv("burn") * 3.0, 30.0), bp("burn") * 0.7, 3.0, 0.4 if skills.has("evo_lava") else 0.0, 0.0, Color("ff5a1f"), "mage_burn")
 	if lv("corona") > 0 and ready_timer("corona", 2.0 if skills.has("evo_pulse") else 4.0, delta):
+		hero_skill_time = 0.32
 		hurt_area(pos, 65.0 + minf(lv("corona") * 6.0, 50.0), bp("corona") * 1.6, 0.0, 35.0 if skills.has("evo_flare") else 0.0, "mage_corona")
 
 func blade_size() -> float:
@@ -1798,6 +1808,7 @@ func sniper_skills(delta: float) -> void:
 				var from = pos + Vector2(offset, -18)
 				beam(from, from.direction_to(target.pos), 6.0, bp("drone") * 1.5, "sniper_drone")
 	if lv("mine") > 0 and ready_timer("mine", 2.5, delta):
+		hero_skill_time = 0.30
 		turrets.append({"kind": "mine", "pos": pos, "life": 15.0, "timer": 0.5, "radius": 18.0})
 	if lv("orbital") > 0 and ready_timer("orbital", 4.0, delta):
 		var near = in_range(390.0)
@@ -1839,6 +1850,7 @@ func engineer_skills(delta: float) -> void:
 	if ready_timer("turret", 5.0 * deployment_factor, delta):
 		deploy("gun", 1 + mini(int((lv("turret") + 1) / 2.0), 5), 18.0, 170.0)
 	if lv("guardian") > 0 and ready_timer("guardian", 8.0 * deployment_factor, delta):
+		hero_skill_time = 0.34
 		deploy("guardian", 1, 12.0, (150.0 + 8.0 * lv("guardian")) * area())
 		var guardian = turrets.back()
 		if skills.has("mc_guardian_fortress"):
@@ -1967,6 +1979,7 @@ func warden_skills(delta: float) -> void:
 			add_zone(well_at, radius, amount, 5.0 if wide else 3.0, 0.45, 35.0, Color("9a6bff"), "warden_well")
 			vfx_play("gravity_well", well_at, clampf(radius * 2.0 / 100.0, 0.6, 1.5), 1.0, 0.85, Color("b79bff"))
 	if lv("ripple") > 0 and ready_timer("ripple", 2.5 if skills.has("evo_echo") else 5.0, delta):
+		hero_skill_time = 0.32
 		hurt_area(pos, 90.0 + minf(lv("ripple") * 8.0, 70.0), bp("ripple"), 0.5, 55.0 if skills.has("evo_repulse") else 15.0, "warden_ripple")
 	if lv("lance") > 0 and ready_timer("lance", 3.8, delta):
 		var lance_target = nearest(pos, 400.0)
@@ -2003,6 +2016,7 @@ func knight_skills(delta: float) -> void:
 					direction = pos.direction_to(weak[0].pos)
 					destination = pos + direction * 125.0
 			pos = destination.clamp(Vector2(8, 8), MAP.size - Vector2(8, 8))
+			hero_skill_time = 0.26
 			invincible = maxf(invincible, 0.22)
 			for e in enemies:
 				var closest = Geometry2D.get_closest_point_to_segment(e.pos, start, pos)
@@ -2097,6 +2111,7 @@ func phase_skills(delta: float) -> void:
 	if lv("rift") > 0 and ready_timer("rift", 6.0, delta):
 		var target = nearest(pos, 260.0)
 		if target != null:
+			hero_skill_time = 0.34
 			add_zone(target.pos, 58.0 + lv("rift") * 5.0, bp("rift") * 0.45, 2.5, 0.2, 65.0, Color("8b63ff"), "phase_rift")
 			if skills.has("evo_network"):
 				add_zone(pos + pos.direction_to(target.pos) * 70.0, 42.0, bp("rift") * 0.3, 2.0, 0.2, 45.0, Color("8b63ff"), "phase_rift_network")
@@ -2142,6 +2157,7 @@ func _sem_try_open_domain() -> void:
 	sem_domains_opened += 1
 	sem_domain_total = _sem_domain_duration()
 	sem_domain_time = sem_domain_total
+	hero_skill_time = 0.6
 	sem_domain_pulse = 0.0
 	sem_domain_kills = 0
 	sem_domain_clean = true
@@ -3447,7 +3463,7 @@ func start_new_run() -> void:
 	relics.clear(); relic_upgrades.clear(); pending_relic = ""; evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
 	for relic_id in Data.RELICS.keys(): damage_by_relic[relic_id] = 0.0
 	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); guardian_seq = 0; phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); pd_afterimages.clear(); pd_mark_uid = -1; pd_mark_time = 0.0; pd_guard_time = 0.0; pd_return_time = 0.0; pd_echo_cd = 0.0; pd_harvest_used = false; pd_execute_used = false; pd_guard_cd = 0.0; pd_last_cross_attack = ""; phase_chain = 0; phase_chain_timer = 0.0
-	sem_blood = 0.0; sem_cast_time = 0.0; sem_hit_time = 0.0; sem_bolt_cd.clear(); sem_domain_time = 0.0; sem_domain_total = 0.0; sem_domain_pulse = 0.0; sem_domain_kills = 0; sem_domain_clean = true; sem_rune_cd.clear(); sem_runes.clear(); sem_pools.clear(); sem_aftershocks.clear(); sem_rune_burst = 0; sem_rune_window = 0.0; sem_sacrifice_hp = 0; sem_domains_opened = 0; sem_first_domain_done = false; sem_domain_is_first = true; sem_extra_recover_used = false
+	sem_blood = 0.0; hero_cast_time = 0.0; hero_hit_time = 0.0; hero_skill_time = 0.0; sem_bolt_cd.clear(); sem_domain_time = 0.0; sem_domain_total = 0.0; sem_domain_pulse = 0.0; sem_domain_kills = 0; sem_domain_clean = true; sem_rune_cd.clear(); sem_runes.clear(); sem_pools.clear(); sem_aftershocks.clear(); sem_rune_burst = 0; sem_rune_window = 0.0; sem_sacrifice_hp = 0; sem_domains_opened = 0; sem_first_domain_done = false; sem_domain_is_first = true; sem_extra_recover_used = false
 	xp = 0; xp_need = 3; xp_bank = 0.0; level = 1; skills.clear(); timers.clear(); shot_count = 0; blade_angle = 0.0
 	play_bgm("combat")
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0; _vfx_cd.clear()
@@ -5612,22 +5628,30 @@ func vfx_cast(who: String, dir: Vector2) -> void:
 	var angle := dir.angle() if bool(spec.get("rotate", false)) else 0.0
 	vfx_play(id, at, float(spec.get("scale", 1.0)), 1.4, 1.0, spec.get("tint", Color.WHITE), angle)
 
+## 动作帧：受击 > 技能 > 攻击 > 移动 > 待机。
+## 优先级把"挨打"放在最前面：被围住的时候如果还在播攻击帧，
+## 玩家根本看不出自己正在掉血。
+func hero_anim_frame() -> int:
+	if hero_hit_time > 0.0:
+		return 4
+	if hero_skill_time > 0.0:
+		return 3
+	if hero_cast_time > 0.0:
+		return 2
+	# 领域开着的时候没有新动作可播，就在技能帧和待机帧之间慢速交替，
+	# 读作"持续施法"，而不是站着不动。
+	if hero == "semmelweis" and sem_domain_time > 0.0 and move_stick.length() < 0.1:
+		return 3 if int(time * 3.0) % 2 == 0 else 1
+	if move_stick.length() > 0.1:
+		return 5 if int(time * 8.0) % 2 == 0 else 1
+	return int(time * 2.4) % 2
+
 func sprite(id: String, center: Vector2, width: float, tint: Color = Color.WHITE) -> void:
-	if id == "semmelweis" and textures.has("semmelweis_sheet"):
-		var frame := 0
-		if sem_hit_time > 0.0:
-			frame = 4
-		elif sem_domain_time > 0.0:
-			frame = 3 if int(time * 8.0) % 2 == 0 else 2
-		elif sem_cast_time > 0.0:
-			frame = 2
-		elif move_stick.length() > 0.1:
-			frame = 5 if int(time * 8.0) % 2 == 0 else 1
-		else:
-			frame = int(time * 2.4) % 2
-		var sheet: Texture2D = textures["semmelweis_sheet"]
+	var sheet_key := id + "_sheet"
+	if textures.has(sheet_key):
+		var sheet: Texture2D = textures[sheet_key]
 		var sprite_size := Vector2(width, width * 1.25)
-		var source := Rect2(frame * 16, 0, 16, 20)
+		var source := Rect2(hero_anim_frame() * 16, 0, 16, 20)
 		draw_texture_rect_region(sheet, Rect2((center - sprite_size / 2.0).round(), sprite_size), source, tint)
 		return
 	# A missing sheet must never abort _draw; fall back to a plain marker so
