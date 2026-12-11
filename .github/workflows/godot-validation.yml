@@ -208,6 +208,28 @@ jobs:
             echo "1.2 map navigation regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 mission graph regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/mission_graph_regression.gd 2>&1 | tee "$log"
+          grep -q "MISSION GRAPH REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'MISSION FAILURE:|MISSION GRAPH REGRESSION FAILED:'; then
+            echo "1.2 mission graph regression reported failures."
+            exit 1
+          fi
+      - name: Run 1.2 extraction flow regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/extraction_flow_regression.gd 2>&1 | tee "$log"
+          grep -q "EXTRACTION FLOW REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'EXTRACTION FAILURE:|EXTRACTION FLOW REGRESSION FAILED:'; then
+            echo "1.2 extraction flow regression reported failures."
+            exit 1
+          fi
       - name: Run Semmelweis unlock flow regression
         shell: bash
         run: |
