@@ -127,3 +127,16 @@ workflow 在 push 到 `dev/0.9` / `dev/1.0` 且命中 gd/py/tscn/tres/import/png
 | 生成命令 | `git archive --format=zip --prefix=PixelSurvivor-1.1/ -o <out> HEAD` |
 
 注意：该包是**打包时刻的源码快照**——包内 CI workflow 仍为 Godot 4.4.1、无新门禁、也不含 `tests/ci_strict_grep.sh`（已于 11:03 前打包）。此后门禁对齐、预热导入与严格错误过滤修复均已推送到远程 `dev/1.0`（HEAD `422bfae`），并在 [#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) 全绿。包内容与当前远程的差异仅在这几次 CI 提交；游戏源码/测试套件一致。若需含最新 CI 门禁的源码包，应从 `422bfae` 重新打包。
+
+## 最终验收映射（按 7 项标准）
+
+逐项判定以 [docs/FINAL_ACCEPTANCE.md](docs/FINAL_ACCEPTANCE.md) 为准，版本信息以 [docs/VERSION.md](docs/VERSION.md) 为准。本报告只给出与测试证据相关的映射：
+
+| 验收条件 | 本报告提供的证据 | 判定 |
+|---|---|---|
+| 自动化测试：关键测试全部通过 | 本地 27 套件 / 2535 断言全过；CI 17 套件 + 探针 + 5 静态审计，[#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032)/#326/#327 连续 28/28 全绿 | 达成 |
+| 回归测试：修复后再次通过 | 每次修复（尾随空格、首过导入误报、严格错误过滤）后均重跑并全绿；#325→#326→#327 为连续三次修复后验证 | 达成 |
+| 稳定性：长局运行无严重问题 | headless 30/60 分钟探针（见 `LONG_SESSION_BASELINE.md`），抓到并修复两处真实问题后各容器不越界；真机帧率/热降频无法测 | 部分：headless 达成，真机未验 |
+| 源码 / 文档 / Android 构建 / 真机运行 | 非测试证据，见 [FINAL_ACCEPTANCE.md](docs/FINAL_ACCEPTANCE.md) | 见该文件 |
+
+**总体判定：未正式完成** —— Android APK 未产出、真机运行未验收（对应第 4、5 项不满足）；本报告的"全绿"仅覆盖自动化测试与回归测试两项。

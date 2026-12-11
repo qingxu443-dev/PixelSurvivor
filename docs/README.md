@@ -6,9 +6,11 @@
 
 | 文档 | 内容 |
 |---|---|
-| [1.0_IMPLEMENTATION_TRACKER.md](1.0_IMPLEMENTATION_TRACKER.md) | **当前实施状态**。已完成项、未完成项、P0/P1/P2 清单。改动前先看这里。 |
-| [V1_1_PROGRESS-vs-PLAN.md](V1_1_PROGRESS-vs-PLAN.md) | **1.1 进度对照**。逐节对照《待完成事项与验收清单》的执行状态与证据。 |
+| [VERSION.md](VERSION.md) | **版本说明（唯一版本信息源）**。版本号/code、引擎、分支/commit、CI 与 1.0→1.1 变更摘要。 |
+| [FINAL_ACCEPTANCE.md](FINAL_ACCEPTANCE.md) | **最终验收记录**。按 7 项标准逐项判定是否正式完成，含总体结论与解除阻塞路径。 |
 | [RELEASE_BLOCKERS.md](RELEASE_BLOCKERS.md) | 发布阻塞项。CI 绿不等于可发布。 |
+| [V1_1_PROGRESS-vs-PLAN.md](V1_1_PROGRESS-vs-PLAN.md) | 1.1 进度对照。逐节对照《待完成事项与验收清单》的执行状态与证据（判定以 FINAL_ACCEPTANCE 为准）。 |
+| [1.0_IMPLEMENTATION_TRACKER.md](1.0_IMPLEMENTATION_TRACKER.md) | 1.0 实施追踪。已完成项、未完成项、P0/P1/P2 清单。 |
 | [ANDROID_ACCEPTANCE.md](ANDROID_ACCEPTANCE.md) | Android 实机验收清单模板（未执行，供有设备环境回填）。 |
 | [CRIMSON_CIRCULATION_SPEC.md](CRIMSON_CIRCULATION_SPEC.md) | 猩红循环关卡规格（塞梅尔维斯解锁试炼） |
 | [CRIMSON_BALANCE_BASELINE.md](CRIMSON_BALANCE_BASELINE.md) | 猩红循环实测数值：跑图成本、污染伤害、Boss 击杀耗时与窗口余量 |

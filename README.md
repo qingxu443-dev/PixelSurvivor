@@ -6,12 +6,18 @@ Godot 4 横屏移动端生存 roguelite。仓库包含完整工程源码、静�
 
 | 分支 | 用途 |
 |---|---|
-| `main` | 默认分支，停在 12-10 的 1.0 发布状态（`57776f1`）。**当前与 `dev/1.0` 内容不同**，尚未同步 1.1 改动。 |
-| `dev/1.0` | **开发主线**，1.1 全部改动与 CI 门禁都在这里（`b48cf9e`）。发布判定以此分支的 CI 记录为准。 |
+| `main` | 默认分支，停在 1.0 发布状态（`57776f1`）。**当前与 `dev/1.0` 内容不同**，尚未同步 1.1 改动。 |
+| `dev/1.0` | **开发主线**，1.1 全部改动与 CI 门禁都在这里。发布判定以此分支的 CI 记录为准；当前 commit 见 [docs/VERSION.md](docs/VERSION.md)。 |
 
 > 新贡献请从 `dev/1.0` 切分支。`main` 只在正式发布时由 `dev/1.0` 同步，目前**尚未同步**（二者相差 314 个文件、dev/1.0 领先 26 个提交），不要直接在 `main` 上改代码。
 >
 > `dev/0.9` 已删除；0.9 的源码存档保留在 `artifacts/`，说明见 [SOURCE_SNAPSHOT.md](SOURCE_SNAPSHOT.md)。
+
+## 版本与验收
+
+当前 **1.1**（`version/code=2`，Godot **4.7.2**），开发主线 `dev/1.0`。版本信息（版本号、引擎、当前 commit、分支状态）的唯一权威源是 [docs/VERSION.md](docs/VERSION.md)。
+
+**1.1 尚未正式完成**：7 项验收标准中，源码、自动化测试、文档一致性、回归测试 4 项达成，稳定性部分达成（仅 headless 长局），Android 构建与真机运行 2 项未达成——没有可安装 APK，也没有真机验收记录。逐项判定与证据见 [docs/FINAL_ACCEPTANCE.md](docs/FINAL_ACCEPTANCE.md)。CI 已在 [#327](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48706264379) 全绿（28/28），但这只覆盖自动化测试与回归测试。
 
 ## 项目结构
 
@@ -84,7 +90,7 @@ done
 
 CI 在 `Godot 4.7.2` 上执行门禁检查（配置见 `.github/workflows/godot-validation.yml`，监听 `dev/0.9` / `dev/1.0`）。新门禁（Godot 4.7.2、资源路径触发、音频/角色平衡/主题审计，以及 5 项静态审计）已全部推送到远程 `dev/1.0`；**GitHub Actions [#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) 于 2026-12-11 在 commit `422bfae` 上 28/28 步骤全绿**。CI 覆盖 17 个 Godot 套件 + 主题审计探针 + 5 项静态审计，其余 10 个套件仅在本地全量跑（口径区别见 [TEST_REPORT.md](TEST_REPORT.md)）。**CI 通过不等于真机通过**：Android 触屏、多屏比例、长局帧率仍需实机验证，见 [docs/ANDROID_ACCEPTANCE.md](docs/ANDROID_ACCEPTANCE.md) 与 [docs/RELEASE_BLOCKERS.md](docs/RELEASE_BLOCKERS.md)。
 
-> CI 监听 `dev/0.9` / `dev/1.0`，不监听 `main`。`main` 仍停在 12-10 的 1.0 状态（`57776f1`），与 `dev/1.0`（`b48cf9e`）内容不同；发布判定以 `dev/1.0` 的 CI 记录为准。改动 `.github/workflows/` 需要带 `workflow` scope 的令牌（本次即使用此类令牌推送）。
+> CI 监听 `dev/0.9` / `dev/1.0`，不监听 `main`。`main` 仍停在 1.0 状态（`57776f1`），与 `dev/1.0` 内容不同；发布判定以 `dev/1.0` 的 CI 记录为准。改动 `.github/workflows/` 需要带 `workflow` scope 的令牌（本次即使用此类令牌推送）。分支与 commit 权威信息见 [docs/VERSION.md](docs/VERSION.md)。
 
 ## 挑战模式
 
