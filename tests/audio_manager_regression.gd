@@ -6,8 +6,10 @@ extends SceneTree
 const AudioMgr = preload("res://systems/audio_manager.gd")
 
 var failures: Array[String] = []
+var checks := 0
 
 func _expect(cond: bool, label: String) -> void:
+	checks += 1
 	if not cond:
 		failures.append(label)
 		push_error("AUDIO FAILURE: " + label)
@@ -113,6 +115,64 @@ func _run() -> void:
 	mgr3.load_settings({})
 	_expect(is_equal_approx(mgr3.music_volume, AudioMgr.DEFAULT_MUSIC_VOLUME), "missing setting falls back to default")
 
+	# --- 按 key 并发限制（新增）---
+	var cm := AudioMgr.new()
+	_expect(cm.active_count("hit") == 0, "active count starts at zero")
+	_expect(cm.can_acquire("hit"), "acquire allowed while under limit")
+	cm.note_started("hit")
+	cm.note_started("hit")
+	cm.note_started("hit")
+	_expect(cm.active_count("hit") == 3, "three concurrent hits tracked")
+	_expect(not cm.can_acquire("hit"), "fourth hit blocked at default per-key limit")
+	cm.set_concurrency_limit("pickup", 2)
+	_expect(cm.concurrency_limit("pickup") == 2, "per-key override respected")
+	_expect(cm.can_acquire("ui_click"), "UI key never blocked by concurrency")
+	cm.note_started("ui_click")
+	_expect(cm.active_count("ui_click") == 0, "UI key not counted")
+	cm.note_finished("hit")
+	_expect(cm.active_count("hit") == 2, "finish decrements count")
+	cm.note_finished("hit")
+	cm.note_finished("hit")
+	cm.note_finished("hit")  # 多调一次不应变负
+	_expect(cm.active_count("hit") == 0, "over-finish floors at zero")
+	cm.clear_active()
+	_expect(cm.active_count("hit") == 0, "clear_active resets all")
+
+	# --- 音效优先级与抢占（新增）---
+	_expect(cm.priority_of("hurt") > cm.priority_of("hit"), "hurt outranks hit")
+	_expect(cm.priority_of("level") > cm.priority_of("pickup"), "level outranks pickup")
+	_expect(cm.priority_of("ui_click") == 1, "UI sound has lowest priority")
+	_expect(cm.priority_of("unknown_key") == AudioMgr.PRIORITY_DEFAULT, "unknown key uses default priority")
+	var victim := cm.preempt_candidate("hurt", ["hit", "pickup", "shot_smg"])
+	_expect(victim == "pickup", "preempt picks the weakest active sound")
+	_expect(cm.preempt_candidate("pickup", ["hurt", "boss"]) == "", "low priority cannot preempt")
+	_expect(cm.preempt_candidate("hurt", ["hurt"]) == "", "equal priority cannot preempt")
+	_expect(cm.preempt_candidate("level", ["hit"]) == "hit", "high priority preempts mid priority")
+
+	# --- 音量异常值处理（新增）---
+	_expect(is_equal_approx(AudioMgr.sanitize_volume(NAN, 0.7), 0.7), "NaN falls back to default")
+	_expect(is_equal_approx(AudioMgr.sanitize_volume(INF, 0.7), 0.7), "+inf falls back to default")
+	_expect(is_equal_approx(AudioMgr.sanitize_volume(-INF, 0.7), 0.7), "-inf falls back to default")
+	_expect(is_equal_approx(AudioMgr.sanitize_volume(-2.0, 0.7), 0.0), "negative clamps to zero")
+	_expect(is_equal_approx(AudioMgr.sanitize_volume(5.0, 0.7), 1.0), "over-unity clamps to one")
+	var mgrBad := AudioMgr.new()
+	mgrBad.load_settings({"music_volume": NAN, "sfx_volume": INF, "ui_volume": -3.0})
+	_expect(is_equal_approx(mgrBad.music_volume, AudioMgr.DEFAULT_MUSIC_VOLUME), "corrupt music setting uses default")
+	_expect(is_equal_approx(mgrBad.sfx_volume, AudioMgr.DEFAULT_SFX_VOLUME), "corrupt sfx setting uses default")
+	_expect(is_equal_approx(mgrBad.ui_volume, 0.0), "out-of-range ui setting clamps")
+	mgrBad.set_ui_volume(NAN)
+	_expect(is_equal_approx(mgrBad.ui_volume, AudioMgr.DEFAULT_UI_VOLUME), "set_ui_volume rejects NaN")
+
+	# --- UI 音量独立持久化（新增）---
+	var mgrUI := AudioMgr.new()
+	mgrUI.set_ui_volume(0.55)
+	var ui_settings := mgrUI.to_settings()
+	_expect(ui_settings.has("ui_volume"), "ui volume serialized")
+	_expect(ui_settings.has("sfx_enabled"), "sfx enabled flag serialized")
+	var mgrUI2 := AudioMgr.new()
+	mgrUI2.load_settings(ui_settings)
+	_expect(is_equal_approx(mgrUI2.ui_volume, 0.55), "ui volume roundtrips independently")
+
 	# --- 降级：资源/总线缺失不报错 ---
 	var mgr4 := AudioMgr.new()
 	_expect(mgr4.bus_index("NO_SUCH_BUS") == -1, "missing bus reported as -1, no crash")
@@ -126,7 +186,7 @@ func _run() -> void:
 			AudioServer.remove_bus(idx)
 
 	if failures.is_empty():
-		print("AUDIO MANAGER REGRESSION PASS: volume/db, mute, buses, throttle, fade, scene state, persistence, degradation")
+		print("AUDIO MANAGER REGRESSION PASS (%d assertions): volume/db, mute, buses, throttle, per-key concurrency, priority, fade, scene state, persistence, anomaly handling, degradation" % checks)
 	else:
 		print("AUDIO MANAGER REGRESSION FAIL: %d" % failures.size())
 		for f in failures: print("  - " + f)

@@ -46,10 +46,39 @@ var _fade_duration := 0.0
 # 并发上限：同一 key 在池中的同时播放数（由宿主查询）
 const MAX_CONCURRENT_PER_KEY := 3
 
+## 音效优先级（越大越重要）。池满且需要抢占时，低优先级先让路。
+## 未列出的 key 取 PRIORITY_DEFAULT。UI 音优先级最低但从不参与抢占（它们走 UI 总线）。
+const PRIORITY_DEFAULT := 5
+const SFX_PRIORITY := {
+	"hurt": 10,       # 受击反馈，资源紧张也必须听见
+	"boss": 10,       # Boss 出场
+	"level": 9,       # 升级
+	"explode": 8,     # 爆炸
+	"phase": 8,       # 相位技能
+	"heal": 7,
+	"hit": 6,         # 普通命中，可让路
+	"shot_mage": 5,
+	"shot_rail": 5,
+	"shot_smg": 4,
+	"swing": 4,
+	"pickup": 2,      # 拾取密集，优先级最低
+}
+
+# 按 key 的当前并发占用数（宿主 play/stop 时增减）
+var _active_by_key: Dictionary = {}
+# 每个 key 的并发上限覆写（未设置则用 MAX_CONCURRENT_PER_KEY）
+var _concurrency_limit: Dictionary = {}
+
 func _init() -> void:
 	pass
 
 # ---------- 音量 <-> dB ----------
+## 把任意输入夹到 0..1；NaN / 无穷一律回落到默认值，避免存档损坏导致音量失灵或爆音。
+static func sanitize_volume(v: float, fallback: float) -> float:
+	if is_nan(v) or is_inf(v):
+		return clampf(fallback, 0.0, 1.0)
+	return clampf(v, 0.0, 1.0)
+
 static func volume_to_db(volume: float) -> float:
 	var v := clampf(volume, 0.0, 1.0)
 	if v <= 0.001:
@@ -109,16 +138,16 @@ func bus_index(bus_name: String) -> int:
 
 # ---------- 设置变更 ----------
 func set_music_volume(v: float) -> void:
-	music_volume = clampf(v, 0.0, 1.0)
+	music_volume = sanitize_volume(v, DEFAULT_MUSIC_VOLUME)
 	if not _fade_active:
 		_set_bus_db(BUS_MUSIC, music_db())
 
 func set_sfx_volume(v: float) -> void:
-	sfx_volume = clampf(v, 0.0, 1.0)
+	sfx_volume = sanitize_volume(v, DEFAULT_SFX_VOLUME)
 	_set_bus_db(BUS_SFX, sfx_db())
 
 func set_ui_volume(v: float) -> void:
-	ui_volume = clampf(v, 0.0, 1.0)
+	ui_volume = sanitize_volume(v, DEFAULT_UI_VOLUME)
 	_set_bus_db(BUS_UI, ui_db())
 
 func set_music_muted(m: bool) -> void:
@@ -159,6 +188,60 @@ func can_play(key: String, now: float) -> bool:
 func clear_throttles() -> void:
 	_last_played.clear()
 
+# ---------- 按 key 并发限制 ----------
+## 设置某个 key 的同时播放上限。0 或负数表示沿用默认上限。
+func set_concurrency_limit(key: String, limit: int) -> void:
+	_concurrency_limit[key] = maxi(limit, 0)
+
+func concurrency_limit(key: String) -> int:
+	var v := int(_concurrency_limit.get(key, 0))
+	return v if v > 0 else MAX_CONCURRENT_PER_KEY
+
+func active_count(key: String) -> int:
+	return int(_active_by_key.get(key, 0))
+
+## 申请播放一个 key。返回 true 表示当前并发未满、允许起播；宿主起播后应调 note_started。
+func can_acquire(key: String) -> bool:
+	if key.begins_with("ui_"):
+		return true  # UI 音走独立总线，不受战斗并发限制
+	return active_count(key) < concurrency_limit(key)
+
+func note_started(key: String) -> void:
+	if key.begins_with("ui_"):
+		return
+	_active_by_key[key] = active_count(key) + 1
+
+func note_finished(key: String) -> void:
+	if key.begins_with("ui_"):
+		return
+	var n := active_count(key) - 1
+	if n <= 0:
+		_active_by_key.erase(key)
+	else:
+		_active_by_key[key] = n
+
+## 音效优先级：越大越重要。宿主在池满时可据此决定是否抢占。
+func priority_of(key: String) -> int:
+	if key.begins_with("ui_"):
+		return 1
+	return int(SFX_PRIORITY.get(key, PRIORITY_DEFAULT))
+
+## 池满时，判断新音效是否值得抢占当前占用者。
+## 返回被抢占的 key（其优先级低于 new_key），没有可抢占者返回空串。
+func preempt_candidate(new_key: String, active_keys: Array) -> String:
+	var new_prio := priority_of(new_key)
+	var weakest := ""
+	var weakest_prio := new_prio  # 只有严格低于新音效优先级才会被选中
+	for k in active_keys:
+		var kp := priority_of(str(k))
+		if kp < weakest_prio:
+			weakest_prio = kp
+			weakest = str(k)
+	return weakest
+
+func clear_active() -> void:
+	_active_by_key.clear()
+
 # ---------- BGM 淡入淡出 ----------
 ## 启动一次淡入/淡出（线性插值目标音量）。宿主每帧调用 update_fade(delta)。
 func fade_music(to_volume: float, duration: float) -> void:
@@ -197,10 +280,12 @@ func on_resume() -> void:
 ## 重开 / 返回菜单：清掉节流状态并收敛淡入淡出，避免旧局的音效节奏带进新局。
 func on_new_run() -> void:
 	clear_throttles()
+	clear_active()
 	_fade_active = false
 
 func on_return_menu() -> void:
 	clear_throttles()
+	clear_active()
 	_fade_active = false
 
 # ---------- 设置序列化 ----------
@@ -214,13 +299,14 @@ func to_settings() -> Dictionary:
 	}
 
 func load_settings(s: Dictionary) -> void:
-	music_volume = clampf(float(s.get("music_volume", DEFAULT_MUSIC_VOLUME)), 0.0, 1.0)
-	sfx_volume = clampf(float(s.get("sfx_volume", DEFAULT_SFX_VOLUME)), 0.0, 1.0)
-	ui_volume = clampf(float(s.get("ui_volume", DEFAULT_UI_VOLUME)), 0.0, 1.0)
+	music_volume = sanitize_volume(float(s.get("music_volume", DEFAULT_MUSIC_VOLUME)), DEFAULT_MUSIC_VOLUME)
+	sfx_volume = sanitize_volume(float(s.get("sfx_volume", DEFAULT_SFX_VOLUME)), DEFAULT_SFX_VOLUME)
+	ui_volume = sanitize_volume(float(s.get("ui_volume", DEFAULT_UI_VOLUME)), DEFAULT_UI_VOLUME)
 	music_muted = bool(s.get("music_muted", false))
 	sfx_enabled = bool(s.get("sfx_enabled", true))
 	_sfx_volume_before_mute = sfx_volume
 	_ui_volume_before_mute = ui_volume
 	_music_volume_before_pause = music_volume
 	_fade_active = false
+	_active_by_key.clear()
 	_apply_bus_volumes()

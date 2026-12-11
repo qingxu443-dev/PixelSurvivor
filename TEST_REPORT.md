@@ -4,7 +4,7 @@ Last updated: 2026-12-11（1.1，dev/1.0 @ b5bfa06）
 
 ## 执行环境
 
-本报告数字来自本地 Godot 4.7.2（`godot --headless --path . --script`）对 `tests/*.gd` 的全量实跑，27 个套件、2506 条断言全部通过；4 项静态审计（source / regression / gdscript / upgrade）全部通过。CI workflow `.github/workflows/godot-validation.yml` 已把引擎版本对齐到 4.7.2，并把音频、角色平衡、主题审计三个新套件纳入门禁。CI 状态以 GitHub Actions 实际运行为准，本报告只记录本地可复现的结果，不把「headless 通过」表述为「Android 真机通过」。
+本报告数字来自本地 Godot 4.7.2（`godot --headless --path . --script`）对 `tests/*.gd` 的全量实跑，27 个套件、2535 条断言全部通过；4 项静态审计（source / regression / gdscript / upgrade）全部通过。CI workflow `.github/workflows/godot-validation.yml` 已把引擎版本对齐到 4.7.2，并把音频、角色平衡、主题审计三个新套件纳入门禁。CI 状态以 GitHub Actions 实际运行为准，本报告只记录本地可复现的结果，不把「headless 通过」表述为「Android 真机通过」。
 
 ## 怎么跑
 
@@ -25,14 +25,14 @@ done
 
 ## GDScript 套件
 
-27 个套件，2506 条断言。
+27 个套件，2535 条断言。
 
 | 套件 | 断言 | 覆盖 |
 |---|---:|---|
 | `vfx_sprites_regression` | 136 | 九个 PVFX 素材的摊平、帧时长与轴心换算、缺素材降级、并发上限、视野裁剪、跨局节流清零、真实命中/击杀路径 |
 | `vfx_skills_regression` | 90 | 十一个第二批素材、七角色施法配置、朝向旋转、节流按角色独立、骑士挥砍、相位冲刺、血红之域、引力球爆点、火焰弹爆燃 |
 | `hero_anim_regression` | 205 | 七个角色的六帧动作表：尺寸 96×20、无空白帧、攻击/技能/受击/行走与待机差异 ≥18 px、剪影互不相同、帧选择优先级（受击>技能>攻击>移动>待机）、计时器会衰减、敌人不受影响 |
-| `audio_manager_regression` | 45 | 统一音频管理：音量↔dB、静音、三总线独立音量、节流、淡入淡出、场景状态、设置持久化、缺失降级 |
+| `audio_manager_regression` | 74 | 统一音频管理：音量↔dB、静音、三总线独立音量、节流、按 key 并发、优先级抢占、淡入淡出、场景状态、设置持久化、异常值处理、缺失降级 |
 | `hero_balance_regression` | 13 | 引力使控制特化（chill 加伤 / 引力井牵引 / 压缩爆发 / 引力弹减速）+ 骑士 / 相位补强倍率 + 难度未动 |
 | `skill_text_regression` | 1311 | 42 条分支 × 0–9 级的升级文案：无空串、3/5/10 级必有节点、无"提升/增加"空话、上限与实现一致（炮台 6 / 电塔 4 / 斩击 85 px / 爆炸 59 px / 天火 1.45 s / 领域 11.5 s）、摘要 ≤48 字 |
 | `upgrade_live_regression` | 7 | 修复三处"纸面升级"：`drain` Lv6+ 回血阈值继续下降、`parry` Lv4+ 架势冷却继续下降、`afterimage` Lv3+ 残影飞刃伤害继续增长 |
@@ -89,7 +89,7 @@ done
 | 术士在《烈焰灾厄》过弱 | 挑战池加回 `bullet` 分支及两个进化并设 `focus`（根因：池替换角色表后 `lv("bullet")` 恒为 0，普攻永远 1 发）；法师扇形 0.18→0.10 rad；弹道改为 4 px 子步命中，修掉"一帧位移大于目标半径导致穿过"；`enemy_burn_normal` 0.015→0.017 补偿槽位竞争 | `flame_calamity_regression` 全绿；`tests/probes/flame_mage_clear.gd`：裸装 8/24，弹幕 3/5/7 分别 9.55 / 7.45 / 6.05 s 清完 24 个木桩（修复前弹幕 3 为 0/24） |
 | 四个素材包 | 音效 17 个、BGM 3 首、UI 贴图 7 张接入，缺失时静默降级；来源与许可见 `docs/ASSET_SOURCES.md`；木纹主题评估后不接入（配色冲突，理由写在文档里） | `runtime_smoke`、`interactive_regression` 在无声卡环境下不报错 |
 | 吸取经验音效 | 原 `pickup.ogg` 为 0.55 s 素材音，拾取密集时听感发闷且拖尾；改为代码合成的 100 ms 单声道 OGG：C6 基音 + 两个泛音 + 2 ms 起音噪声脉冲，指数衰减 20 ms，末端 12 ms 淡出；`SFX_PATHS` 键名不变，无需改调用点 | `runtime_smoke` 在无声卡环境加载通过；波形/频谱核对图 `pickup_waveform.png` |
-| 统一音频管理（1.1 预案 3.2） | 新增 `systems/audio_manager.gd`：Music / SFX / UI 三总线独立音量与静音、音量↔dB、同时播放节流、BGM 淡入淡出、暂停/恢复/重开/返回菜单状态、设置写入 profile 持久化；`main.gd` 委托 `sfx()` / `play_bgm()` 到管理器并保留原接口；总开关改为记忆音量不再丢失用户设定 | `audio_manager_regression` 45 条；`runtime_smoke` 10 场景无报错 |
+| 统一音频管理（1.1 预案 3.2） | 新增 `systems/audio_manager.gd`：Music / SFX / UI 三总线独立音量与静音、音量↔dB、BGM 淡入淡出、暂停/恢复/重开/返回菜单状态、设置写入 profile 持久化；`main.gd` 委托 `sfx()` / `play_bgm()` 到管理器并保留原接口；总开关改为记忆音量不再丢失用户设定。**清单阶段2补齐**：设置页新增界面音量 ±10% 形成 Music/SFX/UI 三项独立调节；按 `key` 分类的并发上限（`set_concurrency_limit`，UI 音不限）；音效优先级表 + 池满时高优先级抢占最弱音（`preempt_candidate`）；扩充战斗事件节流（shot/swing/heal/phase）并让 hurt/boss/level 不节流；音量异常值（NaN/±Inf/越界）统一 sanitize 到默认值 | `audio_manager_regression` 74 条；`sfx_concurrency_probe` 验证按 key 并发与抢占；`runtime_smoke` 10 场景无报错 |
 | 偏弱角色加强（1.1） | 引力使把控制兑现成伤害：chill 减速加伤 8%→14%/级、引力井牵引 35→58、引力弹减速 0.35→0.42、引力波追加"压缩爆发"闭环；骑士剑气 1.2→1.5、斩击 2.0→2.2；相位飞刃 0.8→0.92；难度倍率未动，仍中等偏上、困难/极限保留 | `hero_balance_regression` 13 条；`hero_dps_probe` / `hero_strength_probe` / `warden_control_probe` 量化前后；`skill_text_regression` 1311 条同步文案 |
 | Pixel UI Sci-Fi Free 主题（1.1 预案 11） | 归档 CC BY 4.0 原包与许可；派生暖金主题 `pixel_survivor_gold.tres`（青→暖金逐色重染，九宫格与字体保留）；制作主菜单 / 战斗 HUD / 升级选择三张隔离样板页，**未覆盖正式 UI**；署名写入 `docs/ASSET_LICENSES.md` 与代码注释 | `theme_audit` 校验暖金调色板 / 九宫格 / 字体 / 无资源错误；`theme_showcase` 输出三张样板图 `ui_sample_*.png` |
 | UI 视觉重做 | 角色图鉴重做：像素立绘页头、序号 + 名称 + 10 级刻度尺的分支行、展开后的机制说明 / 两个进化方向 / 每级实际变化（数据取 `SkillText`）；按钮统一 Kenney 九宫格并染色；返回按钮带箭头；标题分隔线；细滚动条；修好"设置页返回按钮沿用上一页文案与动作"的导航 bug；升级卡高度按实际换行重算，增量行不再被裁 | `ui_layout_regression` 58 条、`interactive_regression` 129 条；`tests/probes/ui_shot.gd` 输出 10 张界面图逐页核对 |

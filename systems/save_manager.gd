@@ -12,7 +12,7 @@ static func defaults() -> Dictionary:
 	return {
 		"schema_version": SCHEMA_VERSION,
 		"content_version": 2,
-		"settings": {"sfx": true, "vibration": true, "music_volume": 0.7, "sfx_volume": 0.7, "ui_volume": 0.8, "music_muted": false, "joystick_scale": 1.0, "joystick_offset": [0.0, 0.0], "touch_layout": {"version": 1, "aim_center": [0.90, 0.82], "move_center": [0.25, 0.60], "pause_center": [0.92, 0.17], "facility_center": [0.17, 0.17], "move_scale": 1.0, "pause_scale": 1.0, "facility_scale": 1.0}},
+		"settings": {"sfx": true, "vibration": true, "music_volume": 0.7, "sfx_volume": 0.7, "ui_volume": 0.8, "music_muted": false, "sfx_enabled": true, "joystick_scale": 1.0, "joystick_offset": [0.0, 0.0], "touch_layout": {"version": 1, "aim_center": [0.90, 0.82], "move_center": [0.25, 0.60], "pause_center": [0.92, 0.17], "facility_center": [0.17, 0.17], "move_scale": 1.0, "pause_scale": 1.0, "facility_scale": 1.0}},
 		"unlocks": {"heroes": ["mage", "sniper", "engineer", "warden", "knight", "phase"], "maps": ["industrial", "wastes", "rift"], "challenges": ["breakout", "trial", "machine", "phase_dodge", "flame_calamity"]},
 		"codex": {"heroes": [], "skills": [], "relics": [], "enemies": [], "enemies_encountered": [], "elites": [], "elites_encountered": [], "bosses": [], "bosses_encountered": []},
 		"achievements": [],

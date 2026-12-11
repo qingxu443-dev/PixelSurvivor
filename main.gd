@@ -55,6 +55,7 @@ var textures = {}
 var radial_soft_texture: GradientTexture2D = null
 var relic_textures = {}
 var sfx_players = []
+var sfx_player_keys = []   # 与 sfx_players 同下标：该池位当前播放的 key（空串=空闲）
 var sfx_streams = {}
 var bgm_player: AudioStreamPlayer = null
 var bgm_id := ""
@@ -520,6 +521,7 @@ func setup_audio() -> void:
 		player.volume_db = -9.0
 		add_child(player)
 		sfx_players.append(player)
+		sfx_player_keys.append("")
 	for key in SFX_PATHS:
 		var path: String = SFX_PATHS[key]
 		if not ResourceLoader.exists(path):
@@ -612,10 +614,22 @@ func make_tone(frequency: float, duration: float) -> AudioStreamWAV:
 func _register_audio_throttles() -> void:
 	if audio_mgr == null:
 		return
+	# 高频战斗事件节流：命中、拾取、弹道密集，间隔按重要度递减。
 	audio_mgr.set_throttle("hit", 0.045)
 	audio_mgr.set_throttle("explode", 0.06)
 	audio_mgr.set_throttle("pickup", 0.04)
 	audio_mgr.set_throttle("crimson_node", 0.08)
+	audio_mgr.set_throttle("shot_smg", 0.05)
+	audio_mgr.set_throttle("shot_mage", 0.05)
+	audio_mgr.set_throttle("swing", 0.06)
+	audio_mgr.set_throttle("heal", 0.20)
+	audio_mgr.set_throttle("phase", 0.15)
+	# 重要反馈不节流：hurt / boss / level 必须每次都响。
+	# 按 key 的并发上限：拾取与弹道最宽松，避免密集时挤掉受击音。
+	audio_mgr.set_concurrency_limit("pickup", 2)
+	audio_mgr.set_concurrency_limit("shot_smg", 3)
+	audio_mgr.set_concurrency_limit("hit", 3)
+	audio_mgr.set_concurrency_limit("hurt", 2)
 
 ## 音量调节：每次 ±10%， clamp 到 0..1，随即持久化到 profile。
 func _adjust_volume(action: String) -> void:
@@ -627,6 +641,8 @@ func _adjust_volume(action: String) -> void:
 		"music_vol_up": audio_mgr.set_music_volume(audio_mgr.music_volume + step)
 		"sfx_vol_down": audio_mgr.set_sfx_volume(audio_mgr.sfx_volume - step)
 		"sfx_vol_up": audio_mgr.set_sfx_volume(audio_mgr.sfx_volume + step)
+		"ui_vol_down": audio_mgr.set_ui_volume(audio_mgr.ui_volume - step)
+		"ui_vol_up": audio_mgr.set_ui_volume(audio_mgr.ui_volume + step)
 		_: return
 	_persist_audio_settings()
 	_save_profile_checked()
@@ -654,7 +670,27 @@ func sfx(key: String) -> void:
 	# 高频事件节流：被节流的帧直接跳过，避免声音堆叠成噪声。
 	if audio_mgr != null and not audio_mgr.can_play(key, time):
 		return
-	for player in sfx_players:
+	# 回收自然结束的池位，并归还按 key 的并发计数。
+	_reap_finished_sfx()
+	# 按 key 并发限制 + 优先级抢占：同 key 超上限时，只有更高优先级才挤掉最弱者。
+	if audio_mgr != null and not audio_mgr.can_acquire(key):
+		var active_keys: Array = []
+		for i in sfx_players.size():
+			var k := str(sfx_player_keys[i])
+			if k != "":
+				active_keys.append(k)
+		var victim := audio_mgr.preempt_candidate(key, active_keys)
+		if victim == "":
+			return  # 池内没有比它更弱的音，放弃这次播放
+		for i in sfx_players.size():
+			if str(sfx_player_keys[i]) == victim:
+				sfx_players[i].stop()
+				audio_mgr.note_finished(victim)
+				sfx_player_keys[i] = ""
+				break
+	# 找一个空闲池位起播。
+	for i in sfx_players.size():
+		var player: AudioStreamPlayer = sfx_players[i]
 		if not player.playing:
 			player.stream = sfx_streams[key]
 			_route_player_bus(player, key)
@@ -662,7 +698,19 @@ func sfx(key: String) -> void:
 			# UI 音保持不变，否则"点击"会听起来发抖。
 			player.pitch_scale = 1.0 if key.begins_with("ui_") else randf_range(0.94, 1.06)
 			player.play()
+			sfx_player_keys[i] = key
+			if audio_mgr != null:
+				audio_mgr.note_started(key)
 			return
+
+## 扫描所有池位，把已播放完毕的音归还并发计数并标记为空闲。
+func _reap_finished_sfx() -> void:
+	for i in sfx_players.size():
+		var k := str(sfx_player_keys[i])
+		if k != "" and not sfx_players[i].playing:
+			sfx_player_keys[i] = ""
+			if audio_mgr != null:
+				audio_mgr.note_finished(k)
 
 
 ## 所有可点元素统一走的点击音，避免每个按钮各写一遍。
@@ -764,6 +812,7 @@ func _exit_tree() -> void:
 	for player in sfx_players:
 		if is_instance_valid(player):
 			player.stop()
+	sfx_player_keys.clear()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -4057,13 +4106,16 @@ func show_settings() -> void:
 	title.text = "// 系统设置"
 	var music_pct := int(round(audio_mgr.music_volume * 100.0)) if audio_mgr != null else 70
 	var sfx_pct := int(round(audio_mgr.sfx_volume * 100.0)) if audio_mgr != null else 70
-	info.text = "音乐 %d%% · 音效 %d%%（音效总开关：%s）\n震动：%s · 摇杆尺寸：%.0f%%\n本地档案自动备份最近三份；局内进度不保存。" % [music_pct,sfx_pct,"开" if settings_sfx else "关","开启" if settings_vibration else "关闭",joystick_scale*100.0]
+	var ui_pct := int(round(audio_mgr.ui_volume * 100.0)) if audio_mgr != null else 80
+	info.text = "音乐 %d%% · 音效 %d%% · 界面 %d%%（音效总开关：%s）\n震动：%s · 摇杆尺寸：%.0f%%\n本地档案自动备份最近三份；局内进度不保存。" % [music_pct,sfx_pct,ui_pct,"开" if settings_sfx else "关","开启" if settings_vibration else "关闭",joystick_scale*100.0]
 	if profile_write_error != "" or SaveManager.write_protected: info.text += "\n档案写入状态：" + (profile_write_error if profile_write_error != "" else SaveManager.last_error)
 	show_cards([{"id":"toggle_sfx","tag":"AUDIO","name":"音效总开关："+("开启" if settings_sfx else "关闭"),"desc":"一键静音所有战斗/界面音效","color":Color("55d9e8")},
 	{"id":"music_vol_down","tag":"MUSIC","name":"音乐音量 -10%","desc":"当前 %d%%" % music_pct,"color":Color("c9a45b")},
 	{"id":"music_vol_up","tag":"MUSIC","name":"音乐音量 +10%","desc":"当前 %d%%" % music_pct,"color":Color("c9a45b")},
 	{"id":"sfx_vol_down","tag":"SFX","name":"音效音量 -10%","desc":"当前 %d%%" % sfx_pct,"color":Color("63b6c7")},
-	{"id":"sfx_vol_up","tag":"SFX","name":"音效音量 +10%","desc":"当前 %d%%" % sfx_pct,"color":Color("63b6c7")},{"id":"toggle_vibration","tag":"HAPTIC","name":"震动："+("开启" if settings_vibration else "关闭"),"desc":"仅在支持震动的设备生效","color":Color("8b96aa")},{"id":"stick_size_down","tag":"CONTROL","name":"缩小摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"stick_size_up","tag":"CONTROL","name":"放大摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"aim_left","tag":"LAYOUT","name":"瞄准区左移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_right","tag":"LAYOUT","name":"瞄准区右移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_up","tag":"LAYOUT","name":"瞄准区上移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_down","tag":"LAYOUT","name":"瞄准区下移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"layout_reset","tag":"LAYOUT","name":"恢复默认触控布局","desc":"尺寸与位置恢复默认","color":Color("697386")},{"id":"layout_editor","tag":"LAYOUT","name":"编辑触控布局","desc":"拖动移动区、瞄准区与界面按钮；预览后保存","color":Color("55d9e8")},{"id":"backup_create","tag":"BACKUP","name":"立即创建备份","desc":"手动保存当前本地档案","color":Color("8b96aa")},{"id":"backup_restore","tag":"RESTORE","name":"恢复历史备份","desc":"选择备份并二次确认","color":Color("e8a800")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
+	{"id":"sfx_vol_up","tag":"SFX","name":"音效音量 +10%","desc":"当前 %d%%" % sfx_pct,"color":Color("63b6c7")},
+	{"id":"ui_vol_down","tag":"UI","name":"界面音量 -10%","desc":"当前 %d%%" % ui_pct,"color":Color("8fd0a0")},
+	{"id":"ui_vol_up","tag":"UI","name":"界面音量 +10%","desc":"当前 %d%%" % ui_pct,"color":Color("8fd0a0")},{"id":"toggle_vibration","tag":"HAPTIC","name":"震动："+("开启" if settings_vibration else "关闭"),"desc":"仅在支持震动的设备生效","color":Color("8b96aa")},{"id":"stick_size_down","tag":"CONTROL","name":"缩小摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"stick_size_up","tag":"CONTROL","name":"放大摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"aim_left","tag":"LAYOUT","name":"瞄准区左移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_right","tag":"LAYOUT","name":"瞄准区右移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_up","tag":"LAYOUT","name":"瞄准区上移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_down","tag":"LAYOUT","name":"瞄准区下移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"layout_reset","tag":"LAYOUT","name":"恢复默认触控布局","desc":"尺寸与位置恢复默认","color":Color("697386")},{"id":"layout_editor","tag":"LAYOUT","name":"编辑触控布局","desc":"拖动移动区、瞄准区与界面按钮；预览后保存","color":Color("55d9e8")},{"id":"backup_create","tag":"BACKUP","name":"立即创建备份","desc":"手动保存当前本地档案","color":Color("8b96aa")},{"id":"backup_restore","tag":"RESTORE","name":"恢复历史备份","desc":"选择备份并二次确认","color":Color("e8a800")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
 
 func show_layout_editor() -> void:
 	choosing = true
@@ -5388,7 +5440,7 @@ func choose(offer: Dictionary) -> void:
 		settings_sfx = not settings_sfx; profile.settings.sfx = settings_sfx
 		if audio_mgr != null: audio_mgr.set_sfx_enabled(settings_sfx); _persist_audio_settings()
 		_save_profile_checked(); ui_click(); show_settings(); return
-	if id == "music_vol_down" or id == "music_vol_up" or id == "sfx_vol_down" or id == "sfx_vol_up":
+	if id == "music_vol_down" or id == "music_vol_up" or id == "sfx_vol_down" or id == "sfx_vol_up" or id == "ui_vol_down" or id == "ui_vol_up":
 		_adjust_volume(id); show_settings(); return
 	if id == "backup_info":
 		info.text = "档案与设置保存在 user://profile.json；个人最佳纪录单独保存在 records.json。档案自动备份最近三份，局内进度不保存。恢复档案备份不会覆盖独立个人纪录。"; return
