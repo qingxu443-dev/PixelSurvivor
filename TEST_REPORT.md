@@ -104,7 +104,18 @@ workflow 在 push 到 `dev/0.9` / `dev/1.0` 且命中 gd/py/tscn/tres/import/png
 1. `git diff --check`：拦截尾随空格（已修复 `theme_showcase.gd` 第 87 行）。
 2. Godot 4.7.2 导入解析 + 主场景启动：`SCRIPT ERROR` / `ERROR` 即失败。
 3. 内容审计、运行时冒烟、交互回归、模式回归、存档/纪录迁移、五类挑战、音效降级等既有套件。
-4. **新增**：`audio_manager_regression`（音频三总线/节流/淡入淡出/持久化）、`hero_balance_regression`（引力使控制链与补强倍率）、`tests/probes/theme_audit.gd`（暖金配色/九宫格/字体）。
-5. 静态审计：`source_audit.py`、`regression_audit.py`、`gdscript_sanity.py`、`upgrade_audit.py`。
+4. **新增**：`audio_manager_regression`（音频三总线/节流/按 key 并发/优先级/淡入淡出/异常值/持久化）、`hero_balance_regression`（引力使控制链与补强倍率）、`tests/probes/theme_audit.gd`（暖金配色/九宫格/全局主题 CJK 安全/配置指向）。
+5. 静态审计：`source_audit.py`、`regression_audit.py`、`gdscript_sanity.py`、`upgrade_audit.py`、`asset_integrity_audit.py`。
 
-CI 实际运行结果（含运行号与是否全绿）以 GitHub Actions 页面为准；本清单工作分支为 `dev/1.0`，未执行跨分支合并。
+CI 实际运行结果（含运行号与是否全绿）以 GitHub Actions 页面为准；本清单工作分支为 `dev/1.0`，未执行跨分支合并。**新门禁的 workflow 改动因 token 缺 `workflow` scope 暂无法推送，落在本地 `ci-1.1-workflow` 分支**（提交 `2cd8b4b` / `45a4a4e`），换有权限的 token 一次推送即可生效。
+
+## 1.1 测试包
+
+| 项 | 值 |
+|---|---|
+| 源码包 | `PixelSurvivor_1.1_checklist.zip`（交付时按最新 `dev/1.0` HEAD 打包） |
+| 对应 commit | 打包时的 `dev/1.0` HEAD（见交付说明中标注的确切 SHA） |
+| 文件数 | 551 |
+| 生成命令 | `git archive --format=zip --prefix=PixelSurvivor-1.1/ -o <out> HEAD` |
+
+注意：包内 CI workflow 为 `dev/1.0` 版本；新门禁改动在未推送的 `ci-1.1-workflow` 分支，故不在包内。
