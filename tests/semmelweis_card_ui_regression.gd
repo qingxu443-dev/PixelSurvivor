@@ -23,6 +23,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _check_upgrade_cards()
+	await _check_evolution_compare()
 	await _check_codex_curve()
 	_report()
 
@@ -96,6 +97,42 @@ func _check_upgrade_cards() -> void:
 					break
 		_expect(found == mini(2, expected.size()), "card %d rows match SemRules.preview" % (index + 1))
 	# 立即释放：延迟释放会把 ShapedText 留在引擎退出前，CI 的 ERROR 扫描会判失败。
+	game.free()
+
+func _check_evolution_compare() -> void:
+	var game := _new_game()
+	await _settle()
+	# 把鲜血共鸣推到 3 级，再升一级就会弹出该分支的两个进化方案。
+	var levels: Dictionary = game.get("skills")
+	levels["spreading"] = 3
+	game.set("skills", levels)
+	game.set("xp", 999)
+	game.call("level_up")
+	await _settle()
+	var buttons: Array = game.get("card_buttons")
+	# 进化卡占前两位，通用卡继续补满一行（既有行为，不因对照而改变）。
+	_expect(buttons.size() >= 2, "evolution row keeps two options first (%d)" % buttons.size())
+	var info_label: Label = game.get("info")
+	_expect(str(info_label.text).contains("两方案对照"), "info line announces the comparison")
+	var names: Array = []
+	for evo_id in SemRules.EVOLUTIONS["spreading"]:
+		names.append(str(SemRules.EVOLUTIONS["spreading"][evo_id]["name"]))
+	for name in names:
+		_expect(str(info_label.text).contains(name), "info line names %s" % name)
+	for index in range(mini(2, buttons.size())):
+		var button: Button = buttons[index]
+		var layout := button.get_child(0) as Control
+		_expect(layout != null, "evolution card %d has a layout" % (index + 1))
+		if layout == null:
+			continue
+		_expect(layout.size.y <= button.size.y + 0.5, "evolution card %d content fits (%.1f <= %.1f)" % [index + 1, layout.size.y, button.size.y])
+		var labels: Array = []
+		_labels(button, labels)
+		var points_hit := 0
+		for label in labels:
+			if str(label.text).begins_with("· "):
+				points_hit += 1
+		_expect(points_hit >= 1, "evolution card %d lists its numbers (%d)" % [index + 1, points_hit])
 	game.free()
 
 func _find_grid(node: Node) -> GridContainer:

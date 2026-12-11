@@ -5523,6 +5523,11 @@ func codex_branch_detail(hero_id: String, branch: String, accent: Color) -> Pane
 			var evo_desc := make_label(str(evo[1]), 10, Color("a9b5c6"))
 			evo_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			chip_col.add_child(evo_desc)
+			# 塞梅尔维斯的两个进化再补一行数值要点，图鉴与卡片口径一致。
+			if hero_id == "semmelweis" and SemRules.BRANCHES.has(branch):
+				var point_label := make_label("· " + "；".join(SemRules.evolution_points(branch, str(evo_id))), 9, Color("d8b96a"))
+				point_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+				chip_col.add_child(point_label)
 			evo_row.add_child(chip)
 	col.add_child(ui_section_label("LEVEL CURVE · 升级前 → 升级后", accent))
 	# 塞梅尔维斯走三列表格（等级 / before→after / Δ），数字全部来自
@@ -6807,7 +6812,15 @@ func level_up() -> void:
 		var branch = evolution_queue.pop_front()
 		pending_evolution_branch = branch
 		for evo_id in evolutions[branch]:
-			if not skills.has(evo_id): offers.append({"id":evo_id,"tag":"进化·"+exclusive[branch][0],"name":evolutions[branch][evo_id][0],"desc":evolutions[branch][evo_id][1],"color":Color("e8a800")})
+			if not skills.has(evo_id):
+				var card := {"id":evo_id,"tag":"进化·"+exclusive[branch][0],"name":evolutions[branch][evo_id][0],"desc":evolutions[branch][evo_id][1],"color":Color("e8a800")}
+				# 塞梅尔维斯：卡面列出该方案的数值要点，info 行同时给出另一方案，
+				# 两张卡并排时可以直接对照，不必来回翻图鉴。
+				if hero == "semmelweis" and SemRules.BRANCHES.has(branch):
+					card["points"] = SemRules.evolution_points(branch, evo_id)
+				offers.append(card)
+		if hero == "semmelweis" and SemRules.BRANCHES.has(branch):
+			info.text = "两方案对照　" + SemRules.evolution_compare(branch)
 	if offers.size() < 2:
 		var branches = exclusive.keys().filter(func(k): return lv(k) < 10)
 		var focus := str(skill_data.get("focus", ""))
@@ -7045,6 +7058,9 @@ func show_cards(offers: Array) -> void:
 			var delta_text := str(item.get("delta", ""))
 			# "→ " 前缀也占两个字符；不计进去，最后两三个字就会掉到卡片外面。
 			delta_lines = ceil((float(delta_text.length()) + 2.0) / per_line) if delta_text != "" else 0.0
+		# 进化要点每条按一行小字算。
+		for point in (item.get("points", []) as Array).slice(0, 2):
+			delta_lines += ceil(float(str(point).length()) / (per_line * 0.92))
 		# 10 px / 9 px 字号的实际行高约 15 px（不是字号的 1.3 倍），
 		# 基数 70 覆盖标签行、名称行、行距与上下内边距。
 		# 基数里再留 6 px 余量：7 张角色卡被挤到最小宽度 100 px 时，描述会多折
@@ -7120,6 +7136,11 @@ func show_cards(offers: Array) -> void:
 			var delta_label := make_label("→ " + str(offer.delta), 9, Color("7fe0b4"))
 			delta_label.max_lines_visible = 2
 			layout.add_child(delta_label)
+		# 进化方案要点：两条以内，金色小字，和另一张卡并排即构成对照。
+		for point in (offer.get("points", []) as Array).slice(0, 2):
+			var point_label := make_label("· " + str(point), 9, Color("d8b96a"))
+			point_label.max_lines_visible = 1
+			layout.add_child(point_label)
 	overlay.visible = true
 
 func choose(offer: Dictionary) -> void:

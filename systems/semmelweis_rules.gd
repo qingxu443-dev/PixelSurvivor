@@ -331,6 +331,28 @@ static func aftershock_radius(radius: float) -> float:
 	return radius * 0.70
 
 
+## 进化两方案对照：把每个方案的说明拆成最多两条要点，供卡片逐行展示。
+static func evolution_points(branch: String, evo_id: String) -> Array:
+	var table: Dictionary = EVOLUTIONS.get(branch, {})
+	if not table.has(evo_id):
+		return []
+	var note := str((table[evo_id] as Dictionary).get("note", ""))
+	var parts := note.split("；", false)
+	return parts.slice(0, 2)
+
+
+## 同一分支两个方案的一句话对照："双生凝血：… ｜ 深层凝结：…"。
+static func evolution_compare(branch: String) -> String:
+	var table: Dictionary = EVOLUTIONS.get(branch, {})
+	if table.size() != 2:
+		return ""
+	var parts: Array = []
+	for evo_id in table:
+		parts.append("%s：%s" % [str((table[evo_id] as Dictionary).get("name", evo_id)), str((table[evo_id] as Dictionary).get("note", ""))])
+	return "　｜　".join(parts)
+
+
+
 static func aftershock_damage(amount: float) -> float:
 	return amount * 0.45
 

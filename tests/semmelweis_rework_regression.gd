@@ -38,6 +38,7 @@ func _run() -> void:
 	_test_finale()
 	_test_recovery_plan()
 	_test_text_contract()
+	_test_evolution_compare()
 	_report()
 	quit(0 if failures.is_empty() else 1)
 
@@ -200,6 +201,17 @@ func _test_text_contract() -> void:
 		_expect(summary != "", "%s has a Lv5 summary" % branch)
 	# 规则模块自身也必须是"单一来源"：同一等级重复调用结果一致。
 	_expect(SemRules.level_effect("spreading", 8) == SemRules.level_effect("spreading", 8), "rule text is deterministic")
+
+func _test_evolution_compare() -> void:
+	for branch in SemRules.BRANCHES:
+		var table: Dictionary = SemRules.EVOLUTIONS[branch]
+		_expect(table.size() == 2, "%s has two evolution options" % branch)
+		var compare := SemRules.evolution_compare(branch)
+		for evo_id in table:
+			var points := SemRules.evolution_points(branch, evo_id)
+			_expect(points.size() >= 1 and points.size() <= 2, "%s/%s lists 1-2 points" % [branch, evo_id])
+			_expect(compare.contains(str(table[evo_id]["name"])), "%s compare names %s" % [branch, evo_id])
+	_expect(SemRules.evolution_points("spreading", "nope").is_empty(), "unknown evolution has no points")
 
 func _report() -> void:
 	var status := "PASS" if failures.is_empty() else "FAIL"
