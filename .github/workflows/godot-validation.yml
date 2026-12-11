@@ -1,6 +1,19 @@
 name: PixelSurvivor Godot validation
 
 on:
+  pull_request:
+    branches:
+      - dev/1.0
+    paths:
+      - '**/*.gd'
+      - '**/*.py'
+      - '**/*.tscn'
+      - 'project.godot'
+      - 'docs/**'
+      - 'README.md'
+      - 'TEST_REPORT.md'
+      - 'SOURCE_SNAPSHOT.md'
+      - '.github/workflows/godot-validation.yml'
   push:
     branches:
       - dev/0.9
