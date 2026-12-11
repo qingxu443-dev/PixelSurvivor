@@ -110,10 +110,12 @@ jobs:
         run: |
           set -euo pipefail
           log="$(mktemp)"
-          godot --headless --path . --script res://tests/interactive_regression.gd 2>&1 | tee "$log"
+          godot --headless --verbose --path . --script res://tests/interactive_regression.gd 2>&1 | tee "$log"
           grep -q "INTERACTIVE REGRESSION PASS" "$log"
           if grep -E 'SCRIPT ERROR:|ERROR:|REGRESSION FAILURE:|INTERACTIVE REGRESSION FAILED:' "$log"; then
             echo "Interactive regression reported failures."
+            echo "Verbose shutdown diagnostics (resource/object leak context):"
+            grep -n -B 12 -A 24 -E 'ObjectDB instances leaked|resources still in use|Leaked instance|Leaked resource|Orphan StringName' "$log" || true
             exit 1
           fi
       - name: Run long-run and challenge mode regressions
