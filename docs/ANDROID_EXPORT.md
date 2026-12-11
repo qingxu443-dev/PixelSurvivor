@@ -15,7 +15,9 @@ Last updated: 2026-12-11
 | 屏幕方向 | sensor landscape |
 | 预设签名 | 开启；调试构建使用临时 debug keystore |
 
-项目已启用 `rendering/textures/vram_compression/import_etc2_astc=true`，这是 Android 导出要求的 ETC2/ASTC 移动端纹理导入设置。开启后 Godot 会重新导入移动端纹理变体，CI 的首次导入会因此耗时更长。\n\n## CI Android 构建
+项目已启用 `rendering/textures/vram_compression/import_etc2_astc=true`，这是 Android 导出要求的 ETC2/ASTC 移动端纹理导入设置。开启后 Godot 会重新导入移动端纹理变体，CI 的首次导入会因此耗时更长。
+
+## CI Android 构建
 
 `.github/workflows/godot-validation.yml` 在 Godot 自动化测试通过后执行独立的 `android-debug-export` job：
 
@@ -23,7 +25,7 @@ Last updated: 2026-12-11
 2. 下载官方 Godot 4.7.2 export templates TPZ，并校验 SHA-256；缓存解压后的 Android 模板，后续运行复用缓存。
 3. 只在 CI runner 临时生成 Android debug keystore，密码仅存在于该 job 进程环境，不写入仓库。
 4. 导入项目并执行 `godot --headless --export-debug Android`。
-5. 使用 `apksigner` 验证 APK 签名，使用 `aapt` 检查包名，并生成 SHA-256。
+5. 使用 `apksigner` 验证 APK 签名，使用 `apkanalyzer` 检查包名、version code 和 version name，并生成 SHA-256。
 6. 上传 Actions artifact：`PixelSurvivor-1.1-Android-debug`，保留 30 天。
 
 官方模板下载：
@@ -32,7 +34,7 @@ Last updated: 2026-12-11
 预期模板 SHA-256：
 `f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011`
 
-**重要：** 工作流配置已加入仓库，但只有在最新 Actions 的 Android job 成功并实际上传 APK artifact 后，才能记为“Android 调试包构建完成”。仅 workflow 文件提交成功不算出包成功。
+**最新构建已成功：** [GitHub Actions #48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668) 在测试源码 commit `b6f5240` 上 Godot job 38/38、Android job 14/14 均成功。APK artifact：[PixelSurvivor-1.1-Android-debug](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668/artifacts/16483599956)，SHA-256：`7ae61dff068f12ea5d8273b4d7d7d9006bfeeccb360424caf2aa7eee88a750b7`，保留至 2027-01-10。
 
 ## 调试包与正式发布包的区别
 
@@ -66,7 +68,9 @@ godot --headless --path . --export-debug Android build/PixelSurvivor-debug.apk
 导出后验证：
 ```bash
 $ANDROID_HOME/build-tools/36.1.0/apksigner verify --verbose build/PixelSurvivor-debug.apk
-$ANDROID_HOME/build-tools/36.1.0/aapt dump badging build/PixelSurvivor-debug.apk
+apkanalyzer manifest application-id build/PixelSurvivor-debug.apk
+apkanalyzer manifest version-code build/PixelSurvivor-debug.apk
+apkanalyzer manifest version-name build/PixelSurvivor-debug.apk
 sha256sum build/PixelSurvivor-debug.apk
 ```
 
@@ -76,6 +80,6 @@ sha256sum build/PixelSurvivor-debug.apk
 
 ## 真机验收前仍需完成
 
-APK artifact 成功生成后，下载并安装到 Android 设备。debug 包若与设备上同包名但不同签名密钥的版本冲突，需要先卸载旧版本；这会清除该应用本地数据，操作前先确认存档备份。
+APK artifact 已生成。下载并安装到 Android 设备。debug 包若与设备上同包名但不同签名密钥的版本冲突，需要先备份存档再卸载旧版本；卸载会清除该应用本地数据。
 
 实机项目与记录模板见 [ANDROID_ACCEPTANCE.md](ANDROID_ACCEPTANCE.md)。CI 出包不能代替设备安装、触控、音频、安全区和长局测试。

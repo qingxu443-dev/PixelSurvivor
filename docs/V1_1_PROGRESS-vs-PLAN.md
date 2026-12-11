@@ -4,7 +4,7 @@
 状态口径：**已实现**=仓库代码/文档有证据；**已验收**=有自动化测试结果；
 **实机通过**=有真实 Android 设备记录。未找到证据的一律记为待完成。
 
-本轮从对照基线 `b5bfa06` 推进到 `dev/1.0` 最新提交 `422bfae`（CI #325 全绿），逐节对照如下。
+本轮从对照基线 `b5bfa06` 推进到测试源码提交 `b6f5240`（CI #48709231668：27 套件全绿，Android debug APK 已上传），逐节对照如下。
 `b5bfa06` 是当初对照清单时的起点，不是当前 HEAD；当前 HEAD 见"分支状态"。
 
 ## 一、音频系统完善
@@ -43,9 +43,9 @@
 |---|---|---|
 | 修复 theme_showcase.gd 第87行尾随空格 | 已实现+已验收 | `git diff --check` 清洁；提交 `9b2233c` |
 | 校准 TEST_REPORT 套件/断言数字 | 已实现 | 27 套件 2535 断言，无"21 个套件"旧数字；执行环境说明 |
-| audio_manager / hero_balance / 主题审计纳入 CI 门禁 | 已实现+已验收 | 新门禁已推送到远程 `dev/1.0`；GitHub Actions [#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) 全绿（28/28 步骤 success） |
+| audio_manager / hero_balance / 主题审计纳入 CI 门禁 | 已实现+已验收 | 已扩展为全部 27 个 Godot 套件 + 主题探针 + 5 项静态审计；最新 [#48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668) Godot job 38/38 成功 |
 | CI workflow 覆盖脚本/场景/资源/文档路径 | 已实现+已生效 | paths 增补 assets/addons/systems/data/core/challenges/*.tres/*.png/*.ogg；远程 workflow 已按此触发 |
-| CI 门禁实际全绿 | **已确认全绿** | [#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) @ `422bfae`，28/28 步骤 success；含预热导入与严格错误过滤修复 |
+| CI 门禁实际全绿 | **已确认全绿** | [#48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668) @ `b6f5240`，27 套件、主题探针与 5 静态审计全过；Godot job 38/38 |
 | Godot 版本对齐 | 已实现+已生效 | CI 4.4.1→4.7.2（与本地一致），已在远程 workflow 生效 |
 
 ## 五、Android 适配与实机测试
@@ -53,7 +53,7 @@
 | 清单项 | 状态 | 证据 |
 |---|---|---|
 | Android 导出配置 | 已实现 | `export_presets.cfg` 存在且有效；版本升到 1.1/code=2 |
-| 生成可安装 APK | **未完成** | 沙箱缺 4.7.2 导出模板、SDK platform-tools/build-tools；实测导出失败，见 `ANDROID_EXPORT.md` |
+| 生成可安装 APK | **已完成（debug）** | [Android debug artifact](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668/artifacts/16483599956) 已上传；签名、包名、version code/name 与 SHA-256 均核验，见 `ANDROID_EXPORT.md` |
 | UI 多分辨率/触控/安全区/音频/帧率/长局实机 | **未执行** | 无设备；验收清单模板见 `docs/ANDROID_ACCEPTANCE.md` |
 | 完整流程实机验收 | **未执行** | 同上 |
 
@@ -70,7 +70,7 @@
 
 1. **阶段3未推倒重来**：正式 UI 本就已是暗色科幻+暖金风且经过图鉴重做，因此采用"设全局兜底主题 + 保留显式 override"的方式统一，而非整包替换样式（像素级对比差异 1–3%）。这样既不破坏已重做页面，又满足"设为全局默认"。
 2. **crisp 木纹包只评估不引入**：清单要求"参考资料库资源包适当参与"，该包经评估与科幻风冲突，按"避免不匹配资源混入"原则只入档、不入发行包。
-3. **CI 权限阻断已解除**：旧 token 缺 `workflow` scope 曾使门禁改动只能留在本地；换用带权限的令牌后，2 个门禁提交已 cherry-pick 到 `dev/1.0` 并推送远程，另修复了 Godot 4.7.2 首次导入的瞬态报错误判（预热导入 + `tests/ci_strict_grep.sh`）。CI 已在 [#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) 确认全绿。
+3. **CI 与 Android 构建门禁已落地**：此前仅本地运行的 10 个 Godot 套件已纳入 CI，修复首过导入误报与技能预览百分号格式错误；Android job 自动安装 4.7.2 模板、SDK、JDK 并产出已签名 debug APK。最新 [#48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668) 两个 job 全绿。
 4. **Android 实机与听感无法在沙箱完成**：如实标记，不把 headless 通过当作实机通过。
 
 ## 分支状态
@@ -79,19 +79,17 @@
 
 | 分支 | 门禁基线提交 | 说明 |
 |---|---|---|
-| `dev/1.0` | `422bfae` | 工作分支，全部改动（含 CI 门禁）已推送远程；CI #325 全绿；**未合并 main**（清单禁止跨分支合并） |
+| `dev/1.0` | 当前 HEAD 见 `VERSION.md`；本轮测试源码 `b6f5240` | 开发主线，27 套件 CI 与 Android debug APK 已验证；**未合并 main** |
 | `ci-1.1-workflow` | `45a4a4e` | 原本地 CI 分支；其 2 个提交已 cherry-pick 进 `dev/1.0` 并推送，此分支不再承载待推内容 |
 | `ci-pending` | `d48c237` | 历史遗留 CI 分支（远程不存在），本轮未使用 |
 | `main` | `57776f1` | 停在 1.0 状态，未同步 1.1 |
 
 ## 完成判定
 
-按清单"最终完成标准"，当前 **未满足**：自动化测试本地全绿、CI 远程全绿（#325，28/28）、正式页面已整合，但
-Android APK 未产出、实机完整流程未验收。在这些完成前，1.1 标记为进行中。
+按清单"最终完成标准"，当前 **仍未满足**：源码、27 套件 CI、正式页面整合和 Android debug APK 构建已完成，但真实设备安装、完整流程与长局性能尚未验收。1.1 继续保持“待最终实机验收”，不能标记正式完成。
 
-自动化侧的两处旧口径已由最新事实取代：新 CI 门禁不再停留本地分支（已推送并在 #325 全绿），
-"CI 未确认全绿"的说法已失效；详见第四节与 [TEST_REPORT.md](../TEST_REPORT.md)。
+自动化与 Android 构建旧口径已由最新事实取代：全部 27 个 Godot 套件已进入远程 CI，Android debug APK 已生成；详见第四节、第五节与 [TEST_REPORT.md](../TEST_REPORT.md)。
 
 > **权威判定**：正式完成与否以 [FINAL_ACCEPTANCE.md](FINAL_ACCEPTANCE.md) 的 7 项标准逐项结论为准
-> （当前 4 项达成 / 1 项部分 / 2 项未达成，总体未正式完成）；版本信息以 [VERSION.md](VERSION.md) 为准。
+> （当前 5 项达成 / 1 项部分 / 1 项未达成，总体仍未正式完成）；版本信息以 [VERSION.md](VERSION.md) 为准。
 > 本段为对照过程的背景记录，不再单独作为完成判定的结论。

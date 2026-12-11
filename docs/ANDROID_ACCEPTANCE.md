@@ -1,29 +1,43 @@
 # Android 实机验收清单（1.1）
 
-状态：**等待 CI 生成可安装 debug APK；实机验收尚未执行。**
+状态：**可安装 debug APK 已生成；真实设备验收尚未执行。**
 
-CI 的 Android job 会在 Godot 自动化测试通过后生成 `PixelSurvivor-debug.apk`，并上传名为 `PixelSurvivor-1.1-Android-debug` 的 Actions artifact。必须确认该 job 成功、artifact 存在且 APK 签名验证通过后，才能开始设备验收。
+最新 CI：[GitHub Actions #48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668)，Godot job 38/38、Android debug export job 14/14 全部成功。
 
-## 前置条件
+APK artifact：[PixelSurvivor-1.1-Android-debug](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668/artifacts/16483599956)（保留至 2027-01-10）。
 
-- [ ] GitHub Actions 的 `android-debug-export` job 成功
-- [ ] 下载 artifact `PixelSurvivor-1.1-Android-debug`
-- [ ] APK 文件存在且 SHA-256 与同包校验文件一致
-- [ ] APK 的签名验证通过
-- [ ] 设备允许安装该 debug APK
-- [ ] 如设备已有同包名但不同签名的旧安装，先备份存档再决定是否卸载（卸载会清除应用数据）
+已核验：
+- [x] Godot 4.7.2 Android export templates、Android SDK 与 JDK 17 配置成功
+- [x] APK 导出成功
+- [x] `apksigner` 签名验证通过（v2/v3）
+- [x] `apkanalyzer` 核验包名、version code 和 version name
 
-## 环境与版本记录（待回填）
+设备侧待执行：
+- [ ] 下载 artifact 并解压 APK 与 SHA-256 校验文件
+- [ ] 本地重新计算 SHA-256，与下表核对
+- [ ] 在 Android 设备安装并冷启动
+- [ ] 回填设备信息与下方验收项
+
+## 构建产物信息
+
+| 项 | 值 |
+|---|---|
+| 包名 | `com.qingxu443.pixelsurvivor` |
+| 测试版本 | 1.1 |
+| version/code | 2 |
+| Godot | 4.7.2.stable |
+| 测试源码 commit | `b6f5240` |
+| APK SHA-256 | `7ae61dff068f12ea5d8273b4d7d7d9006bfeeccb360424caf2aa7eee88a750b7` |
+| 签名 | CI 临时 debug keystore（不是正式 release key） |
+| Artifact | [下载 Android debug APK](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668/artifacts/16483599956) |
+
+## 设备与测试记录（待回填）
 
 | 项 | 值 |
 |---|---|
 | 设备型号 | ____ |
 | Android 版本 | ____ |
 | 屏幕尺寸/比例 | ____ |
-| 测试版本 | 1.1 |
-| version/code | 2 |
-| Git commit | ____ |
-| APK SHA-256 | ____ |
 | 测试日期 | ____ |
 | 测试人 | ____ |
 
@@ -50,6 +64,8 @@ CI 的 Android job 会在 Godot 自动化测试通过后生成 `PixelSurvivor-de
 |---|---|---|---|---|---|
 | — | — | — | — | — | — |
 
-## 完成判定
+## 注意事项与完成判定
 
-本清单未回填完成前，不能声称通过 Android 真机验收。debug APK 仅供测试，不是正式 release 签名包。1.1 正式完成仍要求自动化测试、源码/文档一致、可安装 Android 构建、完整实机流程与长局稳定性验收均有证据。
+CI 每次构建使用临时 debug keystore。若设备已安装同包名但由不同密钥签名的旧版本，Android 可能拒绝覆盖安装；卸载旧版前先备份存档，卸载会清除应用数据。
+
+本清单未回填完成前，不能声称通过 Android 真机验收。debug APK 仅供测试，不是正式 release 签名包。1.1 正式完成仍要求真实设备完整流程、长局性能与稳定性验收通过。

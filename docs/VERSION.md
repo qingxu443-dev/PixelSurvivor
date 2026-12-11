@@ -14,16 +14,16 @@ Last updated: 2026-12-11
 | 项目名 | PixelSurvivor | `project.godot` `config/name` |
 | Godot 引擎 | **4.7.2.stable** | CI `setup-godot@v2` 固定 4.7.2；本地复验同为 4.7.2 |
 | 开发分支 | `dev/1.0` | 全部 1.1 改动与 CI 门禁所在分支 |
-| 当前 HEAD | 以 `git rev-parse dev/1.0` 为准（本文档随版本更新，不写死会前进的 SHA） | 2026-12-11 本次文档更新时远程 `dev/1.0` 指向 `76128bb` |
-| CI 门禁 | `.github/workflows/godot-validation.yml` | 28 步骤，17 套件 + 主题审计探针 + 5 静态审计 |
-| CI 结果 | 门禁基线 [#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) `success`（28/28）；其后 [#326](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48705543027)、[#327](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48706264379) 均 `success` | GitHub Actions，以实时列表为准 |
-| 完成状态 | **未正式完成**（见 [FINAL_ACCEPTANCE.md](FINAL_ACCEPTANCE.md)） | Android APK 未产出、真机运行未验收 |
+| 当前 HEAD | 以 `git rev-parse dev/1.0` 为准（本文档随版本更新，不写死会前进的 SHA） | 当前 1.1 Android 构建与 27 套件门禁验证的源码提交为 `b6f5240`；本次文档同步提交会继续推进 HEAD |
+| CI 门禁 | `.github/workflows/godot-validation.yml` | Godot job 38 步骤（27 套件 + 主题审计探针 + 5 静态审计）；Android debug export job 14 步骤 |
+| CI 结果 | [#48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668) `success`：Godot 38/38、Android 14/14 | 2026-12-11；测试源码 commit `b6f5240` |
+| Android 测试包 | [PixelSurvivor-1.1-Android-debug](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668/artifacts/16483599956) | Debug APK，包名 `com.qingxu443.pixelsurvivor`，version 1.1/code 2；SHA-256 `7ae61dff068f12ea5d8273b4d7d7d9006bfeeccb360424caf2aa7eee88a750b7`；artifact 保留至 2027-01-10 |
 
 ## 分支状态
 
 | 分支 | 最新 commit | 说明 |
 |---|---|---|
-| `dev/1.0` | `76128bb` | 开发主线，1.1 全部改动 + CI 门禁；CI 通过以此分支为准 |
+| `dev/1.0` | 当前 HEAD 以 `git rev-parse` 为准；测试源码 commit `b6f5240` | 开发主线，1.1 全部改动、27 套件 CI 与 Android debug 构建；未合并 `main` |
 | `main` | `57776f1` | 默认分支，停在 1.0 发布状态；**尚未同步 1.1**，与 `dev/1.0` 内容不同 |
 | `ci-1.1-workflow` | `45a4a4e` | 原本地 CI 分支，2 个门禁提交已 cherry-pick 进 `dev/1.0` |
 
@@ -40,14 +40,14 @@ Last updated: 2026-12-11
 | 平衡 | 塞梅尔维斯两轮加强（叠层提速、每级收益、领域外清群、余血）；引力使控制转伤害 + 骑士/相位补强；难度倍率未动 |
 | 角色动画 | 七角色各六帧动作表（待机/呼吸/攻击/技能/受击/行走），攻击与技能不再静态贴图 |
 | 文本 | `data/skill_text.gd` 单一文案源，42 分支 × 0–9 级描述与实现对齐；彻查并修复 3 处"纸面升级" |
-| CI | 引擎 4.4.1 → 4.7.2；资源路径触发；新增音频/平衡/主题审计门禁 + 5 静态审计；修复 Godot 首过导入误报（预热导入 + `ci_strict_grep.sh`）；远程 #325/#326/#327 全绿 |
+| CI | 引擎 4.4.1 → 4.7.2；27 个 Godot 套件 + 主题审计探针 + 5 静态审计；Android SDK/模板自动配置、debug APK 签名与 Manifest 校验；最新 #48709231668 两个 job 全绿 |
 | 版本 | `version/name=1.1`、`version/code=2`；进度对照/README/测试报告/素材与状态文档同步到 12-11 事实 |
 
 ## 版本证据索引
 
 | 结论 | 权威证据 |
 |---|---|
-| 自动化测试与断言数 | [TEST_REPORT.md](../TEST_REPORT.md)：本地 27 套件 / 2535 断言；CI 覆盖 17 套件 + 探针 + 5 审计 |
+| 自动化测试与断言数 | [TEST_REPORT.md](../TEST_REPORT.md)：本地与 CI 均运行 27 个 Godot 套件；本地 2535 断言；CI 另含主题探针与 5 项静态审计 |
 | 完成判定逐项结论 | [FINAL_ACCEPTANCE.md](FINAL_ACCEPTANCE.md)：7 项验收条件逐项状态 |
 | 源码级实现状态 | [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) |
 | 1.1 对照清单执行 | [V1_1_PROGRESS-vs-PLAN.md](V1_1_PROGRESS-vs-PLAN.md) |

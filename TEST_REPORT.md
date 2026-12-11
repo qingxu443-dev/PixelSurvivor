@@ -1,14 +1,14 @@
 # 测试报告
 
-Last updated: 2026-12-11（1.1，dev/1.0 @ `422bfae`；CI [#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) 全绿）
+Last updated: 2026-12-11（1.1，Godot 4.7.2；测试源码 commit `b6f5240`；CI [#48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668) 全部成功）
 
 ## 执行环境
 
 **两套口径，务必区分**：
 
 - **本地全量**：Godot 4.7.2（`godot --headless --path . --script`）对 `tests/*.gd` 全跑，**27 个套件、2535 条断言**全部通过；5 项静态审计（source / regression / gdscript / upgrade / asset_integrity）全部通过。这是本报告断言数字的唯一来源。
-- **CI 实际覆盖**：workflow `.github/workflows/godot-validation.yml`（引擎 4.7.2）在远程跑 **17 个 Godot 套件 + `theme_audit` 探针 + 5 项静态审计**，共 28 个步骤；其余 10 个套件（`hero_anim`、`skill_text`、`upgrade_live`、`ui_layout`、`semmelweis`、`challenge_flow`、`challenge_matrix`、`semmelweis_art`、`vfx_sprites`、`vfx_skills`）**只在本地全量跑，不进 CI 门禁**。因此「27 套件 / 2535 断言」≠ CI 覆盖范围，两者不可混为一谈。
-- **CI 结果**：新门禁已推送到远程 `dev/1.0`，GitHub Actions [#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) 在 commit `422bfae` 上 **28/28 步骤 success**（2026-12-11）。
+- **CI 实际覆盖**：workflow `.github/workflows/godot-validation.yml`（Godot 4.7.2）现已在远程运行**全部 27 个 Godot 套件 + `theme_audit` 探针 + 5 项静态审计**。此前仅本地运行的 10 个套件已全部纳入 CI。Godot job 为 38/38 步骤成功；另有独立 Android 构建 job。
+- **CI 结果**：GitHub Actions [#48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668) 在测试源码 commit `b6f5240` 上两个 job 均 `success`：Godot 38/38 步骤、Android 构建 14/14 步骤。27 个 Godot 套件、主题探针和 5 项静态审计通过；Android debug APK 已签名验证并上传为 artifact。
 
 不把「headless 通过」表述为「Android 真机通过」；真机项见"这套测试没证明什么"。
 
@@ -81,7 +81,7 @@ done
 2. **长局性能**：30 与 60 分钟无限局已有 headless 探针，逐分钟记录容器数量、单步逻辑耗时与内存（见 `docs/LONG_SESSION_BASELINE.md`，两次真实问题就是它抓到的）。真机帧率、`_draw` 绘制成本与热降频仍未验证。
 3. **平衡手感**：相位闪避、火焰灾厄、猩红循环三关的数值都是首轮基线，见 `docs/CRIMSON_BALANCE_BASELINE.md` 的实测数据。
 4. **视觉**：猩红循环的节点、污染区、无脉之核全部是程序化绘制，没有在真机上看过。
-5. **导出**：Android 导出预设已入库（`docs/ANDROID_EXPORT.md`），但模板、SDK 与签名未配置，还没有出过包。
+5. **导出**：CI 已自动安装 Godot 4.7.2 模板、Android SDK 与 JDK 17，成功生成并验证 Android debug APK；真实设备安装与运行仍未验证。
 
 ## 本轮收尾（2026-12-11）
 
@@ -113,9 +113,9 @@ workflow 在 push 到 `dev/0.9` / `dev/1.0` 且命中 gd/py/tscn/tres/import/png
 4. **新增**：`audio_manager_regression`（音频三总线/节流/按 key 并发/优先级/淡入淡出/异常值/持久化）、`hero_balance_regression`（引力使控制链与补强倍率）、`tests/probes/theme_audit.gd`（暖金配色/九宫格/全局主题 CJK 安全/配置指向）。
 5. 静态审计：`source_audit.py`、`regression_audit.py`、`gdscript_sanity.py`、`upgrade_audit.py`、`asset_integrity_audit.py`。
 
-**CI 覆盖 = 17 个 Godot 套件 + 主题审计探针 + 5 项静态审计 = 28 步骤；不含仅本地跑的 10 个套件**（见"执行环境"）。
+**CI 覆盖 = 27 个 Godot 套件 + 主题审计探针 + 5 项静态审计**；Godot job 38/38 步骤成功，独立 Android debug export job 14/14 步骤成功。
 
-**实际运行结果**：新门禁已推送到远程 `dev/1.0`，[GitHub Actions #325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) 于 2026-12-11 在 commit `422bfae3e5f58464e2d09a64ef6bf56b3d5ba610`（`422bfae`）上 **28/28 步骤 success**，结论 `success`、run_attempt 1。相关提交：门禁对齐 `2e961c2` / `b994c67`（由原 `ci-1.1-workflow` 的 `2cd8b4b` / `45a4a4e` cherry-pick），预热导入修复 `7452743`，严格错误过滤 `00302d7` / `422bfae`。工作分支为 `dev/1.0`，未执行跨分支合并。此前"CI 因 token 缺 `workflow` scope 只能留在本地分支、未确认全绿"的说法已由本次远程推送与 #325 成功运行取代。
+**最新运行结果**：[GitHub Actions #48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668) 于 2026-12-11 在测试源码 commit `b6f5240` 上全部成功：Godot job 38/38、Android job 14/14。27 个 Godot 套件、主题探针和 5 项静态审计全绿；Android debug APK 签名验证通过，包名/版本字段核验通过，SHA-256 为 `7ae61dff068f12ea5d8273b4d7d7d9006bfeeccb360424caf2aa7eee88a750b7`。可从 [Android debug artifact](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668/artifacts/16483599956) 下载（保留至 2027-01-10）。此前 #325/#326/#327 是早期 17 套件门禁基线，已由本次完整门禁覆盖取代。工作分支仍为 `dev/1.0`，未执行跨分支合并。
 
 ## 1.1 测试包
 
@@ -126,7 +126,7 @@ workflow 在 push 到 `dev/0.9` / `dev/1.0` 且命中 gd/py/tscn/tres/import/png
 | 文件数 | 551 |
 | 生成命令 | `git archive --format=zip --prefix=PixelSurvivor-1.1/ -o <out> HEAD` |
 
-注意：该包是**打包时刻的源码快照**——包内 CI workflow 仍为 Godot 4.4.1、无新门禁、也不含 `tests/ci_strict_grep.sh`（已于 11:03 前打包）。此后门禁对齐、预热导入与严格错误过滤修复均已推送到远程 `dev/1.0`（HEAD `422bfae`），并在 [#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) 全绿。包内容与当前远程的差异仅在这几次 CI 提交；游戏源码/测试套件一致。若需含最新 CI 门禁的源码包，应从 `422bfae` 重新打包。
+注意：该包是**早期打包时刻的源码快照**，不是当前 1.1 最新构建，包内 workflow 仍为 Godot 4.4.1，也不含后续 CI 门禁。当前远程 `dev/1.0` 已统一 Godot 4.7.2、接入全部 27 个 Godot 套件，并通过 Android debug APK 构建。当前可安装测试包请使用本报告上方记录的 [最新 Android artifact](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668/artifacts/16483599956)；不要把旧源码快照当作当前 APK。
 
 ## 最终验收映射（按 7 项标准）
 
@@ -134,9 +134,9 @@ workflow 在 push 到 `dev/0.9` / `dev/1.0` 且命中 gd/py/tscn/tres/import/png
 
 | 验收条件 | 本报告提供的证据 | 判定 |
 |---|---|---|
-| 自动化测试：关键测试全部通过 | 本地 27 套件 / 2535 断言全过；CI 17 套件 + 探针 + 5 静态审计，[#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032)/#326/#327 连续 28/28 全绿 | 达成 |
+| 自动化测试：关键测试全部通过 | 本地与远程 CI 均运行 27 个 Godot 套件；本地 2535 断言全过；CI 另含主题探针与 5 项静态审计，最新 [#48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668) 两个 job 全部成功 | 达成 |
 | 回归测试：修复后再次通过 | 每次修复（尾随空格、首过导入误报、严格错误过滤）后均重跑并全绿；#325→#326→#327 为连续三次修复后验证 | 达成 |
 | 稳定性：长局运行无严重问题 | headless 30/60 分钟探针（见 `LONG_SESSION_BASELINE.md`），抓到并修复两处真实问题后各容器不越界；真机帧率/热降频无法测 | 部分：headless 达成，真机未验 |
 | 源码 / 文档 / Android 构建 / 真机运行 | 非测试证据，见 [FINAL_ACCEPTANCE.md](docs/FINAL_ACCEPTANCE.md) | 见该文件 |
 
-**总体判定：未正式完成** —— Android APK 未产出、真机运行未验收（对应第 4、5 项不满足）；本报告的"全绿"仅覆盖自动化测试与回归测试两项。
+**总体判定：未正式完成** —— Android debug APK 已生成并签名验证，但尚未安装到真实设备，触控、音频、安全区和长局性能仍未验收；不能把 CI 出包等同于真机通过。
