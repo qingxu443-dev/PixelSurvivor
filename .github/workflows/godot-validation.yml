@@ -252,6 +252,28 @@ jobs:
             echo "1.2 hero spec regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 reward ledger regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/reward_ledger_regression.gd 2>&1 | tee "$log"
+          grep -q "REWARD LEDGER REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'REWARD LEDGER FAILURE:|REWARD LEDGER REGRESSION FAILED:'; then
+            echo "1.2 reward ledger regression reported failures."
+            exit 1
+          fi
+      - name: Run 1.2 save migration regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/save_migration_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "SAVE MIGRATION 1.2 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'SAVE MIGRATION FAILURE:|SAVE MIGRATION 1.2 REGRESSION FAILED:'; then
+            echo "1.2 save migration regression reported failures."
+            exit 1
+          fi
       - name: Run Semmelweis unlock flow regression
         shell: bash
         run: |
