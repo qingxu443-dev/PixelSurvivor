@@ -84,7 +84,7 @@ func _menu() -> void:
 		var b := _new_button(modes[i])
 		b.position = Vector2(20, 44 + i * 26)
 		b.size = Vector2(190, 22)
-		if i == 0: b.theme_type_variation = "" 
+		if i == 0: b.theme_type_variation = ""
 		p.add_child(b)
 	var b2 := _new_button("CODEX / SETTINGS")
 	b2.position = Vector2(20, 126); b2.size = Vector2(92, 20); p.add_child(b2)

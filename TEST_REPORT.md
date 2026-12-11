@@ -1,6 +1,10 @@
 # 测试报告
 
-Last updated: 2026-12-11（1.1 WIP，dev/1.0）
+Last updated: 2026-12-11（1.1，dev/1.0 @ b5bfa06）
+
+## 执行环境
+
+本报告数字来自本地 Godot 4.7.2（`godot --headless --path . --script`）对 `tests/*.gd` 的全量实跑，27 个套件、2506 条断言全部通过；4 项静态审计（source / regression / gdscript / upgrade）全部通过。CI workflow `.github/workflows/godot-validation.yml` 已把引擎版本对齐到 4.7.2，并把音频、角色平衡、主题审计三个新套件纳入门禁。CI 状态以 GitHub Actions 实际运行为准，本报告只记录本地可复现的结果，不把「headless 通过」表述为「Android 真机通过」。
 
 ## 怎么跑
 
@@ -10,7 +14,7 @@ python3 tests/source_audit.py
 python3 tests/regression_audit.py
 python3 tests/gdscript_sanity.py
 
-# 全部 21 个 Godot 套件
+# 全部 27 个 Godot 套件
 for t in tests/*.gd; do
   printf '%-40s ' "$(basename "$t" .gd)"
   godot --headless --path . --script "res://$t" 2>&1 | grep -E 'PASS|FAIL' | tail -1
@@ -59,7 +63,8 @@ done
 |---|---|---|
 | `source_audit.py` | PASS | 源码盘点与必需的角色/分支/强化计数 |
 | `regression_audit.py` | 150/150 PASS | 源码级断言：模式、事件、设施、Boss、精英、纪录、存档、触控布局、UI 导航 |
-| `gdscript_sanity.py` | PASS | 48 个 GDScript 文件的结构与词法启发式检查 |
+| `gdscript_sanity.py` | PASS | 69 个 GDScript 文件的结构与词法启发式检查 |
+| `upgrade_audit.py` | PASS | 42 条专属分支全部有真实 `lv()` / `bp()` 等级读取，杜绝纸面升级 |
 
 ## 这套测试没证明什么
 
@@ -88,3 +93,15 @@ done
 | 偏弱角色加强（1.1） | 引力使把控制兑现成伤害：chill 减速加伤 8%→14%/级、引力井牵引 35→58、引力弹减速 0.35→0.42、引力波追加"压缩爆发"闭环；骑士剑气 1.2→1.5、斩击 2.0→2.2；相位飞刃 0.8→0.92；难度倍率未动，仍中等偏上、困难/极限保留 | `hero_balance_regression` 13 条；`hero_dps_probe` / `hero_strength_probe` / `warden_control_probe` 量化前后；`skill_text_regression` 1311 条同步文案 |
 | Pixel UI Sci-Fi Free 主题（1.1 预案 11） | 归档 CC BY 4.0 原包与许可；派生暖金主题 `pixel_survivor_gold.tres`（青→暖金逐色重染，九宫格与字体保留）；制作主菜单 / 战斗 HUD / 升级选择三张隔离样板页，**未覆盖正式 UI**；署名写入 `docs/ASSET_LICENSES.md` 与代码注释 | `theme_audit` 校验暖金调色板 / 九宫格 / 字体 / 无资源错误；`theme_showcase` 输出三张样板图 `ui_sample_*.png` |
 | UI 视觉重做 | 角色图鉴重做：像素立绘页头、序号 + 名称 + 10 级刻度尺的分支行、展开后的机制说明 / 两个进化方向 / 每级实际变化（数据取 `SkillText`）；按钮统一 Kenney 九宫格并染色；返回按钮带箭头；标题分隔线；细滚动条；修好"设置页返回按钮沿用上一页文案与动作"的导航 bug；升级卡高度按实际换行重算，增量行不再被裁 | `ui_layout_regression` 58 条、`interactive_regression` 129 条；`tests/probes/ui_shot.gd` 输出 10 张界面图逐页核对 |
+
+## CI 门禁覆盖（godot-validation.yml）
+
+workflow 在 push 到 `dev/0.9` / `dev/1.0` 且命中 gd/py/tscn/tres/import/png/ogg/wav、`project.godot`、`assets/`、`addons/`、`systems/`、`data/`、`core/`、`challenges/`、`docs/` 等路径时触发。门禁顺序：
+
+1. `git diff --check`：拦截尾随空格（已修复 `theme_showcase.gd` 第 87 行）。
+2. Godot 4.7.2 导入解析 + 主场景启动：`SCRIPT ERROR` / `ERROR` 即失败。
+3. 内容审计、运行时冒烟、交互回归、模式回归、存档/纪录迁移、五类挑战、音效降级等既有套件。
+4. **新增**：`audio_manager_regression`（音频三总线/节流/淡入淡出/持久化）、`hero_balance_regression`（引力使控制链与补强倍率）、`tests/probes/theme_audit.gd`（暖金配色/九宫格/字体）。
+5. 静态审计：`source_audit.py`、`regression_audit.py`、`gdscript_sanity.py`、`upgrade_audit.py`。
+
+CI 实际运行结果（含运行号与是否全绿）以 GitHub Actions 页面为准；本清单工作分支为 `dev/1.0`，未执行跨分支合并。
