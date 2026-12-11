@@ -48,16 +48,17 @@ UI 文案、测试报告与资源文件名**。`tests/hero_spec_1_2_regression.g
 - 数量断言同步更新：`content_audit.gd` / `source_audit.py` / `skill_text_regression.gd`
   / `ui_layout_regression.gd` / `semmelweis_regression.gd`。
 
-**仍未闭合**：两名角色的专属试炼《冬林归途》《月下狩场》尚未实装，
-因此「完成试炼才解锁」的规则暂时用 `core/hero_unlocks.gd` 的 `PREVIEW_UNLOCKED`
-开放选用；试炼上线后删除该常量即恢复原设计。并入主数据表的其余准入条件：
+**专属试炼已实装**：《冬林归途》（winter_return，佩施塔，三处枯枝节点 → 枯冠猎主）
+与《月下狩场》（moonhunt，拉普兰德，四处猎场信标 → 狩场主宰）都是正式可玩关卡，
+首通永久解锁对应角色；`core/hero_unlocks.gd` 的 `TRIAL_CHALLENGES` 是唯一映射表，
+未解锁角色只在自己的试炼里可用。仍未闭合的准入条件：
 
 1. ✅ 原创立绘与六帧动作表完成，通过风格与像素密度审查；
 2. ✅ `content_audit.gd` 的计数断言按新总数更新；
 3. ✅ `upgrade_audit.py` 的实时等级读取检查扩展到 54 条分支；
 4. ✅ `main.gd` 接入普攻、专属分支、进化、主动技能与 HUD，27 套件旧模式回归全绿；
 5. ⬜ Android 真机验证四刃、伙伴 AI 与粒子/音效并发不超性能阈值；
-6. ⬜ 专属试炼实装并把解锁规则切回「试炼解锁」。
+6. ✅ 专属试炼实装，解锁规则已切回「完成专属试炼才解锁」。
 
 ## 5. 数值状态
 

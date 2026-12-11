@@ -1,44 +1,62 @@
 extends RefCounted
 class_name HeroUnlocks
 
-## Centralized hero permission policy. A locked Semmelweis trial exception is
+## Centralized hero permission policy. A locked character's trial exception is
 ## valid only for the exact challenge context; UI visibility is never authority.
+##
+## 1.2 起三名「试炼解锁」角色共用同一套规则：
+##   完成自己的专属试炼 → 永久解锁该角色；
+##   未解锁时，只有在自己的试炼关卡里才能使用（试炼本身就是解锁途径）。
 
-const SEMMELWEIS_ID := "semmelweis"
 const TRIAL_MODE := "challenge"
-const TRIAL_CHALLENGE := "crimson_circulation"
 
-## 1.2 预览解锁：佩施塔与拉普兰德的专属试炼《冬林归途》《月下狩场》
-## 尚未实装，试炼完成即解锁的规则还不能生效，因此先在 1.2 开发分支开放选用，
-## 让两名新角色的战斗管线可被真实验证。试炼上线后删除这一段即可恢复
-## 「完成专属试炼才解锁」的设计。
-const PREVIEW_UNLOCKED: Array = ["peschta", "lappland"]
+## 角色 → 专属解锁试炼的固定映射。新增试炼解锁角色时只改这一张表。
+const TRIAL_CHALLENGES := {
+	"semmelweis": "crimson_circulation",
+	"peschta": "winter_return",
+	"lappland": "moonhunt",
+}
+
+
+## 该角色的专属试炼 ID；不是试炼解锁角色则返回空串。
+static func trial_for(hero_id: String) -> String:
+	return str(TRIAL_CHALLENGES.get(hero_id, ""))
+
 
 static func is_unlocked(profile: Dictionary, hero_id: String) -> bool:
 	var unlocks: Dictionary = profile.get("unlocks", {})
 	var heroes: Array = unlocks.get("heroes", [])
 	return heroes.has(hero_id)
 
+
 static func can_use(profile: Dictionary, hero_id: String, mode_id: String, challenge_id: String) -> bool:
 	if is_unlocked(profile, hero_id):
 		return true
-	if PREVIEW_UNLOCKED.has(hero_id):
-		return true
-	return hero_id == SEMMELWEIS_ID and mode_id == TRIAL_MODE and challenge_id == TRIAL_CHALLENGE
+	# 未解锁的角色只能在自己的专属试炼里使用。
+	var trial := trial_for(hero_id)
+	return trial != "" and mode_id == TRIAL_MODE and challenge_id == trial
 
 
-static func has_successful_trial_record(records: Dictionary) -> bool:
+## 某场试炼是否已有成功记录。
+static func has_successful_trial_record(records: Dictionary, challenge_id: String = "crimson_circulation") -> bool:
+	if challenge_id == "":
+		return false
 	var best: Dictionary = records.get("challenge_best", {})
 	for key in best:
-		if not str(key).begins_with(TRIAL_CHALLENGE + ":"):
+		if not str(key).begins_with(challenge_id + ":"):
 			continue
 		var record: Dictionary = best[key]
 		if bool(record.get("success", false)):
 			return true
 	return false
 
+
+## 通关专属试炼后授予角色。未通关、或不是自己的试炼，都不授予。
 static func grant_after_trial(profile: Dictionary, hero_id: String, mode_id: String, challenge_id: String, success: bool) -> bool:
-	if not success or hero_id != SEMMELWEIS_ID or mode_id != TRIAL_MODE or challenge_id != TRIAL_CHALLENGE:
+	if not success or mode_id != TRIAL_MODE:
+		return false
+	var trial := trial_for(hero_id)
+	if trial == "" or challenge_id != trial:
 		return false
 	var unlocks: Dictionary = profile.get("unlocks", {})
 	var heroes: Array = unlocks.get("heroes", []).duplicate()

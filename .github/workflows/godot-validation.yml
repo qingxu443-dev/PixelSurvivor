@@ -341,6 +341,17 @@ jobs:
             echo "1.2 new hero pipeline regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 trial and unlock regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/trial_unlocks_regression.gd 2>&1 | tee "$log"
+          grep -q "TRIAL UNLOCK REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'TRIAL UNLOCK FAILURE:|TRIAL UNLOCK REGRESSION FAILED:'; then
+            echo "1.2 trial and unlock regression reported failures."
+            exit 1
+          fi
       - name: Run Semmelweis unlock flow regression
         shell: bash
         run: |

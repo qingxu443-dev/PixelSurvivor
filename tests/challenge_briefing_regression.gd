@@ -94,18 +94,12 @@ func _test_extraction_briefing() -> void:
 
 
 func _test_upcoming_challenges() -> void:
-	var briefs := Briefing.upcoming_challenge_briefings()
-	expect(briefs.size() == 2, "both new hero challenges have briefings")
-	var ids: Array = []
-	for brief in briefs:
-		ids.append(str(brief["challenge_id"]))
-		expect(str(brief["objective"]) != "", "upcoming challenge %s states the objective" % str(brief["challenge_id"]))
-		expect((brief["mechanics"] as Array).size() >= 4, "upcoming challenge %s explains the mechanics" % str(brief["challenge_id"]))
-		expect((brief["guidance"] as Array).size() >= 3, "upcoming challenge %s gives guidance" % str(brief["challenge_id"]))
-		expect(not bool(brief["available"]), "upcoming challenges are not marked as playable yet")
-	expect(ids.has(HeroSpec.CHALLENGE_WINTER_RETURN), "winter return briefing exists")
-	expect(ids.has(HeroSpec.CHALLENGE_MOONHUNT), "moon hunt briefing exists")
-	var texts := Briefing.upcoming_texts()
-	expect(texts.size() == 2, "both upcoming briefings render as text")
-	for entry in texts:
-		expect(str(entry["text"]).contains("操作引导"), "upcoming briefing text includes guidance")
+	# 两个 1.2 专属试炼已实装为正式关卡，不再属于「待开放」清单。
+	expect(Briefing.upcoming_challenge_briefings().is_empty(), "no challenge is left in the upcoming list")
+	for challenge_id in [HeroSpec.CHALLENGE_WINTER_RETURN, HeroSpec.CHALLENGE_MOONHUNT]:
+		var brief := Briefing.briefing_for("challenge", challenge_id)
+		expect(not brief.is_empty(), "%s has a formal briefing" % challenge_id)
+		expect(str(brief.get("objective", "")) != "", "%s states the objective" % challenge_id)
+		expect((brief.get("mechanics", []) as Array).size() >= 4, "%s explains the mechanics" % challenge_id)
+		expect((brief.get("guidance", []) as Array).size() >= 3, "%s gives guidance" % challenge_id)
+		expect(Briefing.text_for("challenge", challenge_id).contains("操作引导"), "%s briefing text includes guidance" % challenge_id)

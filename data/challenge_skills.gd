@@ -1,5 +1,7 @@
 extends RefCounted
 
+const CharacterTable = preload("res://data.gd")
+
 # Challenge-local upgrade pools. These dictionaries are read-only definitions;
 # the live per-run levels and evolutions remain in main.gd's run-local state.
 const MACHINE := {
@@ -153,11 +155,29 @@ const CRIMSON_CIRCULATION := {
 	}
 }
 
+## ===== 1.2 专属试炼升级池 =====
+## 池会整体替换角色数据表，所以试炼池必须完整包含该角色的六条分支与进化，
+## 否则试炼里的 lv() 永远读不到等级。这里直接引用 data.gd 的角色表，
+## 角色数值改动与试炼池天然同步。
+const WINTER_RETURN := {
+	"focus": "vow_guard",
+	"exclusive": CharacterTable.CHARACTERS["peschta"]["exclusive"],
+	"evolutions": CharacterTable.CHARACTERS["peschta"]["evolutions"]
+}
+
+const MOONHUNT := {
+	"focus": "blades",
+	"exclusive": CharacterTable.CHARACTERS["lappland"]["exclusive"],
+	"evolutions": CharacterTable.CHARACTERS["lappland"]["evolutions"]
+}
+
 const POOLS := {
 	"machine": MACHINE,
 	"phase_dodge": PHASE_DODGE,
 	"flame_calamity": FLAME_CALAMITY,
-	"crimson_circulation": CRIMSON_CIRCULATION
+	"crimson_circulation": CRIMSON_CIRCULATION,
+	"winter_return": WINTER_RETURN,
+	"moonhunt": MOONHUNT
 }
 
 # A challenge pool may only load when mode, challenge and character all match.
@@ -167,7 +187,9 @@ const POOL_HERO := {
 	"machine": "engineer",
 	"phase_dodge": "phase",
 	"flame_calamity": "mage",
-	"crimson_circulation": "semmelweis"
+	"crimson_circulation": "semmelweis",
+	"winter_return": "peschta",
+	"moonhunt": "lappland"
 }
 
 # Frozen tuning from the 1.0 design decision section 5.1.5. Values are the

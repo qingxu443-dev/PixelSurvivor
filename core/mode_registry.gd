@@ -86,7 +86,38 @@ const CHALLENGES := {
 			"silver":[{"m":"crimson_nodes_activated","op":">=","v":2},{"m":"crimson_contamination_damage","op":"<=","v":8}],
 			"gold":[{"m":"crimson_nodes_activated","op":">=","v":3},{"m":"crimson_boss_interrupts","op":">=","v":1},{"m":"crimson_contamination_damage","op":"<=","v":4}]
 		},
-		"rewards":{"archive":"challenge_archive_crimson_circulation","badge":"badge_crimson_circulation","title":"title_crimson_circulation","hero_unlock":"semmelweis"}
+		"rewards":{"archive":"challenge_archive_crimson_circulation","badge":"badge_crimson_circulation","title":"title_crimson_circulation","hero_unlock":"semmelweis"},
+	},
+	# ===== 1.2 两名新角色的专属解锁试炼 =====
+	"winter_return": {
+			"available":true, "name":"冬林归途",
+			"desc":"佩施塔专属五分钟角色解锁试炼；点亮三处枯枝节点，唤起枯冠猎主。",
+			"objective":"在 5:00 倒计时结束前击败枯冠猎主；首次通关永久解锁佩施塔。",
+			"failure":"玩家死亡，或 05:00 倒计时结束时枯冠猎主仍存活。",
+			"time":300.0, "boss_at":210.0, "hero_id":"peschta", "map_id":"winter_forest", "map_fixed":true, "hud":"trial",
+			"pool":"winter_return",
+			"trial":{"node_count":3,"node_label":"枯枝节点","boss_name":"枯冠猎主","boss_hp":1400.0,"node_spread":420.0,"node_radius":58.0},
+			"rating":{
+				"bronze":[],
+				"silver":[{"m":"trial_nodes_activated","op":">=","v":2},{"m":"trial_boss_time","op":"<=","v":90.0}],
+				"gold":[{"m":"trial_nodes_activated","op":">=","v":3},{"m":"trial_boss_time","op":"<=","v":60.0}]
+			},
+			"rewards":{"archive":"challenge_archive_winter_return","badge":"badge_winter_return","title":"title_winter_return","hero_unlock":"peschta"}
+		},
+		"moonhunt": {
+			"available":true, "name":"月下狩场",
+			"desc":"拉普兰德专属五分钟角色解锁试炼；四段压制之后斩落狩场主宰。",
+			"objective":"在 5:00 倒计时结束前击败狩场主宰；首次通关永久解锁拉普兰德。",
+			"failure":"玩家死亡，或 05:00 倒计时结束时狩场主宰仍存活。",
+			"time":300.0, "boss_at":180.0, "hero_id":"lappland", "map_id":"moon_hunt", "map_fixed":true, "hud":"trial",
+			"pool":"moonhunt",
+			"trial":{"node_count":4,"node_label":"猎场信标","boss_name":"狩场主宰","boss_hp":1500.0,"node_spread":440.0,"node_radius":58.0},
+			"rating":{
+				"bronze":[],
+				"silver":[{"m":"trial_nodes_activated","op":">=","v":3},{"m":"trial_boss_time","op":"<=","v":90.0}],
+				"gold":[{"m":"trial_nodes_activated","op":">=","v":4},{"m":"trial_boss_time","op":"<=","v":60.0}]
+			},
+			"rewards":{"archive":"challenge_archive_moonhunt","badge":"badge_moonhunt","title":"title_moonhunt","hero_unlock":"lappland"}
 	},
 	"flame_calamity": {
 		"available":true, "name":"火焰灾厄",
@@ -107,7 +138,9 @@ const MAPS := {
 	"industrial": {"name":"废弃工业区", "desc":"机械精英活跃；周期性危险电区。", "rule":"电区会在地面预警后短暂放电。", "color":"68758c"},
 	"wastes": {"name":"灼热荒原", "desc":"灼烧地带与火焰事件；持续移动更安全。", "rule":"每隔一段时间出现灼热地带。", "color":"b66b3d"},
 	"rift": {"name":"相位遗迹", "desc":"空间裂隙改变战场位置与敌群路线。", "rule":"裂隙周期性牵引附近单位。", "color":"7863b5"},
-	"crimson_clinic": {"name":"猩红医疗设施", "desc":"失控的血液循环实验场。", "rule":"激活循环节点，清理血红污染并击败无脉之核。", "color":"8e354c"}
+	"crimson_clinic": {"name":"猩红医疗设施", "desc":"失控的血液循环实验场。", "rule":"激活循环节点，清理血红污染并击败无脉之核。", "color":"8e354c"},
+	"winter_forest": {"name":"冬季腐化森林", "desc":"枯木与冻土之间，旧日的守誓仍在这里徘徊。", "rule":"点亮枯枝节点，唤起枯冠猎主。", "color":"7d8f86"},
+	"moon_hunt": {"name":"月下猎场", "desc":"月光下的开阔猎场，刃痕在空气里留下轨迹。", "rule":"撑过四段压制，斩落狩场主宰。", "color":"5f7fa8"}
 }
 const DIFFICULTIES := {
 	"normal": {"name":"普通", "hp":1.0, "damage":1.0, "pressure":1.0},

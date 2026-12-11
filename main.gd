@@ -14,6 +14,7 @@ const RewardLedger = preload("res://systems/reward_ledger.gd")
 const ChallengeBriefing = preload("res://core/challenge_briefing.gd")
 const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
 const LapplandBlades = preload("res://systems/lappland_blades.gd")
+const TrialRunner = preload("res://challenges/trial_runner.gd")
 const ChallengeSkills = preload("res://data/challenge_skills.gd")
 const RecordStore = preload("res://systems/record_store.gd")
 const SaveManager = preload("res://systems/save_manager.gd")
@@ -137,6 +138,8 @@ var peschta_marked := {}
 var peschta_thorn_cooldown := {}
 var lappland_state := {}
 var lappland_focus_id := ""
+var trial_state := {}
+var nearby_trial_node := -1
 var temporary_damage_bonus := 0.0
 var temporary_area_bonus := 0.0
 var temporary_bonus_time := 0.0
@@ -333,12 +336,19 @@ func _ready() -> void:
 	if SaveManager.write_protected: profile_write_error = SaveManager.last_error
 	# Recover a clear whose RecordStore entry was durable but whose profile
 	# unlock write failed during the previous session.
-	if not HeroUnlocks.is_unlocked(profile, "semmelweis") and HeroUnlocks.has_successful_trial_record(RecordStore.load_all()):
-		HeroUnlocks.grant_after_trial(profile, "semmelweis", "challenge", "crimson_circulation", true)
+	# 上次会话写档失败但成绩已落库时，在这里补发试炼解锁。
+	var recovered_records := RecordStore.load_all()
+	for hero_id in HeroUnlocks.TRIAL_CHALLENGES.keys():
+		var trial_challenge := HeroUnlocks.trial_for(str(hero_id))
+		if HeroUnlocks.is_unlocked(profile, str(hero_id)):
+			continue
+		if not HeroUnlocks.has_successful_trial_record(recovered_records, trial_challenge):
+			continue
+		HeroUnlocks.grant_after_trial(profile, str(hero_id), "challenge", trial_challenge, true)
 		if not _save_profile_checked():
 			var recovery_unlocks: Dictionary = profile.get("unlocks", {})
 			var recovery_heroes: Array = recovery_unlocks.get("heroes", [])
-			recovery_heroes.erase("semmelweis")
+			recovery_heroes.erase(str(hero_id))
 			recovery_unlocks["heroes"] = recovery_heroes
 			profile["unlocks"] = recovery_unlocks
 	settings_sfx = bool(profile.get("settings", {}).get("sfx", true))
@@ -1936,6 +1946,46 @@ func _init_hero_1_2_state() -> void:
 	peschta_marked = {}
 	lappland_state = LapplandBlades.create(lappland_levels(), lappland_evolutions())
 	lappland_focus_id = ""
+
+## 1.2 专属试炼初始化：放置节点并准备首领参数。
+func _init_trial_run() -> void:
+	trial_state = {}
+	nearby_trial_node = -1
+	if mode_id != "challenge":
+		return
+	var params: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {}).get("trial", {})
+	if params.is_empty():
+		return
+	trial_state = TrialRunner.create(challenge_id, hero, params)
+	TrialRunner.place_nodes(trial_state, pos)
+
+## 试炼节点交互：靠近后按交互键点亮。
+func _trial_interact() -> void:
+	if trial_state.is_empty() or nearby_trial_node < 0:
+		return
+	var nodes: Array = trial_state.get("nodes", [])
+	if nearby_trial_node >= nodes.size():
+		return
+	var result := TrialRunner.activate_node(trial_state, str(nodes[nearby_trial_node].get("id", "")))
+	if bool(result.get("activated", false)):
+		say("%s 已点亮（%d / %d）。" % [str(nodes[nearby_trial_node].get("label", "节点")), int(result["count"]), nodes.size()])
+		sfx("extraction_signal_ready")
+	elif bool(result.get("all_active", false)):
+		say("全部节点已亮，首领即将现身。")
+	nearby_trial_node = -1
+
+## 试炼推进：节点全亮或到兜底时间后召唤首领；首领被击杀即通关。
+func _update_trial(delta: float) -> void:
+	if trial_state.is_empty():
+		return
+	for event in TrialRunner.tick(trial_state, delta, time):
+		if event == "boss_ready":
+			spawn_boss(); boss_spawned = true
+			say("%s 现身！" % str((trial_state.get("config", {}) as Dictionary).get("boss_name", "首领")))
+			sfx("boss")
+	if bool(boss_defeated) and not bool(trial_state.get("resolved", false)):
+		TrialRunner.resolve_boss_defeated(trial_state, time)
+		finish_run(true, "试炼通关")
 
 ## 佩施塔：伙伴跟随、出手、引猎诱饵与猎印、形态循环与召回。
 func peschta_skills(delta: float) -> void:
@@ -3914,9 +3964,16 @@ func show_heroes() -> void:
 	var offers = []
 	for id in Data.CHARACTERS:
 		var c = Data.CHARACTERS[id]
-		var locked: bool = str(id) == "semmelweis" and not HeroUnlocks.is_unlocked(profile, str(id))
+		var locked: bool = HeroUnlocks.trial_for(str(id)) != "" and not HeroUnlocks.is_unlocked(profile, str(id))
 		var offer_id: String = "hero_locked:" + str(id) if locked else "hero:" + str(id)
-		var offer_desc: String = "完成专属挑战《猩红循环》后永久解锁。点击查看试炼。" if locked else str(c.desc)
+		var locked_desc := "完成专属挑战后永久解锁。点击查看试炼。"
+		if locked and str(id) == "semmelweis":
+			locked_desc = "完成专属挑战《猩红循环》后永久解锁。点击查看试炼。"
+		elif locked and str(id) == "peschta":
+			locked_desc = "完成专属挑战《冬林归途》后永久解锁。点击查看试炼。"
+		elif locked and str(id) == "lappland":
+			locked_desc = "完成专属挑战《月下狩场》后永久解锁。点击查看试炼。"
+		var offer_desc: String = locked_desc if locked else str(c.desc)
 		offers.append({"id":offer_id,"tag":"LOCKED" if locked else c.code,"name":c.name,"desc":offer_desc,"color":Color("7d5963") if locked else Color(c.color),"icon":"semmelweis_portrait" if id == "semmelweis" else id})
 	offers.append({"id":"back_challenges" if mode_id == "challenge" else "back_modes","tag":"BACK","name":"返回上一步","desc":"","color":Color("697386")})
 	show_cards(offers)
@@ -3957,7 +4014,7 @@ func show_difficulty_select() -> void:
 	show_cards(offers)
 
 func start_new_run() -> void:
-	if hero == "semmelweis" and not HeroUnlocks.can_use(profile, hero, mode_id, challenge_id):
+	if not HeroUnlocks.can_use(profile, hero, mode_id, challenge_id):
 		say("塞梅尔维斯尚未解锁。请先完成专属挑战《猩红循环》。")
 		mode_id = "challenge"
 		challenge_id = "crimson_circulation"
@@ -4021,6 +4078,7 @@ func start_new_run() -> void:
 	if mode_id == "extraction":
 		_start_extraction_run()
 	_init_hero_1_2_state()
+	_init_trial_run()
 	info.text = ""
 	overlay.visible = false
 	release_sticks()
@@ -5055,6 +5113,8 @@ func update_mode_rules(delta: float) -> void:
 		finish_run(false,"终局时间耗尽")
 	if mode_id == "extraction":
 		_update_extraction(delta)
+	if mode_id == "challenge" and not trial_state.is_empty():
+		_update_trial(delta)
 	update_events(delta)
 
 func update_events(delta: float) -> void:
@@ -5173,14 +5233,20 @@ func update_facilities(delta: float) -> void:
 	for i in facility_nodes.size():
 		if not facility_nodes[i].used and pos.distance_to(facility_nodes[i].pos) < 58.0:
 			nearby_facility = i; break
+	nearby_trial_node = -1
+	if not trial_state.is_empty():
+		nearby_trial_node = TrialRunner.nearest_node(trial_state, pos, float((trial_state.get("config", {}) as Dictionary).get("node_radius", 58.0)))
 	extraction_interact = ""
 	if mode_id == "extraction" and not extraction_flow.is_empty():
 		if pos.distance_to(extraction_device_pos) < 58.0:
 			extraction_interact = "device"
 		elif pos.distance_to(extraction_pad_pos) < 74.0:
 			extraction_interact = "pad"
-	facility_button.visible = (nearby_facility >= 0 or extraction_interact != "") and not choosing and not paused and not dead
-	if extraction_interact == "device":
+	facility_button.visible = (nearby_facility >= 0 or extraction_interact != "" or nearby_trial_node >= 0) and not choosing and not paused and not dead
+	if nearby_trial_node >= 0:
+		var trial_nodes: Array = trial_state.get("nodes", [])
+		facility_button.text = "交互 · " + str(trial_nodes[nearby_trial_node].get("label", "节点"))
+	elif extraction_interact == "device":
 		facility_button.text = "交互 · 信标终端"
 	elif extraction_interact == "pad":
 		facility_button.text = "交互 · 撤离平台"
@@ -5188,6 +5254,9 @@ func update_facilities(delta: float) -> void:
 		facility_button.text = "交互 · " + str(Catalog.FACILITIES[facility_nodes[nearby_facility].id].name)
 
 func open_facility() -> void:
+	if nearby_trial_node >= 0:
+		_trial_interact()
+		return
 	if extraction_interact != "":
 		_extraction_interact()
 		return
@@ -5304,6 +5373,14 @@ func spawn_boss() -> void:
 		boss.boss_name = "烬灾之心"
 		boss.hp = 2000.0 * float(boss_difficulty.hp); boss.max_life = boss.hp
 		boss.speed = 20.0
+	elif mode_id == "challenge" and challenge_id == "winter_return":
+		boss.boss_name = "枯冠猎主"
+		boss.hp = 1400.0 * float(boss_difficulty.hp); boss.max_life = boss.hp
+		boss.speed = 21.0
+	elif mode_id == "challenge" and challenge_id == "moonhunt":
+		boss.boss_name = "狩场主宰"
+		boss.hp = 1500.0 * float(boss_difficulty.hp); boss.max_life = boss.hp
+		boss.speed = 23.0
 	elif mode_id == "challenge" and challenge_id == "crimson_circulation":
 		boss.boss_name = "无脉之核"
 		boss.hp = 1350.0 * float(boss_difficulty.hp); boss.max_life = boss.hp
@@ -5347,6 +5424,8 @@ func rating_metrics() -> Dictionary:
 		"hp_damage": run_hp_damage,
 		"effective_crossings": int(phase_dodge_state.get("effective_crossings", 0)),
 		"exposure_count": int(phase_dodge_state.get("exposure_count", 0)),
+		"trial_nodes_activated": int(trial_state.get("nodes_activated", 0)),
+		"trial_boss_time": float(trial_state.get("boss_time", -1.0)),
 		"attack_hits": int(phase_dodge_state.get("attack_hits", 0)),
 		"extinguish_success": 0,
 		"env_hp": 0,
@@ -5404,6 +5483,8 @@ func build_challenge_reward_events(rating_tier: String) -> Array:
 
 func challenge_result_metrics() -> Dictionary:
 	var metrics := {
+		"trial_nodes_activated":int(trial_state.get("nodes_activated", 0)),
+		"trial_boss_time":float(trial_state.get("boss_time", -1.0)),
 		"breakout_kill_time":breakout_kill_time,
 		"boss_started_at":boss_started_at,
 		"boss_fight_time":boss_kill_time,
@@ -6441,6 +6522,8 @@ func draw_space() -> void:
 	if map_id == "wastes": bg = Color("21130f")
 	elif map_id == "rift": bg = Color("100f25")
 	elif map_id == "crimson_clinic": bg = Color("170b16")
+	elif map_id == "winter_forest": bg = Color("101a18")
+	elif map_id == "moon_hunt": bg = Color("0d1424")
 	draw_rect(MAP, bg)
 	# 星云原来是 4 层各 12% 的同心圆，叠到中心约 40% —— 在远景里就是一块
 	# 230 px 的纯紫膏药。改成同一套衰减，边缘几乎透明。

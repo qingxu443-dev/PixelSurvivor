@@ -140,6 +140,14 @@ static func briefing_for(mode_id: String, challenge_id: String) -> Dictionary:
 			brief = CRIMSON_BRIEFING.duplicate(true)
 			brief["objective"] = str(definition.get("objective", ""))
 			brief["failure"] = str(definition.get("failure", ""))
+		elif challenge_id == HeroSpec.CHALLENGE_WINTER_RETURN:
+			brief = WINTER_RETURN_BRIEFING.duplicate(true)
+			brief["objective"] = str(definition.get("objective", ""))
+			brief["failure"] = str(definition.get("failure", ""))
+		elif challenge_id == HeroSpec.CHALLENGE_MOONHUNT:
+			brief = MOONHUNT_BRIEFING.duplicate(true)
+			brief["objective"] = str(definition.get("objective", ""))
+			brief["failure"] = str(definition.get("failure", ""))
 		return {
 			"title": "%s · 试炼规则" % str(definition.get("name", challenge_id)),
 			"objective": str(definition.get("objective", "")),
@@ -204,13 +212,15 @@ static func briefing_for(mode_id: String, challenge_id: String) -> Dictionary:
 	}
 
 
-## 两名新角色的专属挑战简报（尚未开放游玩，先让玩家看得懂机制与目标）。
+## 尚未开放的挑战简报（两个 1.2 专属试炼已实装并转入正式关卡，此处现在为空）。
 static func upcoming_challenge_briefings() -> Array:
 	var out: Array = []
 	var trials := ChallengeFramework.definitions()
 	for challenge_id in [HeroSpec.CHALLENGE_WINTER_RETURN, HeroSpec.CHALLENGE_MOONHUNT]:
 		var definition: Dictionary = trials.get(challenge_id, {})
 		if definition.is_empty():
+			continue
+		if ModeRegistry.CHALLENGES.has(challenge_id):
 			continue
 		var payload := WINTER_RETURN_BRIEFING if challenge_id == HeroSpec.CHALLENGE_WINTER_RETURN else MOONHUNT_BRIEFING
 		out.append({
