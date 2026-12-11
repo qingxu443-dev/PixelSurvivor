@@ -447,7 +447,9 @@ jobs:
           godot --headless --path . --export-debug Android build/PixelSurvivor-debug.apk
           test -s build/PixelSurvivor-debug.apk
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose build/PixelSurvivor-debug.apk
-          "$ANDROID_HOME/build-tools/36.1.0/aapt" dump badging build/PixelSurvivor-debug.apk | grep -F "package: name='com.qingxu443.pixelsurvivor'"
+          apkanalyzer manifest application-id build/PixelSurvivor-debug.apk | grep -Fx 'com.qingxu443.pixelsurvivor'
+          apkanalyzer manifest version-code build/PixelSurvivor-debug.apk | grep -Fx '2'
+          apkanalyzer manifest version-name build/PixelSurvivor-debug.apk | grep -Fx '1.1'
           sha256sum build/PixelSurvivor-debug.apk | tee build/PixelSurvivor-debug.apk.sha256
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
