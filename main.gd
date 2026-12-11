@@ -524,24 +524,23 @@ const HERO_SHOT_SFX := {
 }
 
 func setup_audio() -> void:
-	# Headless regression runs exercise UI and gameplay logic without an audio
-	# device. Avoid loading OGG streams or creating playback objects in CI;
-	# Godot's AudioServer can retain Vorbis playback resources at shutdown.
-	if DisplayServer.get_name() == "headless":
-		return
-	# 8 个池位：三个特效音同时炸、再叠 UI 与拾取也不会互相截断。
-	for i in 8:
-		var player = AudioStreamPlayer.new()
-		player.volume_db = -9.0
-		add_child(player)
-		sfx_players.append(player)
-	for key in SFX_PATHS:
-		var path: String = SFX_PATHS[key]
-		if not ResourceLoader.exists(path):
-			continue
-		var stream = load(path)
-		if stream != null:
-			sfx_streams[key] = stream
+	var headless := DisplayServer.get_name() == "headless"
+	# Headless CI has no audio output. Skip OGG loading and playback nodes there,
+	# but keep procedural cues available so gameplay tests can validate audio setup.
+	if not headless:
+		# 8 个池位：三个特效音同时炸、再叠 UI 与拾取也不会互相截断。
+		for i in 8:
+			var player = AudioStreamPlayer.new()
+			player.volume_db = -9.0
+			add_child(player)
+			sfx_players.append(player)
+		for key in SFX_PATHS:
+			var path: String = SFX_PATHS[key]
+			if not ResourceLoader.exists(path):
+				continue
+			var stream = load(path)
+			if stream != null:
+				sfx_streams[key] = stream
 	# 素材缺失时用一段合成音兜底，保证静默失败不会变成"按了没反应"。
 	if not sfx_streams.has("hit"):
 		sfx_streams["hit"] = make_tone(180.0, 0.045)
@@ -554,9 +553,10 @@ func setup_audio() -> void:
 	sfx_streams["crimson_warning"] = make_sweep_tone(620.0, 300.0, 0.18)
 	sfx_streams["crimson_boss"] = make_sweep_tone(145.0, 62.0, 0.42)
 	sfx_streams["crimson_unlock"] = make_sweep_tone(520.0, 1120.0, 0.48)
-	bgm_player = AudioStreamPlayer.new()
-	bgm_player.volume_db = -16.0
-	add_child(bgm_player)
+	if not headless:
+		bgm_player = AudioStreamPlayer.new()
+		bgm_player.volume_db = -16.0
+		add_child(bgm_player)
 
 ## 背景音乐切换。同一个 id 重复调用不会重启动，暂停恢复时不会跳回开头。
 func play_bgm(id: String) -> void:
