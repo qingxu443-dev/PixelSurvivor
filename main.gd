@@ -465,6 +465,28 @@ func _ready() -> void:
 	detail_scroll.add_child(detail_list)
 	show_main_menu()
 
+## Release active audio playback before the scene tree and AudioServer shut down.
+## Headless CI boots the real main scene and exits immediately; stopping players
+## here prevents their playback resources from surviving engine teardown.
+func _exit_tree() -> void:
+	# stop() halts playback, but the AudioStreamPlayer can retain its internal
+	# AudioStreamPlayback until the node itself is destroyed. Free players
+	# synchronously here so headless CI does not leave Ogg playback resources
+	# alive when the engine exits immediately after boot.
+	if is_instance_valid(bgm_player):
+		bgm_player.stop()
+		bgm_player.stream = null
+		bgm_player.free()
+	for player in sfx_players:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+			player.free()
+	sfx_streams.clear()
+	sfx_players.clear()
+	bgm_player = null
+	bgm_id = ""
+
 # ================= 音效与音乐 =================
 # 16 个音效来自 Open Game SFX Index（CC0 / OGA），BGM 来自 Juhani Junkala
 # 的 Retro Game Music Pack（CC0）。来源与许可见 docs/ASSET_SOURCES.md。
@@ -502,19 +524,23 @@ const HERO_SHOT_SFX := {
 }
 
 func setup_audio() -> void:
-	# 8 个池位：三个特效音同时炸、再叠 UI 与拾取也不会互相截断。
-	for i in 8:
-		var player = AudioStreamPlayer.new()
-		player.volume_db = -9.0
-		add_child(player)
-		sfx_players.append(player)
-	for key in SFX_PATHS:
-		var path: String = SFX_PATHS[key]
-		if not ResourceLoader.exists(path):
-			continue
-		var stream = load(path)
-		if stream != null:
-			sfx_streams[key] = stream
+	var headless := DisplayServer.get_name() == "headless"
+	# Headless CI has no audio output. Skip OGG loading and playback nodes there,
+	# but keep procedural cues available so gameplay tests can validate audio setup.
+	if not headless:
+		# 8 个池位：三个特效音同时炸、再叠 UI 与拾取也不会互相截断。
+		for i in 8:
+			var player = AudioStreamPlayer.new()
+			player.volume_db = -9.0
+			add_child(player)
+			sfx_players.append(player)
+		for key in SFX_PATHS:
+			var path: String = SFX_PATHS[key]
+			if not ResourceLoader.exists(path):
+				continue
+			var stream = load(path)
+			if stream != null:
+				sfx_streams[key] = stream
 	# 素材缺失时用一段合成音兜底，保证静默失败不会变成"按了没反应"。
 	if not sfx_streams.has("hit"):
 		sfx_streams["hit"] = make_tone(180.0, 0.045)
@@ -527,12 +553,18 @@ func setup_audio() -> void:
 	sfx_streams["crimson_warning"] = make_sweep_tone(620.0, 300.0, 0.18)
 	sfx_streams["crimson_boss"] = make_sweep_tone(145.0, 62.0, 0.42)
 	sfx_streams["crimson_unlock"] = make_sweep_tone(520.0, 1120.0, 0.48)
-	bgm_player = AudioStreamPlayer.new()
-	bgm_player.volume_db = -16.0
-	add_child(bgm_player)
+	if not headless:
+		bgm_player = AudioStreamPlayer.new()
+		bgm_player.volume_db = -16.0
+		add_child(bgm_player)
 
 ## 背景音乐切换。同一个 id 重复调用不会重启动，暂停恢复时不会跳回开头。
 func play_bgm(id: String) -> void:
+	# Headless CI validates the real main scene but has no audio output.
+	# Do not instantiate OGG playback there: AudioServer can retain its
+	# AudioStreamPlaybackOggVorbis past immediate engine shutdown.
+	if DisplayServer.get_name() == "headless":
+		return
 	if bgm_player == null or bgm_id == id:
 		return
 	bgm_id = id

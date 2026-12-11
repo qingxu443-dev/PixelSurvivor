@@ -520,6 +520,13 @@ func _run() -> void:
 	game.set("pending_run_result", {})
 	game.set("hp", 6)
 
+	# Release the instantiated game scene before quitting. The test exercises
+	# real UI/audio paths, so leaving it attached to SceneTree retains nodes and
+	# AudioStreamPlayback resources during engine shutdown.
+	if is_instance_valid(game):
+		game.queue_free()
+		await process_frame
+
 	if failures.is_empty():
 		print("INTERACTIVE REGRESSION PASS: menu, archive, settings, touch, combat, upgrades, pause, challenge setup, boss, events, facilities, result")
 		quit(0)
