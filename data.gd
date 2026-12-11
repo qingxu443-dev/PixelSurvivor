@@ -6,6 +6,18 @@ const KINDS := {
 	"shooter": {"hp": 1.2, "speed": 45.0, "size": 14.0, "hit": 1, "xp": 2, "from": 45.0,  "weight": 1},
 	"tank":    {"hp": 4.5, "speed": 34.0, "size": 21.0, "hit": 2, "xp": 4, "from": 70.0,  "weight": 2},
 	"dasher":  {"hp": 1.5, "speed": 48.0, "size": 14.0, "hit": 2, "xp": 3, "from": 100.0, "weight": 2},
+	# ===== 1.2 六个具名敌人（WP4，撤离模式专用）=====
+	# modes 是刷怪门槛：pick_kind() 只让 modes 为空或含当前模式的条目进加权池，
+	# 因此这六个不会漏进常规/无尽关卡。撤离模式的波次由 EncounterDirector 点名生成。
+	# size 是碰撞体量，显示宽度 = size × 1.5（被精英化时再 × 1.5）。
+	# role 与 EncounterDirector.ROSTER 一致，仅用于猎印与精英化取行为。
+	# 体量取 12~18 是为了让六者在 640×360 视口里同屏可分，又不至于挤成一堵墙。
+	"tracking_drone":  {"hp": 0.8, "speed": 110.0, "size": 14.0, "hit": 1, "xp": 2, "from": 0.0, "weight": 4, "modes": ["extraction"], "role": "chase"},
+	"looter":          {"hp": 1.2, "speed": 86.0,  "size": 13.0, "hit": 1, "xp": 3, "from": 0.0, "weight": 2, "modes": ["extraction"], "role": "chase"},
+	"jammer":          {"hp": 1.6, "speed": 42.0,  "size": 14.0, "hit": 1, "xp": 3, "from": 0.0, "weight": 2, "modes": ["extraction"], "role": "signal"},
+	"signal_summoner": {"hp": 2.4, "speed": 26.0,  "size": 14.0, "hit": 1, "xp": 4, "from": 0.0, "weight": 1, "modes": ["extraction"], "role": "signal"},
+	"armored_guard":   {"hp": 5.0, "speed": 30.0,  "size": 18.0, "hit": 2, "xp": 5, "from": 0.0, "weight": 2, "modes": ["extraction"], "role": "hold"},
+	"bomber":          {"hp": 1.0, "speed": 70.0,  "size": 12.0, "hit": 2, "xp": 2, "from": 0.0, "weight": 3, "modes": ["extraction"], "role": "hold"},
 }
 
 # 通用强化：每局等级上限由数据表控制

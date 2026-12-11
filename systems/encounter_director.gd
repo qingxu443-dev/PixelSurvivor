@@ -10,6 +10,8 @@ const PLACEHOLDER := true
 
 ## 三类 1.2 战术精英。signal_jammer 干扰撤离信号、hold_breaker 压迫守点区、
 ## path_hunter 追踪玩家路径；Boss 永不因猎印改变阶段脚本或仇恨。
+## role 是三类语义，ROSTER 里每个具名敌人挂到其中一个 role 上：
+## 精英化时先抽 role，再从该 role 的成员里抽具体身份，外观与行为才对得上。
 const ELITE_ARCHETYPES := {
 	"signal_jammer": {
 		"role": "signal", "markable": false, "lure_resist": 0.5, "threat": 2.0,
@@ -20,6 +22,18 @@ const ELITE_ARCHETYPES := {
 	"path_hunter": {
 		"role": "chase", "markable": true, "lure_resist": 0.0, "threat": 1.5,
 	},
+}
+
+## 撤离模式常规敌人名单（WP4 六个具名敌人）。这里只放「调度用」的 role 与权重；
+## 生命/移速/体量在 data.gd 的 KINDS，造型在 art.gd 的 SHAPES。
+## 三处键集必须一致，由 tests/enemy_roster_regression.gd 双向校验。
+const ROSTER := {
+	"tracking_drone": {"role": "chase", "weight": 4},
+	"looter": {"role": "chase", "weight": 2},
+	"jammer": {"role": "signal", "weight": 2},
+	"signal_summoner": {"role": "signal", "weight": 1},
+	"armored_guard": {"role": "hold", "weight": 2},
+	"bomber": {"role": "hold", "weight": 3},
 }
 
 const PHASE_PRESSURE := {
@@ -104,6 +118,43 @@ static func _cell_key(cell: Array) -> String:
 	return "%d,%d" % [int(cell[0]), int(cell[1])]
 
 
+## 某个 role 下的具名敌人，按 id 排序——排序是为了同种子回放得到同一结果。
+static func role_members(role: String) -> Array:
+	var out: Array = []
+	for kind in ROSTER.keys():
+		if str(ROSTER[kind]["role"]) == role:
+			out.append(str(kind))
+	out.sort()
+	return out
+
+
+## 具名敌人或 elite 原型对应的 role；未知 id 返回空串。
+## 猎印与精英化都走这里，避免同一个语义在两处各写一份映射。
+static func role_of(target_id: String) -> String:
+	if ROSTER.has(target_id):
+		return str(ROSTER[target_id]["role"])
+	if ELITE_ARCHETYPES.has(target_id):
+		return str(ELITE_ARCHETYPES[target_id]["role"])
+	return ""
+
+
+## 常规槽位按权重抽一个具名敌人。
+static func _weighted_roster_kind(d: Dictionary) -> String:
+	var ids: Array = ROSTER.keys()
+	ids.sort()
+	var total := 0
+	for kind in ids:
+		total += int(ROSTER[kind]["weight"])
+	if total <= 0 or ids.is_empty():
+		return "grunt"
+	var roll := int(_next(d) * float(total))
+	for kind in ids:
+		roll -= int(ROSTER[kind]["weight"])
+		if roll < 0:
+			return str(kind)
+	return str(ids[ids.size() - 1])
+
+
 ## 生成本波敌人。撤离守点区与已占用格绝不生成任何单位；
 ## 同种子 + 同输入必得同一结果，便于固定种子回放。
 static func spawn_wave(d: Dictionary, phase: String, occupied: Array, hold_cells: Array, width: int, height: int) -> Array:
@@ -132,17 +183,28 @@ static func spawn_wave(d: Dictionary, phase: String, occupied: Array, hold_cells
 			continue
 		blocked[key] = true
 		var kind := "grunt"
+		var variant := ""
+		var elite := false
 		var threat := 1.0
 		if elite_pending and placed == 0:
 			var ids: Array = ELITE_ARCHETYPES.keys()
 			ids.sort()
 			kind = str(ids[int(_next(d) * ids.size())])
 			threat = float(ELITE_ARCHETYPES[kind]["threat"])
+			elite = true
+			# 先定 role 再定身份：精英的贴图必须是它那个 role 的成员，
+			# 否则「干扰信号的精英」会长成装甲守卫的样子。
+			var members: Array = role_members(str((ELITE_ARCHETYPES[kind] as Dictionary)["role"]))
+			variant = str(members[int(_next(d) * members.size())])
 			d["elite_cooldown"] = int(config["elite_cooldown_waves"])
 			(d["events"] as Array).append("elite_spawned")
+		else:
+			variant = _weighted_roster_kind(d)
 		out.append({
 			"id": "%s:w%d:%d" % [str(d["run_id"]), int(d["wave_index"]), placed],
 			"kind": kind,
+			"variant": variant,
+			"elite": elite,
 			"cell": cell,
 			"phase": phase,
 			"threat": threat,
@@ -238,15 +300,25 @@ static func apply_mark(d: Dictionary, target_id: String) -> Dictionary:
 		result["marked"] = not boss.is_empty() and bool(boss.get("markable", false))
 		return result
 	if ELITE_ARCHETYPES.has(target_id):
-		var archetype: Dictionary = ELITE_ARCHETYPES[target_id]
-		result["marked"] = bool(archetype["markable"])
-		var resist := float(archetype["lure_resist"])
-		result["redirects_aggro"] = result["marked"] and resist < 0.5
-		result["lure_effectiveness"] = (1.0 - resist) if result["redirects_aggro"] else 0.0
-		return result
+		return _mark_by_archetype(result, ELITE_ARCHETYPES[target_id])
+	# 具名敌人按它所属 role 的抗性算：装甲守卫该按「守点型」处理，
+	# 不能因为它在 ROSTER 里就退回成无抗性的普通杂兵。
+	if ROSTER.has(target_id):
+		var role := role_of(target_id)
+		for archetype_id in ELITE_ARCHETYPES.keys():
+			if str((ELITE_ARCHETYPES[archetype_id] as Dictionary)["role"]) == role:
+				return _mark_by_archetype(result, ELITE_ARCHETYPES[archetype_id])
 	result["marked"] = true
 	result["redirects_aggro"] = true
 	result["lure_effectiveness"] = 1.0
+	return result
+
+
+static func _mark_by_archetype(result: Dictionary, archetype: Dictionary) -> Dictionary:
+	result["marked"] = bool(archetype["markable"])
+	var resist := float(archetype["lure_resist"])
+	result["redirects_aggro"] = result["marked"] and resist < 0.5
+	result["lure_effectiveness"] = (1.0 - resist) if result["redirects_aggro"] else 0.0
 	return result
 
 

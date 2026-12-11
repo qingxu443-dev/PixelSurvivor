@@ -17,97 +17,12 @@ const CELL_W := 120
 const CELL_H := 130
 const PAD := 8
 
-## 六个具名敌人（WP4）。字符画口径与 art.gd 的 SHAPES 一致：
-## o=描边 a=主色 b=亮色 w=白 d=暗色 .=透明
-const ENEMY_SHAPES := {
-	# 追踪无人机：四旋翼 + 单个镜头。靠「上宽下窄的十字」和现有五种区分。
-	"tracking_drone": [
-		".aaa.....aaa.",
-		"..a.......a..",
-		"..ao.....oa..",
-		"...ooooooo...",
-		"..oaaaaaaao..",
-		"..oabwwwbao..",
-		"..oaaabaaao..",
-		"...ooaaaoo...",
-		".....ddd.....",
-	],
-	# 干扰者：双天线 + 大裙摆 + 高跷腿。识别点是「两根天线」，和中段宽平台型不同。
-	"jammer": [
-		"...b...b...",
-		"...a...a...",
-		"..oaaaaao..",
-		".oaaaaaaao.",
-		".oaabbbaao.",
-		".oaaaaaaao.",
-		"..oaaaaao..",
-		"...oaaao...",
-		"....ooo....",
-		"...d...d...",
-		"...d...d...",
-	],
-	# 自爆机械体：圆球 + 顶上一根引信 + 两条短腿。圆轮廓是关键，其余五种都是方肩。
-	"bomber": [
-		".....a.....",
-		"....oao....",
-		"...oaaao...",
-		"..oaabaao..",
-		".oaaaaaaao.",
-		".oaabwbaao.",
-		".oaaaaaaao.",
-		"..oaaaaao..",
-		"...d...d...",
-	],
-	# 装甲守卫：最宽最矮的方肩块 + 面甲横缝 + 护盾横带。
-	"armored_guard": [
-		"...ooooooo...",
-		"..oaaaaaaao..",
-		".oaaaaaaaaao.",
-		".oaabbbbbaao.",
-		".oaaaaaaaaao.",
-		"oaaaaaaaaaaao",
-		"oaadaaaaaadao",
-		"oaaabbbbbaaao",
-		".oaaaaaaaaao.",
-		"..oaaaaaaao..",
-		"...dd...dd...",
-	],
-	# 信号召唤者：最高的窄身 + 头顶天线 + 下摆散开。站桩体型，靠「高」区分。
-	"signal_summoner": [
-		"....a....",
-		"...oao...",
-		"...oao...",
-		"..oaaao..",
-		".oaaaaao.",
-		".oaawwao.",
-		".oaaaaao.",
-		".oaadaao.",
-		"..oaaao..",
-		".oaaaaao.",
-		"..d...d..",
-	],
-	# 物资掠夺者：前倾 + 背上一个大包。靠「右肩隆起」和其余五种区分。
-	"looter": [
-		"......bbbbb..",
-		"..ooo.bbbbb..",
-		".oaaaooaaaao.",
-		".oaawaadaaao.",
-		".oaaaaadaaao.",
-		"..oaaaaaaao..",
-		"...oaaao.....",
-		"...o...o.....",
-		"..dd...dd....",
-	],
-}
-
-const ENEMY_COLORS := {
-	"tracking_drone": "7fa8c8",
-	"jammer": "b07cff",
-	"bomber": "ff7a4d",
-	"armored_guard": "8e9bb7",
-	"signal_summoner": "4dd0a8",
-	"looter": "d8a24a",
-}
+## 六个具名敌人的造型与配色直接读 art.gd，本工具不再自带一份副本：
+## 样张上看到的就是 engine 里跑出来的，任何一边改了另一边不可能悄悄漂移。
+const Art = preload("res://art.gd")
+const Data = preload("res://data.gd")
+const ENEMY_SHAPES = Art.SHAPES
+const ENEMY_COLORS = Art.COLORS
 
 const ENEMY_ORDER: Array = ["tracking_drone", "jammer", "bomber", "armored_guard", "signal_summoner", "looter"]
 const FACILITY_ORDER: Array = ["power_node", "furnace_valve", "alarm_tower", "surveillance_terminal", "jam_zone", "transfer_point"]
@@ -182,16 +97,13 @@ func _initialize() -> void:
 
 
 ## 与 main.gd 一致：敌人按 e.size * 1.5 显示。
+## 游戏内显示宽度 = data.gd 的 size × 1.5（main.gd 的 sprite 调用口径）。
+## 这里读 Data 而不是写死数字：体量一改，样张会跟着变，不会出现「样张说 18 px、
+## 场上跑 21 px」这种对不上的情况。
 func _display_width(id: String) -> float:
-	var size := 12.0
-	match id:
-		"tracking_drone": size = 14.0
-		"jammer": size = 14.0
-		"bomber": size = 12.0
-		"armored_guard": size = 18.0
-		"signal_summoner": size = 14.0
-		"looter": size = 13.0
-	return size * 1.5
+	if not Data.KINDS.has(id):
+		return 18.0
+	return float(Data.KINDS[id]["size"]) * 1.5
 
 
 func _char_texture(rows: Array, base: Color) -> Image:

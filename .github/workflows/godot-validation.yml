@@ -209,6 +209,17 @@ jobs:
             echo "1.2 map navigation regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 enemy roster regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/enemy_roster_regression.gd 2>&1 | tee "$log"
+          grep -q "ENEMY ROSTER REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'ENEMY ROSTER FAILURE:|ENEMY ROSTER REGRESSION FAILED:'; then
+            echo "1.2 enemy roster regression reported failures."
+            exit 1
+          fi
       - name: Run 1.2 facility catalog regression
         shell: bash
         run: |

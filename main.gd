@@ -3651,6 +3651,12 @@ func pick_kind() -> String:
 	var total := 0
 	var stage := int(time / 300.0) + 1 if mode_id == "infinite" else 1
 	for kind_id in Data.KINDS:
+		# 1.2 具名敌人带 modes 门槛：只在声明过的模式里参与刷怪，
+		# 否则「追踪无人机」会漏进常规/无尽关卡。撤离模式不用这个池子，
+		# 它的波次由 EncounterDirector 按 ROSTER 点名生成。
+		var allowed_modes: Array = Data.KINDS[kind_id].get("modes", [])
+		if mode_id == "extraction" and allowed_modes.is_empty(): continue
+		if not allowed_modes.is_empty() and not allowed_modes.has(mode_id): continue
 		if time < Data.KINDS[kind_id].from: continue
 		var weight := int(Data.KINDS[kind_id].weight)
 		if mode_id == "infinite" and stage > 1:
@@ -4077,6 +4083,78 @@ func update_enemies(delta: float) -> void:
 					else:
 						e.pos += e.aim*330.0*step*storm_speed
 						if e.timer <= 0: e.state=0; e.timer=2.0
+				# --- 1.2 六个具名敌人（WP4）：只靠「压上来」区分不开，各给一条最小机制 ---
+				"tracking_drone":
+					# 无人机不正面扑：远距离沿切线绕，贴近才压。盘旋感来自切线分量，
+					# 不需要额外状态机，也不会因为引入状态影响它被猎印后的仇恨。
+					if distance > 130.0:
+						var tangent: Vector2 = (toward as Vector2).orthogonal()
+						e.pos += (toward * 0.58 + tangent * 0.42) * e.speed * step * storm_speed
+					else:
+						e.pos += toward * e.speed * step * storm_speed
+				"armored_guard":
+					# 装甲守卫：最慢、最硬的直线推进。重踏只作方位提示，
+					# 优先级 3 + throttle 0.12，绝不会挤掉受击音。
+					e.pos += toward * e.speed * step * storm_speed
+					if not bool(e.get("elite", false)):
+						sfx("foe_guard_step")
+				"bomber":
+					# 自爆机械体：冲到 52 px 内起爆，1.2 秒引信（红圈=可躲窗口）。
+					e.timer -= step
+					if e.state == 0:
+						e.pos += toward * e.speed * step * storm_speed
+						if distance < 52.0 and e.timer <= 0.0:
+							e.state = 1; e.timer = 1.2
+							sfx("foe_bomber_arm")
+							fx.append({"type":"ring", "pos":e.pos, "radius":52.0, "life":1.2, "color":Color("ff7a4d")})
+					elif e.state == 1:
+						e.pos += toward * e.speed * 0.30 * step * storm_speed
+						if e.timer <= 0.0:
+							e.state = 2
+							sfx("foe_bomber_detonate")
+							fx.append({"type":"flash", "pos":e.pos, "radius":58.0, "life":0.30, "color":Color("ff8a3d")})
+							if pos.distance_to(e.pos) <= 58.0:
+								hurt_player(2, "bomber_detonate")
+							e.hp = 0.0
+					else:
+						e.hp = 0.0
+				"jammer":
+					# 干扰者：站到 300 px 外投放一块干扰区，复用 1.1 精英「disruptor」
+					# 的 disruptor_zone 弹体（已有绘制与 tick 伤害），不另造一套。
+					e.timer -= step
+					if e.state == 0:
+						e.pos += toward * e.speed * step * storm_speed
+						if e.timer <= 0.0 and distance < 320.0:
+							e.state = 1; e.timer = 1.0; e.aim = pos
+							sfx("foe_jammer_cast")
+							fx.append({"type":"ring", "pos":e.aim, "radius":80.0, "life":1.0, "color":Color("b07cff")})
+					elif e.state == 1:
+						if e.timer <= 0.0:
+							enemy_shots.append({"type":"disruptor_zone", "pos":e.aim, "vel":Vector2.ZERO, "life":2.0, "radius":80.0, "tick":0.1, "damage":1})
+							e.state = 0; e.timer = 5.0
+				"signal_summoner":
+					# 信号召唤者：站桩不动，每 4 秒拉一架无人机进场。
+					# 召唤上限由 enemies.size() < 160 兜底，避免后期刷成一片。
+					e.timer -= step
+					if e.timer <= 0.0:
+						e.timer = 4.0
+						sfx("foe_summoner_chant")
+						fx.append({"type":"ring", "pos":e.pos, "radius":40.0, "life":0.5, "color":Color("4dd0a8")})
+						if enemies.size() < 160:
+							spawn_enemy("tracking_drone", e.pos + Vector2.from_angle(randf() * TAU) * 46.0)
+				"looter":
+					# 物资掠夺者：抢最近的掉落经验就往外跑，抢到会掉一颗自己的。
+					e.timer -= step
+					if e.timer <= 0.0:
+						e.timer = 2.0
+						for gem in gems:
+							if int(gem.get("value", 0)) > 0 and gem.pos.distance_to(e.pos) < 90.0:
+								gem.value = 0
+								sfx("foe_looter_grab")
+								say("物资掠夺者抢走了一颗经验！")
+								break
+					var flee: Vector2 = e.pos.direction_to(pos) * -1.0 if distance < 90.0 else (toward as Vector2)
+					e.pos += flee * e.speed * step * storm_speed
 				_:
 					e.pos += toward*e.speed*step*storm_speed
 		e.pos = e.pos.clamp(Vector2.ZERO,MAP.size)
@@ -4188,6 +4266,14 @@ func _apply_phase_on_kill(e: Dictionary) -> void:
 			if Vector2(other.pos).distance_to(Vector2(e.pos)) <= 90.0:
 				hit(other, bp("pd_harvest") * 0.4, "pd_harvest_chain", false, false)
 
+## 1.2 WP4 具名敌人的死亡反馈。目前只有追踪无人机有「被击落」这条一次性音效；
+## 其余五种的声音挂在各自机制上（施放/起爆/重踏/吟唱/抢夺），已在对应机制里触发，
+## 不再重复登记。foe_drone_approach 是循环底噪，要等循环播放器接进撤离模式才启用。
+func _foe_death_feedback(e: Dictionary) -> void:
+	if str(e.get("kind", "")) == "tracking_drone":
+		sfx("foe_drone_down")
+
+
 func on_kill(e: Dictionary) -> void:
 	if flame_branches != null and not bool(e.get("seed", false)):
 		flame_branches.on_kill(e)
@@ -4240,6 +4326,7 @@ func on_kill(e: Dictionary) -> void:
 	var discovered_enemies: Array = profile.get("codex",{}).get("enemies",[])
 	if not discovered_enemies.has(e.kind): discovered_enemies.append(e.kind)
 	profile.codex.enemies = discovered_enemies
+	_foe_death_feedback(e)
 	if e.get("elite",false): profile.stats.elite_kills = int(profile.stats.get("elite_kills",0)) + 1
 	# 1.2 藏品：击败精英/Boss 触发超频芯片（攻速提升）与便携电容（技能冷却恢复）。
 	if e.get("elite", false) or e.get("boss", false):
@@ -4710,12 +4797,36 @@ func _start_extraction_run() -> void:
 		say("限时撤离：抵达信标终端完成任务，然后在撤离台启动信标。")
 
 ## 撤离模式敌人类型映射：调度器用战术语义名，主流程用既有敌种。
-func _extraction_kind_for(kind: String) -> String:
-	match kind:
-		"signal_jammer": return "shooter"
-		"hold_breaker": return "tank"
-		"path_hunter": return "runner"
-		_: return "grunt"
+## 撤离调度条目 → 场上贴图键。
+## 调度器现在直接给出 variant（六个具名敌人之一），这里是唯一的解析口：
+## 有 variant 就用 variant；只有 kind 的老条目/旧测试仍按 role 落到该 role 的成员上。
+## 原先这里把三个战术精英塌缩成 shooter/tank/runner，等于把 1.2 的敌人身份抹平，
+## 也让六个具名敌人永远没有上场机会。
+func _extraction_kind_for(kind: String, variant: String = "") -> String:
+	if variant != "" and Data.KINDS.has(variant):
+		return variant
+	if Data.KINDS.has(kind):
+		return kind
+	var role := EncounterDirector.role_of(kind)
+	if role != "":
+		var members: Array = EncounterDirector.role_members(role)
+		if not members.is_empty():
+			return str(members[0])
+	return "grunt"
+
+
+## 三类战术精英借 1.1 的精英状态机落地。1.1 实际存在的是
+## guardian / hunter / devourer / mirror / disruptor 五种（content_catalog.ELITES），
+## 所以这里只能在这五个里挑语义最近的：
+##   干扰信号 → disruptor（区域爆发）、压迫守点 → guardian（给敌群上盾，逼你离开守点区）、
+##   追踪路径 → hunter（锁定冲刺）。
+## 用 forced_elite_type 指定，避免 spawn_enemy 里随机抽导致「干扰型精英」跑出守护行为。
+func _extraction_elite_type_for(archetype: String) -> String:
+	match archetype:
+		"signal_jammer": return "disruptor"
+		"hold_breaker": return "guardian"
+		"path_hunter": return "hunter"
+		_: return ""
 
 ## 撤离台占用的格子：调度器绝不在这里刷怪，玩家守点时不会被凭空刷脸。
 func _extraction_hold_cells() -> Array:
@@ -4748,10 +4859,13 @@ func _spawn_extraction_wave(delta: float) -> void:
 	for entry in wave:
 		var at := Vector2(float(entry["cell"][0]) * EXTRACTION_CELL + EXTRACTION_CELL * 0.5,
 			float(entry["cell"][1]) * EXTRACTION_CELL + EXTRACTION_CELL * 0.5)
-		var kind := str(entry["kind"])
-		spawn_enemy(_extraction_kind_for(kind), at, kind != "grunt")
-		if kind != "grunt":
-			say("战术精英介入：" + kind)
+		var role_id := str(entry["kind"])
+		var kind := _extraction_kind_for(role_id, str(entry.get("variant", "")))
+		var is_elite := bool(entry.get("elite", false))
+		spawn_enemy(kind, at, is_elite, _extraction_elite_type_for(role_id) if is_elite else "")
+		if is_elite:
+			var elite_def: Dictionary = Catalog.ELITES.get(_extraction_elite_type_for(role_id), {})
+			say("战术精英介入：" + str(elite_def.get("name", kind)))
 
 ## 每帧推进撤离状态机，并把事件翻译成既有 UI / 音频反馈。
 func _update_extraction(delta: float) -> void:
@@ -4946,7 +5060,10 @@ func show_codex_category(category: String) -> void:
 			for id in Data.KINDS:
 				var known_enemy := encountered_enemies.has(id)
 				var enemy_data = Data.KINDS[id]
-				offers.append({"id":"codex_entry","tag":"基础敌人 · "+("已遭遇" if known_enemy else "未遭遇"),"name":id if known_enemy else "未知目标","desc":("生命倍率 %.1f · 移速 %.0f · 接触伤害 %d" % [enemy_data.hp,enemy_data.speed,enemy_data.hit]) if known_enemy else "遭遇该敌人后解锁资料。","color":Color("8b96aa") if known_enemy else Color("596273")})
+				# 撤离专属的六个具名敌人不能标成「基础敌人」，否则档案里和
+				# grunt/runner 混在一栏，玩家会找不到它们该在哪张图出现。
+				var codex_tag := "撤离目标" if (enemy_data.get("modes", []) as Array).has("extraction") else "基础敌人"
+				offers.append({"id":"codex_entry","tag":codex_tag+" · "+("已遭遇" if known_enemy else "未遭遇"),"name":id if known_enemy else "未知目标","desc":("生命倍率 %.1f · 移速 %.0f · 接触伤害 %d" % [enemy_data.hp,enemy_data.speed,enemy_data.hit]) if known_enemy else "遭遇该敌人后解锁资料。","color":Color("8b96aa") if known_enemy else Color("596273")})
 			var encountered_elites: Array = profile.get("codex", {}).get("elites_encountered", [])
 			for id in Catalog.ELITES:
 				var elite = Catalog.ELITES[id]

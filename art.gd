@@ -9,9 +9,26 @@ const SHAPES := {
 	"shooter": [".....ooo.....", "....obbbo....", "...obwwwbo...", "...obbbbbo...", ".aaaaaaaaaaa.", "aawaawaawaawa", ".ddddddddddd.", "...d.....d..."],
 	"tank": ["...ooooo...", ".ooaaaaaoo.", ".oaadaaaao.", "oaaaaaabaao", "oawwaaawwao", "oawoaaaowao", "oaaaaaaaaao", "oadaooooaao", ".oaaaaadao.", ".ooaaaaaoo.", "...ooooo..."],
 	"dasher": ["......a......", ".....aba.....", ".....awa.....", "....aawaa....", "..aaaaaaaaa..", "aaaaadadaaaaa", "a...ada.a...a", ".....b.b.....", ".....w.w....."],
+	# ===== 1.2 六个具名敌人（WP4，撤离模式）=====
+	# 造型与 tools/art_preview_1_2.gd 的 ENEMY_SHAPES 逐字符一致：方向样张上看到的就是
+	# 场上会出现的。识别靠轮廓而不是靠颜色——分数色在 tint 染色（减速/眩晕）时会被盖掉。
+	# 追踪无人机：上宽下窄的十字四旋翼 + 单镜头。
+	"tracking_drone": [".aaa.....aaa.", "..a.......a..", "..ao.....oa..", "...ooooooo...", "..oaaaaaaao..", "..oabwwwbao..", "..oaaabaaao..", "...ooaaaoo...", ".....ddd....."],
+	# 干扰者：两根天线的窄肩 + 高跷腿。
+	"jammer": ["...b...b...", "...a...a...", "..oaaaaao..", ".oaaaaaaao.", ".oaabbbaao.", ".oaaaaaaao.", "..oaaaaao..", "...oaaao...", "....ooo....", "...d...d...", "...d...d..."],
+	# 自爆机械体：圆轮廓 + 顶部引信 + 两条短腿。
+	"bomber": [".....a.....", "....oao....", "...oaaao...", "..oaabaao..", ".oaaaaaaao.", ".oaabwbaao.", ".oaaaaaaao.", "..oaaaaao..", "...d...d..."],
+	# 装甲守卫：最宽最矮的方肩块 + 面甲横缝 + 护盾横带。
+	"armored_guard": ["...ooooooo...", "..oaaaaaaao..", ".oaaaaaaaaao.", ".oaabbbbbaao.", ".oaaaaaaaaao.", "oaaaaaaaaaaao", "oaadaaaaaadao", "oaaabbbbbaaao", ".oaaaaaaaaao.", "..oaaaaaaao..", "...dd...dd..."],
+	# 信号召唤者：最高的窄身 + 头顶天线 + 下摆散开。
+	"signal_summoner": ["....a....", "...oao...", "...oao...", "..oaaao..", ".oaaaaao.", ".oaawwao.", ".oaaaaao.", ".oaadaao.", "..oaaao..", ".oaaaaao.", "..d...d.."],
+	# 物资掠夺者：前倾 + 右肩隆起的大背包。
+	"looter": ["......bbbbb..", "..ooo.bbbbb..", ".oaaaooaaaao.", ".oaawaadaaao.", ".oaaaaadaaao.", "..oaaaaaaao..", "...oaaao.....", "...o...o.....", "..dd...dd...."],
 }
 const COLORS := {
 	"grunt": "e8434f", "runner": "ff9d2e", "shooter": "55e06a", "tank": "9a7b66", "dasher": "f04fd0",
+	"tracking_drone": "7fa8c8", "jammer": "b07cff", "bomber": "ff7a4d",
+	"armored_guard": "8e9bb7", "signal_summoner": "4dd0a8", "looter": "d8a24a",
 }
 
 ## 六个可玩角色的动作表规格。骨架统一（16×20、同一套帧序），只换材质、
