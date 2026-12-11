@@ -80,7 +80,7 @@ static func delta(id: String, lv: int) -> String:
 				return "爆开半径 +4（%d），伤害 +12%%" % int(34.0 + minf(nxt * 4.0, 36.0))
 			return "爆开伤害 +12%"
 		"chill":
-			return "减速 +4 个百分点（上限 75%），持续 +0.2s；对减速敌人加伤 +14%%（当前 +%d%%）" % (14 * nxt)
+			return "减速 +4 个百分点（上限 75%%），持续 +0.2s；对减速敌人加伤 +14%%（当前 +%d%%）" % (14 * nxt)
 		"well":
 			if nxt <= 7:
 				return "引力井半径 +7（%d），伤害 +20%%，牵引力增强" % int(55.0 + minf(nxt * 7.0, 50.0))
