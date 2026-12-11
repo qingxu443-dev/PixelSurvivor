@@ -7,12 +7,13 @@
 
 ## 0. 一句话结论
 
-`dev/1.2` 已完成 WP0–WP11，并在其上追加六项交付：**限时撤离模式已接入主流程并可玩**、
+`dev/1.2` 已完成 WP0–WP11，并在其上追加七项交付：**限时撤离模式已接入主流程并可玩**、
 **两名新角色的原创美术与数值平衡底座**、**关卡简报系统与塞梅挑战难度调平**、
 **两名新角色并入战斗管线（9 角色 / 54 分支 / 108 进化）**、
 **第八/九/十章藏品、挑战、成就与局外战区档案**、
-**撤离 BGM 双层次与 30 条设施/敌人音效入仓**。
-本地 49/49 Godot 步骤与 5 项静态审计全绿，远端 CI 全绿
+**撤离 BGM 双层次与 30 条设施/敌人音效入仓**、
+**六类撤离设施的 ID 与资源映射目录**。
+本地 50/50 Godot 步骤与 5 项静态审计全绿，远端 CI 全绿
 （run `48749670258`：godot job 53 步 + Android job 14/14，APK 已产出）；
 **Android 真机验收与 1.2 新增美术（六敌人 / 两 Boss / 六类撤离设施 / 失控城区地块）仍未完成**，
 因此 1.2 目前是「系统层与撤离玩法可用、可回归验证」，还不是「可发布的 1.2 客户端」。
@@ -46,6 +47,7 @@
 | 追加 4 | 新角色战斗管线 | `7b674bf` | 佩施塔与拉普兰德并入角色表（9 角色 / 54 分支 / 108 进化）并接入 main.gd 战斗管线，可实机游玩 |
 | 追加 5 | 第八/九/十章补齐 | `3f58040` | 18 件新藏品（`systems/relics_1_2.gd`）、3 个撤离规则变体挑战（zero_supply / high_risk_recovery / signal_silence）、23 项成就（`systems/achievements_1_2.gd`）、局外战区档案（`systems/war_archive.gd`） |
 | 追加 6 | 音频第二批 | `0d75b25` | 撤离 BGM 分层（Level 2 探索 / Level 3 守点，`BGM_PATHS` 3→5）+ 30 条设施/敌人/Boss/门禁音效入仓注册（`core/entity_feedback.gd`，`SFX_PATHS` 25→55）；**实体触发待 WP3/WP4** |
+| 追加 7 | 设施目录 | `43bc89e` | 六类撤离设施 ID/状态/音效/美术映射（`Catalog.EXTRACTION_FACILITIES`）+ 213 断言的双向一致性回归；**只建目录，无实体无数值** |
 
 WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗留问题与回滚方式。
 
@@ -53,9 +55,9 @@ WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗
 
 | 项目 | 1.1 基线 | `dev/1.2` 当前 |
 |---|---|---|
-| CI Godot 脚本步骤 | 28 | **49**（新增 19 个 1.2 套件；`feedback_mapping_regression` 扩到 452 断言） |
-| 本地全量回归 | 28/28 | **49/49 PASS**（Godot 4.7.2 headless，按 workflow 自身 `grep -q` + `ci_strict_grep.sh` 判定；音频第二批后复跑 76.9 s） |
-| 1.2 新增断言数 | — | 93 + 38 + 27 + 30 + 34 + 59 + 58 + 104 + 45 + 55 + 188 = **1022** |
+| CI Godot 脚本步骤 | 28 | **50**（新增 19 个 1.2 套件；`feedback_mapping_regression` 扩到 452 断言、`facility_catalog_regression` 213 断言） |
+| 本地全量回归 | 28/28 | **50/50 PASS**（Godot 4.7.2 headless，按 workflow 自身 `grep -q` + `ci_strict_grep.sh` 判定；设施目录后复跑 76.2 s） |
+| 1.2 新增断言数 | — | 93 + 38 + 27 + 30 + 34 + 59 + 58 + 104 + 45 + 55 + 188 + 213 = **1235** |
 | Python 静态审计 | 5/5 PASS | **5/5 PASS**（regression 150/150、upgrade 42/42、asset_integrity 15 项、gdscript_sanity 95 文件、source_audit） |
 | 旧模式回归 | 27 套件全绿 | **27 套件仍全绿**，零既有断言被改动 |
 | CI 远端 | run `48709231668` success | **run [`48753429585`](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48753429585) success**（sha `7b674bf`）：godot job 54 步全绿（含 16 个 1.2 新套件 + 静态审计），Android job 14/14 全绿（含 APK 导出） |
@@ -120,6 +122,8 @@ WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗
 | 备注 | 藏品「现机制映射」口径 | 8 件撤离/深层藏品按**最贴近的现有机制**落地（预案中「警报增援」「封锁门/仓库」「巡逻发现距离」「撤离点失效」在撤离实现里尚无独立字段）：破拆工具→缩短 `beacon_seconds`、信号破解器→缩短 `hold_seconds`、反侦察模块→降低 shooter 发现距离、过载保险丝→抵消一次环境/区域伤害、备用信标→主任务未完成时强制启动一次、战场记录仪→成功撤离额外记一项支线、诱饵信号器→复用 `apply_guardian_taunt`、精英追踪器→HUD 方向提示。数值均为提案占位值，DEC 冻结后如需对齐预案原始机制再重映射 |
 | **阻塞** | Android 真机验收 | ≥30 分钟真机长局量化、视觉与手感确认、APK 导出（缺 Java 17 + Android SDK）、正式 release keystore 与签名 |
 | 高 | DEC-01～15 冻结 | 撤离三段时间模型、开放条件分层、经济四类资源口径、复合去重键已按预案实现，但**时长/数量/倍率全部为占位值**，需评审冻结 |
+| 高 | 1.2 新美术全部未落地 | 六个具名敌人、两个 Boss、六类撤离设施、失控城区地块、四张大图**全部未开始**；现状 Boss 仍是「坦克放大 + 红环」，六类设施共用同一个 16×16 青方块。缺口清单、制作路径分档与 ID 映射见项目目录《PixelSurvivor_1.2_美术资源盘点与ID映射》 |
+| 高 | 失控城区地块前置 | `main.gd` 未引用 `map_chunks` / `map_generator` / `map_navigation`（WP2–WP4 目前只有测试在跑），地块图集必须先接线后出图 |
 | 高 | 角色计数与美术审计扩展 | 并入 `data.gd:CHARACTERS` 时需同步 `content_audit.gd` 计数与 `upgrade_audit.py` 分支覆盖 |
 | 中 | 音频包覆盖缺口 | open-game-sfx-index 的 `music-jingles`（85 条）与部分 sci-fi 音效仍未接入；**撤离阶段 BGM 层次已补齐**（`extraction` / `extraction_hold`），设施与敌人音效已入仓但触发点待 WP3/WP4 |
 | 中 | 循环音播放器 | `foe_drone_approach` / `world_facility_hum` 是 5 s 循环素材，现有 8 个播放器是一次性池位，需在建实体时补独立循环 player + 距离衰减；本机无 `ffmpeg`，转码走云主机 |
