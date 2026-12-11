@@ -164,6 +164,17 @@ jobs:
             echo "Hero unlock regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 core data contract regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/context_contract_regression.gd 2>&1 | tee "$log"
+          grep -q "CONTEXT CONTRACT REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'CONTRACT FAILURE:|CONTEXT CONTRACT REGRESSION FAILED:'; then
+            echo "1.2 core data contract regression reported failures."
+            exit 1
+          fi
       - name: Run Semmelweis unlock flow regression
         shell: bash
         run: |
