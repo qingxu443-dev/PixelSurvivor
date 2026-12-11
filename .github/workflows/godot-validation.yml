@@ -175,6 +175,39 @@ jobs:
             echo "1.2 core data contract regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 map chunk library regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/map_chunks_regression.gd 2>&1 | tee "$log"
+          grep -q "MAP CHUNKS REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'CHUNK FAILURE:|MAP CHUNKS REGRESSION FAILED:'; then
+            echo "1.2 map chunk library regression reported failures."
+            exit 1
+          fi
+      - name: Run 1.2 map generator regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/map_generator_regression.gd 2>&1 | tee "$log"
+          grep -q "MAP GENERATOR REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'GENERATOR FAILURE:|MAP GENERATOR REGRESSION FAILED:'; then
+            echo "1.2 map generator regression reported failures."
+            exit 1
+          fi
+      - name: Run 1.2 map navigation regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/map_navigation_regression.gd 2>&1 | tee "$log"
+          grep -q "MAP NAVIGATION REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'NAVIGATION FAILURE:|MAP NAVIGATION REGRESSION FAILED:'; then
+            echo "1.2 map navigation regression reported failures."
+            exit 1
+          fi
       - name: Run Semmelweis unlock flow regression
         shell: bash
         run: |
