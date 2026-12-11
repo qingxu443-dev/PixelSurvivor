@@ -21,15 +21,16 @@ data.gd                    角色 / 技能 / 藏品 / 敌人数据表
 data/                      挑战专属技能池、内容目录
 core/                      模式注册表、单局配置、角色解锁策略
 challenges/                挑战关卡运行器（火场、相位闪避、猩红循环等独立逻辑）
-systems/                   存档、备份、纪录、调试日志
+systems/                   存档、备份、纪录、调试日志、统一音频管理（audio_manager.gd）
+addons/pixel_ui_scifi/     Pixel UI Sci-Fi Free 暖金派生主题（全局默认）
 tests/                     Godot 回归套件 + Python 静态审计
-docs/                      设计文档、实施追踪、发布阻塞项、架构说明
+docs/                      设计文档、实施追踪、发布阻塞项、架构说明、UI 视觉规范
 artifacts/                 0.9 历史源码快照（只读，1.0 不再生成新归档）
 ```
 
 ## 本地运行
 
-1. 安装 Godot 4.4.x（工程按 4.4 配置，4.7 亦可运行）。
+1. 安装 Godot 4.7.x（CI 与本地均已对齐到 4.7.2；旧 4.4 可能缺少部分 API）。
 2. 导入本目录，打开 `project.godot`。
 3. 运行主场景。
 
@@ -41,6 +42,8 @@ artifacts/                 0.9 历史源码快照（只读，1.0 不再生成新
 python3 tests/source_audit.py
 python3 tests/regression_audit.py
 python3 tests/gdscript_sanity.py
+python3 tests/upgrade_audit.py
+python3 tests/asset_integrity_audit.py
 ```
 
 Godot 回归（需要引擎可执行文件在 PATH）：
@@ -70,7 +73,7 @@ godot --headless --path . --script res://tests/vfx_sprites_regression.gd
 godot --headless --path . --script res://tests/vfx_skills_regression.gd
 ```
 
-全部 22 个套件跑一遍：
+全部 27 个套件跑一遍（2535 条断言）：
 
 ```bash
 for t in tests/*.gd; do
@@ -79,7 +82,7 @@ for t in tests/*.gd; do
 done
 ```
 
-CI 在 `Godot 4.4.1` 上执行同一组检查。**CI 通过不等于真机通过**：Android 触屏、多屏比例、长局帧率仍需实机验证，见 [docs/RELEASE_BLOCKERS.md](docs/RELEASE_BLOCKERS.md)。
+CI 在 `Godot 4.7.2` 上执行同一组检查（门禁配置见 `.github/workflows/godot-validation.yml`；新套件的门禁改动因 token 权限暂在本地 `ci-1.1-workflow` 分支，待有 `workflow` scope 的 token 推送）。**CI 通过不等于真机通过**：Android 触屏、多屏比例、长局帧率仍需实机验证，见 [docs/ANDROID_ACCEPTANCE.md](docs/ANDROID_ACCEPTANCE.md) 与 [docs/RELEASE_BLOCKERS.md](docs/RELEASE_BLOCKERS.md)。
 
 > CI 监听 `dev/1.0`。`main` 与它内容一致，但当前的工作流文件没有 `main` 触发项；改 `.github/workflows/` 需要带 `workflow` 权限的令牌，普通提交会被拒绝。发布判定以 `dev/1.0` 的 CI 记录为准。
 
