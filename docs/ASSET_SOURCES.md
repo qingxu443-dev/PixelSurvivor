@@ -1,9 +1,16 @@
 # 素材来源与许可
 
-本仓库的音频与 UI 贴图来自公开发布的 CC0（公有领域）素材包，可以商用、
+本仓库的**音频与 Kenney UI 贴图**来自公开发布的 CC0 1.0 素材包，可以商用、
 可以修改、无需署名；例外是 `pickup.ogg`，它是为了"清脆有力短促"的听感
-用代码合成的 100 ms 单声道 OGG（无外部依赖）。下面按用途列出实际接入的
-文件和对应来源。
+用代码合成的 100 ms 单声道 OGG（无外部依赖）。
+
+**但这不代表全仓库都是 CC0**：`addons/pixel_ui_scifi/` 的 Pixel UI Sci-Fi Free
+是 **CC BY 4.0，必须署名**；资料库中的 Crisp Pixel Free Theme 美术资源同样是
+CC BY 4.0（未采纳）；PVFX Foundry 的 CC0 只覆盖指定文件，不含 VFX Studio 软件与
+效果程序源码。完整授权速查表与署名行见 [ASSET_LICENSES.md](ASSET_LICENSES.md)，
+特效来源与版本见
+[VFX_RESOURCE_SELECTION_AND_INTEGRATION.md](VFX_RESOURCE_SELECTION_AND_INTEGRATION.md)。
+下面按用途列出实际接入的文件和对应来源。
 
 ## 音效 · `assets/audio/sfx/`
 
@@ -30,9 +37,25 @@
 | `ui_confirm.ogg` | 确认 | 开始战斗、确认弹窗 |
 | `ui_back.ogg` | 返回 | 固定返回按钮 |
 | `ui_error.ogg` | 无效操作 | 资源不足、角色未解锁 |
+| `extraction_beacon_start.ogg` | 信标启动 | WP11 第一批，`core/extraction_feedback.gd: beacon_start` |
+| `extraction_beacon_interrupt.ogg` | 信标受干扰 | `beacon_interrupt` / `hold_interrupted` |
+| `extraction_countdown_warn.ogg` | 全局倒计时开始 | `countdown_started` |
+| `extraction_countdown_tick.ogg` | 倒计时提示 | `countdown_tick`（0.45 s 冷却） |
+| `extraction_success.ogg` | 撤离成功 | `extraction_success` |
+| `extraction_fail.ogg` | 撤离失败 / 超时 | `extraction_failure` / `countdown_expired` |
+| `extraction_signal_ready.ogg` | 信号就绪 / 信标完成 | `signal_ready` / `beacon_complete` |
+| `extraction_elite.ogg` | 精英登场 / Boss 弱点 | `elite_spawned` / `boss_weakpoint_opened` |
+
+1.2 第一批 8 条音效全部为 44.1 kHz **单声道** OGG、原样复制仅重命名，SHA-256 与
+`index.json` 官方值一致；逐文件许可、作者、来源页、修改说明见
+[ASSET_LICENSES.md](ASSET_LICENSES.md)「1.2 第一批素材」。原候选中的
+`error_002.ogg` / `switch_001.ogg` 为立体声，已替换为同系列单声道版本
+`error_005.ogg` / `pepSound1.ogg`，保持与 1.1 音频口径一致。
 
 运行时通过 `main.gd` 的 `SFX_PATHS` 查表加载；任何一个文件缺失都不会报错，
-`setup_audio()` 会退回合成音，所以删掉素材也能跑。
+`setup_audio()` 会退回合成音，所以删掉素材也能跑。新增音效的 bus、优先级、
+冷却与并发上限由 `core/extraction_feedback.gd` 统一登记，且只作用于新增键，
+不改写 1.1 旧音效参数。
 
 ## 背景音乐 · `assets/audio/bgm/`
 
@@ -60,8 +83,24 @@
 | `arrow_next.png` | 预留：分页箭头 |
 | `star.png` | 预留：评级星级 |
 | `bar.png` | 预留：进度条底纹 |
+| `extraction_fail.png` | WP11 第一批：撤离失败 / 受干扰图标（灰白底，运行时染红） |
+| `extraction_success.png` | 撤离成功 / 信号就绪图标（灰白底，运行时染金） |
+| `extraction_warning.png` | 撤离危险预警图标（灰白底，运行时染橙） |
 
 九宫格边距取 14 px（横向）/ 8 px（纵向），素材原图 192×64。
+三张 1.2 图标沿用「灰白底 + `StyleBoxTexture.modulate_color` 运行时染色」的做法，
+不引入预着色版本，避免与暖金全局主题冲突；导入设置为无损、无 mipmap。
+来源与逐文件 SHA-256 见 [ASSET_LICENSES.md](ASSET_LICENSES.md)。
+
+## 特效贴图 · `assets/vfx/`（1.1 已接入，1.2 深挖复用）
+
+19 个 PVFX Foundry 1.3.0 的 `strict/grid` 效果已由 `tools/pvfx_*.gd` 生成
+`SpriteFrames`，经 `systems/vfx_library.gd` 供 `main.gd` 的 `_draw` 消费。
+1.2 **未新增精灵表**，而是把 1.2 的 16 类事件重新映射到这 19 个既有 clip
+（映射表 `core/extraction_feedback.gd`），例如信标启动 `arcane_cast`、
+弱点暴露 `crit_hit`、精英出现 `lock_on_reticle`、撤离结算 `level_up` / `death_poof`。
+来源、版本、CC0 适用范围与导入工具见
+[VFX_RESOURCE_SELECTION_AND_INTEGRATION.md](VFX_RESOURCE_SELECTION_AND_INTEGRATION.md)。
 
 ## 角色动作表 · `art.gd`（程序生成，无外部素材）
 
@@ -90,9 +129,11 @@
 ## 没有采用的素材
 
 资料库里的 **Crisp Pixel Free Theme**（木纹/金属面板主题，含 4 套缩放比例的
-`.tres`）评估后没有接入：
+`.tres`）评估后没有接入。其美术资源为 **CC BY 4.0（需署名 Anipixels）**，
+只有 GDScript 是 MIT；若采用必须补署名，不能按 CC0 处理（详见
+[ASSET_LICENSES.md](ASSET_LICENSES.md)）。未采纳理由：
 
-- 该主题是暖木色奇幻风（棕黄 + 深褐描边），与本作的深蓝/青色太空底色直接冲突，
+- 该主题是暖木色奇幻风（棕黄 + 深褐描边），与本作的深灰冷黑 + 暖金科幻底色冲突，
   整屏换肤会让人物的霓虹描边失去对比；
 - 它的价值主要在 `panel.png` / `window.png` 这类大面板，而本作弹窗宽度在
   640×360 基准分辨率下只有 580 px，九宫格拉伸后木纹会明显重复；

@@ -68,6 +68,8 @@ const SFX_PRIORITY := {
 var _active_by_key: Dictionary = {}
 # 每个 key 的并发上限覆写（未设置则用 MAX_CONCURRENT_PER_KEY）
 var _concurrency_limit: Dictionary = {}
+# 1.2 新增音效的优先级覆写；既有 SFX_PRIORITY 常量保持不变。
+var _priority_override: Dictionary = {}
 
 func _init() -> void:
 	pass
@@ -220,11 +222,18 @@ func note_finished(key: String) -> void:
 	else:
 		_active_by_key[key] = n
 
-## 音效优先级：越大越重要。宿主在池满时可据此决定是否抢占。
+## 音效优先级：越大越重要；UI 总线固定最低，1.2 覆写优先于静态表。
 func priority_of(key: String) -> int:
 	if key.begins_with("ui_"):
 		return 1
+	if _priority_override.has(key):
+		return int(_priority_override[key])
 	return int(SFX_PRIORITY.get(key, PRIORITY_DEFAULT))
+
+
+## 1.2：登记新增音效优先级，避免每加一个反馈音就改常量字典。
+func set_priority(key: String, priority: int) -> void:
+	_priority_override[key] = clampi(priority, 1, 10)
 
 ## 池满时，判断新音效是否值得抢占当前占用者。
 ## 返回被抢占的 key（其优先级低于 new_key），没有可抢占者返回空串。

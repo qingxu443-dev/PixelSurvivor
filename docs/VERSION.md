@@ -24,10 +24,14 @@ Last updated: 2026-12-11
 | 分支 | 最新 commit | 说明 |
 |---|---|---|
 | `dev/1.0` | 当前 HEAD 以 `git rev-parse` 为准；测试源码 commit `b6f5240` | 开发主线，1.1 全部改动、27 套件 CI 与 Android debug 构建；未合并 `main` |
+| `dev/1.2` | 1.2 开发分支，从 `dev/1.0` @ `1eee928` 拉出 | 1.2 全部改动（WP0–WP11）；尚未推送远端，详见 `docs/DEV_1_2_DELIVERY_REPORT.md` |
 | `main` | `57776f1` | 默认分支，停在 1.0 发布状态；**尚未同步 1.1**，与 `dev/1.0` 内容不同 |
 | `ci-1.1-workflow` | `45a4a4e` | 原本地 CI 分支，2 个门禁提交已 cherry-pick 进 `dev/1.0` |
 
-> `main` 与 `dev/1.0` 相差约 314 个文件（`dev/1.0` 领先 26 个提交），不可声称"内容一致"。
+> `main` 与 `dev/1.0` 是**分叉**关系，不是简单落后：自 `643e415` 分开后，
+> `dev/1.0` 独有 40 个提交、`main` 独有 15 个提交，diff 涉及 **318 个文件**；
+> 直接合并会产生 8 个冲突文件（含 `.github/workflows/godot-validation.yml`、
+> `main.gd`、`export_presets.cfg`），不可声称"内容一致"。
 > 发布时须由 `dev/1.0` 显式同步到 `main`，本次尚未执行。
 
 ## 1.0 → 1.1 变更摘要
@@ -42,6 +46,22 @@ Last updated: 2026-12-11
 | 文本 | `data/skill_text.gd` 单一文案源，42 分支 × 0–9 级描述与实现对齐；彻查并修复 3 处"纸面升级" |
 | CI | 引擎 4.4.1 → 4.7.2；27 个 Godot 套件 + 主题审计探针 + 5 静态审计；Android SDK/模板自动配置、debug APK 签名与 Manifest 校验；最新 #48709231668 两个 job 全绿 |
 | 版本 | `version/name=1.1`、`version/code=2`；进度对照/README/测试报告/素材与状态文档同步到 12-11 事实 |
+
+## 1.1 → 1.2 开发中（`dev/1.2`）
+
+> **发布版本号仍是 1.1 / code 2。** 1.2 处于开发分支阶段，未改
+> `export_presets.cfg` 的 `version/*`，也未合并 `main`。完成定义与未交付项见
+> [DEV_1_2_DELIVERY_REPORT.md](DEV_1_2_DELIVERY_REPORT.md)。
+
+| 领域 | 1.2 已交付（`dev/1.2`） |
+|---|---|
+| 数据契约 | `core/run_context.gd`、`core/reward_snapshot.gd`（`run_id + reward_id` 复合去重键）、`core/challenge_definition.gd`、`core/extraction_rules.gd` |
+| 地图 | `systems/map_chunks.gd`（模块库 + 连接器）、`systems/map_generator.gd`（固定种子 + 生成后验证）、`systems/map_navigation.gd`（语义网格 BFS 可达性与动态障碍） |
+| 撤离 | `systems/mission_graph.gd`（任务图 + 软锁保护）、`systems/extraction_flow.gd`（六阶段状态机 + HUD 数据 + 幂等结算）、`systems/encounter_director.gd`（精英原型 + Boss 弱点阶段） |
+| 角色 | `core/hero_spec_1_2.gd`（佩施塔 6 分支/18 节点/12 互斥进化 + 唯一伙伴三形态；拉普兰德沿用项目无封顶成长 + 四刃集火）、`core/challenge_framework.gd`（通用解锁挑战框架） |
+| 奖励与存档 | `systems/reward_ledger.gd`（藏品无上限 / 10 秒护盾兜底 / 承伤顺序守卫）、`core/save_migration_1_2.gd`（加法式迁移，可逆幂等） |
+| 素材 | `core/extraction_feedback.gd` 事件映射（16 类事件 → 音效/图标/既有 VFX）；1.2 第一批新增 8 条 CC0 音效 + 3 张 Kenney 图标；授权口径 4 处不一致已修正 |
+| 测试 | CI Godot 脚本步骤由 28 步扩到 **39 步**（新增 11 个 1.2 套件），5 项静态审计保持全绿 |
 
 ## 版本证据索引
 

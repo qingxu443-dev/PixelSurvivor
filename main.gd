@@ -4,6 +4,7 @@ const Data = preload("res://data.gd")
 const Art = preload("res://art.gd")
 const ModeRegistry = preload("res://core/mode_registry.gd")
 const RunConfig = preload("res://core/run_config.gd")
+const ExtractionFeedback = preload("res://core/extraction_feedback.gd")
 const ChallengeSkills = preload("res://data/challenge_skills.gd")
 const RecordStore = preload("res://systems/record_store.gd")
 const SaveManager = preload("res://systems/save_manager.gd")
@@ -469,8 +470,9 @@ func _ready() -> void:
 	show_main_menu()
 
 # ================= 音效与音乐 =================
-# 16 个音效来自 Open Game SFX Index（CC0 / OGA），BGM 来自 Juhani Junkala
-# 的 Retro Game Music Pack（CC0）。来源与许可见 docs/ASSET_SOURCES.md。
+# 24 个音效来自 Open Game SFX Index（CC0 1.0 / Kenney + OGA；其中 8 条为
+# 1.2 WP11 新增），另 1 条 pickup 为程序合成；BGM 来自 Juhani Junkala
+# 的 Retro Game Music Pack（CC0）。
 # UI 通用控件主题署名：Pixel UI Sci-Fi Free by heyheythere -
 # https://heyheythere.itch.io/pixel-ui-scifi-free - CC BY 4.0（暖金派生版，
 # 见 docs/ASSET_LICENSES.md）。键名是游戏里的用途，不是文件名 —— 换素材只改右边。
@@ -492,6 +494,16 @@ const SFX_PATHS := {
 	"ui_confirm": "res://assets/audio/sfx/ui_confirm.ogg",
 	"ui_back": "res://assets/audio/sfx/ui_back.ogg",
 	"ui_error": "res://assets/audio/sfx/ui_error.ogg",
+	# 1.2 WP11 第一批：open-game-sfx-index（Kenney，CC0 1.0，44.1 kHz 单声道 OGG）。
+	# 许可、作者、来源页与 SHA-256 见 docs/ASSET_LICENSES.md「1.2 第一批」。
+	"extraction_beacon_start": "res://assets/audio/sfx/extraction_beacon_start.ogg",
+	"extraction_beacon_interrupt": "res://assets/audio/sfx/extraction_beacon_interrupt.ogg",
+	"extraction_countdown_warn": "res://assets/audio/sfx/extraction_countdown_warn.ogg",
+	"extraction_countdown_tick": "res://assets/audio/sfx/extraction_countdown_tick.ogg",
+	"extraction_success": "res://assets/audio/sfx/extraction_success.ogg",
+	"extraction_fail": "res://assets/audio/sfx/extraction_fail.ogg",
+	"extraction_signal_ready": "res://assets/audio/sfx/extraction_signal_ready.ogg",
+	"extraction_elite": "res://assets/audio/sfx/extraction_elite.ogg",
 }
 
 const BGM_PATHS := {
@@ -630,6 +642,19 @@ func _register_audio_throttles() -> void:
 	audio_mgr.set_concurrency_limit("shot_smg", 3)
 	audio_mgr.set_concurrency_limit("hit", 3)
 	audio_mgr.set_concurrency_limit("hurt", 2)
+	# 1.2 WP11：所有撤离/角色反馈音按映射表统一登记分类总线、优先级、
+	# 冷却与并发上限；新增事件只改 core/extraction_feedback.gd，不在这里堆分支。
+	# 关键预警另有文本 + 危险等级（映射表 visual 字段），不依赖单一声音通道。
+	# 只登记 1.2 新增的 extraction_* 键；复用旧音效（phase/heal/ui_confirm）
+	# 保持 1.1 既有的节流与并发参数，避免悄悄改动旧模式手感。
+	var feedback_policies: Dictionary = ExtractionFeedback.audio_registration()
+	for sfx_key in feedback_policies:
+		var policy: Dictionary = feedback_policies[sfx_key]
+		if not bool(policy["is_new"]):
+			continue
+		audio_mgr.set_priority(sfx_key, int(policy["priority"]))
+		audio_mgr.set_throttle(sfx_key, float(policy["throttle"]))
+		audio_mgr.set_concurrency_limit(sfx_key, int(policy["concurrency"]))
 
 ## 音量调节：每次 ±10%， clamp 到 0..1，随即持久化到 profile。
 func _adjust_volume(action: String) -> void:

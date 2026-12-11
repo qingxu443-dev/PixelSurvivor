@@ -1,0 +1,126 @@
+# PixelSurvivor 1.2 交付报告（`dev/1.2`）
+
+> 依据：《PixelSurvivor 1.2 版本更新预案｜异构战术与限时撤离》（191 页 / 103 章，
+> 设计预案，待评审）。本报告汇总 WP0–WP11 的实际交付内容、证据与**未交付项**。
+> 口径原则：**CI 绿 ≠ Android 真机通过 ≠ 可发布**；所有数值均为占位提案，
+> 未冻结前不得当作最终值。
+
+## 0. 一句话结论
+
+`dev/1.2` 已完成 WP0–WP11 的**数据层与系统层**实现并全量回归通过
+（39/39 Godot 脚本步骤 + 5 项静态审计）；**主流程接线、原创角色美术、
+Android 真机验收与远端推送四项尚未完成**，因此 1.2 目前是
+「可回归验证的系统底座」，不是「可发布的 1.2 客户端」。
+
+## 1. 提交清单（分支 `dev/1.2`，基线 `dev/1.0` @ `1eee928`）
+
+| # | 工作包 | SHA | 内容 |
+|---|---|---|---|
+| — | 基线 | `1eee928` | `dev/1.0` HEAD（1.1 完整状态） |
+| WP0 | 仓库审计 | `2b3d400` | 仓库结构/角色/挑战/存档/素材映射、基线回归、四类实现清单、风险与 DEC 建议 |
+| WP1 | 数据契约 | `001a892` | `RunContext` / `RewardSnapshot`（复合去重键）/ `ChallengeDefinition` / `ExtractionRules` |
+| WP2 | 地图模块库 | `c337f70` | `systems/map_chunks.gd`：5 个灰盒模块、8×8 语义网格、连接器方向/类型/偏移对称校验 |
+| WP3 | 固定种子生成 | `93d8002` | `systems/map_generator.gd`：四条独立随机流、确定性骨架、生成后校验 |
+| WP4 | 碰撞与导航 | `5e1cb84` | `systems/map_navigation.gd`：语义网格 BFS 可达域、四连通寻路、动态障碍、封闭检测 |
+| WP5 | 任务与软锁 | `e685447` | `systems/mission_graph.gd`：主/支线/备用节点、依赖闭环、软锁备用路径、交互幂等 |
+| WP6 | 撤离状态机 | `4984f31` | `systems/extraction_flow.gd`：六阶段状态机、开放条件分层、HUD 数据、幂等结算 |
+| WP7 | 敌人与 Boss | `e2541ec` | `systems/encounter_director.gd`：确定性波次、阶段压力、守点区保护、三类精英、Boss 弱点/狂暴、猎印边界 |
+| WP8 | 角色与挑战 | `8c17b08` | `core/hero_spec_1_2.gd` + `core/challenge_framework.gd` + `docs/DEV_1_2_ID_FREEZE.md` |
+| WP9 | 奖励与藏品 | `b7ca869` | `systems/reward_ledger.gd`：复合键幂等、藏品无上限、10 秒护盾兜底、承伤顺序守卫 |
+| WP10 | 存档迁移 | `da01837` | `core/save_migration_1_2.gd`：加法式命名空间迁移、可逆幂等、后台暂停策略 |
+| WP11 | 素材接入 | 见下 | 8 条 CC0 音效 + 3 张 Kenney 图标 + 16 类事件映射 + 4 处授权口径修正 + 版本口径修正 |
+
+WP11 为本次最后一个提交，其 SHA 见 `git log --oneline`（提交信息内含完整
+修改文件清单、测试命令与结果、遗留问题与回滚方式）。
+
+## 2. 测试证据
+
+| 项目 | 1.1 基线 | `dev/1.2` 当前 |
+|---|---|---|
+| CI Godot 脚本步骤 | 28 | **39**（新增 11 个 1.2 套件） |
+| 本地全量回归 | 28/28 | **39/39 PASS**（Godot 4.7.2 headless，按 workflow 自身 `grep -q` + `ci_strict_grep.sh` 判定） |
+| 1.2 新增断言数 | — | 93 + 38 + 27 + 30 + 34 + 59 + 58 + 104 + 45 + 55 + 188 = **731** |
+| Python 静态审计 | 5/5 PASS | **5/5 PASS**（regression 150/150、upgrade 42/42、asset_integrity 15 项、gdscript_sanity 95 文件、source_audit） |
+| 旧模式回归 | 27 套件全绿 | **27 套件仍全绿**，零既有断言被改动 |
+| CI 远端 | run `48709231668` success | **未跑**（远端无 `dev/1.2` 分支，写权限被拒） |
+| Android 真机 | 1.1 debug APK 通过 | **未跑** |
+
+判定口径说明：本地判定脚本直接解析 `.github/workflows/godot-validation.yml`，
+逐步骤复用其自身的 `grep -q` 标记与 `ci_strict_grep.sh` 严格规则，
+并过滤 CI 明确忽略的 `resources still in use at exit` 退出噪声；
+不使用宽泛的 `ERROR` / `FAIL` 字符串自行判定（曾因此三次误判，已修正）。
+
+## 3. 素材包运用（用户明确要求）
+
+**已接入的 5 个包全部"用深"，不新找素材**：
+
+| 包 | 1.1 接入量 | 1.2 新增 | 落点 |
+|---|---|---|---|
+| open-game-sfx-index | 17 条 | **+8 条**（44.1 kHz 单声道 OGG，SHA-256 与索引官方值逐条一致） | `main.gd: SFX_PATHS` + `core/extraction_feedback.gd` |
+| Kenney UI Pack 2.0 | 7 张 | **+3 张**（灰白底，运行时染色，无损无 mipmap） | `assets/ui/extraction_*.png` |
+| PVFX Foundry 1.3.0 | 19 clip | **复用 19 个 clip 重映射 16 类事件**，不新增精灵表 | `core/extraction_feedback.gd` → `systems/vfx_library.gd` |
+| Pixel UI Sci-Fi Free | 全局主题 | 沿用；4 处授权口径已修正 | `addons/pixel_ui_scifi/` |
+| Juhani Junkala 5 Chiptunes | 3 首 | 本机无 OGG 编码器，**未新增 BGM 文件**（见遗留项） | `assets/audio/bgm/` |
+| Crisp Pixel Free Theme | 未采纳 | 仍未采纳 | 资料库原件 |
+
+**授权口径 4 处不一致已全部修正**（`docs/ASSET_LICENSES.md`、`docs/ASSET_SOURCES.md`）：
+
+1. Crisp 包原写「免费版，允许使用与修改」→ 更正为**美术 CC BY 4.0 需署名 Anipixels**（GDScript 为 MIT）；
+2. `ASSET_SOURCES.md` 开头「全部 CC0、无需署名」→ 更正为「音频与 Kenney UI 为 CC0，Pixel UI Sci-Fi 为 CC BY 4.0」；
+3. `ASSET_LICENSES.md` 指向 `ASSET_SOURCES.md` 的特效章节**不存在** → 改指 `VFX_RESOURCE_SELECTION_AND_INTEGRATION.md`；
+4. 两份文档授权表述不一致 → 统一，并新增「授权口径速查表」。
+
+另修正：Pixel UI Sci-Fi 的署名行原称「已写入游戏 credits」，但**仓库并无游戏内 credits
+页面**，现改为如实表述并把「发布前补可见署名入口」列为遗留项。
+
+## 4. 关键技术结论（与预案不同的地方）
+
+1. **存档不能升主版本号**：`SaveManager.SCHEMA_VERSION` 固定为 2，`load_profile()`
+   对更高版本直接进只读保护，`content_audit.gd` 也断言其为 2。故 1.2 改用
+   `profile_1_2` 独立命名空间做加法式迁移（可逆、幂等、不自动解锁新角色）。
+2. **两名新角色不能进 `data.gd:CHARACTERS`**：该表被 `content_audit.gd`
+   （7 角色 / 42 分支 / 84 进化）与 `upgrade_audit.py`（42 分支实时等级读取）硬校验，
+   且新角色需要原创美术。故先落在独立规格层 `core/hero_spec_1_2.gd`，
+   准入条件已写入 `docs/DEV_1_2_ID_FREEZE.md` 第 4 节。
+3. **两名角色的成长结构不同，不得互相套用**：佩施塔是 6 分支 × 3 节点 × 2 互斥进化
+   （18 / 12）；拉普兰德按预案 101.9 沿用项目真实成长结构（无封顶、3 级进化、每 5 级觉醒），
+   **明确禁止**伪造「18 节点 + 12 进化」固定表。
+4. **Boss 不因猎印改写仇恨或阶段脚本**（WP7 强制断言）。
+5. **关键预警不能只靠声音**：16 类事件全部带文本标签 + 危险等级，由
+   `tests/feedback_mapping_regression.gd` 强制校验。
+
+## 5. 未交付 / 遗留项（按优先级）
+
+| 级别 | 事项 | 说明 |
+|---|---|---|
+| **阻塞** | 远端推送 | GitHub 连接器对仓库**无写权限**（`POST /git/refs` 返回 403 `Resource not accessible by integration`），`git push` 亦被网络层中断。`dev/1.2` 目前**仅存在于本机**。补救：给 GitHub App 授予 Contents: Read & write，或由你在本机执行 `git push -u origin dev/1.2`（仓库已备好 `PixelSurvivor-dev-1.2.bundle`） |
+| **阻塞** | 主流程接线 | 撤离模式未接入 `main.gd` 的模式选择、地图绘制、敌人生成与 HUD 渲染；新角色未进入角色选择与升级候选。当前 1.2 是「系统层可用、玩法不可玩」 |
+| **阻塞** | 原创角色美术 | 佩施塔、拉普兰德的立绘与动作表（预案 98.17 / 100.1 明确禁止使用原作素材）。现有七角色小人由 `art.gd` 程序生成，两名新角色需同等原创实现 |
+| **阻塞** | Android 真机验收 | ≥30 分钟真机长局量化、视觉与手感确认、APK 导出（缺 Java 17 + Android SDK）、正式 release keystore 与签名 |
+| 高 | DEC-01～15 冻结 | 撤离三段时间模型、开放条件分层、经济四类资源口径、复合去重键已按预案实现，但**时长/数量/倍率全部为占位值**，需评审冻结 |
+| 高 | 角色计数与美术审计扩展 | 并入 `data.gd:CHARACTERS` 时需同步 `content_audit.gd` 计数与 `upgrade_audit.py` 分支覆盖 |
+| 中 | 音频包覆盖缺口 | open-game-sfx-index 的 `music-jingles`（85 条）与部分 sci-fi 音效尚未接入，撤离阶段 BGM 层次未做 |
+| 中 | BGM 转码能力 | 本机无 `ffmpeg`/`oggenc`，`5ActionChiptunes` 的 WAV 无法转 OGG；撤离阶段音乐暂时复用既有 3 首 |
+| 中 | 游戏内 credits 页面 | Pixel UI Sci-Fi 的 CC BY 4.0 署名需在发布版有可见入口 |
+| 低 | `main` 同步 | `main` 与 `dev/1.0` 分叉（40/15 提交、318 文件、8 个冲突文件），发布时需显式决策覆盖或合并 |
+
+## 6. 回滚方式
+
+每个 WP 为独立提交，可单独 `git revert <SHA>` 回滚，不影响其他 WP。
+WP11 的素材回滚需同时删除 `assets/audio/sfx/extraction_*.ogg`、
+`assets/ui/extraction_*.png` 及其 `.import`。整条 1.2 线可回滚到基线：
+
+```bash
+git checkout dev/1.2
+git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线）
+```
+
+## 7. 下一步建议顺序
+
+1. 解决远端写权限 → 推送 `dev/1.2` → CI 首跑（39 步）确认远端一致；
+2. 冻结 DEC-01～15 的 P0 四项；
+3. 制作两名新角色原创美术与动作表，同步扩展 `content_audit` / `upgrade_audit`；
+4. 把撤离模式接入 `main.gd`（模式注册 → 地图绘制 → 敌人生成 → HUD → 结算）；
+5. 补 BGM 转码工具链与音频包剩余覆盖；
+6. 真机长局 + 手感确认 + APK 导出 + release 签名；
+7. 决策 `main` 同步策略并发布。
