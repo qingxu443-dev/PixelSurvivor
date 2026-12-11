@@ -4,7 +4,7 @@ Last updated: 2026-12-11（1.1，dev/1.0 @ b5bfa06）
 
 ## 执行环境
 
-本报告数字来自本地 Godot 4.7.2（`godot --headless --path . --script`）对 `tests/*.gd` 的全量实跑，27 个套件、2535 条断言全部通过；4 项静态审计（source / regression / gdscript / upgrade）全部通过。CI workflow `.github/workflows/godot-validation.yml` 已把引擎版本对齐到 4.7.2，并把音频、角色平衡、主题审计三个新套件纳入门禁。CI 状态以 GitHub Actions 实际运行为准，本报告只记录本地可复现的结果，不把「headless 通过」表述为「Android 真机通过」。
+本报告数字来自本地 Godot 4.7.2（`godot --headless --path . --script`）对 `tests/*.gd` 的全量实跑，27 个套件、2535 条断言全部通过；5 项静态审计（source / regression / gdscript / upgrade / asset_integrity）全部通过。CI workflow `.github/workflows/godot-validation.yml` 已把引擎版本对齐到 4.7.2，并把音频、角色平衡、主题审计三个新套件纳入门禁。CI 状态以 GitHub Actions 实际运行为准，本报告只记录本地可复现的结果，不把「headless 通过」表述为「Android 真机通过」。
 
 ## 怎么跑
 
@@ -63,8 +63,9 @@ done
 |---|---|---|
 | `source_audit.py` | PASS | 源码盘点与必需的角色/分支/强化计数 |
 | `regression_audit.py` | 150/150 PASS | 源码级断言：模式、事件、设施、Boss、精英、纪录、存档、触控布局、UI 导航 |
-| `gdscript_sanity.py` | PASS | 69 个 GDScript 文件的结构与词法启发式检查 |
+| `gdscript_sanity.py` | PASS | 71 个 GDScript 文件的结构与词法启发式检查 |
 | `upgrade_audit.py` | PASS | 42 条专属分支全部有真实 `lv()` / `bp()` 等级读取，杜绝纸面升级 |
+| `asset_integrity_audit.py` | PASS | 15 项：113 个资源引用零缺失、导入无损无 mipmap、Nearest 过滤、署名许可齐全、素材数量、全局主题 CJK 安全与配置 |
 
 ## 这套测试没证明什么
 
@@ -92,6 +93,8 @@ done
 | 统一音频管理（1.1 预案 3.2） | 新增 `systems/audio_manager.gd`：Music / SFX / UI 三总线独立音量与静音、音量↔dB、BGM 淡入淡出、暂停/恢复/重开/返回菜单状态、设置写入 profile 持久化；`main.gd` 委托 `sfx()` / `play_bgm()` 到管理器并保留原接口；总开关改为记忆音量不再丢失用户设定。**清单阶段2补齐**：设置页新增界面音量 ±10% 形成 Music/SFX/UI 三项独立调节；按 `key` 分类的并发上限（`set_concurrency_limit`，UI 音不限）；音效优先级表 + 池满时高优先级抢占最弱音（`preempt_candidate`）；扩充战斗事件节流（shot/swing/heal/phase）并让 hurt/boss/level 不节流；音量异常值（NaN/±Inf/越界）统一 sanitize 到默认值 | `audio_manager_regression` 74 条；`sfx_concurrency_probe` 验证按 key 并发与抢占；`runtime_smoke` 10 场景无报错 |
 | 偏弱角色加强（1.1） | 引力使把控制兑现成伤害：chill 减速加伤 8%→14%/级、引力井牵引 35→58、引力弹减速 0.35→0.42、引力波追加"压缩爆发"闭环；骑士剑气 1.2→1.5、斩击 2.0→2.2；相位飞刃 0.8→0.92；难度倍率未动，仍中等偏上、困难/极限保留 | `hero_balance_regression` 13 条；`hero_dps_probe` / `hero_strength_probe` / `warden_control_probe` 量化前后；`skill_text_regression` 1311 条同步文案 |
 | Pixel UI Sci-Fi Free 主题（1.1 预案 11） | 归档 CC BY 4.0 原包与许可；派生暖金主题 `pixel_survivor_gold.tres`（青→暖金逐色重染，九宫格与字体保留）；制作主菜单 / 战斗 HUD / 升级选择三张隔离样板页，**未覆盖正式 UI**；署名写入 `docs/ASSET_LICENSES.md` 与代码注释 | `theme_audit` 校验暖金调色板 / 九宫格 / 字体 / 无资源错误；`theme_showcase` 输出三张样板图 `ui_sample_*.png` |
+| 阶段3：全局暖金主题接入 | 派生 `project_global.tres`（保留暖金九宫格/颜色、移除 ASCII 像素字体以兼容中文），设为 `project.godot` 的全局默认 Theme；既有显式 override 优先，像素级对比正式页差异仅 1–3%；建立 `docs/UI_VISUAL_SPEC.md` 固化配色/字号/控件/逐页规范 | `theme_audit` 校验暖金+CJK安全+配置指向；`ui_layout_regression` 58 条；`interactive_regression` 全页面；`ui_shot` 10 页截图逐页核对 |
+| 阶段4：素材与授权核查 | 参考资料库 crisp 木纹包评估后不接入（木色奇幻与科幻风冲突，理由入档、不进发行包）；113 个资源引用零缺失；导入无损无 mipmap、全局 Nearest；更新 `ASSET_LICENSES` 接入状态与 crisp 未采纳记录 | `asset_integrity_audit` 15 项全过；`docs/UI_VISUAL_SPEC.md` / `docs/ASSET_LICENSES.md` |
 | UI 视觉重做 | 角色图鉴重做：像素立绘页头、序号 + 名称 + 10 级刻度尺的分支行、展开后的机制说明 / 两个进化方向 / 每级实际变化（数据取 `SkillText`）；按钮统一 Kenney 九宫格并染色；返回按钮带箭头；标题分隔线；细滚动条；修好"设置页返回按钮沿用上一页文案与动作"的导航 bug；升级卡高度按实际换行重算，增量行不再被裁 | `ui_layout_regression` 58 条、`interactive_regression` 129 条；`tests/probes/ui_shot.gd` 输出 10 张界面图逐页核对 |
 
 ## CI 门禁覆盖（godot-validation.yml）
