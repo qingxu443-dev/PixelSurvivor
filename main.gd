@@ -1480,7 +1480,7 @@ func _shot_collide(s: Dictionary) -> void:
 					s.done[e.uid] = true
 					hit_weak_node(e, int(node.index), s.amount, source_id, anchor_bonus)
 					if hero == "semmelweis" and bool(s.get("sem_bolt", false)):
-						_sem_bolt_landed(e)
+						_sem_bolt_landed(e, s.amount)
 					weak_node_hit = true
 					break
 		if weak_node_hit:
@@ -1504,7 +1504,7 @@ func _shot_collide(s: Dictionary) -> void:
 			else:
 				hit(e, s.amount, source_id, anchor_bonus, allow_combo)
 				if hero == "semmelweis" and bool(s.get("sem_bolt", false)):
-					_sem_bolt_landed(e)
+					_sem_bolt_landed(e, s.amount)
 				if hero == "phase" and skills.has("evo_voidpierce"):
 					add_zone(s.pos, 22.0, bp("riftblade") * 0.18, 1.0, 0.0, 0.0, Color("55d9e8"), "phase_afterimage_zone")
 				if s.slow > 0.0: slow(e, s.slow, 1.2, source_id)
@@ -1717,8 +1717,10 @@ func main_attack(dir: Vector2) -> void:
 			var speed_mult := 1.0
 			if lv("coagulation") >= 2: speed_mult += 0.10
 			if lv("coagulation") >= 6: speed_mult += 0.10
-			var bolt_damage := 0.92 * bp("coagulation")
-			var bolt_pierce := 1
+			var bolt_damage := 1.0 * bp("coagulation")
+			# 基础穿透 2 + 3 级再加 1：真空期至少要能穿开一小串杂兵。
+			var bolt_pierce := 2
+			if lv("coagulation") >= 3: bolt_pierce += 1
 			if skills.has("evo_deep_clot"):
 				bolt_pierce += 2
 			var bolt_color := Color("e4546b")
@@ -2183,9 +2185,9 @@ func _sem_pulse_interval() -> float:
 
 func _sem_domain_radius() -> float:
 	var mult := 1.0
-	if lv("red_domain") >= 2: mult += 0.05
-	if lv("red_domain") >= 4: mult += 0.05
-	if lv("red_domain") >= 7: mult += 0.05
+	if lv("red_domain") >= 2: mult += 0.08
+	if lv("red_domain") >= 4: mult += 0.08
+	if lv("red_domain") >= 7: mult += 0.08
 	if skills.has("evo_broad_rite"): mult += 0.25
 	if skills.has("evo_high_pulse"): mult -= 0.10
 	return 145.0 * maxf(mult, 0.1) * area()
@@ -2197,11 +2199,14 @@ func _sem_pulse_damage() -> float:
 	return amount * _sem_low_hp_bonus()
 
 func _sem_low_hp_bonus() -> float:
-	if hp > 2:
+	# 3 点血以内都算"低血"：献血后通常停在 1~3 点，如果只在 1~2 点生效，
+	# 玩家一捡回血球加成就消失，升级体感会非常差。
+	if hp > 3:
 		return 1.0
-	var bonus := 0.0
-	if lv("sacrifice") >= 2: bonus += 0.10
-	if lv("sacrifice") >= 6: bonus += 0.06
+	# 每级 +2%，2/6 级再各给一次小跃升，保证每一级都能在低血时看出变化。
+	var bonus := 0.02 * float(lv("sacrifice"))
+	if lv("sacrifice") >= 2: bonus += 0.06
+	if lv("sacrifice") >= 6: bonus += 0.04
 	if skills.has("evo_danger_bloom"): bonus += 0.20
 	return 1.0 + bonus
 
@@ -2238,6 +2243,11 @@ func _sem_close_domain() -> void:
 	if skills.has("evo_aftershock_finale"):
 		sem_aftershocks.append({"pos": pos, "delay": 0.8, "radius": radius * 0.70, "amount": amount * 0.45})
 	_sem_domain_recovery(hits)
+	# 领域关闭后血液不清零：残余血液凝成 20 点起、按击杀数最多留到 32 点，
+	# 下一次领域不用从零开始叠。挑战《猩红循环》的节点经济依赖"每次领域清空"，
+	# 所以挑战里维持原规则。
+	if crimson_runner == null:
+		sem_blood = maxf(sem_blood, minf(20.0 + float(sem_domain_kills) * 0.4, 32.0))
 
 func _sem_finale_area_mult() -> float:
 	var mult := 1.0
@@ -2271,10 +2281,10 @@ func _sem_domain_recovery(blast_hits: int) -> void:
 		return
 	var recover := 0
 	if lv("sacrifice") >= 1:
-		var need := 15
-		if lv("sacrifice") >= 4: need = 12
-		if lv("sacrifice") >= 8: need = 10
-		if lv("sacrifice") >= 5 and sem_domain_clean: need = 8
+		var need := 12
+		if lv("sacrifice") >= 4: need = 10
+		if lv("sacrifice") >= 8: need = 8
+		if lv("sacrifice") >= 5 and sem_domain_clean: need = 7
 		if sem_domain_kills >= need: recover = 1
 	if skills.has("evo_blood_pact") and blast_hits >= 5:
 		recover = 1
@@ -2295,25 +2305,31 @@ func _sem_update_aftershocks(delta: float) -> void:
 	sem_aftershocks = sem_aftershocks.filter(func(a): return float(a.delay) > 0.0)
 
 func _sem_rune_cap() -> int:
-	if lv("spreading") >= 10: return 36
-	if lv("spreading") >= 9: return 30
-	return 24
+	var cap := 24
+	if lv("spreading") >= 10: cap = 36
+	elif lv("spreading") >= 9: cap = 30
+	# 领域外的术阵只是"血滴"，上限压到 8 个，避免真空期比领域还强。
+	if sem_domain_time <= 0.0: cap = mini(cap, 8)
+	return cap
 
 func _sem_rune_interval() -> float:
-	if lv("spreading") >= 7: return 1.0
-	if lv("spreading") >= 4: return 1.1
-	return 1.2
+	var interval := 1.2
+	if lv("spreading") >= 7: interval = 1.0
+	elif lv("spreading") >= 4: interval = 1.1
+	if sem_domain_time <= 0.0: interval *= 1.6
+	return interval
 
 func _sem_rune_radius() -> float:
 	var mult := 1.0
 	if lv("spreading") >= 2: mult += 0.10
 	if lv("spreading") >= 6: mult += 0.10
+	if sem_domain_time <= 0.0: mult *= 0.85
 	if crimson_runner != null:
 		mult *= crimson_runner.rune_radius_multiplier()
 	return 38.0 * mult * area()
 
 func _sem_spawn_rune(enemy: Dictionary) -> void:
-	if lv("spreading") <= 0 or sem_domain_time <= 0.0:
+	if lv("spreading") <= 0:
 		return
 	if sem_runes.size() >= _sem_rune_cap() or sem_rune_burst >= 5:
 		return
@@ -2322,7 +2338,9 @@ func _sem_spawn_rune(enemy: Dictionary) -> void:
 		return
 	sem_rune_cd[uid] = _sem_rune_interval()
 	sem_rune_burst += 1
-	sem_runes.append({"pos": Vector2(enemy.pos), "delay": 0.45, "radius": _sem_rune_radius(), "amount": 0.35 * bp("spreading"), "done": false})
+	var amount := 0.35 * bp("spreading")
+	if sem_domain_time <= 0.0: amount *= 0.55
+	sem_runes.append({"pos": Vector2(enemy.pos), "delay": 0.45, "radius": _sem_rune_radius(), "amount": amount, "done": false})
 
 func _sem_update_runes(delta: float) -> void:
 	for r in sem_runes:
@@ -2391,40 +2409,63 @@ func _sem_update_pools(delta: float) -> void:
 			hit(e, float(p.amount), "sem_blood_pool")
 	sem_pools = sem_pools.filter(func(p): return float(p.time) > 0.0)
 
-func _sem_bolt_landed(enemy: Dictionary) -> void:
+func _sem_bolt_landed(enemy: Dictionary, amount: float = 0.0) -> void:
 	if hero != "semmelweis":
 		return
 	if crimson_runner != null:
 		crimson_runner.on_bolt_landed(enemy)
-	# Inside the domain bolts feed runes instead of blood.
+	# 领域内飞弹专职铺术阵；领域外靠血溅清群，两套手段不同时叠加。
 	if sem_domain_time > 0.0:
 		_sem_spawn_rune(enemy)
 		return
+	_sem_bolt_splash(enemy, amount)
+	_sem_spawn_rune(enemy)
 	var uid := int(enemy.get("uid", -1))
 	if sem_bolt_cd.has(uid) and float(sem_bolt_cd[uid]) > 0.0:
 		return
 	sem_bolt_cd[uid] = _sem_hit_cd()
 	_sem_add_blood(_sem_hit_blood())
 
+## 血溅：命中点 30 px 内的其他敌人承受 35% 飞弹伤害，最多 4 个。
+## 这是领域真空期的清群手段，所以不触发连击、不回血，避免雪球。
+func _sem_bolt_splash(enemy: Dictionary, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	var center := Vector2(enemy.get("pos", Vector2.ZERO))
+	var splash := amount * 0.35
+	var struck := 0
+	for other in enemies:
+		if other == enemy or float(other.get("hp", 0.0)) <= 0.0:
+			continue
+		if Vector2(other.pos).distance_to(center) > 30.0 + float(other.get("size", 12.0)) / 2.0:
+			continue
+		hit(other, splash, "sem_bolt_splash", false, false)
+		struck += 1
+		if struck >= 4:
+			break
+	if struck > 0:
+		fx.append({"type": "ring", "pos": center, "radius": 30.0, "life": 0.16, "color": Color("d8435c")})
+
 func _sem_hit_blood() -> float:
-	var value := 2.0
+	var value := 3.0
 	if lv("circulation") >= 1: value += 1.0
 	if skills.has("evo_fast_cycle"): value += 2.0
 	return value
 
 func _sem_hit_cd() -> float:
-	if skills.has("evo_fast_cycle"): return 0.8
-	if lv("circulation") >= 9: return 0.6
-	if lv("circulation") >= 6: return 0.7
-	return 0.8
+	if skills.has("evo_fast_cycle"): return 0.50
+	if lv("circulation") >= 9: return 0.46
+	if lv("circulation") >= 6: return 0.52
+	return 0.60
 
 func _sem_add_blood(value: float) -> void:
 	# Blood never accrues while the domain is open, and never from healing.
 	if sem_domain_time > 0.0:
 		return
-	var adjusted := value
+	# 血液循环每级都给 5% 血液收益，避免出现"升了级但数值完全没变"的空级。
+	var adjusted := value * (1.0 + 0.05 * float(lv("circulation")))
 	if crimson_runner != null:
-		adjusted = crimson_runner.adjust_blood_gain(value)
+		adjusted = crimson_runner.adjust_blood_gain(adjusted)
 	sem_blood = clampf(sem_blood + adjusted, 0.0, SEM_BLOOD_MAX)
 
 func _sem_on_kill(e: Dictionary) -> void:
@@ -2435,16 +2476,16 @@ func _sem_on_kill(e: Dictionary) -> void:
 		return
 	var value := 0.0
 	if bool(e.get("boss", false)):
-		value = 15.0
+		value = 18.0
 		if lv("circulation") >= 5: value += 5.0
 		if skills.has("evo_precise_bleed"): value += 8.0
 	elif bool(e.get("elite", false)):
-		value = 8.0
+		value = 10.0
 		if lv("circulation") >= 2: value += 2.0
 		if lv("circulation") >= 7: value += 2.0
 		if skills.has("evo_precise_bleed"): value += 8.0
 	else:
-		value = 2.0
+		value = 3.0
 		if lv("circulation") >= 4: value += 1.0
 		if lv("circulation") >= 8: value += 1.0
 	_sem_add_blood(value)

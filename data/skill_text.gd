@@ -128,18 +128,20 @@ static func delta(id: String, lv: int) -> String:
 			return "追猎伤害 +12%，优先标记精英与 Boss"
 		# ---------------- 塞梅尔维斯 ----------------
 		"coagulation":
-			if nxt == 2:
-				return "飞弹速度 +10%"
+			if nxt == 3:
+				return "飞弹穿透 2→3，伤害 +12%"
 			if nxt == 5:
 				return "每 5 发追加 1 枚侧向飞弹（65% 伤害）"
-			if nxt == 6:
-				return "飞弹速度再 +10%"
+			if nxt == 7:
+				return "对精英与 Boss 伤害 +8%，飞弹伤害 +12%"
 			if nxt == 10:
 				return "侧射升级为每 4 发 2 枚"
+			if nxt in [2, 6]:
+				return "飞弹速度 +10%（累计），伤害 +12%"
 			return "飞弹伤害 +12%"
 		"red_domain":
 			if nxt in [2, 4, 7]:
-				return "领域半径 +5%，脉冲伤害 +12%"
+				return "领域半径 +8%，脉冲伤害 +12%"
 			if nxt in [5, 8, 10]:
 				return "领域持续 +1 秒，脉冲伤害 +12%"
 			if nxt == 9:
@@ -147,31 +149,41 @@ static func delta(id: String, lv: int) -> String:
 			return "脉冲伤害 +12%"
 		"circulation":
 			if nxt == 1:
-				return "命中回血 2→3，单敌冷却 0.8s"
-			if nxt in [6, 9]:
-				return "单敌冷却 -0.1 秒（当前 %.1fs）" % (0.8 - (0.1 if nxt >= 6 else 0.0) - (0.1 if nxt >= 9 else 0.0))
+				return "命中回血 3→4，单敌冷却 0.60 秒"
+			if nxt in [2, 7]:
+				return "精英与 Boss 击杀额外 +2 血液"
+			if nxt in [4, 8]:
+				return "杂兵击杀回血 +1（当前 %d）" % (4 if nxt == 4 else 5)
 			if nxt == 5:
 				return "Boss 击杀额外 +5 血液"
-			return "击杀回血提高（+1~2）"
+			if nxt == 6:
+				return "单敌冷却 0.60→0.52 秒"
+			if nxt == 9:
+				return "单敌冷却 0.52→0.46 秒"
+			return "所有血液收益 +5%%（当前 +%d%%）" % (5 * nxt)
 		"sacrifice":
-			if nxt in [2, 6]:
-				return "低血时领域伤害 +10%、+6%"
+			if nxt == 2:
+				return "低血领域伤害再 +6%（合计 +10%）"
+			if nxt == 6:
+				return "低血领域伤害再 +4%（合计 +22%）"
 			if nxt in [4, 8]:
-				return "结束回血所需击杀 -3"
+				return "回血所需击杀 -2（当前 %d）" % (10 if nxt == 4 else 8)
 			if nxt == 5:
-				return "领域内不受伤时回血需求再 -2"
+				return "领域内不受伤时回血需求降至 7 杀"
 			if nxt == 7:
 				return "未回血时改为 +1 血液"
 			if nxt == 10:
 				return "首次领域 20 杀额外回 1 血"
-			return "献血后收益提高"
+			return "低血领域伤害 +2%%（当前 +%d%%）" % _sem_low_hp_pct(nxt)
 		"spreading":
+			if nxt == 1:
+				return "解锁血术阵：领域外也能触发（弱化版）"
 			if nxt in [2, 6]:
 				return "术阵半径 +10%，伤害 +12%"
 			if nxt in [4, 7]:
 				return "术阵间隔 -0.1 秒"
 			if nxt in [9, 10]:
-				return "术阵上限 +6（当前 %d）" % (24 if nxt == 9 else 30)
+				return "领域内术阵上限 +6（当前 %d）" % (30 if nxt == 9 else 36)
 			return "术阵伤害 +12%"
 		"finale":
 			if nxt in [2, 4, 8]:
@@ -265,13 +277,13 @@ static func _milestone_note(id: String, lv: int) -> String:
 		"dimension_hunt":
 			return "标记 4.5 秒 · 处决 %.0f" % (2.0 * (1.0 + 0.12 * maxi(lv - 1, 0)))
 		"coagulation":
-			return "飞弹 %.2f× 基础伤害" % (0.92 * (1.0 + 0.12 * maxi(lv - 1, 0) + 0.2 * int(lv / 5.0)))
+			return "飞弹 %.2f× 基础伤害 · 穿透 %d" % [1.0 * (1.0 + 0.12 * maxi(lv - 1, 0) + 0.2 * int(lv / 5.0)), 3 if lv >= 3 else 2]
 		"red_domain":
 			return "领域半径 %.0f px · %.1f 秒" % [_sem_domain_radius(lv), _sem_domain_duration(lv)]
 		"circulation":
-			return "命中回 %d 血 · 冷却 %.1fs" % [3 if lv >= 1 else 2, 0.8 - 0.1 * float(int(lv >= 6) + int(lv >= 9))]
+			return "命中回 %d 血 · 冷却 %.2fs · 血液 +%d%%" % [4 if lv >= 1 else 3, _sem_hit_cd(lv), 5 * lv]
 		"sacrifice":
-			return "回血需 %d 杀" % (8 if lv >= 5 else (10 if lv >= 8 else (12 if lv >= 4 else 15)))
+			return "回血需 %d 杀 · 低血伤害 +%d%%" % [_sem_recover_need(lv), _sem_low_hp_pct(lv)]
 		"spreading":
 			return "术阵半径 %.0f px · 上限 %d" % [38.0 * (1.0 + 0.1 * float(int(lv >= 2) + int(lv >= 6))), 36 if lv >= 10 else (30 if lv >= 9 else 24)]
 		"finale":
@@ -313,9 +325,9 @@ static func _slash_reach(lv: int) -> float:
 
 static func _sem_domain_radius(lv: int) -> float:
 	var mult := 1.0
-	if lv >= 2: mult += 0.05
-	if lv >= 4: mult += 0.05
-	if lv >= 7: mult += 0.05
+	if lv >= 2: mult += 0.08
+	if lv >= 4: mult += 0.08
+	if lv >= 7: mult += 0.08
 	return 145.0 * mult
 
 static func _sem_domain_duration(lv: int) -> float:
@@ -324,3 +336,19 @@ static func _sem_domain_duration(lv: int) -> float:
 	if lv >= 8: total += 1.0
 	if lv >= 10: total += 1.0
 	return total
+
+static func _sem_hit_cd(lv: int) -> float:
+	if lv >= 9: return 0.46
+	if lv >= 6: return 0.52
+	return 0.60
+
+static func _sem_recover_need(lv: int) -> int:
+	if lv >= 8: return 8
+	if lv >= 4: return 10
+	return 12
+
+static func _sem_low_hp_pct(lv: int) -> int:
+	var bonus := 0.02 * float(lv)
+	if lv >= 2: bonus += 0.06
+	if lv >= 6: bonus += 0.04
+	return int(round(bonus * 100.0))

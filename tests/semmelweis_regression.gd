@@ -10,8 +10,10 @@ const Data = preload("res://data.gd")
 
 var game: Node2D
 var failures: Array[String] = []
+var checks := 0
 
 func _expect(condition: bool, label: String) -> void:
+	checks += 1
 	if not condition:
 		failures.append(label)
 		push_error("SEMMELWEIS FAILURE: " + label)
@@ -107,22 +109,22 @@ func _run() -> void:
 	var target := _enemy(11)
 	game.set("sem_blood", 0.0)
 	game.call("_sem_bolt_landed", target)
-	_expect(float(game.get("sem_blood")) == 2.0, "a bolt hit grants 2 blood")
+	_expect(float(game.get("sem_blood")) == 3.0, "a bolt hit grants 3 blood")
 	game.call("_sem_bolt_landed", target)
-	_expect(float(game.get("sem_blood")) == 2.0, "a second hit inside the window grants nothing")
-	game.call("semmelweis_skills", 1.0)
+	_expect(float(game.get("sem_blood")) == 3.0, "a second hit inside the window grants nothing")
+	game.call("semmelweis_skills", 0.7)
 	game.call("_sem_bolt_landed", target)
-	_expect(float(game.get("sem_blood")) == 4.0, "the cooldown expires after the window")
+	_expect(float(game.get("sem_blood")) == 6.0, "the 0.6 s cooldown expires")
 
 	# SEM-007: kill tiers are exclusive, not additive.
 	_boot()
 	game.set("sem_blood", 0.0)
 	game.call("_sem_on_kill", {"elite": true, "boss": false})
-	_expect(float(game.get("sem_blood")) == 8.0, "an elite kill grants 8, not 2 plus 8")
+	_expect(float(game.get("sem_blood")) == 10.0, "an elite kill grants 10, not 3 plus 10")
 	game.call("_sem_on_kill", {"elite": false, "boss": true})
-	_expect(float(game.get("sem_blood")) == 23.0, "a boss kill grants 15")
+	_expect(float(game.get("sem_blood")) == 28.0, "a boss kill grants 18")
 	game.call("_sem_on_kill", {"elite": false, "boss": false})
-	_expect(float(game.get("sem_blood")) == 25.0, "an ordinary kill grants 2")
+	_expect(float(game.get("sem_blood")) == 31.0, "an ordinary kill grants 3")
 
 	# SEM-008: while the domain is open nothing refills the pool.
 	_boot()
@@ -171,33 +173,41 @@ func _run() -> void:
 	_expect((game.get("sem_runes") as Array).size() == 1, "one rune per target inside the window")
 	game.call("_sem_spawn_rune", _enemy(32))
 	_expect((game.get("sem_runes") as Array).size() == 2, "a different target gets its own rune")
-	# Without the domain nothing spawns.
+	# Runes no longer vanish outside the domain: a weaker copy still spawns.
 	game.set("sem_domain_time", 0.0)
 	game.set("sem_runes", [])
 	game.call("_sem_spawn_rune", _enemy(33))
-	_expect((game.get("sem_runes") as Array).size() == 0, "no runes outside the domain")
+	_expect((game.get("sem_runes") as Array).size() == 1, "a weaker rune spawns outside the domain")
 
 	# SEM-011: branch milestones change the expected values.
 	_boot()
 	game.set("skills", {})
-	_expect(is_equal_approx(float(game.call("_sem_hit_blood")), 2.0), "base bolt hit grants 2")
+	_expect(is_equal_approx(float(game.call("_sem_hit_blood")), 3.0), "base bolt hit grants 3")
 	game.set("skills", {"circulation": 1})
-	_expect(is_equal_approx(float(game.call("_sem_hit_blood")), 3.0), "circulation Lv1 raises the hit gain to 3")
+	_expect(is_equal_approx(float(game.call("_sem_hit_blood")), 4.0), "circulation Lv1 raises the hit gain to 4")
 	game.set("skills", {"circulation": 1, "evo_fast_cycle": 1})
-	_expect(is_equal_approx(float(game.call("_sem_hit_blood")), 5.0), "fast cycle adds 2 on top")
-	_expect(is_equal_approx(float(game.call("_sem_hit_cd")), 0.8), "fast cycle pins the cooldown at 0.8")
+	_expect(is_equal_approx(float(game.call("_sem_hit_blood")), 6.0), "fast cycle adds 2 on top")
+	_expect(is_equal_approx(float(game.call("_sem_hit_cd")), 0.50), "fast cycle pins the cooldown at 0.50")
+	game.set("skills", {"circulation": 6})
+	_expect(is_equal_approx(float(game.call("_sem_hit_cd")), 0.52), "circulation Lv6 lowers the cooldown to 0.52")
 	game.set("skills", {"circulation": 9})
-	_expect(is_equal_approx(float(game.call("_sem_hit_cd")), 0.6), "circulation Lv9 lowers the cooldown to 0.6")
+	_expect(is_equal_approx(float(game.call("_sem_hit_cd")), 0.46), "circulation Lv9 lowers the cooldown to 0.46")
+	# Every level of circulation does something: the multiplier applies even
+	# on levels without a named milestone.
+	game.set("skills", {"circulation": 3})
+	game.set("sem_blood", 0.0)
+	game.call("_sem_add_blood", 10.0)
+	_expect(is_equal_approx(float(game.get("sem_blood")), 11.5), "circulation Lv3 grants a 15 percent blood multiplier")
 
 	game.set("skills", {"sacrifice": 2})
-	game.set("hp", 2)
-	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.10), "sacrifice Lv2 adds 10 percent at low HP")
+	game.set("hp", 3)
+	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.10), "sacrifice Lv2 adds 10 percent at 3 HP")
 	game.set("skills", {"sacrifice": 6})
-	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.16), "sacrifice Lv6 stacks to 16 percent")
+	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.22), "sacrifice Lv6 stacks to 22 percent")
 	game.set("skills", {"sacrifice": 6, "evo_danger_bloom": 1})
-	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.36), "danger bloom adds 20 percent")
+	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.42), "danger bloom adds 20 percent")
 	game.set("hp", 5)
-	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.0), "the low-HP bonus is inert above 2 HP")
+	_expect(is_equal_approx(float(game.call("_sem_low_hp_bonus")), 1.0), "the low-HP bonus is inert above 3 HP")
 
 	game.set("skills", {})
 	var base_radius := float(game.call("_sem_domain_radius"))
@@ -217,7 +227,7 @@ func _run() -> void:
 	_expect(int(game.get("hp")) == 3, "no recovery without the sacrifice branch")
 	game.set("skills", {"sacrifice": 1})
 	game.call("_sem_domain_recovery", 0)
-	_expect(int(game.get("hp")) == 4, "sacrifice Lv1 recovers 1 HP at 15 domain kills")
+	_expect(int(game.get("hp")) == 4, "sacrifice Lv1 recovers 1 HP at 12 domain kills")
 	game.set("hp", 3)
 	game.set("skills", {"sacrifice": 1, "evo_danger_bloom": 1})
 	game.call("_sem_domain_recovery", 0)
@@ -246,10 +256,35 @@ func _run() -> void:
 	_expect(fired.size() == 1, "one bolt leaves the barrel at level 0")
 	_expect(fired.size() > 0 and bool(fired[0].get("sem_bolt", false)), "the bolt carries the blood-hit flag")
 	_expect(fired.size() > 0 and str(fired[0].get("source_id", "")) == "sem_bolt", "bolt damage source is sem_bolt")
+	_expect(is_equal_approx(float(fired[0].get("pierce", 0.0)), 2.0), "base bolt pierces two enemies")
 	game.set("skills", {"coagulation": 3, "evo_twin_clot": 1})
 	game.set("shots", [])
 	game.call("main_attack", Vector2.RIGHT)
-	_expect((game.get("shots") as Array).size() == 2, "twin clot adds a second bolt")
+	var twin: Array = game.get("shots")
+	_expect(twin.size() == 2, "twin clot adds a second bolt")
+	_expect(is_equal_approx(float(twin[0].get("pierce", 0.0)), 3.0), "coagulation Lv3 adds one pierce")
+
+	# 领域外的血溅与弱化术阵：这两个机制决定"不开领域也能清群"。
+	_boot()
+	var near := _enemy(61, 100.0)
+	var neighbour := _enemy(62, 100.0)
+	near.pos = Vector2(100, 100)
+	neighbour.pos = Vector2(120, 100)
+	game.set("enemies", [near, neighbour])
+	game.set("sem_blood", 0.0)
+	game.call("_sem_bolt_landed", near, 10.0)
+	_expect(float(neighbour.hp) < 100.0, "a bolt splashes nearby enemies outside the domain")
+	_expect(is_equal_approx(float(game.get("sem_blood")), 3.0), "splash damage itself grants no blood")
+
+	_boot()
+	game.set("skills", {"spreading": 1})
+	game.set("sem_domain_time", 0.0)
+	game.set("sem_runes", [])
+	game.set("sem_rune_cd", {})
+	game.call("_sem_spawn_rune", _enemy(71))
+	_expect((game.get("sem_runes") as Array).size() == 1, "runes also spawn outside the domain")
+	_expect(int(game.call("_sem_rune_cap")) == 8, "outside-domain rune cap is 8")
+	_expect(float(game.call("_sem_rune_interval")) > 1.2, "outside-domain runes are slower")
 
 	# SEM-015: a fresh run clears every piece of state.
 	game.set("sem_blood", 66.0)
@@ -289,7 +324,7 @@ func _run() -> void:
 	game.call("main_attack", Vector2.RIGHT)
 	for i in 12:
 		game.call("update_shots", 0.02)
-	_expect(float(game.get("sem_blood")) >= 2.0, "a real bolt hit pays blood")
+	_expect(float(game.get("sem_blood")) >= 3.0, "a real bolt hit pays blood")
 
 	var hp_before := float(dummy.hp)
 	game.set("hp", 5)
@@ -299,6 +334,18 @@ func _run() -> void:
 		game.call("semmelweis_skills", 0.05)
 	_expect(float(dummy.hp) < hp_before, "domain pulses damage a nearby enemy")
 	_expect(float(game.get("sem_domain_time")) == 0.0, "the domain closes after its full duration")
+	_expect(float(game.get("sem_blood")) >= 20.0, "closing the domain keeps blood for the next cycle")
+
+	# The Crimson Circulation trial depends on an empty pool after every domain
+	# because nodes consume blood; its economy must not inherit the leftover.
+	_boot()
+	game.set("hp", 4)
+	game.set("sem_blood", 100.0)
+	game.set("crimson_runner", load("res://challenges/crimson_circulation_runner.gd").new())
+	game.call("_sem_try_open_domain")
+	game.call("_sem_close_domain")
+	_expect(float(game.get("sem_blood")) == 0.0, "the trial keeps the empty-pool rule after a domain")
+	game.set("crimson_runner", null)
 
 	# Menu and codex surfaces pick the seventh entry up without extra wiring.
 	game.set("mode_id", "survival")
@@ -310,7 +357,7 @@ func _run() -> void:
 	_expect(str(game.get("hero")) != "", "hero overview keeps a valid selection")
 
 	if failures.is_empty():
-		print("SEMMELWEIS REGRESSION PASS: data table, sacrifice safety, blood economy, domain loop, rune caps, branch milestones, cleanup, isolation")
+		print("SEMMELWEIS REGRESSION PASSED (%d assertions)" % checks)
 		quit(0)
 	else:
 		print("SEMMELWEIS REGRESSION FAIL: %d checks" % failures.size())
