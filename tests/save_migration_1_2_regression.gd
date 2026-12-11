@@ -5,6 +5,7 @@ extends SceneTree
 const Migration = preload("res://core/save_migration_1_2.gd")
 const SaveManager = preload("res://systems/save_manager.gd")
 const HeroSpec = preload("res://core/hero_spec_1_2.gd")
+const HeroUnlocks = preload("res://core/hero_unlocks.gd")
 
 var failures: Array[String] = []
 var assertions := 0
@@ -28,6 +29,7 @@ func _initialize() -> void:
 	_test_additive_upgrade()
 	_test_idempotence_and_rollback()
 	_test_trial_recording()
+	_test_unlock_mirror()
 	_test_corrupt_handling()
 	if failures.is_empty():
 		print("SAVE MIGRATION 1.2 REGRESSION PASS (%d assertions)" % assertions)
@@ -104,6 +106,32 @@ func _test_trial_recording() -> void:
 	var loss := Migration.upgrade(_v2_profile())
 	loss = Migration.record_trial(loss, HeroSpec.CHALLENGE_MOONHUNT, false, 300.0)
 	expect(not bool(loss[Migration.NAMESPACE]["challenge_progress"][HeroSpec.CHALLENGE_MOONHUNT].get("cleared", false)), "failed trial is not marked cleared")
+
+
+## 解锁只有一处真值：profile.unlocks.heroes（经 HeroUnlocks 读写），
+## 1.2 命名空间的 hero_1_2.unlocked 必须是它的派生镜像。
+func _test_unlock_mirror() -> void:
+	var p := Migration.upgrade(_v2_profile())
+	expect((p[Migration.NAMESPACE]["hero_1_2"]["unlocked"] as Array).is_empty(), "mirror starts empty when no 1.2 hero is unlocked")
+	expect(Migration.unlocked_heroes(p).is_empty(), "authority reports no unlocked 1.2 hero")
+	# 走唯一写入口：HeroUnlocks 授予佩施塔。
+	expect(HeroUnlocks.grant_after_trial(p, HeroSpec.PESCHTA_ID, "challenge", HeroSpec.CHALLENGE_WINTER_RETURN, true), "grant goes through the single unlock interface")
+	p = Migration.upgrade(p)
+	expect((p["unlocks"]["heroes"] as Array).has(HeroSpec.PESCHTA_ID), "authority array holds the unlock")
+	expect((p[Migration.NAMESPACE]["hero_1_2"]["unlocked"] as Array).has(HeroSpec.PESCHTA_ID), "mirror follows the authority")
+	expect(Migration.validate(p).is_empty(), "profile validates once mirror matches authority")
+	expect(Migration.unlocked_heroes(p).has(HeroSpec.PESCHTA_ID), "derived reader agrees with the authority")
+	# ensure() 就地写回，调用方无需接收返回值。
+	var live := p.duplicate(true)
+	HeroUnlocks.revoke(live, HeroSpec.PESCHTA_ID)
+	Migration.ensure(live)
+	expect((live[Migration.NAMESPACE]["hero_1_2"]["unlocked"] as Array).is_empty(), "ensure() drops a revoked hero from the mirror")
+	expect(Migration.validate(live).is_empty(), "rollback keeps the profile valid")
+	# 手工改镜像（模拟旧的第二套真值）必须被校验抓出来。
+	var stale := p.duplicate(true)
+	stale[Migration.NAMESPACE]["hero_1_2"]["unlocked"] = []
+	expect(not Migration.validate(stale).is_empty(), "a stale mirror is rejected instead of trusted")
+	expect(int(Migration.summary(p)["hero_1_2_unlocked"]) == 1, "summary counts the authority, not the mirror")
 
 
 func _test_corrupt_handling() -> void:

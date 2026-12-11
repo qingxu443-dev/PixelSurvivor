@@ -19,6 +19,7 @@ const ChallengeSkills = preload("res://data/challenge_skills.gd")
 const RecordStore = preload("res://systems/record_store.gd")
 const SaveManager = preload("res://systems/save_manager.gd")
 const HeroUnlocks = preload("res://core/hero_unlocks.gd")
+const SaveMigration = preload("res://core/save_migration_1_2.gd")
 const Catalog = preload("res://data/content_catalog.gd")
 const FlameRunner = preload("res://challenges/flame_calamity_runner.gd")
 const FlameBranches = preload("res://challenges/flame_branch_runtime.gd")
@@ -354,6 +355,8 @@ func _ready() -> void:
 	relic_textures = Art.build_relic_icons()
 	setup_ui_textures()
 	profile = SaveManager.load_profile()
+	# 1.2：加载时就地做加法式迁移，并让 hero_1_2.unlocked 镜像与权威（unlocks.heroes）对齐。
+	SaveMigration.ensure(profile)
 	if SaveManager.write_protected: profile_write_error = SaveManager.last_error
 	# Recover a clear whose RecordStore entry was durable but whose profile
 	# unlock write failed during the previous session.
@@ -367,11 +370,7 @@ func _ready() -> void:
 			continue
 		HeroUnlocks.grant_after_trial(profile, str(hero_id), "challenge", trial_challenge, true)
 		if not _save_profile_checked():
-			var recovery_unlocks: Dictionary = profile.get("unlocks", {})
-			var recovery_heroes: Array = recovery_unlocks.get("heroes", [])
-			recovery_heroes.erase(str(hero_id))
-			recovery_unlocks["heroes"] = recovery_heroes
-			profile["unlocks"] = recovery_unlocks
+			HeroUnlocks.revoke(profile, str(hero_id))
 	settings_sfx = bool(profile.get("settings", {}).get("sfx", true))
 	settings_vibration = bool(profile.get("settings", {}).get("vibration", true))
 	joystick_scale = clampf(float(profile.get("settings", {}).get("joystick_scale",1.0)),0.75,1.35)
@@ -4327,8 +4326,11 @@ func show_challenge_select() -> void:
 				pending = true
 				break
 		var desc := "%s · %s · 最佳 %s%s\n%s" % [role_text, time_text, rating_text, (" · 有未领奖励" if pending else ""), str(item.desc)]
-		if id == "crimson_circulation":
-			desc += "\n塞梅尔维斯：" + ("已永久解锁" if HeroUnlocks.is_unlocked(profile, "semmelweis") else "未解锁 · 首次通关即可永久解锁")
+		# 三名试炼角色统一从 rewards.hero_unlock 读解锁对象，不再写死塞梅尔维斯。
+		var archive_rewards: Variant = item.get("rewards", {})
+		var unlock_hero := str((archive_rewards as Dictionary).get("hero_unlock", "")) if archive_rewards is Dictionary else ""
+		if unlock_hero != "":
+			desc += "\n%s：" % _hero_display_name(unlock_hero) + ("已永久解锁" if HeroUnlocks.is_unlocked(profile, unlock_hero) else "未解锁 · 首次通关即可永久解锁")
 		offers.append({"id":"challenge:"+id,"tag":"CHALLENGE","name":item.name,"desc":desc,"color":Color("b78bff")})
 	offers.append({"id":"back_modes","tag":"BACK","name":"返回模式选择","desc":"","color":Color("697386")})
 	show_cards(offers)
@@ -4450,6 +4452,25 @@ func show_challenge_archive() -> void:
 			"name": str(brief["title"]).split(" · ")[0], "desc":"查看机制详解与操作引导", "color":Color("69b9a2")})
 	show_cards(cards)
 
+func _hero_display_name(hero_id: String) -> String:
+	if Data.CHARACTERS.has(hero_id):
+		return str(Data.CHARACTERS[hero_id].name)
+	return hero_id
+
+func _trial_display_name(challenge_key: String) -> String:
+	return str(ModeRegistry.CHALLENGES.get(challenge_key, {}).get("name", ""))
+
+## 统一的「未解锁」提示：角色名与专属试炼名都从数据层取，
+## 不再对某一个角色写死提示文案。
+func _locked_hero_notice(hero_id: String) -> String:
+	var trial_id := HeroUnlocks.trial_for(hero_id)
+	if trial_id == "":
+		return "%s尚未解锁。" % _hero_display_name(hero_id)
+	var trial_name := _trial_display_name(trial_id)
+	if trial_name == "":
+		return "%s尚未解锁。完成专属试炼后即可使用。" % _hero_display_name(hero_id)
+	return "%s尚未解锁。完成专属试炼《%s》后即可使用。" % [_hero_display_name(hero_id), trial_name]
+
 func show_heroes() -> void:
 	choosing = true
 	restart_confirm_open = false
@@ -4467,13 +4488,12 @@ func show_heroes() -> void:
 		var c = Data.CHARACTERS[id]
 		var locked: bool = HeroUnlocks.trial_for(str(id)) != "" and not HeroUnlocks.is_unlocked(profile, str(id))
 		var offer_id: String = "hero_locked:" + str(id) if locked else "hero:" + str(id)
-		var locked_desc := "完成专属挑战后永久解锁。点击查看试炼。"
-		if locked and str(id) == "semmelweis":
-			locked_desc = "完成专属挑战《猩红循环》后永久解锁。点击查看试炼。"
-		elif locked and str(id) == "peschta":
-			locked_desc = "完成专属挑战《冬林归途》后永久解锁。点击查看试炼。"
-		elif locked and str(id) == "lappland":
-			locked_desc = "完成专属挑战《月下狩场》后永久解锁。点击查看试炼。"
+		var locked_desc := "完成专属试炼后永久解锁。点击查看试炼。"
+		if locked:
+			# 三名试炼解锁角色共用一张映射表，文案不再按角色 ID 硬编码。
+			var locked_trial_name := _trial_display_name(HeroUnlocks.trial_for(str(id)))
+			if locked_trial_name != "":
+				locked_desc = "完成专属试炼《%s》后永久解锁。点击查看试炼。" % locked_trial_name
 		var offer_desc: String = locked_desc if locked else str(c.desc)
 		offers.append({"id":offer_id,"tag":"LOCKED" if locked else c.code,"name":c.name,"desc":offer_desc,"color":Color("7d5963") if locked else Color(c.color),"icon":"semmelweis_portrait" if id == "semmelweis" else id})
 	offers.append({"id":"back_challenges" if mode_id == "challenge" else "back_modes","tag":"BACK","name":"返回上一步","desc":"","color":Color("697386")})
@@ -4517,9 +4537,13 @@ func show_difficulty_select() -> void:
 func start_new_run() -> void:
 	extraction_variant_id = ""
 	if not HeroUnlocks.can_use(profile, hero, mode_id, challenge_id):
-		say("塞梅尔维斯尚未解锁。请先完成专属挑战《猩红循环》。")
+		var blocked_trial := HeroUnlocks.trial_for(hero)
+		say(_locked_hero_notice(hero))
+		if blocked_trial == "":
+			show_heroes()
+			return
 		mode_id = "challenge"
-		challenge_id = "crimson_circulation"
+		challenge_id = blocked_trial
 		show_challenge_detail()
 		return
 	if mode_id == "challenge":
@@ -6271,14 +6295,14 @@ func _finalize_run(success: bool, reason: String) -> void:
 			"main_done": bool(extraction_flow.get("mission", {}).get("nodes", []).size() > 0),
 			"side_done": side_recorded,
 		})
-	var semmelweis_unlock_granted := HeroUnlocks.grant_after_trial(profile, hero, mode_id, challenge_id, success)
+	var trial_unlock_granted := HeroUnlocks.grant_after_trial(profile, hero, mode_id, challenge_id, success)
+	# 授权后立刻把 1.2 命名空间的解锁镜像对齐（旧数组仍是唯一权威）。
+	SaveMigration.ensure(profile)
 	var profile_saved := _save_profile_checked()
-	if semmelweis_unlock_granted and not profile_saved:
-		var unlock_section: Dictionary = profile.get("unlocks", {})
-		var unlocked_heroes: Array = unlock_section.get("heroes", [])
-		unlocked_heroes.erase("semmelweis")
-		unlock_section["heroes"] = unlocked_heroes
-		profile["unlocks"] = unlock_section
+	if trial_unlock_granted and not profile_saved:
+		# 写档失败就撤销本次授予，避免「内存已解锁、磁盘没解锁」的两套状态。
+		HeroUnlocks.revoke(profile, hero)
+		SaveMigration.ensure(profile)
 	title.text = "// 远征完成" if success else "// 信号丢失"
 	info.text = "%s\n%s · %s · %s\n生存 %s · 等级 %d · 击杀 %d" % [reason,ModeRegistry.MODES[mode_id].name,ModeRegistry.MAPS[map_id].name,Data.CHARACTERS[hero].name,format_time(time),level,kills]
 	var result_cards := []
@@ -6306,15 +6330,17 @@ func _finalize_run(success: bool, reason: String) -> void:
 			info.text += "\n循环节点 %d/3 · 节点失守 %d 次 · 污染伤害 %d · Boss 打断 %d 次" % [int(metrics.get("crimson_nodes_activated", 0)), int(metrics.get("crimson_node_breaks", 0)), int(metrics.get("crimson_contamination_damage", 0)), int(metrics.get("crimson_boss_interrupts", 0))]
 		if success and record_write_error == "":
 			info.text += "\n挑战记录与可解锁奖励已提交（重复奖励不会重复发放）"
-		if challenge_id == "crimson_circulation" and success:
-			if semmelweis_unlock_granted and profile_saved:
+		if success and HeroUnlocks.trial_for(hero) == challenge_id:
+			# 三名试炼解锁角色共用同一段结算反馈；角色名与试炼名从数据层取。
+			var trial_hero_name := _hero_display_name(hero)
+			if trial_unlock_granted and profile_saved:
 				sfx("crimson_unlock")
 				crimson_unlock_flash = 2.0
-				info.text += "\n塞梅尔维斯已永久解锁！"
-				result_cards.append({"id":"codex_hero:semmelweis","tag":"NEW HERO","name":"查看塞梅尔维斯档案","desc":"新角色已加入可用角色名单","color":Color("c34c66")})
-			elif not HeroUnlocks.is_unlocked(profile, "semmelweis"):
+				info.text += "\n%s已永久解锁！" % trial_hero_name
+				result_cards.append({"id":"codex_hero:" + hero,"tag":"NEW HERO","name":"查看%s档案" % trial_hero_name,"desc":"新角色已加入可用角色名单","color":Color("c34c66")})
+			elif not HeroUnlocks.is_unlocked(profile, hero):
 				info.text += "\n角色解锁存档未成功；胜利纪录保留后可在此重试。"
-				result_cards.append({"id":"retry_semmelweis_unlock","tag":"SAVE RETRY","name":"重试角色解锁存档","desc":"不重打挑战；从已保存的首通纪录恢复解锁","color":Color("a84a5c")})
+				result_cards.append({"id":"retry_hero_unlock:" + hero,"tag":"SAVE RETRY","name":"重试角色解锁存档","desc":"不重打挑战；从已保存的首通纪录恢复解锁","color":Color("a84a5c")})
 		elif success:
 			info.text += "\n奖励保存未确认，请保留本次结果并检查纪录文件。"
 		result_cards.append({"id":"retry_run","tag":"RETRY","name":"重新挑战","desc":"保留本关与当前难度；新局使用新的随机种子","color":Color("e8a800")})
@@ -6751,16 +6777,21 @@ func choose(offer: Dictionary) -> void:
 	if id.begins_with("challenge:"):
 		challenge_id = id.trim_prefix("challenge:"); show_challenge_detail(); return
 	if id.begins_with("hero_locked:"):
+		# 锁定卡片 → 该角色自己的专属试炼。映射只查 HeroUnlocks.TRIAL_CHALLENGES，
+		# 新增试炼解锁角色时这里无需再改。
 		var locked_hero := id.trim_prefix("hero_locked:")
-		if locked_hero == "semmelweis":
-			mode_id = "challenge"
-			challenge_id = "crimson_circulation"
-			show_challenge_detail()
+		var locked_trial := HeroUnlocks.trial_for(locked_hero)
+		if locked_trial == "":
+			info.text = "%s尚未解锁，暂无解锁试炼。" % _hero_display_name(locked_hero)
+			return
+		mode_id = "challenge"
+		challenge_id = locked_trial
+		show_challenge_detail()
 		return
 	if id.begins_with("hero:"):
 		hero = id.trim_prefix("hero:")
 		if not HeroUnlocks.can_use(profile, hero, mode_id, challenge_id):
-			info.text = "塞梅尔维斯尚未解锁。完成《猩红循环》后即可使用。"
+			info.text = _locked_hero_notice(hero)
 			return
 		if mode_id == "challenge" and challenge_id == "machine" and hero != "engineer":
 			info.text = "机械军团挑战限定星舰工程师。请选择工程师。"; return
@@ -6795,24 +6826,24 @@ func choose(offer: Dictionary) -> void:
 	if id == "cancel_restart":
 		restart_confirm_open = false; paused = true; title.text = "// 作战暂停"; show_pause_cards(); return
 	if id == "confirm_restart": finish_run(false,"主动撤离"); return
-	if id == "retry_semmelweis_unlock":
-		var durable_clear := HeroUnlocks.has_successful_trial_record(RecordStore.load_all())
-		if not bool(run_result.get("success", false)) or challenge_id != "crimson_circulation" or not durable_clear:
+	if id.begins_with("retry_hero_unlock:"):
+		var retry_hero := id.trim_prefix("retry_hero_unlock:")
+		var retry_trial := HeroUnlocks.trial_for(retry_hero)
+		var durable_clear: bool = retry_trial != "" and HeroUnlocks.has_successful_trial_record(RecordStore.load_all(), retry_trial)
+		if not bool(run_result.get("success", false)) or retry_trial == "" or challenge_id != retry_trial or not durable_clear:
 			info.text = "未找到可恢复的有效首通纪录；请勿关闭本次结果页面。"
 			return
-		HeroUnlocks.grant_after_trial(profile, "semmelweis", "challenge", "crimson_circulation", true)
+		HeroUnlocks.grant_after_trial(profile, retry_hero, "challenge", retry_trial, true)
+		SaveMigration.ensure(profile)
 		if _save_profile_checked():
 			sfx("crimson_unlock")
 			crimson_unlock_flash = 2.0
-			info.text += "\n塞梅尔维斯已永久解锁！"
+			info.text += "\n%s已永久解锁！" % _hero_display_name(retry_hero)
 			title.text = "// 角色解锁成功"
 			show_cards([{"id":"retry_run","tag":"REPLAY","name":"再次挑战","desc":"已解锁角色，可重玩本关","color":Color("a84a5c")},{"id":"back_challenge_list","tag":"CHALLENGES","name":"返回挑战列表","desc":"继续其他挑战","color":Color("b78bff")}])
 		else:
-			var unlock_section: Dictionary = profile.get("unlocks", {})
-			var unlocked_heroes: Array = unlock_section.get("heroes", [])
-			unlocked_heroes.erase("semmelweis")
-			unlock_section["heroes"] = unlocked_heroes
-			profile["unlocks"] = unlock_section
+			HeroUnlocks.revoke(profile, retry_hero)
+			SaveMigration.ensure(profile)
 			info.text += "\n仍未能写入角色解锁；已保存的胜利纪录不会丢失。"
 		return
 	if id == "retry_run":

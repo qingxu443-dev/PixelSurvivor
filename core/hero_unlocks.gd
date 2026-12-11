@@ -29,6 +29,16 @@ static func is_unlocked(profile: Dictionary, hero_id: String) -> bool:
 	return heroes.has(hero_id)
 
 
+## 所有已解锁角色 ID。`profile.unlocks.heroes` 是解锁状态的**唯一权威**，
+## 任何界面、存档迁移、统计都从这里取，不要各自再存一份真值。
+static func unlocked_heroes(profile: Dictionary) -> Array:
+	var unlocks: Dictionary = profile.get("unlocks", {})
+	var heroes: Variant = unlocks.get("heroes", [])
+	if not (heroes is Array):
+		return []
+	return (heroes as Array).duplicate()
+
+
 static func can_use(profile: Dictionary, hero_id: String, mode_id: String, challenge_id: String) -> bool:
 	if is_unlocked(profile, hero_id):
 		return true
@@ -49,6 +59,19 @@ static func has_successful_trial_record(records: Dictionary, challenge_id: Strin
 		if bool(record.get("success", false)):
 			return true
 	return false
+
+
+## 撤销解锁。只用于「已授予但档案写入失败」的回滚：
+## 解锁状态的写入/撤销都收敛在本文件，调用点不再各自 erase 具体角色 ID。
+static func revoke(profile: Dictionary, hero_id: String) -> bool:
+	var unlocks: Dictionary = profile.get("unlocks", {})
+	var heroes: Array = unlocks.get("heroes", [])
+	if not heroes.has(hero_id):
+		return false
+	heroes.erase(hero_id)
+	unlocks["heroes"] = heroes
+	profile["unlocks"] = unlocks
+	return true
 
 
 ## 通关专属试炼后授予角色。未通关、或不是自己的试炼，都不授予。

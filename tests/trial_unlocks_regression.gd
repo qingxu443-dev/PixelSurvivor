@@ -8,6 +8,7 @@ const ModeRegistry = preload("res://core/mode_registry.gd")
 const HeroUnlocks = preload("res://core/hero_unlocks.gd")
 const TrialRunner = preload("res://challenges/trial_runner.gd")
 const Briefing = preload("res://core/challenge_briefing.gd")
+const SaveManager = preload("res://systems/save_manager.gd")
 
 var game: Node2D
 var failures: Array[String] = []
@@ -32,6 +33,7 @@ func _run() -> void:
 
 	_test_registry()
 	_test_unlock_policy()
+	_test_locked_card_routing()
 	await _test_trial_runner()
 	await _test_winter_return_flow()
 	await _test_moonhunt_flow()
@@ -78,6 +80,46 @@ func _test_unlock_policy() -> void:
 		"a stored trial record is detected")
 	expect(not HeroUnlocks.has_successful_trial_record({"challenge_best": {"winter_return:normal:v2": {"success": false}}}, "winter_return"),
 		"a failed trial record is not counted")
+
+
+## 锁定卡片必须按角色 ID 找到自己的试炼（曾只写死塞梅尔维斯，另两名角色点了没反应）。
+func _test_locked_card_routing() -> void:
+	game.set("profile", SaveManager.defaults())
+	game.set("mode_id", "survival")
+	game.set("challenge_id", "")
+	game.set("hero", "mage")
+	game.call("show_heroes")
+	var locked_cards := {}
+	for card in game.get("cards"):
+		locked_cards[str(card.get("id", ""))] = card
+	expect(locked_cards.has("hero_locked:peschta"), "locked Peschta gets a locked card")
+	expect(locked_cards.has("hero_locked:lappland"), "locked Lappland gets a locked card")
+	var peschta_desc := str((locked_cards.get("hero_locked:peschta", {}) as Dictionary).get("desc", ""))
+	var lappland_desc := str((locked_cards.get("hero_locked:lappland", {}) as Dictionary).get("desc", ""))
+	expect(peschta_desc.contains("冬林归途"), "Peschta's locked card names its own trial")
+	expect(lappland_desc.contains("月下狩场"), "Lappland's locked card names its own trial")
+
+	game.call("choose", {"id":"hero_locked:peschta"})
+	expect(str(game.get("mode_id")) == "challenge", "Peschta's locked card switches to challenge mode")
+	expect(str(game.get("challenge_id")) == "winter_return", "Peschta's locked card opens the winter return trial")
+
+	game.set("mode_id", "survival")
+	game.set("challenge_id", "")
+	game.call("show_heroes")
+	game.call("choose", {"id":"hero_locked:lappland"})
+	expect(str(game.get("challenge_id")) == "moonhunt", "Lappland's locked card opens the moon hunt trial")
+
+	# 直接进局受阻时的提示也必须按角色取值，不能固定写塞梅尔维斯。
+	game.set("profile", SaveManager.defaults())
+	game.set("mode_id", "survival")
+	game.set("challenge_id", "")
+	game.set("hero", "peschta")
+	game.call("start_new_run")
+	var notice := str(game.get("message"))
+	expect(notice.contains("佩施塔"), "the redirect notice names Peschta")
+	expect(notice.contains("冬林归途"), "the redirect notice names Peschta's trial")
+	expect(not notice.contains("塞梅尔维斯"), "the redirect notice is not hardcoded to Semmelweis")
+	expect(str(game.get("challenge_id")) == "winter_return", "a locked Peschta is redirected to its own trial")
 
 
 func _test_trial_runner() -> void:

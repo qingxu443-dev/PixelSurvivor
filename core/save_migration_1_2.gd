@@ -11,9 +11,15 @@ extends RefCounted
 ##     - 1.2 读取时补默认值，不覆盖任何既有字段；
 ##     - 迁移可逆（rollback），且可重复执行（幂等）。
 ## 本文件是纯函数层，不触碰 user:// 文件、不绕过 SaveManager 的备份/校验流程。
+##
+## 角色解锁的归属（1.2 修定，勿再分叉）：
+##   唯一权威 = `profile.unlocks.heroes`，只经 core/hero_unlocks.gd 读写；
+##   `profile_1_2.hero_1_2.unlocked` 是它的**派生镜像**，仅用于 1.2 统计/导出/自检，
+##   每次 upgrade()/ensure() 从权威重算，绝不反向写回旧数组。
 
 const SaveManager = preload("res://systems/save_manager.gd")
 const HeroSpec = preload("res://core/hero_spec_1_2.gd")
+const HeroUnlocksApi = preload("res://core/hero_unlocks.gd")
 
 const NAMESPACE := "profile_1_2"
 const CONTRACT_VERSION := 1
@@ -48,6 +54,15 @@ static func needs_upgrade(profile: Dictionary) -> bool:
 	return int((section as Dictionary).get("contract_version", 0)) != CONTRACT_VERSION
 
 
+## 1.2 两名角色当前是否已解锁。直接问权威（HeroUnlocks），不读镜像。
+static func unlocked_heroes(profile: Dictionary) -> Array:
+	var out: Array = []
+	for hero_id in [HeroSpec.PESCHTA_ID, HeroSpec.LAPPLAND_ID]:
+		if HeroUnlocksApi.is_unlocked(profile, hero_id):
+			out.append(hero_id)
+	return out
+
+
 ## 返回新字典，不修改入参。缺失字段只补默认值，绝不覆盖已有值。
 static func upgrade(profile: Dictionary) -> Dictionary:
 	var out: Dictionary = profile.duplicate(true)
@@ -65,8 +80,19 @@ static func upgrade(profile: Dictionary) -> Dictionary:
 			if not (merged[group] as Dictionary).has(key):
 				(merged[group] as Dictionary)[key] = (base[group] as Dictionary)[key]
 	merged["contract_version"] = CONTRACT_VERSION
+	# 解锁镜像是派生值，不是用户数据，所以这里覆盖它是正确行为。
+	(merged["hero_1_2"] as Dictionary)["unlocked"] = unlocked_heroes(out)
 	out[NAMESPACE] = merged
 	return out
+
+
+## 就地迁移：把 upgrade() 的结果写回调用方持有的 profile（Dictionary 是引用类型）。
+## 主流程在加载档案、以及每次授予/回滚解锁后调用它，保证镜像与权威同步。
+static func ensure(profile: Dictionary) -> void:
+	var upgraded := upgrade(profile)
+	profile.clear()
+	for key in upgraded.keys():
+		profile[key] = upgraded[key]
 
 
 ## 回退到纯 v2 档案：移除 1.2 命名空间，其余字段逐字节保留。
@@ -95,12 +121,16 @@ static func validate(profile: Dictionary) -> Array:
 	for hero_id in unlocked:
 		if not [HeroSpec.PESCHTA_ID, HeroSpec.LAPPLAND_ID].has(str(hero_id)):
 			problems.append("unknown 1.2 hero id %s" % str(hero_id))
+	# 镜像必须等于权威：先跑 upgrade()/ensure() 再校验，绝不让两处说法不一致。
+	if unlocked != unlocked_heroes(profile):
+		problems.append("hero_1_2.unlocked is a derived mirror and is out of sync with unlocks.heroes")
 	if s.has("permanent_power"):
 		problems.append("permanent power growth is forbidden")
 	return problems
 
 
-## 1.2 解锁状态与 1.1 的 unlocks.heroes 保持隔离：绝不自动写入旧数组。
+## 记录一次试炼尝试与其时长（1.2 统计用）。本函数只写成绩，**不授予也不撤销解锁**：
+## 角色的解锁/回滚一律走 HeroUnlocks.grant_after_trial / revoke，避免出现第二套真值。
 static func record_trial(profile: Dictionary, challenge_id: String, success: bool, time: float) -> Dictionary:
 	var out: Dictionary = upgrade(profile)
 	var section: Dictionary = out[NAMESPACE]
@@ -132,5 +162,5 @@ static func summary(profile: Dictionary) -> Dictionary:
 		"pause_policy": str(s.get("pause_policy", "")),
 		"extraction_runs": int((s.get("extraction", {}) as Dictionary).get("runs", 0)),
 		"trial_count": (s.get("challenge_progress", {}) as Dictionary).size(),
-		"hero_1_2_unlocked": (s.get("hero_1_2", {}) as Dictionary).get("unlocked", []).size(),
+		"hero_1_2_unlocked": unlocked_heroes(profile).size(),
 	}

@@ -173,13 +173,13 @@ func _run() -> void:
 	var retry_cards: Array = clear_game.get("cards")
 	var retry_card_found := false
 	for card in retry_cards:
-		if str(card.get("id", "")) == "retry_semmelweis_unlock":
+		if str(card.get("id", "")) == "retry_hero_unlock:semmelweis":
 			retry_card_found = true
 	expect(retry_card_found, "failed profile save exposes an explicit unlock retry action")
-	clear_game.call("choose", {"id":"retry_semmelweis_unlock"})
+	clear_game.call("choose", {"id":"retry_hero_unlock:semmelweis"})
 	expect(not HeroUnlocks.is_unlocked(clear_game.get("profile"), "semmelweis"), "retry action cannot bypass a real filesystem write failure")
 	DirAccess.remove_absolute(profile_tmp_absolute)
-	clear_game.call("choose", {"id":"retry_semmelweis_unlock"})
+	clear_game.call("choose", {"id":"retry_hero_unlock:semmelweis"})
 	expect(HeroUnlocks.is_unlocked(clear_game.get("profile"), "semmelweis"), "retry action grants the unlock after profile storage recovers")
 	expect(float(clear_game.get("crimson_unlock_flash")) > 0.0, "successful durable unlock triggers the visual reveal")
 
