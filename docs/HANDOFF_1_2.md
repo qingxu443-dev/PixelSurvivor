@@ -101,14 +101,12 @@ done
 
 ### 2.3 `main.gd`（改动最大，+1381 行）
 
-1.2 所有效果的**执行入口**都接在 `main.gd` 的窄接口上（项目约定：逻辑进  
+1.2 所有效果的**执行入口**都接在 `main.gd` 的窄接口上（项目约定：逻辑进
 `core/`、`systems/`，`main.gd` 只加窄接口）。关键接入点：
 
-|                                                                           |       |          |
-| ------------------------------------------------------------------------- | ----- | -------- |
-| `_grant_relic_1_2` / `_tick_relics_1_2` / \`\_relic_1_2_held              | value | used\` / |
-| `available_relic_pool` / `_extraction_interact` / `_resolve_extraction` / |       |          |
-| `_finalize_run` / `calculate_challenge_rating` / `_start_extraction_run`。 |       |          |
+`_grant_relic_1_2` / `_tick_relics_1_2` / `_relic_1_2_held|value|used` /
+`available_relic_pool` / `_extraction_interact` / `_resolve_extraction` /
+`_finalize_run` / `calculate_challenge_rating` / `_start_extraction_run`。
 
 ---
 
