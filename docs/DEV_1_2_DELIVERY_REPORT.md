@@ -48,7 +48,7 @@
 | 追加 5 | 第八/九/十章补齐 | `3f58040` | 18 件新藏品（`systems/relics_1_2.gd`）、3 个撤离规则变体挑战（zero_supply / high_risk_recovery / signal_silence）、23 项成就（`systems/achievements_1_2.gd`）、局外战区档案（`systems/war_archive.gd`） |
 | 追加 6 | 音频第二批 | `0d75b25` | 撤离 BGM 分层（Level 2 探索 / Level 3 守点，`BGM_PATHS` 3→5）+ 30 条设施/敌人/Boss/门禁音效入仓注册（`core/entity_feedback.gd`，`SFX_PATHS` 25→55）；**实体触发待 WP3/WP4** |
 | 追加 7 | 设施目录 | `43bc89e` | 六类撤离设施 ID/状态/音效/美术映射（`Catalog.EXTRACTION_FACILITIES`）+ 213 断言的双向一致性回归；**只建目录，无实体无数值** |
-| 追加 8 | 六个具名敌人 | `7f53b1f` | 追踪无人机 / 物资掠夺者 / 干扰者 / 信号召唤者 / 装甲守卫 / 自爆机械体打通「数据 → 造型 → 调度 → 渲染 → 行为」五层：`Data.KINDS` +6（`modes=["extraction"]` 门槛，不进常规刷怪池）、`Art.SHAPES`/`COLORS` +6、`EncounterDirector.ROSTER` + 波次条目新增 `variant`/`elite` 字段、`_extraction_kind_for` 去掉「精英塌缩成 shooter/tank/runner」改直通、`update_enemies` 六条最小机制并接上 6 条 `foe_*` 音效；`enemy_roster_regression` 188 断言（三向键集对齐 + 行为层实推） |
+| 追加 8 | 六个具名敌人 | `c75136d` | 追踪无人机 / 物资掠夺者 / 干扰者 / 信号召唤者 / 装甲守卫 / 自爆机械体打通「数据 → 造型 → 调度 → 渲染 → 行为」五层：`Data.KINDS` +6（`modes=["extraction"]` 门槛，不进常规刷怪池）、`Art.SHAPES`/`COLORS` +6、`EncounterDirector.ROSTER` + 波次条目新增 `variant`/`elite` 字段、`_extraction_kind_for` 去掉「精英塌缩成 shooter/tank/runner」改直通、`update_enemies` 六条最小机制并接上 6 条 `foe_*` 音效；`enemy_roster_regression` 188 断言（三向键集对齐 + 行为层实推） |
 
 WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗留问题与回滚方式。
 
