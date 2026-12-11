@@ -469,13 +469,19 @@ func _ready() -> void:
 ## Headless CI boots the real main scene and exits immediately; stopping players
 ## here prevents their playback resources from surviving engine teardown.
 func _exit_tree() -> void:
+	# stop() halts playback, but the AudioStreamPlayer can retain its internal
+	# AudioStreamPlayback until the node itself is destroyed. Free players
+	# synchronously here so headless CI does not leave Ogg playback resources
+	# alive when the engine exits immediately after boot.
 	if is_instance_valid(bgm_player):
 		bgm_player.stop()
 		bgm_player.stream = null
+		bgm_player.free()
 	for player in sfx_players:
 		if is_instance_valid(player):
 			player.stop()
 			player.stream = null
+			player.free()
 	sfx_streams.clear()
 	sfx_players.clear()
 	bgm_player = null
