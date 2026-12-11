@@ -465,6 +465,22 @@ func _ready() -> void:
 	detail_scroll.add_child(detail_list)
 	show_main_menu()
 
+## Release active audio playback before the scene tree and AudioServer shut down.
+## Headless CI boots the real main scene and exits immediately; stopping players
+## here prevents their playback resources from surviving engine teardown.
+func _exit_tree() -> void:
+	if is_instance_valid(bgm_player):
+		bgm_player.stop()
+		bgm_player.stream = null
+	for player in sfx_players:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+	sfx_streams.clear()
+	sfx_players.clear()
+	bgm_player = null
+	bgm_id = ""
+
 # ================= 音效与音乐 =================
 # 16 个音效来自 Open Game SFX Index（CC0 / OGA），BGM 来自 Juhani Junkala
 # 的 Retro Game Music Pack（CC0）。来源与许可见 docs/ASSET_SOURCES.md。
