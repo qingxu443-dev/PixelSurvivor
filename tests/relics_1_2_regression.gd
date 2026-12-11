@@ -17,9 +17,10 @@ func _initialize() -> void:
 	_test_category_split()
 	_test_mode_filtering()
 	_test_unique_exhaustion()
+	_test_deep_trigger_fields()
 
 	if failures.is_empty():
-		print("RELICS 1.2 REGRESSION PASS (%d checks)" % (4))
+		print("RELICS 1.2 REGRESSION PASS (%d checks)" % (5))
 		quit(0)
 	else:
 		push_error("RELICS 1.2 REGRESSION FAILED: %d checks" % failures.size())
@@ -50,3 +51,29 @@ func _test_unique_exhaustion() -> void:
 	expect(Relics1_2.can_repeat("emergency_stim", false, 0.0) == true, "unique relic can be acquired when not held")
 	expect(Relics1_2.can_repeat("backup_battery", true, 0.12), "additive relic below cap can repeat")
 	expect(Relics1_2.can_repeat("backup_battery", true, 0.20) == false, "additive relic at cap cannot repeat")
+
+## 8 件「深层触发点」藏品的字段完整性：确保 main.gd 接入时读取的键都存在。
+func _test_deep_trigger_fields() -> void:
+	var defs := Relics1_2.DEFINITIONS
+	# decoy_beacon：主动部署诱饵，需要 taunt_radius / base_duration / per_run_limit。
+	expect(float(defs["decoy_beacon"].get("taunt_radius", 0.0)) > 0.0, "decoy_beacon has taunt_radius")
+	expect(float(defs["decoy_beacon"].get("base_duration", 0.0)) > 0.0, "decoy_beacon has base_duration")
+	expect(int(defs["decoy_beacon"].get("per_run_limit", 0)) == 2, "decoy_beacon limited to 2 per run")
+	# elite_tracker：HUD 方向提示，需要 base_seconds / internal_cooldown。
+	expect(float(defs["elite_tracker"].get("base_seconds", 0.0)) > 0.0, "elite_tracker has base_seconds")
+	expect(float(defs["elite_tracker"].get("internal_cooldown", 0.0)) > 0.0, "elite_tracker has internal_cooldown")
+	# overload_fuse：一次性抵消，unique 规则 + per_run_limit=1。
+	expect(str(defs["overload_fuse"].get("stack_rule", "")) == "unique", "overload_fuse is unique")
+	expect(int(defs["overload_fuse"].get("per_run_limit", 0)) == 1, "overload_fuse limited to 1 per run")
+	# signal_cracker：缩短守点时间，需要 first / max_shorten。
+	expect(float(defs["signal_cracker"].get("first", 0.0)) > 0.0, "signal_cracker has first reduction")
+	expect(float(defs["signal_cracker"].get("max_shorten", 0.0)) > 0.0, "signal_cracker has max_shorten cap")
+	# breach_tool：缩短信标启动时间。
+	expect(float(defs["breach_tool"].get("first", 0.0)) > 0.0, "breach_tool has first shorten")
+	expect(float(defs["breach_tool"].get("max_shorten", 0.0)) > 0.0, "breach_tool has max_shorten cap")
+	# anti_recon：降低敌人发现距离。
+	expect(float(defs["anti_recon"].get("first", 0.0)) > 0.0, "anti_recon has first reduce")
+	expect(float(defs["anti_recon"].get("max_reduce", 0.0)) > 0.0, "anti_recon has max_reduce cap")
+	# backup_beacon / battle_recorder：一次性/被动，unique 或 passive。
+	expect(str(defs["backup_beacon"].get("stack_rule", "")) == "unique", "backup_beacon is unique")
+	expect(str(defs["battle_recorder"].get("stack_rule", "")) == "unique", "battle_recorder is unique")

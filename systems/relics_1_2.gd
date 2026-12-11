@@ -107,6 +107,7 @@ const DEFINITIONS := {
 		"repeat_extends": 1.0,
 		"max_duration": 6.0,
 		"internal_cooldown": 25.0,
+		"taunt_radius": 150.0,
 	},
 	"warsector_scanner": {
 		"mode_tags": ["all"],

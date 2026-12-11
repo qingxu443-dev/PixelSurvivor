@@ -149,6 +149,7 @@ var temporary_area_bonus := 0.0
 var temporary_bonus_time := 0.0
 var facility_button: Button
 var focus_button: Button
+var decoy_button: Button
 var event_time := 0.0
 var boss_spawned := false
 var boss_defeated := false
@@ -192,6 +193,12 @@ var extraction_variant_id := ""
 # 1.2 撤离变体的结算指标：带出的高价值物资数、撤离完成时间。
 var extraction_high_value_carried := 0
 var extraction_complete_time := -1.0
+# 1.2 藏品：诱饵信号器（decoy_beacon）主动部署的实体与剩余时间。
+var decoy_beacon_entity: Dictionary = {}
+var decoy_beacon_cooldown := 0.0
+# 1.2 藏品：精英追踪器（elite_tracker）HUD 方向提示计时与目标。
+var elite_tracker_hint := 0.0
+var elite_tracker_dir := Vector2.ZERO
 var evolution_queue: Array[String] = []
 var evolution_delay: Dictionary = {}
 var pending_evolution_branch := ""
@@ -425,8 +432,16 @@ func _ready() -> void:
 	focus_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	focus_button.offset_left = 82; focus_button.offset_right = 142; focus_button.offset_top = 80; focus_button.offset_bottom = 108
 	focus_button.pressed.connect(lappland_cycle_focus)
+	decoy_button = Button.new()
+	decoy_button.text = "诱饵"
+	decoy_button.focus_mode = Control.FOCUS_NONE
+	decoy_button.visible = false
+	decoy_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	decoy_button.offset_left = 82; decoy_button.offset_right = 142; decoy_button.offset_top = 112; decoy_button.offset_bottom = 140
+	decoy_button.pressed.connect(_deploy_decoy_beacon)
 	layer.add_child(facility_button)
 	layer.add_child(focus_button)
+	layer.add_child(decoy_button)
 	apply_touch_layout()
 
 	overlay = ColorRect.new()
@@ -852,6 +867,13 @@ func apply_touch_layout() -> void:
 		focus_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		focus_button.position = focus_center - facility_size / 2.0
 		focus_button.size = facility_size
+	if is_instance_valid(decoy_button):
+		# 诱饵按钮放在集火按钮下方，同样靠近右手拇指。
+		var aim_center2 := safe.position + _layout_point("aim_center", Vector2(0.90, 0.82)) * safe.size
+		var decoy_center := aim_center2 + Vector2(0.0, -(STICK_RADIUS * 1.6 + 40.0) + facility_size.y + 6.0)
+		decoy_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		decoy_button.position = decoy_center - facility_size / 2.0
+		decoy_button.size = facility_size
 
 func stick_center() -> Vector2:
 	var safe := _safe_area_rect()
@@ -935,6 +957,8 @@ func _input(event: InputEvent) -> void:
 			set_meta("cc_interact_pressed", event.pressed)
 		if event.pressed and not event.echo and event.keycode == KEY_F and hero == "lappland" and not choosing and not paused and not dead:
 			lappland_cycle_focus()
+		if event.pressed and not event.echo and event.keycode == KEY_G and _relic_1_2_held("decoy_beacon") and not choosing and not paused and not dead:
+			_deploy_decoy_beacon()
 		if event.pressed and not event.echo:
 			if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
 				toggle_pause()
@@ -1202,6 +1226,12 @@ func add_temp(count: int) -> void:
 func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: String = "") -> void:
 	amount = int(ceil(float(amount) * float(ModeRegistry.DIFFICULTIES[difficulty_id].get("damage", 1.0))))
 	if hp <= 0 or invincible > 0:
+		return
+	# 1.2 过载保险丝：一次性抵消一次环境/区域类伤害（非普通接触），每局一次。
+	if _relic_1_2_held("overload_fuse") and not _relic_1_2_used("overload_fuse") and _is_environmental_source(source_id):
+		_set_relic_1_2_used("overload_fuse")
+		say("过载保险丝：抵消一次环境惩罚")
+		sfx("extraction_beacon_start")
 		return
 	if lv("pd_guard") > 0 and pd_guard_time > 0.0:
 		# 相位护层: short, non-stacking mitigation window after a crossing.
@@ -1525,6 +1555,22 @@ func _tick_relics_1_2(delta: float) -> void:
 		relic_marked_targets[uid] = maxf(0.0, float(relic_marked_targets[uid]) - delta)
 		if float(relic_marked_targets[uid]) == 0.0:
 			relic_marked_targets.erase(uid)
+	# 诱饵信号器：冷却推进 + 诱饵实体生命周期（到期移除、持续嘲讽附近普通敌人）。
+	if _relic_1_2_held("decoy_beacon"):
+		decoy_beacon_cooldown = maxf(0.0, decoy_beacon_cooldown - delta)
+		if not decoy_beacon_entity.is_empty():
+			var dbe: Dictionary = decoy_beacon_entity
+			dbe["life"] = maxf(0.0, float(dbe.get("life", 0.0)) - delta)
+			if float(dbe["life"]) > 0.0:
+				dbe["timer"] = float(dbe.get("timer", 0.0)) - delta
+				if float(dbe["timer"]) <= 0.0:
+					dbe["timer"] = 0.8
+					apply_guardian_taunt(Vector2(dbe["pos"]), float(Relics1_2.DEFINITIONS["decoy_beacon"].get("taunt_radius", 150.0)), 1.2)
+			else:
+				decoy_beacon_entity = {}
+	# 精英追踪器：精英/Boss 进入视野时在 HUD 显示方向（每次 3 秒，冷却 15 秒）。
+	if _relic_1_2_held("elite_tracker"):
+		_tick_elite_tracker(delta)
 
 ## 战术标记器：精英/Boss 首次进入视野自动标记（内置 14 秒冷却）。
 func _tick_tactical_marker(delta: float) -> void:
@@ -1622,6 +1668,59 @@ func _set_relic_1_2_used(id: String) -> void:
 	var st: Dictionary = relic_1_2_state.get(id, {})
 	st["consumed"] = true
 	relic_1_2_state[id] = st
+
+## 过载保险丝判定：哪些伤害来源算「环境/区域惩罚」（可被抵消一次）。
+func _is_environmental_source(source_id: String) -> bool:
+	match source_id:
+		"boss_zone", "flame_burst", "phase_attack", "elite_disruptor", "map_hazard":
+			return true
+	return false
+
+## 精英追踪器：精英/Boss 首次进入 600px 视野时记录方向并显示提示（内置 15 秒冷却）。
+func _tick_elite_tracker(delta: float) -> void:
+	elite_tracker_hint = maxf(0.0, elite_tracker_hint - delta)
+	var et: Dictionary = relic_1_2_state.get("elite_tracker", {})
+	if not et.has("cooldown"):
+		et["cooldown"] = 0.0
+	et["cooldown"] = maxf(0.0, float(et["cooldown"]) - delta)
+	relic_1_2_state["elite_tracker"] = et
+	if float(et["cooldown"]) > 0.0:
+		return
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if not (bool(e.get("elite", false)) or bool(e.get("boss", false))):
+			continue
+		if (e.pos as Vector2).distance_to(pos) > 600.0:
+			continue
+		et["cooldown"] = float(Relics1_2.DEFINITIONS["elite_tracker"].get("internal_cooldown", 15.0))
+		relic_1_2_state["elite_tracker"] = et
+		elite_tracker_hint = float(Relics1_2.DEFINITIONS["elite_tracker"].get("base_seconds", 3.0))
+		elite_tracker_dir = (e.pos as Vector2).direction_to(pos)
+		say("精英追踪：检测到高威胁目标")
+		sfx("ui_confirm")
+		break
+
+## 诱饵信号器：主动部署一个诱饵实体，持续嘲讽附近普通敌人（每局 2 次、25 秒冷却）。
+func _deploy_decoy_beacon() -> void:
+	if not _relic_1_2_held("decoy_beacon"):
+		return
+	if decoy_beacon_cooldown > 0.0 or not decoy_beacon_entity.is_empty():
+		return
+	var st: Dictionary = relic_1_2_state.get("decoy_beacon", {})
+	var used := int(st.get("used", 0))
+	var cap := int(Relics1_2.DEFINITIONS["decoy_beacon"].get("per_run_limit", 2))
+	if used >= cap:
+		return
+	st["used"] = used + 1
+	relic_1_2_state["decoy_beacon"] = st
+	var duration := float(Relics1_2.DEFINITIONS["decoy_beacon"].get("base_duration", 4.0))
+	decoy_beacon_entity = {"pos": pos, "life": duration, "timer": 0.0}
+	decoy_beacon_cooldown = float(Relics1_2.DEFINITIONS["decoy_beacon"].get("internal_cooldown", 25.0))
+	apply_guardian_taunt(pos, float(Relics1_2.DEFINITIONS["decoy_beacon"].get("taunt_radius", 150.0)), duration)
+	fx.append({"type": "ring", "pos": pos, "radius": 150.0, "life": 0.3, "color": Color("f4d16b", 0.7)})
+	say("诱饵信号已部署，吸引附近普通敌人。")
+	sfx("extraction_beacon_start")
 
 # ================= 伤害 =================
 func power() -> float:
@@ -3906,7 +4005,13 @@ func update_enemies(delta: float) -> void:
 		else:
 			match e.kind:
 				"shooter":
-					if not e.seen and distance < 230:
+					# 1.2 反侦察模块：降低普通巡逻敌人（shooter）的发现距离。
+					var detect_range := 230.0
+					if _relic_1_2_held("anti_recon") and not bool(e.get("elite", false)) and not bool(e.get("boss", false)):
+						var ar_value := _relic_1_2_value("anti_recon")
+						if ar_value <= 0.0: ar_value = float(Relics1_2.DEFINITIONS["anti_recon"].get("first", 0.15))
+						detect_range *= 1.0 - minf(ar_value, float(Relics1_2.DEFINITIONS["anti_recon"].get("max_reduce", 0.25)))
+					if not e.seen and distance < detect_range:
 						e.seen = true; e.aim = toward; e.timer = 1.5
 						# 锁定圈比实际瞄准线早 1.5 秒出现，给玩家反应时间。
 						vfx_throttle("lock_on_reticle", Vector2(e.pos), 0.35, 0.85, 1.0)
@@ -4651,6 +4756,26 @@ func _extraction_interact() -> void:
 					bb_rules["beacon_seconds"] = float(bb_rules["beacon_seconds"]) * (1.0 - shorten)
 					bb_rules["beacon_shortened"] = true
 					extraction_flow["rules"] = bb_rules
+			# 1.2 破拆工具：进一步缩短撤离信标启动时长（与备用电池叠加，各自封顶）。
+			if _relic_1_2_held("breach_tool"):
+				var bt_rules: Dictionary = extraction_flow.get("rules", {})
+				var bt_value := _relic_1_2_value("breach_tool")
+				if bt_value <= 0.0: bt_value = float(Relics1_2.DEFINITIONS["breach_tool"].get("first", 0.25))
+				var bt_cap := float(Relics1_2.DEFINITIONS["breach_tool"].get("max_shorten", 0.35))
+				if bt_rules.has("beacon_seconds") and not bool(bt_rules.get("beacon_breach_tool", false)):
+					bt_rules["beacon_seconds"] = float(bt_rules["beacon_seconds"]) * (1.0 - minf(bt_value, bt_cap))
+					bt_rules["beacon_breach_tool"] = true
+					extraction_flow["rules"] = bt_rules
+			# 1.2 信号破解器：缩短守点等待时长（映射「警报增援缩短」，上限 30%）。
+			if _relic_1_2_held("signal_cracker"):
+				var sc_rules: Dictionary = extraction_flow.get("rules", {})
+				var sc_value := _relic_1_2_value("signal_cracker")
+				if sc_value <= 0.0: sc_value = float(Relics1_2.DEFINITIONS["signal_cracker"].get("first", 0.20))
+				var sc_cap := float(Relics1_2.DEFINITIONS["signal_cracker"].get("max_shorten", 0.30))
+				if sc_rules.has("hold_seconds") and not bool(sc_rules.get("hold_signal_cracked", false)):
+					sc_rules["hold_seconds"] = float(sc_rules["hold_seconds"]) * (1.0 - minf(sc_value, sc_cap))
+					sc_rules["hold_signal_cracked"] = true
+					extraction_flow["rules"] = sc_rules
 			if ExtractionFlow.start_beacon(extraction_flow):
 				say("信标启动中，保持在撤离区。")
 				sfx("extraction_beacon_start")
@@ -4659,8 +4784,18 @@ func _extraction_interact() -> void:
 					_set_relic_1_2_used("emergency_armor")
 					_grant_armor_shield()
 			elif not MissionGraph.main_done(extraction_mission):
-				say("主任务未完成，撤离点尚未开放。")
-				sfx("ui_error")
+				# 1.2 备用信标：主任务未完成（撤离点失效）时，可消耗一次替代信标强制启动。
+				if _relic_1_2_held("backup_beacon") and not _relic_1_2_used("backup_beacon"):
+					_set_relic_1_2_used("backup_beacon")
+					if ExtractionFlow.start_beacon(extraction_flow):
+						say("备用信标已启动（主任务未完成，紧急撤离）。")
+						sfx("extraction_beacon_start")
+					else:
+						say("备用信标启动失败。")
+						sfx("ui_error")
+				else:
+					say("主任务未完成，撤离点尚未开放。")
+					sfx("ui_error")
 			else:
 				say("当前无法启动信标。")
 				sfx("ui_error")
@@ -5709,6 +5844,22 @@ func update_facilities(delta: float) -> void:
 		else:
 			focus_label = "集火 自动"
 		focus_button.text = focus_label
+	# 1.2 诱饵信号器：持有且可部署时显示按钮，冷却中显示剩余秒数。
+	if is_instance_valid(decoy_button):
+		decoy_button.visible = _relic_1_2_held("decoy_beacon") and not choosing and not paused and not dead
+		if decoy_button.visible:
+			var db_st: Dictionary = relic_1_2_state.get("decoy_beacon", {})
+			var db_used := int(db_st.get("used", 0))
+			var db_cap := int(Relics1_2.DEFINITIONS["decoy_beacon"].get("per_run_limit", 2))
+			if db_used >= db_cap:
+				decoy_button.text = "诱饵 耗尽"
+				decoy_button.disabled = true
+			elif decoy_beacon_cooldown > 0.0:
+				decoy_button.text = "诱饵 %.0f" % decoy_beacon_cooldown
+				decoy_button.disabled = true
+			else:
+				decoy_button.text = "诱饵 %d/%d" % [db_used, db_cap]
+				decoy_button.disabled = false
 	facility_button.visible = (nearby_facility >= 0 or extraction_interact != "" or nearby_trial_node >= 0) and not choosing and not paused and not dead
 	if nearby_trial_node >= 0:
 		var trial_nodes: Array = trial_state.get("nodes", [])
@@ -5798,9 +5949,9 @@ func update_map_hazards(delta: float) -> void:
 				# 1.2 绝缘涂层：概率减免环境伤害（1 点整型伤害按百分比折算成减免概率）。
 				if _insulation_reduces():
 					pass
-				elif map_id == "industrial": hurt_player(1)
+				elif map_id == "industrial": hurt_player(1, "map_hazard")
 				elif map_id == "wastes":
-					if invincible <= 0.0: hurt_player(1)
+					if invincible <= 0.0: hurt_player(1, "map_hazard")
 				else:
 					pos = pos.move_toward(hazard.pos,delta*38.0)
 	map_hazards = map_hazards.filter(func(h): return not h.active or h.life > 0.0)
@@ -6108,13 +6259,17 @@ func _finalize_run(success: bool, reason: String) -> void:
 	profile.achievements = achievements
 	# 1.2 局外战区档案：记录本次远征。
 	if success or mode_id == "extraction":
+		# 1.2 战场记录仪：成功撤离时额外记入一项支线（不增加战斗属性）。
+		var side_recorded := false
+		if success and mode_id == "extraction" and _relic_1_2_held("battle_recorder"):
+			side_recorded = true
 		WarArchive.record(profile, {
 			"success": success, "mode_id": mode_id, "challenge_id": challenge_id, "map_id": map_id,
 			"hero": hero, "time": time, "kills": kills,
 			"elite_kills": int(profile.stats.get("elite_kills", 0)),
 			"boss_kills": 0, "resources_carried": extraction_high_value_carried,
 			"main_done": bool(extraction_flow.get("mission", {}).get("nodes", []).size() > 0),
-			"side_done": false,
+			"side_done": side_recorded,
 		})
 	var semmelweis_unlock_granted := HeroUnlocks.grant_after_trial(profile, hero, mode_id, challenge_id, success)
 	var profile_saved := _save_profile_checked()
@@ -6854,6 +7009,16 @@ func draw_hud() -> void:
 			hud.draw_texture_rect(relic_textures[id], Rect2(at + Vector2(4, 2), Vector2(22, 22)), false)
 		text_at(at + Vector2(-2, 36), state[0], 8, state[1], 34, HORIZONTAL_ALIGNMENT_CENTER)
 		index += 1
+	# 1.2 精英追踪器：HUD 显示高威胁目标方向（箭头朝向目标，随提示计时消退）。
+	if elite_tracker_hint > 0.0:
+		var arrow := "•"
+		var ang := elite_tracker_dir.angle()
+		if absf(ang) < 0.78: arrow = "→"
+		elif absf(ang) > 2.36: arrow = "←"
+		elif ang > 0.0: arrow = "↓"
+		else: arrow = "↑"
+		hud.draw_circle(Vector2(width / 2.0, 130.0), 14.0, Color(0.06, 0.08, 0.17, 0.85))
+		text_at(Vector2(width / 2.0 - 50.0, 120.0), "高威胁 %s" % arrow, 12, Color("ff6b6b"), 100, HORIZONTAL_ALIGNMENT_CENTER)
 	if mode_id == "challenge" and challenge_id == "phase_dodge":
 		hud.draw_rect(Rect2(8, 188, 112, 6), Color("26364b"))
 		hud.draw_rect(Rect2(8, 188, 112.0 * float(phase_dodge_state.get("meter", 0.0)) / 100.0, 6), Color("55d9e8"))
