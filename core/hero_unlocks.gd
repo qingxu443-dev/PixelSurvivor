@@ -8,6 +8,12 @@ const SEMMELWEIS_ID := "semmelweis"
 const TRIAL_MODE := "challenge"
 const TRIAL_CHALLENGE := "crimson_circulation"
 
+## 1.2 预览解锁：佩施塔与拉普兰德的专属试炼《冬林归途》《月下狩场》
+## 尚未实装，试炼完成即解锁的规则还不能生效，因此先在 1.2 开发分支开放选用，
+## 让两名新角色的战斗管线可被真实验证。试炼上线后删除这一段即可恢复
+## 「完成专属试炼才解锁」的设计。
+const PREVIEW_UNLOCKED: Array = ["peschta", "lappland"]
+
 static func is_unlocked(profile: Dictionary, hero_id: String) -> bool:
 	var unlocks: Dictionary = profile.get("unlocks", {})
 	var heroes: Array = unlocks.get("heroes", [])
@@ -15,6 +21,8 @@ static func is_unlocked(profile: Dictionary, hero_id: String) -> bool:
 
 static func can_use(profile: Dictionary, hero_id: String, mode_id: String, challenge_id: String) -> bool:
 	if is_unlocked(profile, hero_id):
+		return true
+	if PREVIEW_UNLOCKED.has(hero_id):
 		return true
 	return hero_id == SEMMELWEIS_ID and mode_id == TRIAL_MODE and challenge_id == TRIAL_CHALLENGE
 

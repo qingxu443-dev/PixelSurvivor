@@ -1,0 +1,298 @@
+extends RefCounted
+
+## 1.2 佩施塔：唯一旅伴的形态、承伤、雪恨与召回状态机（纯数据层）。
+##
+## 规则来源：预案 98.5 / 98.7 / 98.8 / 98.9。核心约束：
+##   - 伙伴实体数量只能是 0 或 1，任何时刻不得复制；
+##   - 三形态共享同一份生命、雪恨与冷却，切换不重置；
+##   - 单次承伤上限 = 伙伴最大生命的 15%；
+##   - 伙伴被打败进入休眠，必须消耗雪恨召回，召回后回到守誓形态。
+## 本文件不创建 Node、不绘制；main.gd 只负责把等级与进化传进来并驱动表现层。
+
+const FORMS: Array = ["guard", "lure", "hunt"]
+const FORM_GUARD := "guard"
+const FORM_LURE := "lure"
+const FORM_HUNT := "hunt"
+
+const TRANSFER_BASE := 0.5
+const TRANSFER_CAP_RATIO := 0.15
+const RECALL_BASE_COST := 45
+const RECALL_MIN_COST := 35
+const RECALL_HP_RATIO := 0.65
+const RECALL_HP_CAP := 0.85
+const COMPANION_HP_RATIO := 1.8
+const RESOURCE_BASE_CAP := 100
+const RESOURCE_PER_100_DAMAGE := 3
+const LURE_BASE_RADIUS := 120.0
+const MARK_BASE_SECONDS := 4.0
+const ATTACK_BASE_INTERVAL := 1.0
+const ATTACK_BASE_COEFFICIENT := 0.55
+const VOW_STACK_MAX := 3
+const VOW_STACK_REDUCTION := 0.04
+const CYCLE_BONUS_RESOURCE := 6.0
+
+
+static func create(hero_max_hp: float, levels: Dictionary = {}, evolutions: Dictionary = {}) -> Dictionary:
+	var lv := {
+		"vow_guard": int(levels.get("vow_guard", 0)),
+		"lure_path": int(levels.get("lure_path", 0)),
+		"thorn_hunt": int(levels.get("thorn_hunt", 0)),
+		"blood_echo": int(levels.get("blood_echo", 0)),
+		"nameless_vessel": int(levels.get("nameless_vessel", 0)),
+		"winter_finale": int(levels.get("winter_finale", 0)),
+	}
+	var evo := {
+		"unbroken_vow": bool(evolutions.get("unbroken_vow", false)),
+		"last_companion": bool(evolutions.get("last_companion", false)),
+		"red_fruit_lure": bool(evolutions.get("red_fruit_lure", false)),
+		"mistwood": bool(evolutions.get("mistwood", false)),
+		"splintering_bough": bool(evolutions.get("splintering_bough", false)),
+		"pack_hunt": bool(evolutions.get("pack_hunt", false)),
+		"resentment_blade": bool(evolutions.get("resentment_blade", false)),
+		"hundred_grudges": bool(evolutions.get("hundred_grudges", false)),
+		"enduring_shadow": bool(evolutions.get("enduring_shadow", false)),
+		"suffer_for_me": bool(evolutions.get("suffer_for_me", false)),
+		"threefold_rotation": bool(evolutions.get("threefold_rotation", false)),
+		"winter_hunt": bool(evolutions.get("winter_hunt", false)),
+	}
+	var max_hp := maxf(1.0, hero_max_hp) * (COMPANION_HP_RATIO + 0.15 * float(lv["vow_guard"]) + 0.20 * float(lv["nameless_vessel"]))
+	return {
+		"schema_version": 1,
+		"entity_count": 1,
+		"form": FORM_GUARD,
+		"hp": max_hp,
+		"max_hp": max_hp,
+		"resource": 0.0,
+		"resource_cap": RESOURCE_BASE_CAP + 15.0 * float(lv["blood_echo"]),
+		"dormant": false,
+		"recall_lock": false,
+		"vow_stacks": 0,
+		"cycle_progress": 0,
+		"completed_cycles": 0,
+		"attack_timer": 0.0,
+		"hit_counter": 0,
+		"pending_thorn": false,
+		"pending_finale": false,
+		"levels": lv,
+		"evolutions": evo,
+		"events": [],
+	}
+
+
+static func validate(c: Dictionary) -> Array:
+	var problems: Array = []
+	var count := int(c.get("entity_count", -1))
+	if count != 0 and count != 1:
+		problems.append("companion entity count must be 0 or 1")
+	if not FORMS.has(str(c.get("form", ""))):
+		problems.append("unknown companion form")
+	if float(c.get("hp", -1.0)) < 0.0 or float(c.get("hp", 0.0)) > float(c.get("max_hp", 0.0)):
+		problems.append("companion hp out of range")
+	if bool(c.get("dormant", false)) and count != 0:
+		problems.append("dormant companion must have no entity")
+	if not bool(c.get("dormant", true)) and count != 1:
+		problems.append("active companion must have exactly one entity")
+	if int(c.get("vow_stacks", 0)) < 0 or int(c.get("vow_stacks", 0)) > VOW_STACK_MAX:
+		problems.append("vow stacks out of range")
+	if float(c.get("resource", 0.0)) < 0.0 or float(c.get("resource", 0.0)) > resource_cap(c) + 0.001:
+		problems.append("resource out of range")
+	return problems
+
+
+## 形态切换：守誓 → 引猎 → 猎杀 → 守誓。生命、雪恨、冷却都不重置。
+static func cycle_form(c: Dictionary) -> String:
+	if bool(c.get("dormant", false)) or int(c.get("entity_count", 0)) != 1:
+		return str(c.get("form", FORM_GUARD))
+	var idx: int = FORMS.find(str(c["form"]))
+	c["form"] = FORM_GUARD if idx < 0 else str(FORMS[(idx + 1) % FORMS.size()])
+	c["cycle_progress"] = (int(c.get("cycle_progress", 0)) + 1) % FORMS.size()
+	if int(c["cycle_progress"]) == 0:
+		c["completed_cycles"] = int(c.get("completed_cycles", 0)) + 1
+		# 冬林终曲：完整循环回血恨。
+		var cycle_levels: Dictionary = c.get("levels", {})
+		var winter_level := int(cycle_levels.get("winter_finale", 0))
+		add_resource(c, CYCLE_BONUS_RESOURCE * float(winter_level))
+		(c["events"] as Array).append("full_cycle_complete")
+	(c["events"] as Array).append("form_changed")
+	return str(c["form"])
+
+
+## 守誓承伤比例：基础 50%，白枝守誓每级 +5 个百分点；
+## 最后的同行者（低血）与替我受难（更低血）提供额外百分点。
+static func transfer_ratio(c: Dictionary, player_hp_ratio: float) -> float:
+	var levels: Dictionary = c.get("levels", {})
+	var evo: Dictionary = c.get("evolutions", {})
+	var ratio := TRANSFER_BASE + 0.05 * float(int(levels.get("vow_guard", 0)))
+	if bool(evo.get("last_companion", false)) and player_hp_ratio < 0.25:
+		ratio += 0.20
+	if bool(evo.get("suffer_for_me", false)) and player_hp_ratio < 0.5:
+		ratio += 0.15
+	return clampf(ratio, 0.0, 0.95)
+
+
+## 伤害承接：先按比例分流，再按伙伴最大生命的 15% 截断；
+## 同一笔伤害不会先完整打玩家再额外扣伙伴。
+static func absorb_damage(c: Dictionary, incoming: float, player_hp_ratio: float) -> Dictionary:
+	var result := {"to_player": maxf(incoming, 0.0), "to_companion": 0.0, "capped": false, "stacked": 0}
+	if bool(c.get("dormant", false)) or incoming <= 0.0 or str(c.get("form", "")) != FORM_GUARD:
+		return result
+	var wanted: float = incoming * transfer_ratio(c, player_hp_ratio)
+	var cap: float = float(c["max_hp"]) * TRANSFER_CAP_RATIO
+	var transferred: float = minf(wanted, cap)
+	transferred = minf(transferred, float(c["hp"]))
+	result["to_companion"] = transferred
+	result["to_player"] = incoming - transferred
+	result["capped"] = wanted > cap
+	damage_companion(c, transferred)
+	# 守誓承伤按实际承接伤害结算雪恨。
+	add_resource(c, float(int(transferred / 100.0)) * RESOURCE_PER_100_DAMAGE)
+	# 不破之约：每次有效承伤叠一层守誓，伙伴受伤降低 4%。
+	if bool((c.get("evolutions", {}) as Dictionary).get("unbroken_vow", false)) and transferred > 0.0:
+		var stacks: int = mini(int(c.get("vow_stacks", 0)) + 1, VOW_STACK_MAX)
+		c["vow_stacks"] = stacks
+		result["stacked"] = stacks
+	return result
+
+
+## 守誓层数提供的减伤（不破之约）。
+static func vow_reduction(c: Dictionary) -> float:
+	if not bool((c.get("evolutions", {}) as Dictionary).get("unbroken_vow", false)):
+		return 0.0
+	return VOW_STACK_REDUCTION * float(int(c.get("vow_stacks", 0)))
+
+
+## 敌人直接指定伙伴为目标的伤害：不经过承伤转移，也不二次作用于玩家。
+static func damage_companion(c: Dictionary, amount: float) -> Dictionary:
+	var result := {"applied": 0.0, "dormant": bool(c.get("dormant", false))}
+	if bool(c.get("dormant", false)) or amount <= 0.0:
+		return result
+	var reduced := amount * (1.0 - vow_reduction(c))
+	var dealt: float = minf(reduced, float(c["hp"]))
+	c["hp"] = maxf(float(c["hp"]) - dealt, 0.0)
+	result["applied"] = dealt
+	if float(c["hp"]) <= 0.0:
+		c["dormant"] = true
+		c["entity_count"] = 0
+		c["vow_stacks"] = 0
+		(c["events"] as Array).append("companion_dormant")
+		result["dormant"] = true
+	return result
+
+
+## 资源上限：随血色回响等级动态提高，升级后立刻生效。
+static func resource_cap(c: Dictionary) -> float:
+	var levels: Dictionary = c.get("levels", {})
+	return RESOURCE_BASE_CAP + 15.0 * float(int(levels.get("blood_echo", 0)))
+
+
+static func add_resource(c: Dictionary, amount: float) -> float:
+	var cap := resource_cap(c)
+	c["resource"] = clampf(float(c.get("resource", 0.0)) + amount, 0.0, cap)
+	return float(c["resource"])
+
+
+static func recall_cost(c: Dictionary) -> int:
+	var levels: Dictionary = c.get("levels", {})
+	return maxi(RECALL_BASE_COST - 5 * int(levels.get("nameless_vessel", 0)), RECALL_MIN_COST)
+
+
+## 召回：只在休眠且雪恨足够时生效；防重复输入；召回后回到守誓形态。
+static func recall(c: Dictionary) -> bool:
+	if not bool(c.get("dormant", false)) or bool(c.get("recall_lock", false)) or int(c.get("entity_count", 0)) != 0:
+		return false
+	var cost := recall_cost(c)
+	if float(c.get("resource", 0.0)) < float(cost):
+		return false
+	c["resource"] = float(c["resource"]) - float(cost)
+	var levels: Dictionary = c.get("levels", {})
+	var ratio: float = minf(RECALL_HP_RATIO + 0.10 * float(int(levels.get("nameless_vessel", 0))), RECALL_HP_CAP)
+	c["hp"] = float(c["max_hp"]) * ratio
+	if bool((c.get("evolutions", {}) as Dictionary).get("enduring_shadow", false)):
+		c["hp"] = minf(float(c["hp"]) + float(c["max_hp"]) * 0.10, float(c["max_hp"]) * RECALL_HP_CAP)
+	c["dormant"] = false
+	c["entity_count"] = 1
+	c["form"] = FORM_GUARD
+	c["cycle_progress"] = 0
+	c["recall_lock"] = true
+	(c["events"] as Array).append("companion_recalled")
+	return true
+
+
+## 伙伴攻击：伤害与间隔都吃荆棘猎手等级。
+static func attack_damage(c: Dictionary, base_power: float) -> float:
+	var levels: Dictionary = c.get("levels", {})
+	return base_power * ATTACK_BASE_COEFFICIENT * (1.0 + 0.15 * float(int(levels.get("thorn_hunt", 0))))
+
+
+static func attack_interval(c: Dictionary) -> float:
+	var levels: Dictionary = c.get("levels", {})
+	return maxf(0.5, ATTACK_BASE_INTERVAL - 0.10 * float(int(levels.get("thorn_hunt", 0))))
+
+
+static func lure_radius(c: Dictionary) -> float:
+	return LURE_BASE_RADIUS + 15.0 * float(int((c.get("levels", {}) as Dictionary).get("lure_path", 0)))
+
+
+static func mark_seconds(c: Dictionary) -> float:
+	return MARK_BASE_SECONDS + 1.0 * float(int((c.get("levels", {}) as Dictionary).get("lure_path", 0)))
+
+
+## 休眠期间的自然恢复：不灭之影让效率 +50%。
+static func dormant_regen(c: Dictionary, delta: float) -> float:
+	if not bool(c.get("dormant", false)):
+		return 0.0
+	var rate := 2.0
+	if bool((c.get("evolutions", {}) as Dictionary).get("enduring_shadow", false)):
+		rate *= 1.5
+	return add_resource(c, rate * delta)
+
+
+## 裂枝：每第三次有效攻击标记一次追加穿刺。
+static func consume_thorn(c: Dictionary) -> bool:
+	if not bool((c.get("evolutions", {}) as Dictionary).get("splintering_bough", false)):
+		return false
+	c["hit_counter"] = int(c.get("hit_counter", 0)) + 1
+	if int(c["hit_counter"]) % 3 == 0:
+		c["hit_counter"] = 0
+		return true
+	return false
+
+
+## 百怨归林：雪恨达到 100 时自动消耗 30 点触发一次范围爆发。
+static func try_grudge_burst(c: Dictionary) -> bool:
+	if not bool((c.get("evolutions", {}) as Dictionary).get("hundred_grudges", false)):
+		return false
+	if float(c.get("resource", 0.0)) < 100.0:
+		return false
+	c["resource"] = float(c["resource"]) - 30.0
+	(c["events"] as Array).append("grudge_burst")
+	return true
+
+
+## 积怨成刃：雪恨达到 50 时飞刃获得一次额外穿透。
+static func thorn_pierce(c: Dictionary) -> int:
+	if bool((c.get("evolutions", {}) as Dictionary).get("resentment_blade", false)) and float(c.get("resource", 0.0)) >= 50.0:
+		return 2
+	return 1
+
+
+## 冬日狩猎：消耗 60 雪恨触发一次终曲。
+static func try_finale(c: Dictionary) -> bool:
+	if not bool((c.get("evolutions", {}) as Dictionary).get("winter_hunt", false)):
+		return false
+	if float(c.get("resource", 0.0)) < 60.0:
+		return false
+	c["resource"] = float(c["resource"]) - 60.0
+	c["pending_finale"] = true
+	(c["events"] as Array).append("winter_finale")
+	return true
+
+
+## 三相轮转：完成一次完整循环后，伙伴下一次猎杀造成 200% 伤害。
+static func consume_rotation_bonus(c: Dictionary) -> bool:
+	if not bool((c.get("evolutions", {}) as Dictionary).get("threefold_rotation", false)):
+		return false
+	if int(c.get("completed_cycles", 0)) > 0 and bool(c.get("rotation_pending", false)):
+		c["rotation_pending"] = false
+		return true
+	return false

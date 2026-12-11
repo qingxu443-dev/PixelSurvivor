@@ -54,7 +54,7 @@ func _run() -> void:
 			_expect(SkillText.delta(branch, 2) != "", "%s has a lv3 note" % branch)
 			_expect(SkillText.delta(branch, 4) != "", "%s has a lv5 note" % branch)
 			_expect(SkillText.delta(branch, 9) != "", "%s has a lv10 note" % branch)
-	_expect(branch_count == 42, "42 exclusive branches total (%d)" % branch_count)
+	_expect(branch_count == 54, "54 exclusive branches total (%d)" % branch_count)
 	_expect(empty.is_empty(), "no empty level text (%s)" % ", ".join(empty.slice(0, 4)))
 
 	# 2. 空话清理：不再出现没有数字的"提升/增加"。

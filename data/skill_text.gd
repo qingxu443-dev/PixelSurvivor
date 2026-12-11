@@ -193,6 +193,32 @@ static func delta(id: String, lv: int) -> String:
 			if nxt in [7, 9, 10]:
 				return "领域内击杀累积额外伤害（最多 +35%）"
 			return "结束爆发伤害 +12%"
+		# ---------------- 佩施塔 ----------------
+		"vow_guard":
+			return "守誓承伤比例 +5 个百分点（当前 %.0f%%）" % (50.0 + 5.0 * float(nxt - 1))
+		"lure_path":
+			return "诱饵半径 +15 px，猎印持续 +1 秒（当前 %d px / %d 秒）" % [120 + 15 * (nxt - 1), 4 + (nxt - 1)]
+		"thorn_hunt":
+			return "旅伴攻击伤害 +15%%（当前 +%d%%）" % (15 * (nxt - 1))
+		"blood_echo":
+			return "雪恨上限 +15 点（当前 %d 点）" % (100 + 15 * (nxt - 1))
+		"nameless_vessel":
+			return "旅伴生命 +20%%，召回消耗 -5 点（当前消耗 %d 点）" % maxi(45 - 5 * (nxt - 1), 35)
+		"winter_finale":
+			return "完成形态循环额外获得 %d 点雪恨" % (6 * (nxt - 1))
+		# ---------------- 拉普兰德 ----------------
+		"blades":
+			return "浮游刃伤害 +12%%（当前 +%d%%）" % (12 * (nxt - 1))
+		"fracture":
+			return "刃痕上限 +1 层（当前 %d 层）" % (3 + (nxt - 1))
+		"hunt_mark":
+			return "猎印触发率 +3 个百分点，持续 +0.5 秒（当前 +%d%% / %.1f 秒）" % [3 * (nxt - 1), 3.0 + 0.5 * float(nxt - 1)]
+		"dispersion":
+			return "群刃解放持续 +1 秒（当前 %.0f 秒）" % (6.0 + float(nxt - 1))
+		"moon_trace":
+			return "月痕上限 +10 点，获取 +10%%（当前上限 %d 点）" % (100 + 10 * (nxt - 1))
+		"night_judgment":
+			return "群刃解放结算倍率 +12%%（当前 x%.2f）" % (1.0 + 0.12 * float(nxt - 1))
 	return ""
 
 
@@ -288,6 +314,32 @@ static func _milestone_note(id: String, lv: int) -> String:
 			return "术阵半径 %.0f px · 上限 %d" % [38.0 * (1.0 + 0.1 * float(int(lv >= 2) + int(lv >= 6))), 36 if lv >= 10 else (30 if lv >= 9 else 24)]
 		"finale":
 			return "结束爆发半径 %.0f px" % (150.0 * (1.0 + 0.05 * float(int(lv >= 2) + int(lv >= 4) + int(lv >= 8))))
+		# ---------------- 佩施塔 ----------------
+		"vow_guard":
+			return "守誓承伤 %.0f%%" % (50.0 + 5.0 * float(maxi(lv - 1, 0)))
+		"lure_path":
+			return "诱饵半径 %d px" % (120 + 15 * maxi(lv - 1, 0))
+		"thorn_hunt":
+			return "旅伴攻击 +%d%%" % (15 * maxi(lv - 1, 0))
+		"blood_echo":
+			return "雪恨上限 %d 点" % (100 + 15 * maxi(lv - 1, 0))
+		"nameless_vessel":
+			return "召回消耗 %d 点" % maxi(45 - 5 * maxi(lv - 1, 0), 35)
+		"winter_finale":
+			return "循环奖励 %d 雪恨" % (6 * maxi(lv - 1, 0))
+		# ---------------- 拉普兰德 ----------------
+		"blades":
+			return "浮游刃伤害 +%d%%" % (12 * maxi(lv - 1, 0))
+		"fracture":
+			return "刃痕上限 %d 层" % (3 + maxi(lv - 1, 0))
+		"hunt_mark":
+			return "猎印 +%.0f%% / %.1f 秒" % [10.0 + 3.0 * float(maxi(lv - 1, 0)), 3.0 + 0.5 * float(maxi(lv - 1, 0))]
+		"dispersion":
+			return "群刃解放 %.0f 秒" % (6.0 + float(maxi(lv - 1, 0)))
+		"moon_trace":
+			return "月痕上限 %d 点" % (100 + 10 * maxi(lv - 1, 0))
+		"night_judgment":
+			return "爆发结算 x%.2f" % (1.0 + 0.12 * float(maxi(lv - 1, 0)))
 	return ""
 
 

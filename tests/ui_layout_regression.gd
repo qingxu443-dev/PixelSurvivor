@@ -88,9 +88,9 @@ func _check_cards() -> void:
 		_assert_fits(buttons[i], "level card %d" % (i + 1))
 		_expect(buttons[i].size.x >= 100.0, "level card %d not squeezed (%.1f)" % [i + 1, buttons[i].size.x])
 
-	# 2. 七张角色卡：带图标，比文字卡高，同样不能有内容掉出去。
+	# 2. 九张角色卡（含 1.2 的两名新角色）：带图标，比文字卡高，同样不能有内容掉出去。
 	var hero_offers := []
-	for id in ["mage", "sniper", "engineer", "warden", "knight", "phase", "semmelweis"]:
+	for id in ["mage", "sniper", "engineer", "warden", "knight", "phase", "semmelweis", "peschta", "lappland"]:
 		hero_offers.append({
 			"id": "hero:" + id, "tag": "TEST", "name": id, "icon": id,
 			"desc": "以生命开启血红之域，靠近节点保持节奏，污染区域会持续压缩走位空间。",
@@ -99,7 +99,7 @@ func _check_cards() -> void:
 	game.call("show_cards", hero_offers)
 	await _settle()
 	buttons = game.get("card_buttons")
-	_expect(buttons.size() == 7, "seven hero cards built (%d)" % buttons.size())
+	_expect(buttons.size() == 9, "nine hero cards built (%d)" % buttons.size())
 	for i in range(buttons.size()):
 		_assert_fits(buttons[i], "hero card %d" % (i + 1))
 		_expect(buttons[i].size.y <= scroll.size.y,

@@ -50,7 +50,7 @@ func _run() -> void:
 
 	# SEM-001: the seventh character is registered with the full branch table.
 	_expect(Data.CHARACTERS.has("semmelweis"), "semmelweis exists in the character table")
-	_expect(Data.CHARACTERS.size() == 7, "six original characters plus semmelweis")
+	_expect(Data.CHARACTERS.size() == 9, "six original characters plus semmelweis plus the two 1.2 heroes")
 	var sem: Dictionary = Data.CHARACTERS.get("semmelweis", {})
 	_expect(sem.get("code", "") == "BLOOD", "character code is BLOOD")
 	_expect(str(sem.get("color", "")) == "c94b63", "theme colour matches the spec")

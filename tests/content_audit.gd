@@ -8,7 +8,7 @@ const Art = preload("res://art.gd")
 
 func _initialize() -> void:
 	var errors: Array[String] = []
-	if Data.CHARACTERS.size() != 7: errors.append("expected 7 characters")
+	if Data.CHARACTERS.size() != 9: errors.append("expected 9 characters")
 	var art_textures: Dictionary = Art.build()
 	var sem_sheet = art_textures.get("semmelweis_sheet")
 	var sem_portrait = art_textures.get("semmelweis_portrait")
@@ -35,8 +35,8 @@ func _initialize() -> void:
 			var choices: Dictionary = hero_data.evolutions.get(branch_id, {})
 			if choices.size() != 2: errors.append("expected two evolutions for %s.%s" % [hero_id, branch_id])
 			evolution_total += choices.size()
-	if branch_total != 42: errors.append("expected 42 exclusive branches; found %d" % branch_total)
-	if evolution_total != 84: errors.append("expected 84 evolution candidates; found %d" % evolution_total)
+	if branch_total != 54: errors.append("expected 54 exclusive branches; found %d" % branch_total)
+	if evolution_total != 108: errors.append("expected 108 evolution candidates; found %d" % evolution_total)
 	if Data.RELICS.size() != 13: errors.append("expected 13 relics")
 	if SaveManager.SCHEMA_VERSION != 2: errors.append("expected save schema v2")
 	for key in ["enemies_encountered", "elites_encountered", "bosses_encountered"]:
