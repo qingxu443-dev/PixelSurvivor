@@ -15,7 +15,7 @@ Last updated: 2026-12-11
 | 屏幕方向 | sensor landscape |
 | 预设签名 | 开启；调试构建使用临时 debug keystore |
 
-## CI Android 构建
+项目已启用 `rendering/textures/vram_compression/import_etc2_astc=true`，这是 Android 导出要求的 ETC2/ASTC 移动端纹理导入设置。开启后 Godot 会重新导入移动端纹理变体，CI 的首次导入会因此耗时更长。\n\n## CI Android 构建
 
 `.github/workflows/godot-validation.yml` 在 Godot 自动化测试通过后执行独立的 `android-debug-export` job：
 
