@@ -32,6 +32,8 @@ const AudioMgr = preload("res://systems/audio_manager.gd")
 const Relics1_2 = preload("res://systems/relics_1_2.gd")
 const Achievements1_2 = preload("res://systems/achievements_1_2.gd")
 const WarArchive = preload("res://systems/war_archive.gd")
+const MapLayout = preload("res://systems/map_layout_1_2.gd")
+const MapNavigation = preload("res://systems/map_navigation.gd")
 
 ## 精灵特效总开关。设为 false 就退回纯程序化绘制，用来隔离渲染问题。
 const VFX_SPRITES := true
@@ -135,6 +137,14 @@ var extraction_interact := ""
 var extraction_resolved := false
 var extraction_spawn_timer := 0.0
 const EXTRACTION_CELL := 40.0
+# ===== 1.2 地图布局（WP3→WP4）=====
+# 只有撤离模式会填这张表；旧模式的 world_map 保持空字典，所有碰撞/寻路调用
+# 都退化成空操作，1.1 的手写场地行为不变。
+var world_map: Dictionary = {}
+var nav_requests := 0
+const PLAYER_RADIUS := 9.0
+const NAV_INTERVAL := 0.55
+const NAV_FRAME_BUDGET := 4
 # ===== 1.2 两名新角色的局内状态 =====
 var peschta_companion := {}
 var peschta_lure_pos := Vector2.ZERO
@@ -1153,6 +1163,7 @@ func _process(delta: float) -> void:
 			freeze_time -= delta
 		else:
 			update_enemies(delta)
+			_apply_world_nav(delta)
 			update_enemy_shots(delta)
 			update_delayed_zones(delta)
 			update_boss_volleys(delta)
@@ -1212,6 +1223,8 @@ func move_player(delta: float) -> void:
 	var wall_walk := 1.15 if flame_wall_speed_time > 0.0 else 1.0
 	var movement = dir.limit_length(1.0) * 110.0 * (1.0 + 0.08 * mini(lv("speed"),5)) * wall_walk * delta
 	pos += movement
+	# 墙体分离：夹取只保证不出场，这里再保证不站在墙里（MAP-005）。
+	pos = MapLayout.resolve(world_map, pos, PLAYER_RADIUS)
 	if hero == "phase" and movement.length() > 0.1:
 		phase_charge = minf(phase_charge + movement.length() * (1.0 + 0.12 * lv("resonance")), 280.0)
 	phase_chain_timer -= delta
@@ -2136,6 +2149,10 @@ func update_shots(delta: float) -> void:
 
 ## 单步命中判定。拆出来是为了让 update_shots 能在一帧内多次调用。
 func _shot_collide(s: Dictionary) -> void:
+	# 实心墙体挡子弹：否则带墙的地图会出现隔着房间对射。
+	if not world_map.is_empty() and MapLayout.blocks_point(world_map, s.pos):
+		s.life = 0.0
+		return
 	for e in enemies:
 		if e.hp <= 0.0 or s.done.has(e.uid): continue
 		var source_id := str(s.get("source_id", "projectile"))
@@ -3675,8 +3692,10 @@ func pick_kind() -> String:
 
 func spawn_enemy(kind: String, at: Vector2, force_elite: bool = false, forced_elite_type: String = "") -> void:
 	var p = at.clamp(Vector2.ZERO, MAP.size)
+	# 布局层存在时要先把落点从墙里吸出来，否则新单位会卡在墙内（MAP-011）。
+	p = MapLayout.snap_to_open(world_map, p, 12.0)
 	if p.distance_to(pos) < 180:
-		p = (pos * 2.0 - at).clamp(Vector2.ZERO, MAP.size)
+		p = MapLayout.snap_to_open(world_map, (pos * 2.0 - at).clamp(Vector2.ZERO, MAP.size), 12.0)
 	if p.distance_to(pos) < 180:
 		return
 	var data = Data.KINDS[kind]
@@ -3713,6 +3732,7 @@ func spawn_fixed_entity(kind: String, at: Vector2, size: float = 26.0) -> Dictio
 	if not Data.KINDS.has(kind):
 		return {}
 	var p: Vector2 = at.clamp(Vector2.ZERO, MAP.size)
+	p = MapLayout.snap_to_open(world_map, p, 12.0)
 	var data = Data.KINDS[kind]
 	next_uid += 1
 	var entity := {"uid": next_uid, "kind": kind, "pos": p, "hp": 12.0, "max_life": 12.0, "elite": false,
@@ -3905,6 +3925,8 @@ func _update_phase_enemy(e: Dictionary, delta: float, step: float, toward: Vecto
 
 func update_enemies(delta: float) -> void:
 	for e in enemies:
+		# 记录本帧起点：墙体寻路要按"这一帧实际走了多远"重定向，见 _apply_world_nav。
+		e["nav_from"] = e.pos
 		if float(e.get("hp", 0.0)) <= 0.0:
 			continue
 		if bool(e.get("fixed", false)):
@@ -4203,6 +4225,10 @@ func update_enemy_shots(delta: float) -> void:
 				if s.pos.distance_to(pos) < float(s.radius): hurt_player(int(s.get("damage", 1)), str(s.get("source_id", "elite_disruptor")))
 			continue
 		s.pos += s.vel * delta
+		# 敌方子弹同样被墙吃掉，避免隔墙命中。
+		if not world_map.is_empty() and MapLayout.blocks_point(world_map, s.pos):
+			s.life = 0.0
+			continue
 		if s.pos.distance_to(pos) < 9:
 			hurt_player(int(s.get("damage",1)), str(s.get("source_id", "enemy_projectile")))
 			s.life = 0
@@ -4706,7 +4732,11 @@ func start_new_run() -> void:
 		if RecordStore.last_error != "": record_write_error = RecordStore.last_error
 	var rng = RandomNumberGenerator.new(); rng.seed = int(run_config.seed)
 	seed(rng.seed)
-	pos = MAP.size / 2
+	_build_world_map()
+	# 显式标注 Vector2：world_map.get() 是 Variant，直接赋给 pos 会让
+	# 后续 `var x := pos.xxx()` 的类型推断失败（GDScript 的分析器会退回 Variant）。
+	var spawn_point: Vector2 = world_map.get("spawn", MAP.size / 2)
+	pos = spawn_point
 	hp = 6; max_hp = 6; temp_hearts.clear(); chest_shields.clear(); invincible = 0.0; regen_timer = 0.0; shield_timer = 0.0; still_time = 0.0; freeze_time = 0.0
 	relics.clear(); relic_upgrades.clear(); pending_relic = ""; evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
 	for relic_id in Data.RELICS.keys(): damage_by_relic[relic_id] = 0.0
@@ -4722,6 +4752,7 @@ func start_new_run() -> void:
 	for facility_id in Catalog.FACILITIES:
 		if facility_nodes.size() >= 3: break
 		var facility_pos = (pos + Vector2.from_angle(randf()*TAU)*randf_range(260.0,480.0)).clamp(Vector2(60,60),MAP.size-Vector2(60,60))
+		facility_pos = MapLayout.snap_to_open(world_map, facility_pos, 18.0)
 		facility_nodes.append({"id":facility_id,"pos":facility_pos,"used":false})
 	boss_spawned = false; boss_defeated = false; challenge_wave = 0; challenge_success = false
 	if flame_runner != null:
@@ -4755,6 +4786,63 @@ func start_new_run() -> void:
 	_save_profile_checked()
 
 # ===== 1.2 限时撤离模式 =====
+## 1.2 WP3→WP4：为撤离模式生成一张带墙体的布局。
+## 非撤离模式一律清空 world_map —— 1.1 的场地是手写的，不能因为新系统凭空长墙。
+func _build_world_map() -> void:
+	world_map = {}
+	nav_requests = 0
+	if mode_id != "extraction":
+		return
+	world_map = MapLayout.build(map_id, int(run_config.seed))
+	world_map["blocked_40"] = MapLayout.blocked_cells_for_grid(world_map, EXTRACTION_CELL)
+	if not (world_map.get("problems", []) as Array).is_empty():
+		say("布局校验未通过，本局改用备用开放布局。")
+	if OS.is_debug_build():
+		print("[map] " + MapLayout.summary(world_map))
+
+
+## 墙体寻路：敌人仍按各自的原逻辑直线移动，这一遍只修正"被墙挡住"的那部分位移。
+## 直线可达就完全不干预；被墙挡住时沿 BFS 的下一格方向走同样距离，
+## 各兵种的速度、冲刺、退避逻辑都不用改（预案 MAP-006 / 54.4 的节流寻路）。
+func _apply_world_nav(_delta: float) -> void:
+	if world_map.is_empty():
+		return
+	nav_requests = 0
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0 or bool(e.get("fixed", false)):
+			continue
+		var from: Vector2 = e.get("nav_from", e.pos)
+		var moved := from.distance_to(e.pos)
+		var radius := maxf(float(e.get("size", 20.0)) * 0.45, 6.0)
+		if moved > 0.5 and not MapLayout.line_clear(world_map, from, pos):
+			var point := _nav_waypoint(e, from)
+			if point != pos:
+				e.pos = from + from.direction_to(point) * moved
+		e.pos = MapLayout.resolve(world_map, e.pos, radius)
+
+
+func _nav_waypoint(e: Dictionary, from: Vector2) -> Vector2:
+	var path: Array = e.get("nav_path", [])
+	if time >= float(e.get("nav_next", 0.0)) or path.is_empty():
+		# 单帧预算：满图敌人同时转身时，寻路请求必须排队，不能把一帧拖爆。
+		e["nav_next"] = time + NAV_INTERVAL + float(int(e.get("uid", 0)) % 5) * 0.03
+		path = []
+		if nav_requests < NAV_FRAME_BUDGET:
+			nav_requests += 1
+			var raw := MapNavigation.find_path(world_map["layout"], MapLayout.cell_of(from), MapLayout.cell_of(pos))
+			if raw.size() >= 2:
+				path = raw
+		e["nav_path"] = path
+	if path.size() < 2:
+		return pos
+	for i in range(1, path.size()):
+		var cell: Vector2i = path[i]
+		var point := MapLayout.cell_center(cell)
+		if point.distance_to(from) > MapLayout.CELL * 0.55:
+			return point
+	return pos
+
+
 ## 初始化一局撤离：运行上下文、任务图、撤离状态机、敌人调度与奖励账本。
 ## 所有数值来自 core/extraction_rules.gd 的占位配置（PLACEHOLDER=true）。
 func _start_extraction_run() -> void:
@@ -4784,10 +4872,16 @@ func _start_extraction_run() -> void:
 	extraction_resolved = false
 	extraction_interact = ""
 	extraction_spawn_timer = 0.0
-	# 终端放在出生点一侧，撤离台放在远端，保证两者之间有真实的跑图距离。
-	var angle := randf() * TAU
-	extraction_device_pos = (pos + Vector2.from_angle(angle) * 260.0).clamp(Vector2(90, 90), MAP.size - Vector2(90, 90))
-	extraction_pad_pos = (pos + Vector2.from_angle(angle + PI) * 520.0).clamp(Vector2(120, 120), MAP.size - Vector2(120, 120))
+	# 终端与撤离台来自 1.2 的布局层：终端在离出生点最远的交互房间，
+	# 撤离台在右下模块，两者之间由生成器保证真实可走的路线（MAP-012/013）。
+	if not world_map.is_empty():
+		extraction_device_pos = world_map["device"]
+		extraction_pad_pos = world_map["pad"]
+	else:
+		# 布局层缺失（老存档/异常路径）时才退回旧的极坐标落位。
+		var angle := randf() * TAU
+		extraction_device_pos = (pos + Vector2.from_angle(angle) * 260.0).clamp(Vector2(90, 90), MAP.size - Vector2(90, 90))
+		extraction_pad_pos = (pos + Vector2.from_angle(angle + PI) * 520.0).clamp(Vector2(120, 120), MAP.size - Vector2(120, 120))
 	# 1.2 零物资撤离：不提供开局设施补给，只能靠地图掉落。
 	if extraction_variant_id == "zero_supply":
 		facility_nodes.clear()
@@ -4851,6 +4945,8 @@ func _spawn_extraction_wave(delta: float) -> void:
 	var occupied: Array = []
 	for enemy in enemies:
 		occupied.append([int(enemy.pos.x / EXTRACTION_CELL), int(enemy.pos.y / EXTRACTION_CELL)])
+	# 墙体占用：调度器按 40 px 网格判断落点，墙里的格子等同于"已被占用"。
+	occupied.append_array(world_map.get("blocked_40", []))
 	# 实际存活数量回写调度器，击杀后并发上限立刻恢复。
 	extraction_director["active_count"] = enemies.size()
 	var wave := EncounterDirector.spawn_wave(
@@ -6128,6 +6224,8 @@ func update_map_hazards(delta: float) -> void:
 	if map_hazard_timer <= 0.0:
 		map_hazard_timer = 38.0 if map_id == "industrial" else 32.0
 		var center = (pos + Vector2.from_angle(randf()*TAU)*randf_range(110.0,240.0)).clamp(Vector2(50,50),MAP.size-Vector2(50,50))
+		# 危险区必须落在可站立的地面上：墙里的红圈既打不到人，又会被当成 bug 上报。
+		center = MapLayout.snap_to_open(world_map, center, 8.0)
 		map_hazards.append({"pos":center,"radius":62.0 if map_id != "rift" else 72.0,"warning":1.4,"life":2.2,"active":false})
 		if extraction_variant_id != "signal_silence":
 			say("地图危险预警！观察地面标记并移动。")
@@ -7396,6 +7494,12 @@ func draw_space() -> void:
 	elif map_id == "winter_forest": bg = Color("101a18")
 	elif map_id == "moon_hunt": bg = Color("0d1424")
 	draw_rect(MAP, bg)
+	# 撤离模式有真实墙体：地面 + 墙块 + 外墙描边。旧模式继续走下面的程序化装饰，
+	# 两套画法不混用，避免墙体被星云圆斑盖成一片糊。
+	if not world_map.is_empty():
+		_draw_world_walls()
+		draw_rect(MAP, Color("4de1ff"), false, 4)
+		return
 	# 星云原来是 4 层各 12% 的同心圆，叠到中心约 40% —— 在远景里就是一块
 	# 230 px 的纯紫膏药。改成同一套衰减，边缘几乎透明。
 	for n in [[Vector2(350, 300), 230.0, Color("3b1f6b")], [Vector2(1200, 850), 280.0, Color("0f4a66")], [Vector2(1150, 220), 170.0, Color("5c1f4a")]]:
@@ -7438,6 +7542,32 @@ func draw_space() -> void:
 	draw_circle(Vector2(260, 940), 38, Color("5a3550"))
 	draw_circle(Vector2(250, 930), 12, Color("7a4c72", 0.55))
 	draw_rect(MAP, Color("4de1ff"), false, 4)
+
+
+func _draw_world_walls() -> void:
+	# 墙块的填充与描边在一次生成里算好（见 map_layout_1_2._pack），
+	# 这一帧只负责把预计算的矩形和线段画出去，不做逐格邻居判断。
+	var theme: Dictionary = world_map.get("theme", {})
+	var floor_color := Color(str(theme.get("floor", "101522")))
+	var wall_color := Color(str(theme.get("wall", "232a36")))
+	var edge_color := Color(str(theme.get("edge", "5b6a80")))
+	var cell := float(world_map.get("cell", 50.0))
+	draw_rect(MAP, floor_color)
+	var grid := Color(edge_color, 0.06)
+	var x := 0.0
+	while x <= MAP.size.x:
+		draw_line(Vector2(x, 0), Vector2(x, MAP.size.y), grid, 1.0)
+		x += cell
+	var y := 0.0
+	while y <= MAP.size.y:
+		draw_line(Vector2(0, y), Vector2(MAP.size.x, y), grid, 1.0)
+		y += cell
+	for rect in world_map.get("wall_rects", []):
+		var wall: Rect2 = rect
+		draw_rect(wall, wall_color)
+	for segment in world_map.get("wall_edges", []):
+		var pair: Array = segment
+		draw_line(pair[0], pair[1], Color(edge_color, 0.62), 2.0)
 
 
 func _draw_flame_branches() -> void:

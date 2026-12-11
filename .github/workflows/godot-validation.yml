@@ -209,6 +209,17 @@ jobs:
             echo "1.2 map navigation regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 map layout bridge regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/map_layout_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "MAP LAYOUT REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'LAYOUT FAILURE:|MAP LAYOUT REGRESSION FAILED:'; then
+            echo "1.2 map layout bridge regression reported failures."
+            exit 1
+          fi
       - name: Run 1.2 enemy roster regression
         shell: bash
         run: |

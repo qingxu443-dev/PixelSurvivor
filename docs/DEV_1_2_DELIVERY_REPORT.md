@@ -56,10 +56,10 @@ WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗
 
 | 项目 | 1.1 基线 | `dev/1.2` 当前 |
 |---|---|---|
-| CI Godot 脚本步骤 | 28 | **51**（新增 20 个 1.2 套件；`feedback_mapping_regression` 扩到 452 断言、`facility_catalog_regression` 213 断言、`enemy_roster_regression` 188 断言） |
-| 本地全量回归 | 28/28 | **51/51 PASS**（Godot 4.7.2 headless，按 workflow 自身 `grep -q` + `ci_strict_grep.sh` 判定；具名敌人后复跑 106 s） |
-| 1.2 新增断言数 | — | 93 + 38 + 27 + 30 + 34 + 59 + 58 + 104 + 45 + 55 + 188 + 213 + 188 = **1423** |
-| Python 静态审计 | 5/5 PASS | **5/5 PASS**（regression 150/150、upgrade 42/42、asset_integrity 15 项、gdscript_sanity 119 文件、source_audit） |
+| CI Godot 脚本步骤 | 28 | **52**（新增 20 个 1.2 套件；`feedback_mapping_regression` 扩到 452 断言、`facility_catalog_regression` 213 断言、`enemy_roster_regression` 188 断言、`map_layout_1_2_regression` 46 断言） |
+| 本地全量回归 | 28/28 | **52/52 PASS**（Godot 4.7.2 headless，按 workflow 自身 `grep -q` + `ci_strict_grep.sh` 判定；地图接线后复跑 110.9 s） |
+| 1.2 新增断言数 | — | 93 + 38 + 27 + 30 + 34 + 59 + 58 + 104 + 45 + 55 + 188 + 213 + 188 + 46 = **1469** |
+| Python 静态审计 | 5/5 PASS | **5/5 PASS**（regression 153/153、upgrade 42/42、asset_integrity 15 项、gdscript_sanity 121 文件、source_audit） |
 | 旧模式回归 | 27 套件全绿 | **27 套件仍全绿**，零既有断言被改动 |
 | CI 远端 | run `48709231668` success | **run [`48787308713`](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48787308713) success**（sha `060d35e`）：godot job 全绿（含 20 个 1.2 新套件 + 静态审计），Android job 全绿（含 APK 导出） |
 | Android 产物 | 1.1 debug APK | **PixelSurvivor-1.1-Android-debug**（31,675,150 B，过期 2027-01-10），CI 已产出可安装包；**真机安装与长局仍未验证** |
@@ -124,7 +124,7 @@ WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗
 | **阻塞** | Android 真机验收 | ≥30 分钟真机长局量化、视觉与手感确认、APK 导出（缺 Java 17 + Android SDK）、正式 release keystore 与签名 |
 | 高 | DEC-01～15 冻结 | 撤离三段时间模型、开放条件分层、经济四类资源口径、复合去重键已按预案实现，但**时长/数量/倍率全部为占位值**，需评审冻结 |
 | 高 | 1.2 新美术部分落地 | **六个具名敌人已落地**（数值/造型/调度/行为/音效全链路，见追加 8）；两个 Boss、六类撤离设施实体、失控城区地块、四张大图**仍未开始**；现状 Boss 仍是「坦克放大 + 红环」，六类设施共用同一个 16×16 青方块。缺口清单、制作路径分档与 ID 映射见项目目录《PixelSurvivor_1.2_美术资源盘点与ID映射》 |
-| 高 | 失控城区地块前置 | `main.gd` 未引用 `map_chunks` / `map_generator` / `map_navigation`（WP2–WP4 目前只有测试在跑），地块图集必须先接线后出图 |
+| 高 | 失控城区地块与设施实体 | **WP3→WP4 已接线**（`systems/map_layout_1_2.gd` + `main.gd`，见追加 9）：撤离模式现在跑生成布局、有真实墙体与寻路；仍是**工业区/荒原/裂隙三张既有地图共用同一套几何规则**，「失控城区」这张图本身（主题地块、10 类设施分布、路线角色）未开始；六类设施共用同一个 16×16 青方块 |
 | 高 | 角色计数与美术审计扩展 | 并入 `data.gd:CHARACTERS` 时需同步 `content_audit.gd` 计数与 `upgrade_audit.py` 分支覆盖 |
 | 中 | 音频包覆盖缺口 | open-game-sfx-index 的 `music-jingles`（85 条）与部分 sci-fi 音效仍未接入；**撤离阶段 BGM 层次已补齐**（`extraction` / `extraction_hold`）；**敌人侧 9 条 `foe_*` 已接 7 条**（击落/施放/起爆×2/重踏/吟唱/抢夺），未接的 2 条是 `foe_drone_approach`（循环底噪，待循环播放器）与 `foe_guard_plate`（格挡受击，装甲守卫暂无格挡机制）；设施侧 12 条 `fac_*` 仍待设施实体落地 |
 | 中 | 循环音播放器 | `foe_drone_approach` / `world_facility_hum` 是 5 s 循环素材，现有 8 个播放器是一次性池位，需补独立循环 player + 距离衰减；本机无 `ffmpeg`，转码走云主机 |
@@ -153,3 +153,39 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 4. 音频包剩余覆盖（`music-jingles` 等）与循环播放器，随 WP3/WP4 实体一起接；
 5. 真机长局 + 手感确认（含塞梅挑战难度的手感复核）+ release keystore 签名；
 6. 决策 `main` 同步策略并发布。
+
+## 8. 追加 9：WP3→WP4 地图接线（撤离模式开始跑生成布局）
+
+**改动前的事实**：`map_chunks` / `map_generator` / `map_navigation` 三个模块只有各自的回归测试在跑，`main.gd` 对它们的引用数是 0；一局撤离的场地是固定的 1600×1200 空场，终端与撤离台用极坐标随机落位，没有任何墙体、没有可达性校验。这意味着 MAP-001/002/005/006/011/012/013 全套用例都没有被测对象。
+
+**这一版做了什么**
+
+| 事项 | 落点 |
+|---|---|
+| 布局桥接层：语义网格 → 世界坐标/墙块/描边/锚点/占位格 | `systems/map_layout_1_2.gd`（新增，约 330 行） |
+| `generator_version` + `layout_hash`（FNV-1a：版本+种子+网格） | `map_layout_1_2.gd:GENERATOR_VERSION / layout_hash()` |
+| 生成后校验与失败回退（全开放备用布局） | `build()` → `MapNavigation.validate_navigation()` → `open_fallback()` |
+| 地图外圈封墙（模块在边缘开出的门口不再通向虚空） | `_seal_border()` |
+| 出生点/任务终端/撤离台来自布局；终端取"离出生点最远的交互格" | `_pack()` / `_pick_device()` |
+| 玩家墙体分离（圆形 vs 格） | `main.gd:move_player()` → `MapLayout.resolve(PLAYER_RADIUS)` |
+| 敌人墙体分离 + 节流寻路（直线可达不动，被挡则沿 BFS 下一格走同样距离） | `main.gd:_apply_world_nav()` / `_nav_waypoint()`，单帧寻路预算 4 次、单敌 0.55 s 一次 |
+| 刷怪/设施/危险区落点吸附到空地 | `spawn_enemy()` / `spawn_fixed_entity()` / 设施落位 / `update_map_hazards()` |
+| 调度器 40 px 网格识别墙体占用 | `_spawn_extraction_wave()` + `blocked_cells_for_grid()` |
+| 子弹被墙吃掉（双向） | `_shot_collide()` / `update_enemy_shots()` |
+| 墙体绘制：地面网格 + 墙块填充 + 只描外墙边 | `main.gd:_draw_world_walls()`，`wall_rects` / `wall_edges` 在生成时预计算 |
+| 三张既有地图各自的墙色/地色主题 | `map_layout_1_2.gd:THEMES` |
+
+**边界与取舍（写清楚以免被当成已完成）**
+
+- 只有 `mode_id == "extraction"` 会生成布局；生存/无限/挑战三模式 `world_map` 为空字典，所有碰撞与寻路调用退化成空操作，1.1 手写场地与既有 27 套件行为不变。
+- 敌人仍按各自原逻辑直线移动，寻路只做"这一帧被墙挡住"的位移重定向；贴墙摩擦、门口拥堵是已知现象，没有做 NavMesh 或流场。
+- 冲刺类技能（相位突进、猎杀精英的锁定冲刺）可能在拐角擦过墙体一帧，下一次 `resolve` 会推回来，没有做连续碰撞检测。
+- 在露天地图里 `resolve()` 每帧对每个单位最多查 4 格，40 敌人的开销可忽略；寻路按 `NAV_FRAME_BUDGET=4` 排队，不会出现整帧全图 BFS。
+- 「失控城区」这张新地图、10 类设施的主题分布、路线角色（主/快捷/高危/迂回/撤离）**仍未做**，本次只把生成器接进了既有三张图。
+
+**验证**
+
+- 新套件 `tests/map_layout_1_2_regression.gd`：46 断言，覆盖同种子同哈希（MAP-001）、版本化与换种子换哈希（MAP-002）、出生/终端/平台三点可走通（MAP-012/013）、全封死地图必须回退（MAP-014 雏形）、圆心入墙必被推出（MAP-005）、外圈封闭、越界视为墙（MAP-016）、40 px 占用格一致性、8 个种子的动线压力。
+- 本地全量：**52/52 PASS，110.9 s**；`extraction_mode_regression` 三局均打印真实 `layout_hash`（如 `industrial seed=3489130955 hash=27035003 walls=103`），确认走的是生成布局而不是回退分支。
+- 静态审计 0 failure（`gdscript_sanity` 121 文件）。
+
