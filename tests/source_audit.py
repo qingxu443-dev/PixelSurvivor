@@ -139,7 +139,7 @@ if branch_total != 54: errors.append(f"1.2 target is 54 branches; source has {br
 if candidate_total != 108: errors.append(f"1.2 target is 108 candidates; source has {candidate_total}")
 
 for const_name, source, expected in [
-    ("COMMON", data, 14), ("RELICS", data, 13),
+    ("COMMON", data, 14), ("RELICS", data, 31),
     ("COMBO_EVOLUTIONS", catalog, 8), ("ELITES", catalog, 5),
     ("BOSSES", catalog, 3), ("EVENTS", catalog, 5), ("FACILITIES", catalog, 4),
 ]:

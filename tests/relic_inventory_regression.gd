@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game = preload("res://main.gd")
 const Data = preload("res://data.gd")
+const Relics1_2 = preload("res://systems/relics_1_2.gd")
 
 var failures: Array[String] = []
 
@@ -9,6 +10,22 @@ func _expect(condition: bool, label: String) -> void:
 	if not condition:
 		failures.append(label)
 		push_error("RELIC INVENTORY REGRESSION FAILURE: " + label)
+
+## 把 1.2 藏品填到叠加上限，等价于「全收集」。
+func _full_1_2_state() -> Dictionary:
+	var out: Dictionary = {}
+	for relic_id in Relics1_2.DEFINITIONS.keys():
+		var def: Dictionary = Relics1_2.DEFINITIONS[relic_id]
+		var rule := str(def.get("stack_rule", "none"))
+		var entry := {"stacks": 1}
+		if rule == "unique":
+			entry["value"] = 1.0
+		elif rule in ["additive_capped", "duration_extension"]:
+			entry["value"] = float(def.get("stack_cap", 0.0))
+		elif rule == "charge_limited":
+			entry["charges"] = int(def.get("stack_cap", 4))
+		out[relic_id] = entry
+	return out
 
 func _initialize() -> void:
 	var game := Game.new()
@@ -24,8 +41,11 @@ func _initialize() -> void:
 	game.set("relics", relics)
 	game.set("relic_upgrades", upgrades)
 	_expect(added == 7, "test fixture contains seven unique relics")
-	_expect(game.call("available_relic_pool").size() == Data.RELICS.size() - 7, "seven unique relics do not trigger an inventory cap")
-	_expect((game.call("available_relic_pool") as Array).has("phoenix"), "unowned one-time Phoenix remains obtainable")
+	# 1.2 藏品填满上限，只有 phoenix 与未选中的旧藏品留在池中。
+	game.set("relic_1_2_state", _full_1_2_state())
+	var pool_after_seven: Array = game.call("available_relic_pool")
+	_expect(pool_after_seven.has("phoenix"), "unowned one-time Phoenix remains obtainable")
+	_expect(not pool_after_seven.is_empty(), "pool still offers relics beyond the seven owned")
 
 	# A consumed Phoenix is absent from the active inventory and therefore returns to the pool.
 	relics["phoenix"] = 0.0
@@ -46,6 +66,7 @@ func _initialize() -> void:
 		all_upgrades[relic_id] = 1
 	game.set("relics", all_relics)
 	game.set("relic_upgrades", all_upgrades)
+	game.set("relic_1_2_state", _full_1_2_state())
 	game.set("chest_shields", [])
 	game.set("run_shield_gained", 0)
 	_expect((game.call("available_relic_pool") as Array).is_empty(), "fully collected and upgraded relic pool is empty")

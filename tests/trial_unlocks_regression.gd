@@ -48,7 +48,7 @@ func _run() -> void:
 
 
 func _test_registry() -> void:
-	expect(ModeRegistry.CHALLENGES.size() == 8, "eight challenges are registered")
+	expect(ModeRegistry.CHALLENGES.size() == 11, "eleven challenges are registered (8 base + 3 extraction variants)")
 	for challenge_id in ["winter_return", "moonhunt"]:
 		expect(ModeRegistry.CHALLENGES.has(challenge_id), "trial %s is registered" % challenge_id)
 		var entry: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {})

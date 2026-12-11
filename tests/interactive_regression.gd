@@ -2,6 +2,7 @@ extends SceneTree
 
 const ChallengeSkills = preload("res://data/challenge_skills.gd")
 const Data = preload("res://data.gd")
+const Relics1_2 = preload("res://systems/relics_1_2.gd")
 
 var game: Node2D
 var failures: Array[String] = []
@@ -128,6 +129,20 @@ func _run() -> void:
 	all_relics.erase("phoenix")
 	game.set("relics", all_relics.duplicate(true))
 	game.set("relic_upgrades", all_relic_upgrades.duplicate(true))
+	# 1.2 藏品也填到叠加上限，让池里只剩 phoenix 一件可选。
+	var full_state: Dictionary = {}
+	for relic_id in Relics1_2.DEFINITIONS.keys():
+		var def: Dictionary = Relics1_2.DEFINITIONS[relic_id]
+		var rule := str(def.get("stack_rule", "none"))
+		var entry := {"stacks": 1}
+		if rule == "unique":
+			entry["value"] = 1.0
+		elif rule in ["additive_capped", "duration_extension"]:
+			entry["value"] = float(def.get("stack_cap", 0.0))
+		elif rule == "charge_limited":
+			entry["charges"] = int(def.get("stack_cap", 4))
+		full_state[relic_id] = entry
+	game.set("relic_1_2_state", full_state.duplicate(true))
 	game.set("choosing", false)
 	game.get("overlay").visible = false
 	game.call("open_chest")
@@ -141,13 +156,29 @@ func _run() -> void:
 		twelve_owned[str(relic_ids[relic_index])] = 0.0
 	game.set("relics", twelve_owned)
 	game.set("relic_upgrades", {})
+	game.set("relic_1_2_state", {})
 	game.set("choosing", false)
 	game.get("overlay").visible = false
 	game.call("grant_relic", str(relic_ids[relic_ids.size() - 1]))
-	_expect((game.get("relics") as Dictionary).size() == relic_ids.size(), "all thirteen distinct relics coexist without a replacement prompt")
-	_expect(not bool(game.get("choosing")) and not bool(game.get("overlay").visible), "granting the thirteenth relic does not open replacement UI")
+	_expect((game.get("relics") as Dictionary).size() == relic_ids.size(), "all distinct relics coexist without a replacement prompt")
+	_expect(not bool(game.get("choosing")) and not bool(game.get("overlay").visible), "granting the last relic does not open replacement UI")
 	game.set("relics", all_relics)
 	game.set("relic_upgrades", all_relic_upgrades)
+	# 1.2 藏品用独立状态跟踪；把它们的叠加上限填满，才能等价于「全收集」。
+	var full_1_2_state: Dictionary = {}
+	for relic_id in Relics1_2.DEFINITIONS.keys():
+		var def: Dictionary = Relics1_2.DEFINITIONS[relic_id]
+		var rule := str(def.get("stack_rule", "none"))
+		var entry := {"stacks": 1}
+		if rule == "unique":
+			entry["value"] = 1.0
+			entry["charges"] = int(def.get("per_run_limit", 1))
+		elif rule in ["additive_capped", "duration_extension"]:
+			entry["value"] = float(def.get("stack_cap", 0.0))
+		elif rule == "charge_limited":
+			entry["charges"] = int(def.get("stack_cap", 4))
+		full_1_2_state[relic_id] = entry
+	game.set("relic_1_2_state", full_1_2_state)
 	game.set("choosing", false)
 	game.get("overlay").visible = false
 	game.call("open_chest")

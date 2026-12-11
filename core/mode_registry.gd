@@ -132,6 +132,53 @@ const CHALLENGES := {
 			"gold":[{"m":"gold_seeds","op":">=","v":3},{"m":"extinguish_success","op":"==","v":0},{"m":"env_hp","op":"<=","v":3}]
 		},
 		"rewards":{"archive":"challenge_archive_flame_calamity","badge":"badge_flame_calamity","title":"title_flame_calamity"}
+	},
+	# ===== 1.2 撤离规则变体挑战（预案 9.1 / 32.1）=====
+	# 这三个变体复用限时撤离流程，通过 challenge_id 携带规则差异。
+	"zero_supply": {
+		"available":true, "name":"零物资撤离",
+		"desc":"开局不携带额外临时补给，完成主任务并在限时内撤离。",
+		"objective":"在无额外开局补给的情况下完成主任务并成功撤离。",
+		"failure":"玩家死亡、超时或关键目标失败。",
+		"time":900.0, "hero_id":"", "map_id":"", "map_fixed":false, "hud":"timer",
+		"pool":"",
+		"extraction_variant":true, "variant":"zero_supply",
+		"rating":{
+			"bronze":[],
+			"silver":[{"m":"extraction_time","op":"<=","v":720.0}],
+			"gold":[{"m":"extraction_time","op":"<=","v":600.0},{"m":"hp_damage","op":"<=","v":3}]
+		},
+		"rewards":{"archive":"challenge_archive_zero_supply","badge":"badge_zero_supply","title":"title_zero_supply"}
+	},
+	"high_risk_recovery": {
+		"available":true, "name":"高危回收",
+		"desc":"精英出现频率与任务区威胁提高，高价值物资集中于高风险路线。",
+		"objective":"至少带出一项高价值回收物并成功撤离。",
+		"failure":"玩家死亡、超时，或未能带出任何高价值回收物。",
+		"time":900.0, "hero_id":"", "map_id":"", "map_fixed":false, "hud":"timer",
+		"pool":"",
+		"extraction_variant":true, "variant":"high_risk",
+		"rating":{
+			"bronze":[{"m":"high_value_carried","op":">=","v":1}],
+			"silver":[{"m":"high_value_carried","op":">=","v":2},{"m":"elite_kills","op":">=","v":4}],
+			"gold":[{"m":"high_value_carried","op":">=","v":3},{"m":"elite_kills","op":">=","v":6}]
+		},
+		"rewards":{"archive":"challenge_archive_high_risk_recovery","badge":"badge_high_risk_recovery","title":"title_high_risk_recovery"}
+	},
+	"signal_silence": {
+		"available":true, "name":"信号静默",
+		"desc":"关闭部分自动扫描与远距离标记；主任务、生命与危险预警保留。",
+		"objective":"在信息受限的情况下完成主任务并撤离。",
+		"failure":"玩家死亡、超时或任务关键目标失败。",
+		"time":900.0, "hero_id":"", "map_id":"", "map_fixed":false, "hud":"timer",
+		"pool":"",
+		"extraction_variant":true, "variant":"signal_silence",
+		"rating":{
+			"bronze":[],
+			"silver":[{"m":"extraction_time","op":"<=","v":720.0}],
+			"gold":[{"m":"extraction_time","op":"<=","v":600.0},{"m":"hp_damage","op":"<=","v":4}]
+		},
+		"rewards":{"archive":"challenge_archive_signal_silence","badge":"badge_signal_silence","title":"title_signal_silence"}
 	}
 }
 const MAPS := {

@@ -27,6 +27,9 @@ const DevLog = preload("res://systems/dev_log.gd")
 const VfxLibrary = preload("res://systems/vfx_library.gd")
 const SkillText = preload("res://data/skill_text.gd")
 const AudioMgr = preload("res://systems/audio_manager.gd")
+const Relics1_2 = preload("res://systems/relics_1_2.gd")
+const Achievements1_2 = preload("res://systems/achievements_1_2.gd")
+const WarArchive = preload("res://systems/war_archive.gd")
 
 ## 精灵特效总开关。设为 false 就退回纯程序化绘制，用来隔离渲染问题。
 const VFX_SPRITES := true
@@ -179,7 +182,16 @@ var still_time = 0.0
 var freeze_time = 0.0
 var relics = {}          # id -> 冷却剩余秒数
 var relic_upgrades = {}
+# 1.2 藏品的单局运行状态：id -> {stacks, value, charges, cooldown, used}
+var relic_1_2_state: Dictionary = {}
+# 战术标记器：uid -> 标记剩余秒数
+var relic_marked_targets: Dictionary = {}
 var pending_relic = ""
+# 1.2 撤离规则变体挑战 ID（zero_supply / high_risk_recovery / signal_silence），空为普通撤离。
+var extraction_variant_id := ""
+# 1.2 撤离变体的结算指标：带出的高价值物资数、撤离完成时间。
+var extraction_high_value_carried := 0
+var extraction_complete_time := -1.0
 var evolution_queue: Array[String] = []
 var evolution_delay: Dictionary = {}
 var pending_evolution_branch := ""
@@ -1287,7 +1299,25 @@ func say(text: String) -> void:
 
 # ================= 藏品 =================
 func available_relic_pool() -> Array:
-	return Data.RELICS.keys().filter(func(k): return not relics.has(k) or int(relic_upgrades.get(k,0)) < 1)
+	return Data.RELICS.keys().filter(func(k):
+		# 1.2 藏品按 mode_tags 过滤：撤离专属只进撤离模式。
+		if not Relics1_2.allowed_in_mode(k, mode_id, challenge_id):
+			return false
+		# 1.2 藏品：unique 已持有则排除；达到叠加上限则排除；否则放行（可重复强化）。
+		if Relics1_2.DEFINITIONS.has(k):
+			var rule := str(Relics1_2.DEFINITIONS[k].get("stack_rule", "none"))
+			if rule == "unique" and _relic_1_2_held(k):
+				return false
+			if rule in ["additive_capped", "duration_extension"] and _relic_1_2_held(k):
+				var cap := float(Relics1_2.DEFINITIONS[k].get("stack_cap", 0.0))
+				if _relic_1_2_value(k) >= cap - 0.001:
+					return false
+			if rule == "charge_limited" and _relic_1_2_held(k):
+				var charges := int(relic_1_2_state.get(k, {}).get("charges", 0))
+				if charges >= int(Relics1_2.DEFINITIONS[k].get("stack_cap", 4)):
+					return false
+			return true
+		return not relics.has(k) or int(relic_upgrades.get(k,0)) < 1)
 
 func award_chest_exhaustion_shield() -> void:
 	chest_shields.append(10.0)
@@ -1317,6 +1347,10 @@ func open_chest() -> void:
 	choosing = true; title.text = "// 补给箱：三选一"; info.text = "藏品数量没有上限；重复获取可强化已有藏品。"; show_cards(offers)
 
 func grant_relic(id: String) -> void:
+	# 1.2 藏品走独立状态与叠加规则（unique / additive_capped / duration_extension / charge_limited）。
+	if Relics1_2.DEFINITIONS.has(id):
+		_grant_relic_1_2(id)
+		return
 	if relics.has(id):
 		if int(relic_upgrades.get(id,0)) < 1:
 			relic_upgrades[id] = 1
@@ -1332,6 +1366,53 @@ func grant_relic(id: String) -> void:
 	if id == "pact": add_temp(1)
 	say("获得藏品「%s」" % Data.RELICS[id].name)
 	overlay.visible = false; choosing = false; release_sticks()
+
+## 1.2 藏品的获取与重复叠加。stacks 是获取次数，value 是当前累计效果值。
+func _grant_relic_1_2(id: String) -> void:
+	var def: Dictionary = Relics1_2.DEFINITIONS[id]
+	var rule := str(def.get("stack_rule", "none"))
+	var state: Dictionary = relic_1_2_state.get(id, {"stacks": 0, "value": 0.0, "charges": 0, "used": 0})
+	state["stacks"] = int(state.get("stacks", 0)) + 1
+	var discovered_relics: Array = profile.get("codex",{}).get("relics",[])
+	if not discovered_relics.has(id): discovered_relics.append(id)
+	profile.codex.relics = discovered_relics
+	_save_profile_checked()
+	match rule:
+		"unique":
+			state["value"] = 1.0
+			state["charges"] = int(def.get("per_run_limit", 1))
+		"additive_capped":
+			var cap := float(def.get("stack_cap", 0.0))
+			var first := float(def.get("first", 0.0))
+			var extra := float(def.get("extra", 0.0))
+			if int(state.get("stacks", 0)) == 1:
+				state["value"] = first
+			else:
+				state["value"] = minf(cap, float(state.get("value", 0.0)) + extra)
+		"duration_extension":
+			var base := float(def.get("base_duration", def.get("on_elite_kill_speed_duration", def.get("base_seconds", 0.0))))
+			var extend := float(def.get("repeat_extends", 1.0))
+			var cap2 := float(def.get("stack_cap", base))
+			if int(state.get("stacks", 0)) == 1:
+				state["value"] = base
+			else:
+				state["value"] = minf(cap2, float(state.get("value", 0.0)) + extend)
+		"charge_limited":
+			var cap3 := int(def.get("stack_cap", 4))
+			state["charges"] = mini(cap3, int(state.get("charges", 0)) + int(def.get("repeat_charge", 1)))
+	relic_1_2_state[id] = state
+	if not relics.has(id):
+		relics[id] = 0.0
+	say("获得藏品「%s」" % Data.RELICS[id].name)
+	overlay.visible = false; choosing = false; release_sticks()
+
+## 1.2 藏品是否已在本局获得过。
+func _relic_1_2_held(id: String) -> bool:
+	return relic_1_2_state.has(id)
+
+## 1.2 藏品当前累计效果值。
+func _relic_1_2_value(id: String) -> float:
+	return float(relic_1_2_state.get(id, {}).get("value", 0.0))
 
 # [状态文字, 颜色]
 func relic_state(id: String) -> Array:
@@ -1365,6 +1446,182 @@ func update_relics(delta: float) -> void:
 		relics.satellite = Data.RELICS.satellite.cd * (1.0 if int(relic_upgrades.get("satellite",0)) == 0 else 0.85)
 		for g in gems:
 			g.pulled = true
+	_tick_relics_1_2(delta)
+
+# ================= 1.2 藏品效果执行 =================
+## 击败精英/Boss：超频芯片攻速提升、便携电容技能冷却恢复。
+func _trigger_relic_1_2_on_elite_kill() -> void:
+	if _relic_1_2_held("overclock_chip"):
+		var oc: Dictionary = relic_1_2_state["overclock_chip"]
+		if float(oc.get("cooldown", 0.0)) <= 0.0:
+			oc["active"] = float(Relics1_2.DEFINITIONS["overclock_chip"].get("on_elite_kill_speed_duration", 5.0))
+			oc["cooldown"] = float(Relics1_2.DEFINITIONS["overclock_chip"].get("internal_cooldown", 12.0))
+			relic_1_2_state["overclock_chip"] = oc
+			say("超频芯片激活：攻速提升")
+			sfx("ui_confirm")
+	if _relic_1_2_held("portable_capacitor"):
+		var pc: Dictionary = relic_1_2_state["portable_capacitor"]
+		var used := int(pc.get("used", 0))
+		var cap := int(Relics1_2.DEFINITIONS["portable_capacitor"].get("per_run_limit", 3))
+		if used < cap:
+			pc["used"] = used + 1
+			relic_1_2_state["portable_capacitor"] = pc
+			_restore_skill_cooldowns(float(Relics1_2.DEFINITIONS["portable_capacitor"].get("cd_restore", 0.08)))
+			say("便携电容：技能冷却恢复")
+			sfx("ui_confirm")
+
+## 便携电容/应急装甲等需要「缩短所有技能计时器」的效果。
+func _restore_skill_cooldowns(ratio: float) -> void:
+	for key in timers.keys():
+		if str(key) == "main":
+			continue
+		timers[key] = float(timers[key]) * (1.0 - ratio)
+
+## 1.2 藏品每帧推进：超频芯片计时/冷却、战区扫描器、精英追踪器、
+## 急救注射器与应急装甲的低血检测。
+func _tick_relics_1_2(delta: float) -> void:
+	for id in relic_1_2_state.keys():
+		var st: Dictionary = relic_1_2_state[id]
+		if st.has("cooldown"):
+			st["cooldown"] = maxf(0.0, float(st["cooldown"]) - delta)
+		if st.has("active"):
+			st["active"] = maxf(0.0, float(st["active"]) - delta)
+		relic_1_2_state[id] = st
+	# 急救注射器：生命首次低于 30% 时回血（每局一次）。
+	if _relic_1_2_held("emergency_stim") and not _relic_1_2_used("emergency_stim"):
+		if float(hp) <= float(max_hp) * float(Relics1_2.DEFINITIONS["emergency_stim"].get("hp_threshold", 0.30)):
+			_set_relic_1_2_used("emergency_stim")
+			var heal_amount := int(ceil(float(max_hp) * float(Relics1_2.DEFINITIONS["emergency_stim"].get("heal_ratio", 0.12))))
+			heal(heal_amount, "relic_emergency_stim")
+			say("急救注射器：生命回复")
+			sfx("extraction_beacon_start")
+	# 应急装甲（经典模式低血入口）：生命首次低于 35% 时给护盾（每局一次）。
+	if _relic_1_2_held("emergency_armor") and not _relic_1_2_used("emergency_armor"):
+		var trigger := false
+		if mode_id == "extraction":
+			trigger = false  # 撤离入口在 start_beacon 处理
+		elif float(hp) <= float(max_hp) * float(Relics1_2.DEFINITIONS["emergency_armor"].get("hp_threshold", 0.35)):
+			trigger = true
+		if trigger:
+			_set_relic_1_2_used("emergency_armor")
+			_grant_armor_shield()
+	# 战区扫描器：每 18 秒扫描一次附近掉落与精英方向。
+	if _relic_1_2_held("warsector_scanner"):
+		var ws: Dictionary = relic_1_2_state["warsector_scanner"]
+		if not ws.has("scan_timer"):
+			ws["scan_timer"] = float(Relics1_2.DEFINITIONS["warsector_scanner"].get("scan_interval", 18.0))
+		ws["scan_timer"] = float(ws["scan_timer"]) - delta
+		if float(ws["scan_timer"]) <= 0.0:
+			ws["scan_timer"] = float(Relics1_2.DEFINITIONS["warsector_scanner"].get("scan_interval", 18.0))
+			var radius := _relic_1_2_value("warsector_scanner")
+			if radius <= 0.0: radius = float(Relics1_2.DEFINITIONS["warsector_scanner"].get("base_radius", 260.0))
+			_scan_warsector(radius)
+		relic_1_2_state["warsector_scanner"] = ws
+	# 战术标记器：精英/Boss 首次进入视野自动标记，被标记目标受击加成。
+	if _relic_1_2_held("tactical_marker"):
+		_tick_tactical_marker(delta)
+	# 标记到期衰减。
+	for uid in relic_marked_targets.keys():
+		relic_marked_targets[uid] = maxf(0.0, float(relic_marked_targets[uid]) - delta)
+		if float(relic_marked_targets[uid]) == 0.0:
+			relic_marked_targets.erase(uid)
+
+## 战术标记器：精英/Boss 首次进入视野自动标记（内置 14 秒冷却）。
+func _tick_tactical_marker(delta: float) -> void:
+	var tm: Dictionary = relic_1_2_state.get("tactical_marker", {})
+	if not tm.has("cooldown"):
+		tm["cooldown"] = 0.0
+	tm["cooldown"] = maxf(0.0, float(tm["cooldown"]) - delta)
+	if float(tm["cooldown"]) > 0.0:
+		relic_1_2_state["tactical_marker"] = tm
+		return
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if not (bool(e.get("elite", false)) or bool(e.get("boss", false))):
+			continue
+		if (e.pos as Vector2).distance_to(pos) > 600.0:
+			continue
+		var uid := int(e.get("uid", -1))
+		if relic_marked_targets.has(uid):
+			continue
+		relic_marked_targets[uid] = float(Relics1_2.DEFINITIONS["tactical_marker"].get("mark_seconds", 4.0))
+		tm["cooldown"] = float(Relics1_2.DEFINITIONS["tactical_marker"].get("internal_cooldown", 14.0))
+		say("战术标记：锁定目标")
+		break
+	relic_1_2_state["tactical_marker"] = tm
+
+## 战术标记器对被标记目标的伤害加成。
+func _tactical_marker_bonus(uid: int) -> float:
+	if not _relic_1_2_held("tactical_marker"):
+		return 0.0
+	if not relic_marked_targets.has(uid):
+		return 0.0
+	var base := float(Relics1_2.DEFINITIONS["tactical_marker"].get("base_damage_bonus", 0.08))
+	return base
+
+## 战区扫描器：标记附近掉落物与可见精英方向。
+func _scan_warsector(radius: float) -> void:
+	var marked := 0
+	for g in gems:
+		if (g.pos as Vector2).distance_to(pos) <= radius:
+			marked += 1
+	for e in enemies:
+		if bool(e.get("elite", false)) and (e.pos as Vector2).distance_to(pos) <= radius:
+			marked += 1
+	if marked > 0:
+		fx.append({"type": "ring", "pos": pos, "radius": radius, "life": 0.4, "color": Color("55d9e8", 0.35)})
+		say("战区扫描：发现 %d 处目标" % marked)
+
+## 应急装甲：获得 15% 生命护盾（临时生命形式），持续 5 秒。
+func _grant_armor_shield() -> void:
+	var shield_ratio := float(Relics1_2.DEFINITIONS["emergency_armor"].get("shield_ratio", 0.15))
+	var count := int(ceil(float(max_hp) * shield_ratio))
+	for i in count:
+		if temp_hearts.size() < TEMP_CAP:
+			add_temp(1)
+	say("应急装甲：护盾展开")
+	sfx("extraction_beacon_start")
+
+## 绝缘涂层：按累计减免比例（百分比）判定是否抵消一次环境伤害。
+func _insulation_reduces() -> bool:
+	if not _relic_1_2_held("insulation_coat"):
+		return false
+	var value := _relic_1_2_value("insulation_coat")
+	if value <= 0.0:
+		value = float(Relics1_2.DEFINITIONS["insulation_coat"].get("first_reduction", 0.25))
+	var chance := minf(value, float(Relics1_2.DEFINITIONS["insulation_coat"].get("max_reduction", 0.40)))
+	return randf() < chance
+
+## 1.2 藏品是否已消耗（once / 每局限次效果）。
+func _relic_1_2_used(id: String) -> bool:
+	return bool(relic_1_2_state.get(id, {}).get("consumed", false))
+
+## 震荡弹匣：普攻命中概率减速普通敌人（精英减半，Boss 不受移动减速）。
+func _apply_shock_magazine(e: Dictionary) -> void:
+	var uid := int(e.get("uid", -1))
+	var now := float(Time.get_ticks_msec()) / 1000.0
+	var last: float = float(relic_1_2_state.get("shock_magazine", {}).get("last_%d" % uid, -99.0))
+	var cd := float(Relics1_2.DEFINITIONS["shock_magazine"].get("same_target_cd", 4.0))
+	if now - last < cd:
+		return
+	var chance := float(Relics1_2.DEFINITIONS["shock_magazine"].get("base_chance", 0.08))
+	var strength := float(Relics1_2.DEFINITIONS["shock_magazine"].get("slow_strength", 0.25))
+	var seconds := float(Relics1_2.DEFINITIONS["shock_magazine"].get("slow_seconds", 1.5))
+	if bool(e.get("boss", false)):
+		return  # Boss 不受移动减速
+	if bool(e.get("elite", false)):
+		strength *= 0.5
+	if randf() < chance:
+		slow(e, strength, seconds, "relic_shock_magazine")
+		var st: Dictionary = relic_1_2_state.get("shock_magazine", {})
+		st["last_%d" % uid] = now
+		relic_1_2_state["shock_magazine"] = st
+
+func _set_relic_1_2_used(id: String) -> void:
+	var st: Dictionary = relic_1_2_state.get(id, {})
+	st["consumed"] = true
+	relic_1_2_state[id] = st
 
 # ================= 伤害 =================
 func power() -> float:
@@ -1449,6 +1706,13 @@ func is_fire_source(source_id: String) -> bool:
 func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = false, allow_combo_triggers: bool = true) -> float:
 	if float(e.get("hp", 0.0)) <= 0.0: return 0.0
 	var hp_before := maxf(float(e.get("hp", 0.0)), 0.0)
+	# 1.2 战术标记器：对被标记目标造成伤害提高。
+	var mark_bonus := _tactical_marker_bonus(int(e.get("uid", -1)))
+	if mark_bonus > 0.0:
+		amount *= 1.0 + mark_bonus
+	# 1.2 震荡弹匣：普攻命中概率减速普通敌人（精英减半，Boss 仅反馈）。
+	if _relic_1_2_held("shock_magazine") and source_id != "" and not source_id.begins_with("relic_"):
+		_apply_shock_magazine(e)
 	# 1.2 新角色命中钩子：荆棘飞刃命中给雪恨（同一目标每秒最多一次）。
 	if source_id == "peschta_thorn" and not peschta_companion.is_empty():
 		var uid := int(e.get("uid", -1))
@@ -1877,7 +2141,13 @@ func attack(delta: float) -> void:
 	hero_skill_time = maxf(0.0, hero_skill_time - delta)
 	var intervals = {"mage": 0.65, "sniper": 1.5, "engineer": 0.28, "warden": 0.9, "knight": 0.82, "phase": 0.85, "semmelweis": 0.9, "peschta": 0.80, "lappland": 1.35}
 	var overclock_factor = 0.9 if int(relic_upgrades.get("overclock",0)) == 0 else 0.85
-	var interval = intervals[hero] * (1.0 - 0.06 * mini(lv("rate"),5)) * (overclock_factor if relics.has("overclock") else 1.0)
+	# 1.2 超频芯片：击败精英/Boss 后短暂攻速提升。
+	var overclock_chip_factor := 1.0
+	if _relic_1_2_held("overclock_chip"):
+		var oc_state: Dictionary = relic_1_2_state.get("overclock_chip", {})
+		if float(oc_state.get("active", 0.0)) > 0.0:
+			overclock_chip_factor = 1.0 - float(Relics1_2.DEFINITIONS["overclock_chip"].get("on_elite_kill_speed_amount", 0.12))
+	var interval = intervals[hero] * (1.0 - 0.06 * mini(lv("rate"),5)) * (overclock_factor if relics.has("overclock") else 1.0) * overclock_chip_factor
 	if skills.has("evo_zeal") and hp >= max_hp * 0.8: interval *= 0.8
 	interval = maxf(0.18,interval)
 	timers["main"] = timers.get("main", 0.0) - delta
@@ -3819,6 +4089,12 @@ func on_kill(e: Dictionary) -> void:
 	if not discovered_enemies.has(e.kind): discovered_enemies.append(e.kind)
 	profile.codex.enemies = discovered_enemies
 	if e.get("elite",false): profile.stats.elite_kills = int(profile.stats.get("elite_kills",0)) + 1
+	# 1.2 藏品：击败精英/Boss 触发超频芯片（攻速提升）与便携电容（技能冷却恢复）。
+	if e.get("elite", false) or e.get("boss", false):
+		_trigger_relic_1_2_on_elite_kill()
+	# 1.2 高危回收变体：击败精英带出高价值回收物。
+	if e.get("elite", false) and extraction_variant_id == "high_risk_recovery":
+		extraction_high_value_carried += 1
 	var xp_value: int = int(Data.KINDS[e.kind].xp) * (4 if bool(e.elite) else 1)
 	if storm_active and e.pos.distance_to(event_pos) < 180.0: xp_value = int(ceil(float(xp_value) * 1.20))
 	gems.append({"pos": e.pos, "value": xp_value, "pulled": false})
@@ -4134,6 +4410,7 @@ func show_difficulty_select() -> void:
 	show_cards(offers)
 
 func start_new_run() -> void:
+	extraction_variant_id = ""
 	if not HeroUnlocks.can_use(profile, hero, mode_id, challenge_id):
 		say("塞梅尔维斯尚未解锁。请先完成专属挑战《猩红循环》。")
 		mode_id = "challenge"
@@ -4155,6 +4432,10 @@ func start_new_run() -> void:
 			map_id = str(challenge.get("map_id", map_id))
 			show_difficulty_select()
 			return
+		# 1.2 撤离规则变体：复用限时撤离流程，挑战身份保留在 challenge_id。
+		if bool(challenge.get("extraction_variant", false)):
+			mode_id = "extraction"
+			extraction_variant_id = challenge_id
 	run_config = RunConfig.create(mode_id,map_id,difficulty_id,challenge_id,hero,int(Time.get_unix_time_from_system()) + randi())
 	if mode_id == "challenge":
 		RecordStore.register_challenge_start(run_config)
@@ -4213,6 +4494,17 @@ func start_new_run() -> void:
 ## 所有数值来自 core/extraction_rules.gd 的占位配置（PLACEHOLDER=true）。
 func _start_extraction_run() -> void:
 	var rules := ExtractionRules.with_overrides({})
+	# 1.2 撤离规则变体：零物资 / 高危回收 / 信号静默。
+	match extraction_variant_id:
+		"zero_supply":
+			# 零物资：不提供额外开局临时补给（无初始限时生命/临时护盾）。
+			rules["no_starting_supplies"] = true
+		"high_risk_recovery":
+			# 高危回收：精英频率提高、高价值物资集中高风险路线（调度器压力提升）。
+			rules["high_risk"] = true
+		"signal_silence":
+			# 信号静默：关闭部分自动扫描与远距离标记（HUD 省略地图危险预警文本）。
+			rules["signal_silence"] = true
 	extraction_ctx = RunContext.create(run_config)
 	RunContext.transition(extraction_ctx, RunContext.PHASE_EXPLORE)
 	extraction_mission = MissionGraph.create([
@@ -4231,7 +4523,13 @@ func _start_extraction_run() -> void:
 	var angle := randf() * TAU
 	extraction_device_pos = (pos + Vector2.from_angle(angle) * 260.0).clamp(Vector2(90, 90), MAP.size - Vector2(90, 90))
 	extraction_pad_pos = (pos + Vector2.from_angle(angle + PI) * 520.0).clamp(Vector2(120, 120), MAP.size - Vector2(120, 120))
-	say("限时撤离：抵达信标终端完成任务，然后在撤离台启动信标。")
+	# 1.2 零物资撤离：不提供开局设施补给，只能靠地图掉落。
+	if extraction_variant_id == "zero_supply":
+		facility_nodes.clear()
+	if extraction_variant_id == "signal_silence":
+		say("信号静默：自动扫描与远距离标记已关闭，仅保留主任务与危险预警。")
+	else:
+		say("限时撤离：抵达信标终端完成任务，然后在撤离台启动信标。")
 
 ## 撤离模式敌人类型映射：调度器用战术语义名，主流程用既有敌种。
 func _extraction_kind_for(kind: String) -> String:
@@ -4307,6 +4605,10 @@ func _resolve_extraction(success: bool, reason: String) -> void:
 	if extraction_resolved:
 		return
 	extraction_resolved = true
+	# 1.2 撤离变体指标：记录撤离完成时间与带出高价值物资（成功撤离至少带出一项基础回收物）。
+	if success:
+		extraction_complete_time = time
+		extraction_high_value_carried = maxi(1, extraction_high_value_carried)
 	var outcome := ExtractionFlow.REASON_SUCCESS if success else ExtractionFlow.REASON_TIMEOUT
 	var resolution := ExtractionFlow.resolve(extraction_flow, outcome)
 	var claimed := false
@@ -4326,10 +4628,36 @@ func _extraction_interact() -> void:
 				ExtractionFlow.set_signal_available(extraction_flow, true)
 				say("信标终端已启动，前往撤离台。")
 				sfx("extraction_signal_ready")
+				# 1.2 便携电容：完成设施交互恢复技能冷却（撤离入口）。
+				if _relic_1_2_held("portable_capacitor"):
+					var pc: Dictionary = relic_1_2_state["portable_capacitor"]
+					var used := int(pc.get("used", 0))
+					var cap := int(Relics1_2.DEFINITIONS["portable_capacitor"].get("per_run_limit", 3))
+					if used < cap:
+						pc["used"] = used + 1
+						relic_1_2_state["portable_capacitor"] = pc
+						_restore_skill_cooldowns(float(Relics1_2.DEFINITIONS["portable_capacitor"].get("cd_restore", 0.08)))
+						say("便携电容：技能冷却恢复")
 		"pad":
+			# 1.2 备用电池：缩短撤离信标启动总时长（启动前生效，不追溯）。
+			if _relic_1_2_held("backup_battery"):
+				var bb_rules: Dictionary = extraction_flow.get("rules", {})
+				var bb_reduce := float(Relics1_2.DEFINITIONS["backup_battery"].get("reduce_percent", 0.12))
+				var bb_cap := float(Relics1_2.DEFINITIONS["backup_battery"].get("max_total_percent", 0.20))
+				var bb_value := _relic_1_2_value("backup_battery")
+				if bb_value <= 0.0: bb_value = bb_reduce
+				var shorten := minf(bb_value, bb_cap)
+				if bb_rules.has("beacon_seconds") and not bool(bb_rules.get("beacon_shortened", false)):
+					bb_rules["beacon_seconds"] = float(bb_rules["beacon_seconds"]) * (1.0 - shorten)
+					bb_rules["beacon_shortened"] = true
+					extraction_flow["rules"] = bb_rules
 			if ExtractionFlow.start_beacon(extraction_flow):
 				say("信标启动中，保持在撤离区。")
 				sfx("extraction_beacon_start")
+				# 1.2 应急装甲：首次启动信标获得护盾（每局一次）。
+				if _relic_1_2_held("emergency_armor") and not _relic_1_2_used("emergency_armor"):
+					_set_relic_1_2_used("emergency_armor")
+					_grant_armor_shield()
 			elif not MissionGraph.main_done(extraction_mission):
 				say("主任务未完成，撤离点尚未开放。")
 				sfx("ui_error")
@@ -4368,7 +4696,7 @@ func show_codex() -> void:
 	info.text = "角色档案内按角色展开技能分支；其他资料按类别查看。"
 	show_cards([
 		{"id":"codex_category:heroes","tag":"PERSONNEL","name":"角色总览","desc":"角色资料与专属技能分支", "color":Color("55d9e8")},
-		{"id":"codex_category:relics","tag":"RELICS","name":"藏品档案","desc":"13 件藏品与触发规则", "color":Color("d5b56b")},
+		{"id":"codex_category:relics","tag":"RELICS","name":"藏品档案","desc":"31 件藏品与触发规则", "color":Color("d5b56b")},
 		{"id":"codex_category:enemies","tag":"HOSTILES","name":"敌人档案","desc":"基础敌人与机制精英", "color":Color("c76d72")},
 		{"id":"codex_category:bosses","tag":"BOSS","name":"Boss 档案","desc":"地图终局 Boss", "color":Color("d58b68")},
 		{"id":"codex_category:world","tag":"THEATER","name":"战场档案","desc":"地图、动态事件与设施", "color":Color("69b9a2")},
@@ -4671,7 +4999,14 @@ func show_achievements() -> void:
 	for id in names:
 		var unlocked = ach.has(id)
 		offers.append({"id":"achievement_entry","tag":"已解锁" if unlocked else "未解锁","name":names[id],"desc":"已达成" if unlocked else "继续远征以达成此目标。","color":Color("ffd23f") if unlocked else Color("697386")})
-	info.text = "已解锁成就：%d / 8 · 累计出击 %d · 胜利 %d · 击杀 %d" % [ach.size(),int(profile.stats.get("runs",0)),int(profile.stats.get("wins",0)),int(profile.stats.get("kills",0))]
+	# 1.2 新增成就（撤离 / 挑战类）。
+	for id in Achievements1_2.DEFINITIONS:
+		if names.has(id):
+			continue
+		var unlocked := ach.has(id)
+		offers.append({"id":"achievement_entry","tag":"已解锁" if unlocked else "未解锁","name":str(Achievements1_2.DEFINITIONS[id]["name"]),"desc":"已达成" if unlocked else "继续远征以达成此目标。","color":Color("ffd23f") if unlocked else Color("697386")})
+	var total_ach := Achievements1_2.DEFINITIONS.size()
+	info.text = "已解锁成就：%d / %d · 累计出击 %d · 胜利 %d · 击杀 %d" % [ach.size(), total_ach, int(profile.stats.get("runs",0)), int(profile.stats.get("wins",0)), int(profile.stats.get("kills",0))]
 	offers.append({"id":"records","tag":"RECORDS","name":"详细纪录","desc":"按模式与地图查看个人最佳","color":Color("55d9e8")})
 	offers.append({"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")})
 	show_cards(offers)
@@ -5451,7 +5786,8 @@ func update_map_hazards(delta: float) -> void:
 		map_hazard_timer = 38.0 if map_id == "industrial" else 32.0
 		var center = (pos + Vector2.from_angle(randf()*TAU)*randf_range(110.0,240.0)).clamp(Vector2(50,50),MAP.size-Vector2(50,50))
 		map_hazards.append({"pos":center,"radius":62.0 if map_id != "rift" else 72.0,"warning":1.4,"life":2.2,"active":false})
-		say("地图危险预警！观察地面标记并移动。")
+		if extraction_variant_id != "signal_silence":
+			say("地图危险预警！观察地面标记并移动。")
 	for hazard in map_hazards:
 		if not hazard.active:
 			hazard.warning -= delta
@@ -5459,7 +5795,10 @@ func update_map_hazards(delta: float) -> void:
 		else:
 			hazard.life -= delta
 			if pos.distance_to(hazard.pos) < hazard.radius:
-				if map_id == "industrial": hurt_player(1)
+				# 1.2 绝缘涂层：概率减免环境伤害（1 点整型伤害按百分比折算成减免概率）。
+				if _insulation_reduces():
+					pass
+				elif map_id == "industrial": hurt_player(1)
 				elif map_id == "wastes":
 					if invincible <= 0.0: hurt_player(1)
 				else:
@@ -5563,7 +5902,10 @@ func rating_metrics() -> Dictionary:
 		"env_hp": 0,
 		"fast_seeds": 0,
 		"mid_seeds": 0,
-		"gold_seeds": 0
+		"gold_seeds": 0,
+		"extraction_time": extraction_complete_time if extraction_complete_time >= 0.0 else time,
+		"high_value_carried": extraction_high_value_carried,
+		"elite_kills": int(profile.stats.get("elite_kills", 0))
 	}
 	if challenge_id == "crimson_circulation" and crimson_runner != null:
 		metrics.merge(crimson_runner.metrics(), true)
@@ -5583,7 +5925,9 @@ func rating_metrics() -> Dictionary:
 	return metrics
 
 func calculate_challenge_rating(success: bool) -> Dictionary:
-	if mode_id != "challenge":
+	# 1.2 撤离规则变体：mode_id 已切到 extraction，但评级仍按 challenge 语义计算。
+	var is_variant := extraction_variant_id != ""
+	if mode_id != "challenge" and not is_variant:
 		return {"tier":"none", "conditions":{}}
 	if not success:
 		return {"tier":"failed", "conditions":{}}
@@ -5751,7 +6095,27 @@ func _finalize_run(success: bool, reason: String) -> void:
 	var unlocks = {"first_run":int(profile.stats.runs)>=1,"first_win":int(profile.stats.wins)>=1,"hundred_kills":int(profile.stats.kills)>=100,"thousand_kills":int(profile.stats.kills)>=1000,"level_ten":int(profile.stats.get("max_level", 0))>=10,"first_elite":int(profile.stats.get("elite_kills",0))>0,"first_boss":int(profile.stats.get("boss_kills",0))>0,"all_heroes":profile.stats.get("heroes_used",[]).size()>=Data.CHARACTERS.size()}
 	for id in unlocks:
 		if unlocks[id] and not achievements.has(id): achievements.append(id)
+	# 1.2 成就扩展：由实际游戏事件记录的撤离/挑战成就，幂等写入。
+	var ach_result := {
+		"success": success, "mode_id": mode_id, "challenge_id": challenge_id, "map_id": map_id,
+		"kills": kills, "time": time, "elite_kills": int(profile.stats.get("elite_kills", 0)),
+		"final_stage_extracted": false, "high_value_carried": extraction_high_value_carried > 0,
+		"no_side_used": false, "all_sides_done": false, "beacon_never_failed": false,
+		"damage_less": run_hp_damage == 0, "rapid_action": false, "main_done": bool(extraction_flow.get("mission", {}).get("nodes", []).size() > 0),
+	}
+	for new_ach in Achievements1_2.evaluate(profile, ach_result):
+		if not achievements.has(new_ach): achievements.append(new_ach)
 	profile.achievements = achievements
+	# 1.2 局外战区档案：记录本次远征。
+	if success or mode_id == "extraction":
+		WarArchive.record(profile, {
+			"success": success, "mode_id": mode_id, "challenge_id": challenge_id, "map_id": map_id,
+			"hero": hero, "time": time, "kills": kills,
+			"elite_kills": int(profile.stats.get("elite_kills", 0)),
+			"boss_kills": 0, "resources_carried": extraction_high_value_carried,
+			"main_done": bool(extraction_flow.get("mission", {}).get("nodes", []).size() > 0),
+			"side_done": false,
+		})
 	var semmelweis_unlock_granted := HeroUnlocks.grant_after_trial(profile, hero, mode_id, challenge_id, success)
 	var profile_saved := _save_profile_checked()
 	if semmelweis_unlock_granted and not profile_saved:

@@ -363,6 +363,39 @@ jobs:
             echo "1.2 Lappland manual focus regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 relics definition regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/relics_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "RELICS 1.2 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'RELICS 1.2 FAILURE:|RELICS 1.2 REGRESSION FAILED:'; then
+            echo "1.2 relics definition regression reported failures."
+            exit 1
+          fi
+      - name: Run 1.2 achievements and war archive regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/achievements_archive_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "ACHIEVEMENT/ARCHIVE 1.2 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'ACHIEVEMENT/ARCHIVE 1.2 FAILURE:|ACHIEVEMENT/ARCHIVE 1.2 REGRESSION FAILED:'; then
+            echo "1.2 achievements and war archive regression reported failures."
+            exit 1
+          fi
+      - name: Run 1.2 extraction variant challenge regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/extraction_variant_regression.gd 2>&1 | tee "$log"
+          grep -q "EXTRACTION VARIANT REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'EXTRACTION VARIANT FAILURE:|EXTRACTION VARIANT REGRESSION FAILED:'; then
+            echo "1.2 extraction variant challenge regression reported failures."
+            exit 1
+          fi
       - name: Run Semmelweis unlock flow regression
         shell: bash
         run: |

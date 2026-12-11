@@ -219,4 +219,26 @@ const RELICS := {
 	"stasis":    {"name": "时停怀表", "icon": "时", "type": "cool", "cd": 30.0, "desc": "受伤时定住全场 2 秒"},
 	"blackhole": {"name": "奇点瓶", "icon": "奇", "type": "cool", "cd": 20.0, "desc": "定时在敌群中生成黑洞"},
 	"satellite": {"name": "回收卫星", "icon": "卫", "type": "cool", "cd": 30.0, "desc": "定时吸取全图经验"},
+	# ===== 1.2 新增 18 件藏品（预案 77 节，提案版未冻结）=====
+	# 8 通用
+	"overclock_chip":   {"name": "超频芯片", "icon": "芯", "type": "cond", "desc": "击败精英或 Boss 后攻速 +12%，持续 5 秒（12 秒内置冷却）"},
+	"tactical_marker":  {"name": "战术标记器", "icon": "标", "type": "cond", "desc": "精英/Boss 首次进入视野自动标记 4 秒，对其伤害 +8%"},
+	"insulation_coat":  {"name": "绝缘涂层", "icon": "涂", "type": "passive", "desc": "地面危险/火焰/电击区域伤害 -25%（递减叠加，上限 40%）"},
+	"magnet_collector": {"name": "回收磁吸器", "icon": "吸", "type": "passive", "desc": "自动吸附 120px 内经验与掉落，速度 1.5 倍"},
+	"emergency_stim":   {"name": "急救注射器", "icon": "注", "type": "cond", "desc": "生命首次低于 30% 时立即回复最大生命 12%（每局一次）"},
+	"shock_magazine":   {"name": "震荡弹匣", "icon": "震", "type": "cond", "desc": "普攻命中 8% 概率使普通敌人减速 25% 持续 1.5 秒"},
+	"decoy_beacon":     {"name": "诱饵信号器", "icon": "饵", "type": "cool", "cd": 25.0, "desc": "主动放置诱饵吸引普通敌人 4 秒（每局 2 次）"},
+	"warsector_scanner": {"name": "战区扫描器", "icon": "扫", "type": "passive", "desc": "每 18 秒扫描 260px 标记掉落与精英方向"},
+	# 4 双模式适配
+	"emergency_armor":  {"name": "应急装甲", "icon": "甲", "type": "cond", "desc": "撤离时启动信标获 15% 生命护盾 5 秒；经典模式生命低于 35% 触发（每局一次）"},
+	"portable_capacitor": {"name": "便携电容", "icon": "容", "type": "cond", "desc": "完成设施交互/击败精英恢复 8% 技能冷却（每局 3 次）"},
+	"elite_tracker":    {"name": "精英追踪器", "icon": "踪", "type": "cond", "desc": "精英/Boss 进入视野在 HUD 显示方向 3 秒"},
+	"overload_fuse":    {"name": "过载保险丝", "icon": "丝", "type": "once", "desc": "设施交互失败或技能被额外惩罚时抵消一次（每局一次）"},
+	# 6 撤离专属
+	"backup_battery":   {"name": "备用电池", "icon": "池", "type": "passive", "desc": "撤离信标启动时长缩短 12%（最多叠加 2 件，上限 20%）"},
+	"signal_cracker":   {"name": "信号破解器", "icon": "破", "type": "passive", "desc": "警报增援持续时间缩短 20%，增援延迟 +1 秒"},
+	"breach_tool":      {"name": "破拆工具", "icon": "拆", "type": "passive", "desc": "封锁门/仓库/路障交互时间缩短 25%（上限 35%）"},
+	"anti_recon":       {"name": "反侦察模块", "icon": "隐", "type": "passive", "desc": "普通巡逻敌人发现距离降低 15%（上限 25%）"},
+	"backup_beacon":    {"name": "备用信标", "icon": "备", "type": "once", "desc": "撤离点失效时可在备用位置启动一次替代信标（每局一次）"},
+	"battle_recorder":  {"name": "战场记录仪", "icon": "录", "type": "passive", "desc": "成功撤离时将一项支线记为额外档案（不增加战斗属性）"},
 }
