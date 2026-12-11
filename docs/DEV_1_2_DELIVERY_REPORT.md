@@ -7,12 +7,15 @@
 
 ## 0. 一句话结论
 
-`dev/1.2` 已完成 WP0–WP11，并在其上追加三项交付：**限时撤离模式已接入主流程并可玩**、
-**两名新角色的原创美术与数值平衡底座**、**关卡简报系统与塞梅挑战难度调平**。
-本地 43/43 Godot 步骤与 5 项静态审计全绿，远端 CI 全绿
+`dev/1.2` 已完成 WP0–WP11，并在其上追加六项交付：**限时撤离模式已接入主流程并可玩**、
+**两名新角色的原创美术与数值平衡底座**、**关卡简报系统与塞梅挑战难度调平**、
+**两名新角色并入战斗管线（9 角色 / 54 分支 / 108 进化）**、
+**第八/九/十章藏品、挑战、成就与局外战区档案**、
+**撤离 BGM 双层次与 30 条设施/敌人音效入仓**。
+本地 49/49 Godot 步骤与 5 项静态审计全绿，远端 CI 全绿
 （run `48749670258`：godot job 53 步 + Android job 14/14，APK 已产出）；
-**两名新角色的战斗管线接入与 Android 真机验收仍未完成**，因此 1.2 目前是
-「系统层与撤离玩法可用、可回归验证」，还不是「可发布的 1.2 客户端」。
+**Android 真机验收与 1.2 新增美术（六敌人 / 两 Boss / 六类撤离设施 / 失控城区地块）仍未完成**，
+因此 1.2 目前是「系统层与撤离玩法可用、可回归验证」，还不是「可发布的 1.2 客户端」。
 
 > 远端推送方式说明：本机网络层代理拦截了 `github.com/<repo>.git/info/refs`
 > （CONNECT 502），但 `api.github.com` 可用，故分支通过 **GitHub REST Git Data API**
@@ -42,6 +45,7 @@
 | 追加 3 | 关卡简报 + 难度调平 | `f197bb1` | 暂停界面关卡简报（目标/失败/机制/引导）；猩红循环难度实调 |
 | 追加 4 | 新角色战斗管线 | `7b674bf` | 佩施塔与拉普兰德并入角色表（9 角色 / 54 分支 / 108 进化）并接入 main.gd 战斗管线，可实机游玩 |
 | 追加 5 | 第八/九/十章补齐 | `3f58040` | 18 件新藏品（`systems/relics_1_2.gd`）、3 个撤离规则变体挑战（zero_supply / high_risk_recovery / signal_silence）、23 项成就（`systems/achievements_1_2.gd`）、局外战区档案（`systems/war_archive.gd`） |
+| 追加 6 | 音频第二批 | `0d75b25` | 撤离 BGM 分层（Level 2 探索 / Level 3 守点，`BGM_PATHS` 3→5）+ 30 条设施/敌人/Boss/门禁音效入仓注册（`core/entity_feedback.gd`，`SFX_PATHS` 25→55）；**实体触发待 WP3/WP4** |
 
 WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗留问题与回滚方式。
 
@@ -49,8 +53,8 @@ WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗
 
 | 项目 | 1.1 基线 | `dev/1.2` 当前 |
 |---|---|---|
-| CI Godot 脚本步骤 | 28 | **47**（新增 19 个 1.2 套件） |
-| 本地全量回归 | 28/28 | **48/48 PASS**（Godot 4.7.2 headless，按 workflow 自身 `grep -q` + `ci_strict_grep.sh` 判定） |
+| CI Godot 脚本步骤 | 28 | **49**（新增 19 个 1.2 套件；`feedback_mapping_regression` 扩到 452 断言） |
+| 本地全量回归 | 28/28 | **49/49 PASS**（Godot 4.7.2 headless，按 workflow 自身 `grep -q` + `ci_strict_grep.sh` 判定；音频第二批后复跑 76.9 s） |
 | 1.2 新增断言数 | — | 93 + 38 + 27 + 30 + 34 + 59 + 58 + 104 + 45 + 55 + 188 = **1022** |
 | Python 静态审计 | 5/5 PASS | **5/5 PASS**（regression 150/150、upgrade 42/42、asset_integrity 15 项、gdscript_sanity 95 文件、source_audit） |
 | 旧模式回归 | 27 套件全绿 | **27 套件仍全绿**，零既有断言被改动 |
@@ -69,10 +73,11 @@ WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗
 | 包 | 1.1 接入量 | 1.2 新增 | 落点 |
 |---|---|---|---|
 | open-game-sfx-index | 17 条 | **+8 条**（44.1 kHz 单声道 OGG，SHA-256 与索引官方值逐条一致） | `main.gd: SFX_PATHS` + `core/extraction_feedback.gd` |
+| open-game-sfx-index（第二批） | — | **+30 条**（实体音效：设施 12 / 敌人 9 / Boss 6 / 门禁 3，44.1 kHz 单声道 OGG q:a 4） | `main.gd: SFX_PATHS` + `core/entity_feedback.gd` |
 | Kenney UI Pack 2.0 | 7 张 | **+3 张**（灰白底，运行时染色，无损无 mipmap） | `assets/ui/extraction_*.png` |
 | PVFX Foundry 1.3.0 | 19 clip | **复用 19 个 clip 重映射 16 类事件**，不新增精灵表 | `core/extraction_feedback.gd` → `systems/vfx_library.gd` |
 | Pixel UI Sci-Fi Free | 全局主题 | 沿用；4 处授权口径已修正 | `addons/pixel_ui_scifi/` |
-| Juhani Junkala 5 Chiptunes | 3 首 | 本机无 OGG 编码器，**未新增 BGM 文件**（见遗留项） | `assets/audio/bgm/` |
+| Juhani Junkala 5 Chiptunes | 3 首 | **+2 首补齐 5/5**（Level 2 → `extraction`、Level 3 → `extraction_hold`，已接线） | `assets/audio/bgm/` |
 | Crisp Pixel Free Theme | 未采纳 | 仍未采纳 | 资料库原件 |
 
 **授权口径 4 处不一致已全部修正**（`docs/ASSET_LICENSES.md`、`docs/ASSET_SOURCES.md`）：
@@ -116,8 +121,8 @@ WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗
 | **阻塞** | Android 真机验收 | ≥30 分钟真机长局量化、视觉与手感确认、APK 导出（缺 Java 17 + Android SDK）、正式 release keystore 与签名 |
 | 高 | DEC-01～15 冻结 | 撤离三段时间模型、开放条件分层、经济四类资源口径、复合去重键已按预案实现，但**时长/数量/倍率全部为占位值**，需评审冻结 |
 | 高 | 角色计数与美术审计扩展 | 并入 `data.gd:CHARACTERS` 时需同步 `content_audit.gd` 计数与 `upgrade_audit.py` 分支覆盖 |
-| 中 | 音频包覆盖缺口 | open-game-sfx-index 的 `music-jingles`（85 条）与部分 sci-fi 音效尚未接入，撤离阶段 BGM 层次未做 |
-| 中 | BGM 转码能力 | 本机无 `ffmpeg`/`oggenc`，`5ActionChiptunes` 的 WAV 无法转 OGG；撤离阶段音乐暂时复用既有 3 首 |
+| 中 | 音频包覆盖缺口 | open-game-sfx-index 的 `music-jingles`（85 条）与部分 sci-fi 音效仍未接入；**撤离阶段 BGM 层次已补齐**（`extraction` / `extraction_hold`），设施与敌人音效已入仓但触发点待 WP3/WP4 |
+| 中 | 循环音播放器 | `foe_drone_approach` / `world_facility_hum` 是 5 s 循环素材，现有 8 个播放器是一次性池位，需在建实体时补独立循环 player + 距离衰减；本机无 `ffmpeg`，转码走云主机 |
 | 中 | 游戏内 credits 页面 | Pixel UI Sci-Fi 的 CC BY 4.0 署名需在发布版有可见入口 |
 | 低 | `main` 同步 | `main` 与 `dev/1.0` 分叉（40/15 提交、318 文件、8 个冲突文件），发布时需显式决策覆盖或合并 |
 
@@ -125,7 +130,10 @@ WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗
 
 每个 WP 为独立提交，可单独 `git revert <SHA>` 回滚，不影响其他 WP。
 WP11 的素材回滚需同时删除 `assets/audio/sfx/extraction_*.ogg`、
-`assets/ui/extraction_*.png` 及其 `.import`。整条 1.2 线可回滚到基线：
+`assets/ui/extraction_*.png` 及其 `.import`；音频第二批（`0d75b25`）额外涉及
+`assets/audio/sfx/{fac,foe,boss,world}_*.ogg`（30 条）与 `assets/audio/bgm/extraction*.ogg`，
+回滚时二进制与 `main.gd` 的键表、`core/entity_feedback.gd` 必须一起退，
+否则 `feedback_mapping_regression` 会因 `SFX_PATHS` 键数不符失败。整条 1.2 线可回滚到基线：
 
 ```bash
 git checkout dev/1.2
@@ -137,6 +145,6 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 1. 冻结 DEC-01～15 的 P0 四项；
 2. 为拉普兰德补触屏手动集火指派（目前是自动优先集火精英与 Boss）；
 3. 真机复核两个专属试炼的手感与难度（节点摆放密度、首领强度、5 分钟时限）；
-4. 补 BGM 转码工具链与音频包剩余覆盖；
+4. 音频包剩余覆盖（`music-jingles` 等）与循环播放器，随 WP3/WP4 实体一起接；
 5. 真机长局 + 手感确认（含塞梅挑战难度的手感复核）+ release keystore 签名；
 6. 决策 `main` 同步策略并发布。
