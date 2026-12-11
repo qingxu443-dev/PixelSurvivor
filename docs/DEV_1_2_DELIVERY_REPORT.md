@@ -188,4 +188,3 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 - 新套件 `tests/map_layout_1_2_regression.gd`：46 断言，覆盖同种子同哈希（MAP-001）、版本化与换种子换哈希（MAP-002）、出生/终端/平台三点可走通（MAP-012/013）、全封死地图必须回退（MAP-014 雏形）、圆心入墙必被推出（MAP-005）、外圈封闭、越界视为墙（MAP-016）、40 px 占用格一致性、8 个种子的动线压力。
 - 本地全量：**52/52 PASS，110.9 s**；`extraction_mode_regression` 三局均打印真实 `layout_hash`（如 `industrial seed=3489130955 hash=27035003 walls=103`），确认走的是生成布局而不是回退分支。
 - 静态审计 0 failure（`gdscript_sanity` 121 文件）。
-
