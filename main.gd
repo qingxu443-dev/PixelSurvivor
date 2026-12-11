@@ -555,6 +555,11 @@ func setup_audio() -> void:
 
 ## 背景音乐切换。同一个 id 重复调用不会重启动，暂停恢复时不会跳回开头。
 func play_bgm(id: String) -> void:
+	# Headless CI validates the real main scene but has no audio output.
+	# Do not instantiate OGG playback there: AudioServer can retain its
+	# AudioStreamPlaybackOggVorbis past immediate engine shutdown.
+	if DisplayServer.get_name() == "headless":
+		return
 	if bgm_player == null or bgm_id == id:
 		return
 	bgm_id = id
