@@ -114,7 +114,9 @@ const FACILITY_ORDER: Array = ["power_node", "furnace_valve", "alarm_tower", "su
 
 
 func _initialize() -> void:
-	var out_path := "res://artifacts/art_preview_1_2.png"
+	# 默认落在 user:// 而不是 res://：仓库里不留一张会在 asset_integrity_audit 里被当成
+	# 「缺失资源引用」的路径，产物由调用方给绝对路径决定去向。
+	var out_path := "user://art_preview_1_2.png"
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():
 		out_path = str(args[0])

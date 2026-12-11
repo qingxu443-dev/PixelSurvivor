@@ -209,6 +209,17 @@ jobs:
             echo "1.2 map navigation regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 facility catalog regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/facility_catalog_regression.gd 2>&1 | tee "$log"
+          grep -q "FACILITY CATALOG REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'FACILITY CATALOG FAILURE:|FACILITY CATALOG REGRESSION FAILED:'; then
+            echo "1.2 facility catalog regression reported failures."
+            exit 1
+          fi
       - name: Run 1.2 mission graph regression
         shell: bash
         run: |

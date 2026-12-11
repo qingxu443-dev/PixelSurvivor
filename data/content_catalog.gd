@@ -39,3 +39,104 @@ const FACILITIES := {
 	"seal":{"name":"封印核心","effect":"防守 20 秒，击退两波敌人和一名精英，获得藏品三选一。","limit":"每局一次。"},
 	"warehouse":{"name":"废弃仓库","effect":"预览补给/经验/风险宝箱类别后再确认；风险箱由守卫精英看守。","limit":"每局一次。"}
 }
+
+## 1.2 WP3 前置 —— 六类撤离设施的 ID 与资源映射（只建目录，不定数值）。
+##
+## 为什么单独放一张表，而不是并进上面的 FACILITIES：
+##  1. 上面那张是 1.1 常规关卡的随机设施，`main.gd` 开局会从里面随机撒 3 个，混进来会让
+##     撤离设施漏进普通关卡；
+##  2. `tests/content_audit.gd` 对 `FACILITIES.size() == 4` 有硬断言，并表会直接打红。
+##
+## `numbers_frozen` 一律为 false：交互时长/阈值只是占位，等《1.2 更新预案》评审冻结后回填；
+## 冻结前任何 UI 都不得把这里的数字当最终值展示（对齐《资源补齐与美术交付验收标准》§10）。
+## `audio` 的键与 `core/entity_feedback.gd` 里 facility 类目的 12 条一一对应，
+## `tests/facility_catalog_regression.gd` 做双向校验，防止两张表各改一半。
+const EXTRACTION_FACILITIES := {
+	"power_node": {
+		"name": "电力节点",
+		"kind": "interactive",
+		"area": "power",
+		"states": ["offline", "activated"],
+		"default_state": "offline",
+		"audio": {"offline": "fac_power_off", "activated": "fac_power_on"},
+		"art": {"offline": "power_node_idle", "activated": "power_node_active"},
+		"interact_seconds": 2.5,
+		"numbers_frozen": false,
+		"effect_state": "pending_design",
+	},
+	"furnace_valve": {
+		"name": "熔炉阀门",
+		"kind": "interactive",
+		"area": "furnace",
+		"states": ["locked", "operating"],
+		"default_state": "locked",
+		"audio": {"locked": "fac_valve_lock", "operating": "fac_valve_open"},
+		"art": {"locked": "furnace_valve_idle", "operating": "furnace_valve_active"},
+		"interact_seconds": 1.5,
+		"state_hold_seconds": {"operating": 5.0},
+		"numbers_frozen": false,
+		"effect_state": "pending_design",
+	},
+	"alarm_tower": {
+		"name": "警报塔",
+		"kind": "interactive",
+		"area": "alarm",
+		"states": ["silent", "alarm"],
+		"default_state": "silent",
+		"audio": {"silent": "fac_alarm_clear", "alarm": "fac_alarm_trigger"},
+		"art": {"silent": "alarm_tower_idle", "alarm": "alarm_tower_active"},
+		"interact_seconds": 2.0,
+		"numbers_frozen": false,
+		"effect_state": "pending_design",
+	},
+	"surveillance_terminal": {
+		"name": "监控终端",
+		"kind": "interactive",
+		"area": "surveillance",
+		"states": ["denied", "accessed"],
+		"default_state": "denied",
+		"audio": {"denied": "fac_terminal_denied", "accessed": "fac_terminal_access"},
+		"art": {"denied": "surveillance_terminal_idle", "accessed": "surveillance_terminal_active"},
+		"interact_seconds": 2.0,
+		"numbers_frozen": false,
+		"effect_state": "pending_design",
+	},
+	"jam_zone": {
+		"name": "电子干扰区",
+		"kind": "zone",
+		"area": "jamming",
+		"states": ["left", "entered"],
+		"default_state": "left",
+		"audio": {"left": "fac_jam_exit", "entered": "fac_jam_enter"},
+		"art": {"left": "jam_zone_idle", "entered": "jam_zone_active"},
+		"interact_seconds": 0.0,
+		"numbers_frozen": false,
+		"effect_state": "pending_design",
+	},
+	"transfer_point": {
+		"name": "转移撤离点",
+		"kind": "exit",
+		"area": "extraction",
+		"states": ["lost", "online"],
+		"default_state": "lost",
+		"audio": {"lost": "fac_transfer_lost", "online": "fac_transfer_online"},
+		"art": {"lost": "transfer_point_idle", "online": "transfer_point_active"},
+		"interact_seconds": 0.0,
+		"numbers_frozen": false,
+		"effect_state": "pending_design",
+	}
+}
+
+
+static func extraction_facility_ids() -> Array:
+	var out: Array = EXTRACTION_FACILITIES.keys()
+	out.sort()
+	return out
+
+
+## 返回深拷贝：调用方可以随便改返回值，不会污染常量表。
+static func extraction_facility(id: String) -> Dictionary:
+	if not EXTRACTION_FACILITIES.has(id):
+		return {}
+	return (EXTRACTION_FACILITIES[id] as Dictionary).duplicate(true)
+
