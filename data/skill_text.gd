@@ -80,14 +80,14 @@ static func delta(id: String, lv: int) -> String:
 				return "爆开半径 +4（%d），伤害 +12%%" % int(34.0 + minf(nxt * 4.0, 36.0))
 			return "爆开伤害 +12%"
 		"chill":
-			return "减速 +4 个百分点（上限 75%），持续 +0.2s"
+			return "减速 +4 个百分点（上限 75%），持续 +0.2s；对减速敌人加伤 +14%%（当前 +%d%%）" % (14 * nxt)
 		"well":
 			if nxt <= 7:
-				return "引力井半径 +7（%d），伤害 +20%%" % int(55.0 + minf(nxt * 7.0, 50.0))
+				return "引力井半径 +7（%d），伤害 +20%%，牵引力增强" % int(55.0 + minf(nxt * 7.0, 50.0))
 			return "引力井伤害 +20%"
 		"ripple":
 			if nxt <= 9:
-				return "震波半径 +8（%d），伤害 +12%%" % int(90.0 + minf(nxt * 8.0, 70.0))
+				return "震波半径 +8（%d），伤害 +12%%，坍缩爆发增强" % int(90.0 + minf(nxt * 8.0, 70.0))
 			return "震波伤害 +12%"
 		"lance":
 			return "长矛宽度 +2，伤害 +12%"
@@ -243,7 +243,7 @@ static func _milestone_note(id: String, lv: int) -> String:
 		"orb":
 			return "爆开半径 %.0f px" % (34.0 + minf(lv * 4.0, 36.0))
 		"chill":
-			return "减速 +%d%%，持续 +%.1fs" % [int(4 * lv), 0.2 * lv]
+			return "减速 +%d%%，对减速敌人 +%d%% 伤害" % [int(4 * lv), 14 * lv]
 		"well":
 			return "引力井半径 %.0f px" % (55.0 + minf(lv * 7.0, 50.0))
 		"ripple":

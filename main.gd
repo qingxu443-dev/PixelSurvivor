@@ -15,6 +15,7 @@ const CrimsonRunner = preload("res://challenges/crimson_circulation_runner.gd")
 const DevLog = preload("res://systems/dev_log.gd")
 const VfxLibrary = preload("res://systems/vfx_library.gd")
 const SkillText = preload("res://data/skill_text.gd")
+const AudioMgr = preload("res://systems/audio_manager.gd")
 
 ## 精灵特效总开关。设为 false 就退回纯程序化绘制，用来隔离渲染问题。
 const VFX_SPRITES := true
@@ -69,6 +70,7 @@ var profile: Dictionary = {}
 var profile_write_error := ""
 var record_write_error := ""
 var settings_sfx := true
+var audio_mgr: AudioManager = null
 var settings_vibration := true
 var joystick_scale := 1.0
 var joystick_offset := Vector2.ZERO
@@ -468,7 +470,9 @@ func _ready() -> void:
 # ================= 音效与音乐 =================
 # 16 个音效来自 Open Game SFX Index（CC0 / OGA），BGM 来自 Juhani Junkala
 # 的 Retro Game Music Pack（CC0）。来源与许可见 docs/ASSET_SOURCES.md。
-# 键名是游戏里的用途，不是文件名 —— 换素材只改右边。
+# UI 通用控件主题署名：Pixel UI Sci-Fi Free by heyheythere -
+# https://heyheythere.itch.io/pixel-ui-scifi-free - CC BY 4.0（暖金派生版，
+# 见 docs/ASSET_LICENSES.md）。键名是游戏里的用途，不是文件名 —— 换素材只改右边。
 const SFX_PATHS := {
 	"shot_mage": "res://assets/audio/sfx/shot_mage.ogg",
 	"shot_rail": "res://assets/audio/sfx/shot_rail.ogg",
@@ -502,6 +506,14 @@ const HERO_SHOT_SFX := {
 }
 
 func setup_audio() -> void:
+	# 1.1 统一音频管理：三条总线 + 独立音量 + 节流 + 淡入淡出。
+	audio_mgr = AudioMgr.new()
+	var saved_settings: Dictionary = profile.get("settings", {})
+	audio_mgr.load_settings(saved_settings)
+	# settings_sfx 是历史总开关，关闭时把所有 SFX/UI 音量压到 0。
+	audio_mgr.set_sfx_enabled(settings_sfx)
+	audio_mgr.ensure_buses()
+	_register_audio_throttles()
 	# 8 个池位：三个特效音同时炸、再叠 UI 与拾取也不会互相截断。
 	for i in 8:
 		var player = AudioStreamPlayer.new()
@@ -529,6 +541,8 @@ func setup_audio() -> void:
 	sfx_streams["crimson_unlock"] = make_sweep_tone(520.0, 1120.0, 0.48)
 	bgm_player = AudioStreamPlayer.new()
 	bgm_player.volume_db = -16.0
+	if audio_mgr != null and audio_mgr.bus_index(AudioMgr.BUS_MUSIC) >= 0:
+		bgm_player.bus = AudioMgr.BUS_MUSIC
 	add_child(bgm_player)
 
 ## 背景音乐切换。同一个 id 重复调用不会重启动，暂停恢复时不会跳回开头。
@@ -552,6 +566,12 @@ func play_bgm(id: String) -> void:
 		stream.loop = true
 	bgm_player.stream = stream
 	bgm_player.play()
+	# 场景切换音乐淡入：从低音量渐变到目标，避免突然截断或爆音。
+	# 换曲本身立即生效（保证状态正确），淡入只作用于 Music 总线音量。
+	if audio_mgr != null:
+		var target := audio_mgr.music_volume
+		audio_mgr.fade_music(maxf(target * 0.3, 0.0), 0.0)
+		audio_mgr.fade_music(target, 0.6)
 
 func make_sweep_tone(start_frequency: float, end_frequency: float, duration: float) -> AudioStreamWAV:
 	var rate := 22050
@@ -587,12 +607,57 @@ func make_tone(frequency: float, duration: float) -> AudioStreamWAV:
 	stream.data = bytes
 	return stream
 
+## 高频事件的最小重触发间隔：战斗中每帧都可能有大量敌人同时受击，
+## 不节流会把 8 个池位瞬间占满，把关键反馈（受击/升级）挤掉。
+func _register_audio_throttles() -> void:
+	if audio_mgr == null:
+		return
+	audio_mgr.set_throttle("hit", 0.045)
+	audio_mgr.set_throttle("explode", 0.06)
+	audio_mgr.set_throttle("pickup", 0.04)
+	audio_mgr.set_throttle("crimson_node", 0.08)
+
+## 音量调节：每次 ±10%， clamp 到 0..1，随即持久化到 profile。
+func _adjust_volume(action: String) -> void:
+	if audio_mgr == null:
+		return
+	var step := 0.1
+	match action:
+		"music_vol_down": audio_mgr.set_music_volume(audio_mgr.music_volume - step)
+		"music_vol_up": audio_mgr.set_music_volume(audio_mgr.music_volume + step)
+		"sfx_vol_down": audio_mgr.set_sfx_volume(audio_mgr.sfx_volume - step)
+		"sfx_vol_up": audio_mgr.set_sfx_volume(audio_mgr.sfx_volume + step)
+		_: return
+	_persist_audio_settings()
+	_save_profile_checked()
+	ui_click()
+
+## 把 AudioManager 的音量写回 profile.settings，随存档持久化。
+func _persist_audio_settings() -> void:
+	if audio_mgr == null:
+		return
+	var s: Dictionary = profile.get("settings", {})
+	for key in audio_mgr.to_settings():
+		s[key] = audio_mgr.to_settings()[key]
+	profile["settings"] = s
+
+## UI 音走 UI 总线，其余走 SFX 总线；总线缺失时 AudioStreamPlayer 仍在 Master 上，
+## 不会静默失败。
+func _route_player_bus(player: AudioStreamPlayer, key: String) -> void:
+	var bus := AudioMgr.BUS_UI if key.begins_with("ui_") else AudioMgr.BUS_SFX
+	if audio_mgr != null and audio_mgr.bus_index(bus) >= 0:
+		player.bus = bus
+
 func sfx(key: String) -> void:
 	if not settings_sfx or not sfx_streams.has(key):
+		return
+	# 高频事件节流：被节流的帧直接跳过，避免声音堆叠成噪声。
+	if audio_mgr != null and not audio_mgr.can_play(key, time):
 		return
 	for player in sfx_players:
 		if not player.playing:
 			player.stream = sfx_streams[key]
+			_route_player_bus(player, key)
 			# 战斗音每次微变调：连续命中和连发不会听成一条直线。
 			# UI 音保持不变，否则"点击"会听起来发抖。
 			player.pitch_scale = 1.0 if key.begins_with("ui_") else randf_range(0.94, 1.06)
@@ -692,6 +757,14 @@ func _save_profile_checked() -> bool:
 		if is_instance_valid(info): info.text = "存档写入失败：" + profile_write_error
 	return saved
 
+func _exit_tree() -> void:
+	# 退出时停掉所有播放器，避免 OGG 解码流在进程结束时仍被引用（资源泄漏告警）。
+	if is_instance_valid(bgm_player):
+		bgm_player.stop()
+	for player in sfx_players:
+		if is_instance_valid(player):
+			player.stop()
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		release_sticks()
@@ -783,8 +856,10 @@ func toggle_pause() -> void:
 	if paused:
 		paused = false
 		overlay.visible = false
+		if audio_mgr != null: audio_mgr.on_resume()
 		return
 	paused = true
+	if audio_mgr != null: audio_mgr.on_pause()
 	release_sticks()
 	title.text = "// 作战暂停"
 	show_pause_cards()
@@ -818,6 +893,8 @@ func toggle_pause() -> void:
 
 # ================= 主循环 =================
 func _process(delta: float) -> void:
+	if audio_mgr != null:
+		audio_mgr.update_fade(delta)
 	crimson_unlock_flash = maxf(0.0, crimson_unlock_flash - delta)
 	choose_delay = maxf(0.0, choose_delay - delta)
 	if choose_delay <= 0.0:
@@ -1266,7 +1343,9 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 		if bool(e.get("elite", false)) or bool(e.get("boss", false)):
 			if lv("coagulation") >= 7: amount *= 1.08
 			if skills.has("evo_deep_clot"): amount *= 1.20
-	if hero == "warden" and e.slow_time > 0.0: amount *= 1.0 + 0.08 * lv("chill")
+	# 引力使的核心特化：把"控场"兑现成伤害。对处于减速的敌人加伤从 +8%/级
+	# 提到 +14%/级（满级 +140%），让玩家堆减速分支时能明显感到"越控越痛"。
+	if hero == "warden" and e.slow_time > 0.0: amount *= 1.0 + 0.14 * lv("chill")
 	if hero == "mage" and lv("explode") > 0: e.burn_time = maxf(float(e.get("burn_time", 0.0)), 1.8)
 	if allow_combo_triggers and skills.has("magma_burst") and hero == "mage" and float(e.get("burn_time", 0.0)) > 0.0 and float(e.get("combo_cd", 0.0)) <= 0.0:
 		e.combo_cd = 1.2
@@ -1695,9 +1774,9 @@ func main_attack(dir: Vector2) -> void:
 			for d in spread(dir.rotated(randf_range(-0.08, 0.08)), 1 + mini(lv("smg"), 3), 0.14):
 				add_shot(pos, d, bp("smg") * 0.55, {"life": 0.6, "size": 4.0, "pierce": 2 if skills.has("evo_ricochet") else 1, "slow": 0.25 if skills.has("evo_shock") else 0.0}, "engineer_smg")
 		"warden":
-			var amount = bp("orb") * 0.65 * (2.0 if skills.has("evo_heavy") else 1.0)
+			var amount = bp("orb") * 0.68 * (2.0 if skills.has("evo_heavy") else 1.0)
 			for d in spread(dir, 3 if skills.has("evo_split") else 1, 0.25):
-				add_shot(pos, d, amount, {"vel": d * 230.0, "life": 1.8, "size": 9.0, "blast": 34.0 + minf(lv("orb") * 4.0, 36.0), "slow": 0.35}, "warden_orbital")
+				add_shot(pos, d, amount, {"vel": d * 230.0, "life": 1.8, "size": 9.0, "blast": 34.0 + minf(lv("orb") * 4.0, 36.0), "slow": 0.42}, "warden_orbital")
 		"knight":
 			knight_slash(dir)
 		"phase":
@@ -1712,7 +1791,7 @@ func main_attack(dir: Vector2) -> void:
 					var blade_pierce := 999 if skills.has("evo_voidpierce") else 1
 					if skills.has("pd_counter_pierce") and return_bonus > 1.0:
 						blade_pierce = 999 if blade_pierce >= 999 else blade_pierce + 2
-					add_shot(pos, d, bp("riftblade") * 0.8 * return_bonus, {"pierce": blade_pierce, "color": Color("75e9ff")}, "phase_riftblade")
+					add_shot(pos, d, bp("riftblade") * 0.92 * return_bonus, {"pierce": blade_pierce, "color": Color("75e9ff")}, "phase_riftblade")
 				if skills.has("evo_dualphase"):
 					add_shot(pos, -dir, bp("riftblade") * 0.55, {"color": Color("b18cff")}, "phase_riftblade_back")
 		"semmelweis":
@@ -1747,7 +1826,7 @@ func knight_slash(dir: Vector2) -> void:
 	var n = float(lv("slash"))
 	var reach = (58.0 + 40.0 * n / (n + 5.0)) * area()
 	var half = PI if skills.has("evo_spin") else 1.15
-	var amount = bp("slash") * 2.0 * (1.5 if skills.has("evo_cleave") else 1.0)
+	var amount = bp("slash") * 2.2 * (1.5 if skills.has("evo_cleave") else 1.0)
 	fx.append({"type": "arc", "pos": pos, "radius": reach, "angle": dir.angle(), "half": half, "life": 0.15})
 	# 挥砍贴图跟着朝向转，尺寸按实际攻击距离缩放；arc 环继续画在下面，
 	# 因为贴图边缘带羽化，光靠它看不出精确的判定边界。
@@ -1763,8 +1842,9 @@ func knight_slash(dir: Vector2) -> void:
 			hit(e, amount, "knight_slash")
 		e.pos += pos.direction_to(e.pos) * 10.0
 	if lv("wave") > 0:
+		# 近战清群是骑士最短的一块板：剑气伤害 1.2→1.5，让"远程补刀"真正撑起群战。
 		for d in spread(dir, 3 if skills.has("evo_triple") else 1, 0.3):
-			add_shot(pos, d, bp("wave") * 1.2, {"life": 0.9, "size": 14.0, "pierce": 999 if skills.has("evo_long") else 2 + mini(lv("wave"), 6)}, "warden_wave")
+			add_shot(pos, d, bp("wave") * 1.5, {"life": 0.9, "size": 14.0, "pierce": 999 if skills.has("evo_long") else 2 + mini(lv("wave"), 6)}, "warden_wave")
 
 func mage_skills(delta: float) -> void:
 	if skills.has("evo_nova") and ready_timer("nova", 2.5, delta):
@@ -1978,13 +2058,23 @@ func warden_skills(delta: float) -> void:
 		if not near.is_empty():
 			var wide = skills.has("evo_wide")
 			var radius = 55.0 + minf(lv("well") * 7.0, 50.0) + (30.0 if wide else 0.0)
-			var amount = bp("well") * 0.25 * (1.0 + lv("well") * 0.2) * (3.0 if skills.has("evo_hole") else 1.0)
+			var amount = bp("well") * 0.30 * (1.0 + lv("well") * 0.2) * (3.0 if skills.has("evo_hole") else 1.0)
 			var well_at: Vector2 = near.pick_random().pos
-			add_zone(well_at, radius, amount, 5.0 if wide else 3.0, 0.45, 35.0, Color("9a6bff"), "warden_well")
+			# 牵引力 35→58：把散怪真正拧成一团，"引力"控场肉眼可见。
+			add_zone(well_at, radius, amount, 5.0 if wide else 3.0, 0.45, 58.0, Color("9a6bff"), "warden_well")
 			vfx_play("gravity_well", well_at, clampf(radius * 2.0 / 100.0, 0.6, 1.5), 1.0, 0.85, Color("b79bff"))
-	if lv("ripple") > 0 and ready_timer("ripple", 2.5 if skills.has("evo_echo") else 5.0, delta):
+	if lv("ripple") > 0 and ready_timer("ripple", 2.5 if skills.has("evo_echo") else 4.2, delta):
 		hero_skill_time = 0.32
 		hurt_area(pos, 90.0 + minf(lv("ripple") * 8.0, 70.0), bp("ripple"), 0.5, 55.0 if skills.has("evo_repulse") else 15.0, "warden_ripple")
+		# 控制闭环：被震波重新压住的敌人立刻吃一次"引力坍缩"追加伤害，
+		# 让控场分支拿到可见的爆发反馈，而不是只堆一个看不见的减速数值。
+		if lv("chill") > 0:
+			var compressed := 0
+			for e in enemies:
+				if e.pos.distance_to(pos) < 100.0 + minf(lv("ripple") * 8.0, 70.0) and float(e.get("slow_time", 0.0)) > 0.0:
+					hit(e, bp("ripple") * 0.35 * (1.0 + 0.10 * lv("chill")), "warden_compression")
+					compressed += 1
+					if compressed >= 8: break
 	if lv("lance") > 0 and ready_timer("lance", 3.8, delta):
 		var lance_target = nearest(pos, 400.0)
 		if lance_target != null:
@@ -3252,6 +3342,7 @@ func cleanup(delta: float) -> void:
 # ================= 弹窗 =================
 func show_main_menu() -> void:
 	play_bgm("title")
+	if audio_mgr != null: audio_mgr.on_return_menu()
 	choosing = true
 	paused = false
 	dead = false
@@ -3511,6 +3602,7 @@ func start_new_run() -> void:
 	play_bgm("combat")
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0; _vfx_cd.clear()
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
+	if audio_mgr != null: audio_mgr.on_new_run()
 	event_timer = 180.0; active_event = ""; event_time = 0.0; event_pos = Vector2.ZERO; event_state = ""; event_wave_timer = 0.0; event_waves_spawned = 0; event_target_uid = -1; event_seen.clear(); storm_active = false; energy_fragments = 0; facility_guard_uid = -1; facility_guard_pos = Vector2.ZERO; facility_seal_active = false; facility_seal_timer = 0.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = Vector2.ZERO; pending_chest_relic_bonus = false; map_hazard_timer = 24.0; map_hazards.clear(); facility_nodes.clear(); nearby_facility = -1; active_facility = ""; temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0; temporary_bonus_time = 0.0
 	for facility_id in Catalog.FACILITIES:
 		if facility_nodes.size() >= 3: break
@@ -3963,9 +4055,15 @@ func show_records() -> void:
 
 func show_settings() -> void:
 	title.text = "// 系统设置"
-	info.text = "音效：%s · 震动：%s\n摇杆尺寸：%.0f%% · 位置偏移：%d / %d\n本地档案自动备份最近三份；局内进度不保存。" % ["开启" if settings_sfx else "关闭","开启" if settings_vibration else "关闭",joystick_scale*100.0,int(joystick_offset.x),int(joystick_offset.y)]
+	var music_pct := int(round(audio_mgr.music_volume * 100.0)) if audio_mgr != null else 70
+	var sfx_pct := int(round(audio_mgr.sfx_volume * 100.0)) if audio_mgr != null else 70
+	info.text = "音乐 %d%% · 音效 %d%%（音效总开关：%s）\n震动：%s · 摇杆尺寸：%.0f%%\n本地档案自动备份最近三份；局内进度不保存。" % [music_pct,sfx_pct,"开" if settings_sfx else "关","开启" if settings_vibration else "关闭",joystick_scale*100.0]
 	if profile_write_error != "" or SaveManager.write_protected: info.text += "\n档案写入状态：" + (profile_write_error if profile_write_error != "" else SaveManager.last_error)
-	show_cards([{"id":"toggle_sfx","tag":"AUDIO","name":"音效："+("开启" if settings_sfx else "关闭"),"desc":"切换界面与战斗音效","color":Color("55d9e8")},{"id":"toggle_vibration","tag":"HAPTIC","name":"震动："+("开启" if settings_vibration else "关闭"),"desc":"仅在支持震动的设备生效","color":Color("8b96aa")},{"id":"stick_size_down","tag":"CONTROL","name":"缩小摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"stick_size_up","tag":"CONTROL","name":"放大摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"aim_left","tag":"LAYOUT","name":"瞄准区左移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_right","tag":"LAYOUT","name":"瞄准区右移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_up","tag":"LAYOUT","name":"瞄准区上移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_down","tag":"LAYOUT","name":"瞄准区下移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"layout_reset","tag":"LAYOUT","name":"恢复默认触控布局","desc":"尺寸与位置恢复默认","color":Color("697386")},{"id":"layout_editor","tag":"LAYOUT","name":"编辑触控布局","desc":"拖动移动区、瞄准区与界面按钮；预览后保存","color":Color("55d9e8")},{"id":"backup_create","tag":"BACKUP","name":"立即创建备份","desc":"手动保存当前本地档案","color":Color("8b96aa")},{"id":"backup_restore","tag":"RESTORE","name":"恢复历史备份","desc":"选择备份并二次确认","color":Color("e8a800")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
+	show_cards([{"id":"toggle_sfx","tag":"AUDIO","name":"音效总开关："+("开启" if settings_sfx else "关闭"),"desc":"一键静音所有战斗/界面音效","color":Color("55d9e8")},
+	{"id":"music_vol_down","tag":"MUSIC","name":"音乐音量 -10%","desc":"当前 %d%%" % music_pct,"color":Color("c9a45b")},
+	{"id":"music_vol_up","tag":"MUSIC","name":"音乐音量 +10%","desc":"当前 %d%%" % music_pct,"color":Color("c9a45b")},
+	{"id":"sfx_vol_down","tag":"SFX","name":"音效音量 -10%","desc":"当前 %d%%" % sfx_pct,"color":Color("63b6c7")},
+	{"id":"sfx_vol_up","tag":"SFX","name":"音效音量 +10%","desc":"当前 %d%%" % sfx_pct,"color":Color("63b6c7")},{"id":"toggle_vibration","tag":"HAPTIC","name":"震动："+("开启" if settings_vibration else "关闭"),"desc":"仅在支持震动的设备生效","color":Color("8b96aa")},{"id":"stick_size_down","tag":"CONTROL","name":"缩小摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"stick_size_up","tag":"CONTROL","name":"放大摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"aim_left","tag":"LAYOUT","name":"瞄准区左移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_right","tag":"LAYOUT","name":"瞄准区右移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_up","tag":"LAYOUT","name":"瞄准区上移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_down","tag":"LAYOUT","name":"瞄准区下移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"layout_reset","tag":"LAYOUT","name":"恢复默认触控布局","desc":"尺寸与位置恢复默认","color":Color("697386")},{"id":"layout_editor","tag":"LAYOUT","name":"编辑触控布局","desc":"拖动移动区、瞄准区与界面按钮；预览后保存","color":Color("55d9e8")},{"id":"backup_create","tag":"BACKUP","name":"立即创建备份","desc":"手动保存当前本地档案","color":Color("8b96aa")},{"id":"backup_restore","tag":"RESTORE","name":"恢复历史备份","desc":"选择备份并二次确认","color":Color("e8a800")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
 
 func show_layout_editor() -> void:
 	choosing = true
@@ -5287,7 +5385,11 @@ func choose(offer: Dictionary) -> void:
 	if id == "layout_reset":
 		joystick_scale = 1.0; joystick_offset = Vector2.ZERO; touch_layout = _default_touch_layout(); profile.settings.joystick_scale = 1.0; profile.settings.joystick_offset = [0.0,0.0]; profile.settings.touch_layout = touch_layout.duplicate(true); _save_profile_checked(); apply_touch_layout(); show_settings(); return
 	if id == "toggle_sfx":
-		settings_sfx = not settings_sfx; profile.settings.sfx = settings_sfx; _save_profile_checked(); show_settings(); return
+		settings_sfx = not settings_sfx; profile.settings.sfx = settings_sfx
+		if audio_mgr != null: audio_mgr.set_sfx_enabled(settings_sfx); _persist_audio_settings()
+		_save_profile_checked(); ui_click(); show_settings(); return
+	if id == "music_vol_down" or id == "music_vol_up" or id == "sfx_vol_down" or id == "sfx_vol_up":
+		_adjust_volume(id); show_settings(); return
 	if id == "backup_info":
 		info.text = "档案与设置保存在 user://profile.json；个人最佳纪录单独保存在 records.json。档案自动备份最近三份，局内进度不保存。恢复档案备份不会覆盖独立个人纪录。"; return
 	if id == "backup_create":
@@ -5306,6 +5408,9 @@ func choose(offer: Dictionary) -> void:
 			profile = SaveManager.load_profile()
 			profile_write_error = ""
 			settings_sfx = bool(profile.get("settings", {}).get("sfx", true))
+			if audio_mgr != null:
+				audio_mgr.load_settings(profile.get("settings", {}))
+				audio_mgr.set_sfx_enabled(settings_sfx)
 			settings_vibration = bool(profile.get("settings", {}).get("vibration", true))
 			joystick_scale = clampf(float(profile.get("settings", {}).get("joystick_scale", 1.0)), 0.75, 1.35)
 			var restored_offset: Array = profile.get("settings", {}).get("joystick_offset", [0.0, 0.0])
