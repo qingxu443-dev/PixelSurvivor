@@ -352,6 +352,17 @@ jobs:
             echo "1.2 trial and unlock regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 Lappland manual focus regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/lappland_focus_regression.gd 2>&1 | tee "$log"
+          grep -q "LAPPLAND FOCUS REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'LAPPLAND FOCUS FAILURE:|LAPPLAND FOCUS REGRESSION FAILED:'; then
+            echo "1.2 Lappland manual focus regression reported failures."
+            exit 1
+          fi
       - name: Run Semmelweis unlock flow regression
         shell: bash
         run: |

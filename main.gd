@@ -138,12 +138,14 @@ var peschta_marked := {}
 var peschta_thorn_cooldown := {}
 var lappland_state := {}
 var lappland_focus_id := ""
+var lappland_focus_manual := false
 var trial_state := {}
 var nearby_trial_node := -1
 var temporary_damage_bonus := 0.0
 var temporary_area_bonus := 0.0
 var temporary_bonus_time := 0.0
 var facility_button: Button
+var focus_button: Button
 var event_time := 0.0
 var boss_spawned := false
 var boss_defeated := false
@@ -404,7 +406,15 @@ func _ready() -> void:
 	facility_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	facility_button.offset_left = 82; facility_button.offset_right = 142; facility_button.offset_top = 48; facility_button.offset_bottom = 76
 	facility_button.pressed.connect(open_facility)
+	focus_button = Button.new()
+	focus_button.text = "集火"
+	focus_button.focus_mode = Control.FOCUS_NONE
+	focus_button.visible = false
+	focus_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	focus_button.offset_left = 82; focus_button.offset_right = 142; focus_button.offset_top = 80; focus_button.offset_bottom = 108
+	focus_button.pressed.connect(lappland_cycle_focus)
 	layer.add_child(facility_button)
+	layer.add_child(focus_button)
 	apply_touch_layout()
 
 	overlay = ColorRect.new()
@@ -822,6 +832,11 @@ func apply_touch_layout() -> void:
 	facility_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	facility_button.position = facility_center - facility_size / 2.0
 	facility_button.size = facility_size
+	if is_instance_valid(focus_button):
+		var focus_center := facility_center + Vector2(0.0, facility_size.y + 6.0)
+		focus_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		focus_button.position = focus_center - facility_size / 2.0
+		focus_button.size = facility_size
 
 func stick_center() -> Vector2:
 	var safe := _safe_area_rect()
@@ -847,6 +862,9 @@ func press(finger: int, at: Vector2) -> void:
 		if absf(at.x - move_center.x) <= safe.size.x * 0.25 * move_scale and absf(at.y - move_center.y) <= safe.size.y * 0.32 * move_scale:
 			move_finger = finger
 			move_start = at
+		elif hero == "lappland":
+			# 1.2 手动集火：世界区域点一下就是指定集火目标。
+			_lappland_focus_at_screen(at)
 
 func drag(finger: int, at: Vector2) -> void:
 	if finger == aim_finger:
@@ -900,6 +918,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		if event.keycode == KEY_E and mode_id == "challenge" and challenge_id == "crimson_circulation" and not choosing and not paused and not dead:
 			set_meta("cc_interact_pressed", event.pressed)
+		if event.pressed and not event.echo and event.keycode == KEY_F and hero == "lappland" and not choosing and not paused and not dead:
+			lappland_cycle_focus()
 		if event.pressed and not event.echo:
 			if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
 				toggle_pause()
@@ -2075,30 +2095,108 @@ func _peschta_apply_lure() -> void:
 		# 红果幻象：额外一次诱饵，牵引范围更大。
 		peschta_lure_time = maxf(1.0, peschta_lure_time)
 
+## 1.2 拉普兰德手动集火：候选目标排序（首领 > 精英 > 距离近）。
+func _lappland_focus_candidates() -> Array:
+	var candidates: Array = []
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if (e.pos as Vector2).distance_to(pos) > LapplandBlades.FOCUS_RANGE:
+			continue
+		candidates.append({
+			"uid": int(e.get("uid", -1)),
+			"boss": bool(e.get("boss", false)),
+			"elite": bool(e.get("elite", false)),
+			"pos": e.pos,
+		})
+	candidates.sort_custom(func(a, b):
+		var sa := 2 if bool(a["boss"]) else (1 if bool(a["elite"]) else 0)
+		var sb := 2 if bool(b["boss"]) else (1 if bool(b["elite"]) else 0)
+		if sa != sb:
+			return sa > sb
+		return (a["pos"] as Vector2).distance_to(pos) < (b["pos"] as Vector2).distance_to(pos))
+	return candidates
+
+
+## 手动集火是否仍然有效：目标还活着、还在射程内。
+func _lappland_focus_valid() -> bool:
+	if lappland_focus_id == "":
+		return false
+	for e in enemies:
+		if int(e.get("uid", -1)) != int(lappland_focus_id):
+			continue
+		if float(e.get("hp", 0.0)) <= 0.0:
+			return false
+		return (e.pos as Vector2).distance_to(pos) <= LapplandBlades.FOCUS_RANGE
+	return false
+
+
+## 循环切换集火目标：按候选顺序轮转，轮完一圈回到自动集火。
+func lappland_cycle_focus() -> void:
+	var candidates := _lappland_focus_candidates()
+	if candidates.is_empty():
+		lappland_focus_id = ""
+		lappland_focus_manual = false
+		return
+	var current := -1
+	for index in candidates.size():
+		if str(int((candidates[index] as Dictionary)["uid"])) == lappland_focus_id:
+			current = index
+			break
+	var next := (current + 1) % candidates.size()
+	if current < 0 or next == 0 and current != 0:
+		# 从自动切到第一个候选，或从最后一个候选回到自动。
+		if current < 0:
+			next = 0
+		else:
+			next = -1
+	if next < 0:
+		lappland_focus_id = ""
+		lappland_focus_manual = false
+		say("集火：自动（优先精英与首领）")
+	else:
+		lappland_focus_id = str(int((candidates[next] as Dictionary)["uid"]))
+		lappland_focus_manual = true
+		say("集火目标已切换")
+	sfx("ui_confirm")
+
+
+## 直接点选目标：屏幕坐标换算成世界坐标后命中最近的敌人。
+func _lappland_focus_at_screen(at: Vector2) -> bool:
+	var world := get_viewport().get_canvas_transform().affine_inverse() * at
+	var best_uid := -1
+	var best_distance := 1.0e9
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		var distance := (e.pos as Vector2).distance_to(world)
+		var reach := 30.0 + float(e.get("size", 12.0)) * 0.5
+		if distance > reach:
+			continue
+		if distance < best_distance:
+			best_distance = distance
+			best_uid = int(e.get("uid", -1))
+	if best_uid < 0:
+		return false
+	lappland_focus_id = str(best_uid)
+	lappland_focus_manual = true
+	say("集火目标已指定")
+	sfx("ui_confirm")
+	return true
+
+
 ## 拉普兰德：四刃追击、集火优先、刃痕与月痕、群刃解放。
 func lappland_skills(delta: float) -> void:
 	if lappland_state.is_empty(): return
 	LapplandBlades.tick(lappland_state, delta)
-	# 半自动：优先集火精英与 Boss，其余交给自动索敌。
-	var focus := ""
-	var best_score := -1.0
-	for e in enemies:
-		if float(e.get("hp", 0.0)) <= 0.0:
-			continue
-		var distance := (e.pos as Vector2).distance_to(pos)
-		if distance > LapplandBlades.FOCUS_RANGE:
-			continue
-		var score := 0.0
-		if bool(e.get("boss", false)):
-			score = 1000.0
-		elif bool(e.get("elite", false)):
-			score = 500.0
-		else:
-			score = 100.0 - distance
-		if score > best_score:
-			best_score = score
-			focus = str(int(e.get("uid", -1)))
-	lappland_focus_id = focus
+	# 手动集火优先；手动目标失效（死亡或离开射程）后才回到自动。
+	if lappland_focus_manual:
+		if not _lappland_focus_valid():
+			lappland_focus_manual = false
+			lappland_focus_id = ""
+	if not lappland_focus_manual:
+		var candidates := _lappland_focus_candidates()
+		lappland_focus_id = "" if candidates.is_empty() else str(int((candidates[0] as Dictionary)["uid"]))
 	# 群刃解放：月痕满时自动释放。
 	if float(lappland_state.get("moon_trace", 0.0)) >= LapplandBlades.moon_trace_cap(lappland_state):
 		if LapplandBlades.start_burst(lappland_state):
@@ -5242,6 +5340,18 @@ func update_facilities(delta: float) -> void:
 			extraction_interact = "device"
 		elif pos.distance_to(extraction_pad_pos) < 74.0:
 			extraction_interact = "pad"
+	var focus_candidates := _lappland_focus_candidates() if hero == "lappland" else []
+	focus_button.visible = not focus_candidates.is_empty() and not choosing and not paused and not dead
+	if focus_button.visible:
+		var focus_label := "集火"
+		if lappland_focus_id != "":
+			for candidate in focus_candidates:
+				if str(int((candidate as Dictionary)["uid"])) == lappland_focus_id:
+					focus_label = "集火 %d/%d" % [focus_candidates.find(candidate) + 1, focus_candidates.size()]
+					break
+		else:
+			focus_label = "集火 自动"
+		focus_button.text = focus_label
 	facility_button.visible = (nearby_facility >= 0 or extraction_interact != "" or nearby_trial_node >= 0) and not choosing and not paused and not dead
 	if nearby_trial_node >= 0:
 		var trial_nodes: Array = trial_state.get("nodes", [])
@@ -6292,6 +6402,17 @@ func draw_hud() -> void:
 	var hud_kind := "elapsed"
 	if mode_id == "challenge":
 		hud_kind = str(ModeRegistry.CHALLENGES[challenge_id].get("hud", "timer"))
+	# 1.2 拉普兰德：当前集火目标名称与血量条，让手动指派看得见。
+	if hero == "lappland" and lappland_focus_id != "":
+		for e in enemies:
+			if int(e.get("uid", -1)) != int(lappland_focus_id):
+				continue
+			var focus_label := "集火：%s" % ("首领" if bool(e.get("boss", false)) else ("精英" if bool(e.get("elite", false)) else "普通敌人"))
+			text_at(Vector2(16, 84), focus_label, 9, Color("bfe4ff"))
+			var ratio := clampf(float(e.get("hp", 0.0)) / maxf(1.0, float(e.get("max_life", 1.0))), 0.0, 1.0)
+			hud.draw_rect(Rect2(16, 96, 120, 5), Color("14182e"))
+			hud.draw_rect(Rect2(16, 96, 120.0 * ratio, 5), Color("bfe4ff"))
+			break
 	# 1.2 撤离 HUD：阶段文本 + 进度条 + 危险等级，颜色之外还有文字，不靠单一通道。
 	if mode_id == "extraction" and not extraction_flow.is_empty():
 		var ex_hud := ExtractionFlow.hud_state(extraction_flow)
@@ -6639,6 +6760,18 @@ func _draw_flame_nodes() -> void:
 
 func _draw() -> void:
 	draw_space()
+	if hero == "lappland" and lappland_focus_id != "":
+		for e in enemies:
+			if int(e.get("uid", -1)) != int(lappland_focus_id):
+				continue
+			if float(e.get("hp", 0.0)) <= 0.0:
+				break
+			var focus_pos: Vector2 = e.pos
+			var focus_radius := float(e.get("size", 12.0)) + 10.0
+			draw_arc(focus_pos, focus_radius, 0.0, TAU, 24, Color("bfe4ff", 0.85), 2.0)
+			draw_line(focus_pos + Vector2(-focus_radius - 6.0, 0), focus_pos + Vector2(-focus_radius + 2.0, 0), Color("bfe4ff", 0.9), 2.0)
+			draw_line(focus_pos + Vector2(focus_radius - 2.0, 0), focus_pos + Vector2(focus_radius + 6.0, 0), Color("bfe4ff", 0.9), 2.0)
+			break
 	if mode_id == "extraction" and not extraction_flow.is_empty():
 		draw_extraction_markers()
 	if active_event != "":
