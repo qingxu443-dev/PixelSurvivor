@@ -285,6 +285,86 @@ jobs:
             echo "Theme audit reported failures."
             exit 1
           fi
+      - name: Run Challenge Flow regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/challenge_flow_regression.gd 2>&1 | tee "$log"
+          grep -q "CHALLENGE FLOW PASS:" "$log"
+          bash tests/ci_strict_grep.sh "$log" 'CHALLENGE FLOW FAILURE:|CHALLENGE FLOW FAILED:'
+      - name: Run Challenge Matrix regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/challenge_matrix_regression.gd 2>&1 | tee "$log"
+          grep -q "CHALLENGE MATRIX PASS:" "$log"
+          bash tests/ci_strict_grep.sh "$log" 'CHALLENGE MATRIX FAILURE:|CHALLENGE MATRIX FAILED:'
+      - name: Run seven-hero animation regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/hero_anim_regression.gd 2>&1 | tee "$log"
+          grep -q "HERO ANIM PASSED" "$log"
+          bash tests/ci_strict_grep.sh "$log" 'HERO ANIM FAILURE:|HERO ANIM FAILED:'
+      - name: Run Semmelweis art regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/semmelweis_art_regression.gd 2>&1 | tee "$log"
+          grep -q "SEMMELWEIS ART REGRESSION PASSED" "$log"
+          bash tests/ci_strict_grep.sh "$log" 'SEMMELWEIS ART FAILURE:|SEMMELWEIS ART REGRESSION FAILED:'
+      - name: Run Semmelweis gameplay regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/semmelweis_regression.gd 2>&1 | tee "$log"
+          grep -q "SEMMELWEIS REGRESSION PASSED" "$log"
+          bash tests/ci_strict_grep.sh "$log" 'SEMMELWEIS FAILURE:|SEMMELWEIS REGRESSION FAIL:'
+      - name: Run skill text regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/skill_text_regression.gd 2>&1 | tee "$log"
+          grep -q "SKILL TEXT REGRESSION PASSED" "$log"
+          bash tests/ci_strict_grep.sh "$log" 'SKILL TEXT FAILURE:|SKILL TEXT REGRESSION FAILED:'
+      - name: Run UI layout regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/ui_layout_regression.gd 2>&1 | tee "$log"
+          grep -q "UI LAYOUT REGRESSION PASSED" "$log"
+          bash tests/ci_strict_grep.sh "$log" 'UI LAYOUT FAILURE:|UI LAYOUT REGRESSION FAILED:'
+      - name: Run live upgrade regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/upgrade_live_regression.gd 2>&1 | tee "$log"
+          grep -q "UPGRADE LIVE REGRESSION PASSED" "$log"
+          bash tests/ci_strict_grep.sh "$log" 'UPGRADE LIVE FAIL:|UPGRADE LIVE REGRESSION FAILED:'
+      - name: Run VFX skills regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/vfx_skills_regression.gd 2>&1 | tee "$log"
+          grep -q "VFX SKILLS REGRESSION PASSED" "$log"
+          bash tests/ci_strict_grep.sh "$log" 'VFX SKILLS FAILURE:|VFX SKILLS REGRESSION FAILED:'
+      - name: Run VFX sprites regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/vfx_sprites_regression.gd 2>&1 | tee "$log"
+          grep -q "VFX SPRITES REGRESSION PASSED" "$log"
+          bash tests/ci_strict_grep.sh "$log" 'VFX SPRITES FAILURE:|VFX SPRITES REGRESSION FAILED:'
       - name: Run source inventory and regression audits
         run: |
           python3 tests/source_audit.py
