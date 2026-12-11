@@ -355,12 +355,11 @@ jobs:
 
       - name: Import project and export Android APK
         shell: bash
-        env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: \${{ env.HOME }}/.android/debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           set -euo pipefail
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
           test -x "$ANDROID_HOME/platform-tools/adb"
           test -x "$ANDROID_HOME/build-tools/36.1.0/apksigner"
           godot --headless --editor --path . --quit
@@ -370,7 +369,6 @@ jobs:
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose build/PixelSurvivor-debug.apk
           "$ANDROID_HOME/build-tools/36.1.0/aapt" dump badging build/PixelSurvivor-debug.apk | grep -F "package: name='com.qingxu443.pixelsurvivor'"
           sha256sum build/PixelSurvivor-debug.apk | tee build/PixelSurvivor-debug.apk.sha256
-
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
