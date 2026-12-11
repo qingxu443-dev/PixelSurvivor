@@ -139,4 +139,3 @@ static func extraction_facility(id: String) -> Dictionary:
 	if not EXTRACTION_FACILITIES.has(id):
 		return {}
 	return (EXTRACTION_FACILITIES[id] as Dictionary).duplicate(true)
-
