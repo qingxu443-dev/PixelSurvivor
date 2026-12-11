@@ -1640,8 +1640,10 @@ func attack(delta: float) -> void:
 	for a in phase_afterimages:
 		a.wait -= delta
 		if a.wait <= 0:
+			# 残影数量在 Lv2 封顶，因此高等级改为提升每一道残影飞刃的伤害，
+			# 避免出现"升到 8 级但残影和 3 级一模一样"的空级。
 			for d in spread(a.dir, 1 + mini(lv("afterimage"), 2), 0.28):
-				add_shot(a.pos, d, bp("riftblade") * 0.65, {"pierce": 2, "color": Color("8befff")}, "phase_afterimage")
+				add_shot(a.pos, d, bp("riftblade") * 0.65 * (1.0 + 0.08 * float(lv("afterimage"))), {"pierce": 2, "color": Color("8befff")}, "phase_afterimage")
 	phase_afterimages = phase_afterimages.filter(func(a): return a.wait > 0)
 	for t in trails:
 		t.wait -= delta
@@ -2003,7 +2005,7 @@ func knight_skills(delta: float) -> void:
 	parry_cooldown = maxf(parry_cooldown - delta, 0.0)
 	parry_window = maxf(parry_window - delta, 0.0)
 	if lv("parry") > 0 and parry_cooldown <= 0.0:
-		parry_cooldown = 8.0 - minf(lv("parry") * 0.5, 2.0)
+		parry_cooldown = maxf(8.0 - 0.5 * float(lv("parry")), 3.0)
 		parry_window = 0.35 if not skills.has("evo_guard") else 0.65
 	if lv("dash") > 0 and ready_timer("dash", 4.5, delta):
 		var target = nearest(pos, 260.0)
@@ -3191,7 +3193,7 @@ func on_kill(e: Dictionary) -> void:
 			heal(1, "medical_beacon")
 	if hero == "knight":
 		drain_count += 1
-		if drain_count >= maxi(42 - 3 * lv("drain"), 24):
+		if drain_count >= maxi(42 - 2 * lv("drain"), 22):
 			drain_count = 0
 			if hp < max_hp: heal(1, "knight_drain")
 			elif skills.has("evo_overflow"): add_temp(1)

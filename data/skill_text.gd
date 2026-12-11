@@ -97,8 +97,8 @@ static func delta(id: String, lv: int) -> String:
 		"slash":
 			return "斩击距离 +%d，伤害 +12%%" % int(round(_slash_reach(nxt) - _slash_reach(lv)))
 		"drain":
-			var need := maxi(42 - 3 * nxt, 24)
-			return "回血所需击杀 24~42，当前 %d 次" % need
+			var need := maxi(42 - 2 * nxt, 22)
+			return "回血所需击杀 %d→%d 次" % [maxi(42 - 2 * lv, 22), need]
 		"valor":
 			return "满血线以上伤害 +4 个百分点（当前 +%d%%）" % int(12 + 4 * nxt)
 		"wave":
@@ -108,7 +108,7 @@ static func delta(id: String, lv: int) -> String:
 		"dash":
 			return "突进伤害 +12%，每 4.5 秒一次"
 		"parry":
-			return "架势冷却 -0.5s（最低 6 秒）"
+			return "架势冷却 %.1f→%.1fs" % [_parry_cooldown(lv), _parry_cooldown(nxt)]
 		# ---------------- 相位行者 ----------------
 		"riftblade":
 			if nxt <= 3:
@@ -116,8 +116,8 @@ static func delta(id: String, lv: int) -> String:
 			return "飞刃伤害 +12%"
 		"afterimage":
 			if nxt <= 2:
-				return "残影 %d→%d 道，伤害 +12%%" % [maxi(lv, 0), nxt]
-			return "残影伤害 +12%"
+				return "残影飞刃 %d→%d 道，伤害 +8%%" % [maxi(lv, 0) + 1, nxt + 1]
+			return "残影飞刃伤害 +8%%（当前 +%d%%）" % (8 * nxt)
 		"rift":
 			return "裂隙半径 +5，伤害 +12%"
 		"resonance":
@@ -255,7 +255,7 @@ static func _milestone_note(id: String, lv: int) -> String:
 		"slash":
 			return "斩击距离 %.0f px" % _slash_reach(lv)
 		"drain":
-			return "每 %d 次击杀回 1 血" % maxi(42 - 3 * lv, 24)
+			return "每 %d 次击杀回 1 血" % maxi(42 - 2 * lv, 22)
 		"valor":
 			return "高血伤害 +%d%%" % int(12 + 4 * lv)
 		"wave":
@@ -263,11 +263,11 @@ static func _milestone_note(id: String, lv: int) -> String:
 		"dash":
 			return "每 4.5 秒突进一次"
 		"parry":
-			return "架势冷却 %.1f 秒" % (8.0 - minf(lv * 0.5, 2.0))
+			return "架势冷却 %.1f 秒" % _parry_cooldown(lv)
 		"riftblade":
 			return "飞刃 %d 枚" % (mini(lv, 2) + 1)
 		"afterimage":
-			return "残影 %d 道" % (mini(lv, 2) + 1)
+			return "残影 %d 道 · 飞刃 +%d%%" % [mini(lv, 2) + 1, 8 * lv]
 		"rift":
 			return "裂隙半径 %.0f px" % (54.0 + lv * 4.0)
 		"resonance":
@@ -352,3 +352,6 @@ static func _sem_low_hp_pct(lv: int) -> int:
 	if lv >= 2: bonus += 0.06
 	if lv >= 6: bonus += 0.04
 	return int(round(bonus * 100.0))
+
+static func _parry_cooldown(lv: int) -> float:
+	return maxf(8.0 - 0.5 * float(lv), 3.0)
