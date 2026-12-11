@@ -61,6 +61,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Godot reports transient "Unable to open .ctex" errors on the first
+          # headless import of a fresh checkout (the .import files are tracked,
+          # but .godot/imported/*.ctex caches are not). Warm the import cache
+          # first, then run a clean import and fail on any remaining error.
+          echo "Warming import cache (first pass, transient errors tolerated)..."
+          godot --headless --editor --path . --quit 2>&1 | tee "$(mktemp)" || true
+          echo "Clean import pass (strict)..."
           log="$(mktemp)"
           godot --headless --editor --path . --quit 2>&1 | tee "$log"
           if grep -E 'SCRIPT ERROR:|ERROR:' "$log"; then
