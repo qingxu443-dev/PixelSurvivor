@@ -1,94 +1,81 @@
-# Android 导出
+# Android 导出与 CI 构建
 
-`export_presets.cfg` 已经在仓库里，预设名 `Android`。它把"能预设的都预设好"，剩下的两件（导出模板、签名密钥）必须在有 Android SDK 的机器上做，且密钥不能进仓库。
+Last updated: 2026-12-11
 
-## 仓库里已经定下的
+## 当前配置
 
-| 项 | 值 | 理由 |
-|---|---|---|
-| `package/unique_name` | `com.qingxu443.pixelsurvivor` | 上架后不能改，改了就变成另一个应用 |
-| `version/name` / `version/code` | `1.0` / `1` | `code` 每次发布必须递增 |
-| `architectures/arm64-v8a` | 开启 | 只留 64 位；`armeabi-v7a` 关掉可以把包体减半 |
-| `permissions/vibrate` | 开启 | `hurt_player()` 里有 `Input.vibrate_handheld(45)`，不给权限就是静默失败 |
-| `screen/immersive_mode` | 开启 | 全屏，和 `_safe_area_rect()` 的刘海/手势区避让配套 |
-| `gradle_build/use_gradle_build` | 关闭 | 先用预编译模板出包；要加插件时才需要 Gradle |
-| 导出路径 | `build/PixelSurvivor.apk` | `build/` 在 `.gitignore` 里 |
+| 项 | 值 |
+|---|---|
+| Godot | 4.7.2.stable（必须与导出模板完全匹配） |
+| Android 预设 | `Android` |
+| 包名 | `com.qingxu443.pixelsurvivor` |
+| 版本 | `1.1` / version code `2` |
+| 架构 | ARM64（`arm64-v8a`） |
+| 导出路径 | 本地 `build/PixelSurvivor.apk`；CI `build/PixelSurvivor-debug.apk` |
+| 屏幕方向 | sensor landscape |
+| 预设签名 | 开启；调试构建使用临时 debug keystore |
 
-屏幕方向不在这里，来自 `project.godot` 的 `display/window/handheld/orientation=4`（sensor landscape）。
+## CI Android 构建
 
-图标字段留空，导出会用 Godot 默认图标。上架前要补 192×192 的主图标和 432×432 的自适应前景/背景，否则商店页面会显示引擎图标。
+`.github/workflows/godot-validation.yml` 在 Godot 自动化测试通过后执行独立的 `android-debug-export` job：
 
-## 已验证到哪一步
+1. 安装 Godot 4.7.2、Temurin JDK 17 和 Android SDK（platform-tools、Build Tools 36.1.0、Android 36）。
+2. 下载官方 Godot 4.7.2 export templates TPZ，并校验 SHA-256；缓存解压后的 Android 模板，后续运行复用缓存。
+3. 只在 CI runner 临时生成 Android debug keystore，密码仅存在于该 job 进程环境，不写入仓库。
+4. 导入项目并执行 `godot --headless --export-debug Android`。
+5. 使用 `apksigner` 验证 APK 签名，使用 `aapt` 检查包名，并生成 SHA-256。
+6. 上传 Actions artifact：`PixelSurvivor-1.1-Android-debug`，保留 30 天。
 
-在没有模板和 SDK 的环境里执行：
+官方模板下载：
+[Godot 4.7.2 stable export templates](https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz)
 
-```bash
-godot --headless --path . --export-debug Android /tmp/pv_test.apk
-```
+预期模板 SHA-256：
+`f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011`
 
-Godot 读到了预设 `Android` 并开始导出，随后只报三件事：`android_debug.apk` / `android_release.apk` 模板不存在、`platform-tools` 缺失、`build-tools` 缺失。也就是说预设本身语法与键名是有效的，缺的是环境。**这不等于导出成功，也不等于装到手机能跑。**
+**重要：** 工作流配置已加入仓库，但只有在最新 Actions 的 Android job 成功并实际上传 APK artifact 后，才能记为“Android 调试包构建完成”。仅 workflow 文件提交成功不算出包成功。
 
-### 1.1 复验（2026-12-11）
+## 调试包与正式发布包的区别
 
-用本地 **Godot 4.7.2.stable** 重跑同一命令，预设被正常读取、资源扫描完成，最终报四个缺口后退出，`build/` 无 APK 产物：
+- CI 生成的是可安装的 **debug APK**，由临时 debug keystore 签名，目的在于设备安装、功能和性能验收。
+- 临时 debug keystore 每次运行可能不同。它不能作为正式更新签名身份，也不能保证覆盖安装已有的同包名版本。
+- 正式发布必须由项目所有者生成并妥善备份 release keystore，再通过 GitHub Actions Secrets 或本地安全环境注入。密钥文件、密码、含密码的导出预设都不得提交到 Git。
+- 当前没有项目长期 release keystore，因此本次 CI 不会生成 release APK/AAB，也不会声称已经具备商店发布条件。
 
-```
-No export template found at .../export_templates/4.7.2.stable/android_debug.apk
-No export template found at .../export_templates/4.7.2.stable/android_release.apk
-Invalid Android SDK path in Editor Settings. Missing 'platform-tools' directory!
-Invalid Android SDK path in Editor Settings. Missing 'build-tools' directory!
-ERROR: Project export for preset "Android" failed.
-```
+## 本地导出环境
 
-结论与之前一致：**预设有效，环境缺三样（4.7.2 导出模板、SDK platform-tools、SDK build-tools）；沙箱内无法产出 APK，Android 实机验收仍未完成。** 版本预设已随 1.1 升到 `version/name=1.1` / `version/code=2`。
+需要：
+- Godot 4.7.2 对应的 Android export templates；
+- Android SDK，至少包含 `platform-tools` 和 `build-tools`；
+- JDK 17；
+- Android debug keystore（本地测试可用默认调试密钥）。
 
-## 补环境
+Godot Editor Settings 中设置：
+- Export → Android → Android SDK Path；
+- Export → Android → Java SDK Path；
+- Export → Android → Debug Keystore。
 
-1. **导出模板。** 编辑器里 `Editor → Manage Export Templates → Download and Install`，版本必须与你用来导出的 Godot 完全一致（本仓库 CI 与本地自 1.1 起统一为 4.7.2）。装完确认目录存在：
-   `~/.local/share/godot/export_templates/<version>/android_debug.apk`、`android_release.apk`。
-   1.1 起本地与 CI 统一为 **Godot 4.7.2**，模板目录须为
-   `~/.local/share/godot/export_templates/4.7.2.stable/`。
+安装模板目录（Linux）：
+`~/.local/share/godot/export_templates/4.7.2.stable/`
 
-2. **Android SDK。** 需要 `platform-tools`（adb）与 `build-tools`（apksigner）。在 `Editor → Editor Settings → Export → Android` 里填 SDK 路径。Android Studio 的默认位置即可。
-
-3. **JDK 17。** Gradle 构建才需要；预编译模板导出不需要。
-
-## 签名（不进仓库）
-
-```bash
-keytool -genkeypair -v \
-  -keystore ~/keystores/pixelsurvivor-release.jks \
-  -alias pixelsurvivor \
-  -keyalg RSA -keysize 2048 -validity 10000
-```
-
-在 `Editor → Project → Export → Android → Keystore` 里填路径、别名和密码，只保存在本机编辑器设置里。`export_presets.cfg` 的 `keystore/*` 字段保持空，`package/signed=true` 让 Godot 用上面配的密钥签名。
-
-**不要**把 `.jks`、密码或包含密码的 `export_presets.cfg` 提交上来。丢了 keystore 就无法给已安装的应用发更新，只能换包名重新上架。
-
-## 出包
-
+命令行调试导出：
 ```bash
 mkdir -p build
-godot --headless --path . --export-release Android build/PixelSurvivor.apk
+godot --headless --path . --export-debug Android build/PixelSurvivor-debug.apk
 ```
 
-`--export-debug` 出的是调试包，会带 `debug` 标记、允许调试器接入，不要分发。
-
-APK 换成 AAB（Google Play 要求）：
-
+导出后验证：
 ```bash
-godot --headless --path . --export-release Android build/PixelSurvivor.aab
+$ANDROID_HOME/build-tools/36.1.0/apksigner verify --verbose build/PixelSurvivor-debug.apk
+$ANDROID_HOME/build-tools/36.1.0/aapt dump badging build/PixelSurvivor-debug.apk
+sha256sum build/PixelSurvivor-debug.apk
 ```
 
-## 装到手机后必须看的
+## 正式签名密钥
 
-这些是 headless 测不到、也只能在真机上确认的：
+正式发布前由项目所有者在可信设备上生成 release keystore。密钥和密码不得发给聊天窗口、不得写入仓库、不得放进普通 CI 日志。建议通过仓库 Secrets 注入到受保护的 release workflow，并单独备份 keystore 与恢复说明。
 
-- **安全区。** 刘海屏、挖孔屏、手势条下，顶部血条和暂停按钮是否被遮。`_safe_area_rect()` 只在 `DisplayServer.get_display_safe_area()` 返回有效值时才收缩，模拟器上经常返回全屏。
-- **竖屏/横屏切换。** 预设是 sensor landscape，但用户可能锁竖屏；确认旋转后布局不炸。
-- **后台与恢复。** 切后台再回来，`_process` 是否继续推进时间、音效是否恢复、是否丢存档。局内进度本来就不存盘，但 `profile.json` 的写入不能被中断。
-- **触控。** 虚拟摇杆、自动瞄准、暂停、设施按钮的命中区是否与视觉一致（`interactive_regression` 只验了矩形不重叠，没验手指宽度）。
-- **存储失败。** 存储写满或只读时，档案保存失败应降级为只读提示，而不是崩溃。
-- **长局。** 连续 30 分钟后 `MEMORY_STATIC` 与实际帧率，对照 [LONG_SESSION_BASELINE.md](LONG_SESSION_BASELINE.md) 的 PC 数据。
-- **振动。** 受击时是否真的震；没开权限的话是静默的。
+## 真机验收前仍需完成
+
+APK artifact 成功生成后，下载并安装到 Android 设备。debug 包若与设备上同包名但不同签名密钥的版本冲突，需要先卸载旧版本；这会清除该应用本地数据，操作前先确认存档备份。
+
+实机项目与记录模板见 [ANDROID_ACCEPTANCE.md](ANDROID_ACCEPTANCE.md)。CI 出包不能代替设备安装、触控、音频、安全区和长局测试。
