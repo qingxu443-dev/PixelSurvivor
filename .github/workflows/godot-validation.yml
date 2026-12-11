@@ -233,6 +233,17 @@ jobs:
             echo "Challenge content regression reported failures."
             exit 1
           fi
+      - name: Run seven-hero animation regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/hero_anim_regression.gd 2>&1 | tee "$log"
+          grep -q "HERO ANIM PASSED" "$log"
+          if grep -E 'SCRIPT ERROR:|ERROR:|HERO ANIM FAILURE:|HERO ANIM FAILED:' "$log"; then
+            echo "Hero animation regression reported failures."
+            exit 1
+          fi
       - name: Run source inventory and regression audits
         run: |
           python3 tests/source_audit.py
