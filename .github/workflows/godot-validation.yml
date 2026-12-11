@@ -297,6 +297,28 @@ jobs:
             echo "1.2 extraction mode integration regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 new hero art regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/hero_art_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "HERO ART 1.2 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'HERO ART FAILURE:|HERO ART 1.2 REGRESSION FAILED:'; then
+            echo "1.2 new hero art regression reported failures."
+            exit 1
+          fi
+      - name: Run 1.2 new hero balance regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/hero_balance_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "HERO BALANCE 1.2 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'HERO BALANCE 1.2 FAILURE:|HERO BALANCE 1.2 REGRESSION FAILED:'; then
+            echo "1.2 new hero balance regression reported failures."
+            exit 1
+          fi
       - name: Run Semmelweis unlock flow regression
         shell: bash
         run: |

@@ -82,13 +82,45 @@ const GROWTH_PROJECT := {
 	"fixed_node_table": false,
 }
 
+## 伙伴默认参数（预案 98.5）。
+## 注意：预案里「召回初始生命 65%」与「召回生命受 85% 上限约束」是两件事，
+## 不能把 85% 直接当成召回初值，否则伙伴每次召回都是满血，休眠机制失去意义。
 const COMPANION_DEFAULTS := {
-	"max_hp": 100.0,
+	"max_hp_ratio": 1.8,       # 伙伴最大生命 = 角色最大生命 × 180%
+	"max_hp": 100.0,           # 未提供角色生命时的兜底绝对值
 	"recall_cost": 45,
-	"recall_hp_ratio": 0.85,
-	"transfer_cap_ratio": 0.15,
-	"transfer_ratio": 0.5,
+	"recall_hp_ratio": 0.65,   # 召回初始生命 = 最大生命的 65%
+	"recall_hp_cap_ratio": 0.85,
+	"transfer_cap_ratio": 0.15, # 单次承接上限 = 伙伴最大生命的 15%
+	"transfer_ratio": 0.5,     # 守誓形态基础承伤比例
 	"resource_cap": 100,
+	"resource_per_100_damage": 3,
+}
+
+## 1.2 平衡表：用仓库真实公式（power/bp/攻速）复算后调平的初值。
+## 这些数字与仓库既有七名角色同档，不因"新角色"而偏弱；仍属 PLACEHOLDER，
+## DEC 冻结与实机手感验证后才算最终值。
+const BALANCE := {
+	"peschta": {
+		"attack_interval": 0.80,        # 预案 98.3
+		"attack_coefficient": 1.00,     # 伤害系数 = 角色基础攻击伤害的 100%
+		"attack_range": 350.0,
+		"mark_bonus": 0.15,             # 猎印目标额外伤害
+		"companion_attack_coefficient": 0.55,
+		"companion_attack_interval": 1.00,
+		"companion_speed_ratio": 1.15,
+		"companion_follow_distance": 90.0,
+	},
+	"lappland": {
+		"blade_count": 4,
+		"blade_coefficient": 0.50,      # 单刃伤害 = BP(blades) × 系数
+		"attack_interval": 1.35,
+		"acquire_range": 280.0,
+		"max_chase_range": 600.0,
+		"hit_streak_step": 0.05,        # 每段连续命中 +5%
+		"burst_coefficient": 0.62,      # 群刃解放期间单刃伤害系数
+		"burst_interval": 1.05,
+	},
 }
 
 const BLADE_COUNT := 4
@@ -202,17 +234,20 @@ static func choose_evolution(growth_state: Dictionary, hero_id: String, branch_i
 
 
 ## ── 佩施塔：唯一伙伴实体与三形态闭环 ──
-static func create_companion(overrides: Dictionary = {}) -> Dictionary:
+static func create_companion(overrides: Dictionary = {}, hero_max_hp: float = 0.0) -> Dictionary:
 	var cfg := COMPANION_DEFAULTS.duplicate(true)
 	for key in overrides.keys():
 		if cfg.has(key):
 			cfg[key] = overrides[key]
+	var max_hp := float(cfg["max_hp"])
+	if hero_max_hp > 0.0:
+		max_hp = hero_max_hp * float(cfg["max_hp_ratio"])
 	return {
 		"schema_version": SCHEMA_VERSION,
 		"entity_count": 1,
 		"form": FORM_GUARD,
-		"hp": float(cfg["max_hp"]),
-		"max_hp": float(cfg["max_hp"]),
+		"hp": max_hp,
+		"max_hp": max_hp,
 		"resource": 0,
 		"dormant": false,
 		"cycle_progress": 0,
@@ -303,7 +338,7 @@ static func recall(c: Dictionary) -> bool:
 	if int(c.get("resource", 0)) < int(cfg["recall_cost"]):
 		return false
 	c["resource"] = int(c["resource"]) - int(cfg["recall_cost"])
-	c["hp"] = float(c["max_hp"]) * float(cfg["recall_hp_ratio"])
+	c["hp"] = float(c["max_hp"]) * minf(float(cfg["recall_hp_ratio"]), float(cfg["recall_hp_cap_ratio"]))
 	c["dormant"] = false
 	c["entity_count"] = 1
 	c["form"] = FORM_GUARD

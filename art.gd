@@ -60,6 +60,26 @@ const HERO_LOOKS := {
 		"trim": "5a3aa8", "trim_light": "b9f8ff", "boot": "10262d",
 		"metal": "9ee6f4", "silhouette": "coat", "head": "orb", "weapon": "blade", "floating": true,
 	},
+	# ===== 1.2 新增角色（原创形象，不使用任何外部/原作素材）=====
+	# 佩施塔：冬林旅伴。灰白斗篷 + 暗红内衬 + 兜帽遮脸，
+	# 武器是自带倒刺的荆棘飞刃。配色刻意压在深灰冷黑基底上，
+	# 只留一处暗红作识别点，避免与暖金全局主题打架。
+	"peschta": {
+		"ink": "1b1718", "skin": "e8d6c2", "skin_shadow": "a98d78",
+		"hair": "241d1e", "hair_light": "4b3a3c",
+		"coat": "cfc7ba", "coat_shadow": "8d857a", "coat_light": "f2ece2",
+		"trim": "6d2027", "trim_light": "c25a5a", "boot": "241c1d",
+		"metal": "b9b0a4", "silhouette": "cloak", "head": "travel_hood", "weapon": "thorn",
+	},
+	# 拉普兰德：月痕追猎者。冷蓝黑长衣 + 银白短发 + 月痕面罩，
+	# 双手不持实体武器，四枚浮游刃悬浮在身侧。
+	"lappland": {
+		"ink": "14161f", "skin": "ecdccb", "skin_shadow": "b39a8a",
+		"hair": "e6e9f2", "hair_light": "ffffff",
+		"coat": "2b3450", "coat_shadow": "1a2136", "coat_light": "8fc8ff",
+		"trim": "dfe6f2", "trim_light": "bfe4ff", "boot": "171a26",
+		"metal": "c3d2e6", "silhouette": "coat", "head": "moon_mask", "weapon": "floating_blade",
+	},
 }
 
 
@@ -228,6 +248,14 @@ static func _hero_torso(image: Image, frame: int, look: Dictionary, bob: int, le
 			# 风衣：后摆向外多出 1 px，跑动时读起来更"轻"。
 			_paint_pixel_rect(image, frame, x0 - 1, y0 + 4, 1, 5, shadow)
 			_paint_pixel_rect(image, frame, x0 + 10, y0 + 4, 1, 5, shadow)
+		"cloak":
+			# 斗篷（佩施塔）：两侧各多铺 2 px，底摆收成错落的齿状，
+			# 跑动时轮廓比风衣更散，也更好和既有七个角色区分开。
+			_paint_pixel_rect(image, frame, x0 - 2, y0 + 3, 2, 7, shadow)
+			_paint_pixel_rect(image, frame, x0 + 10, y0 + 3, 2, 7, shadow)
+			_paint_pixel_rect(image, frame, x0 - 2, y0 + 9, 3, 1, shadow)
+			_paint_pixel_rect(image, frame, x0 + 9, y0 + 9, 3, 1, shadow)
+			_paint_pixel_rect(image, frame, x0 - 1, y0 + 6, 1, 3, ink)
 
 
 static func _hero_head(image: Image, frame: int, look: Dictionary, bob: int, lean: int) -> void:
@@ -284,6 +312,28 @@ static func _hero_head(image: Image, frame: int, look: Dictionary, bob: int, lea
 			_paint_pixel_rect(image, frame, 5 + hx, 1 + hy, 3, 1, light)
 			_paint_pixel_rect(image, frame, 5 + hx, 4 + hy, 1, 3, shadow)
 			_paint_pixel_rect(image, frame, 10 + hx, 4 + hy, 1, 3, shadow)
+		"travel_hood":
+			# 佩施塔：行旅兜帽压到眉骨，整张脸落在阴影里，只留两点暗红眼光；
+			# 帽檐两侧有耳罩，背面露一撮黑发，和守望者的窄兜帽不是同一款。
+			_paint_pixel_rect(image, frame, 4 + hx, 0 + hy, 8, 1, shadow)
+			_paint_pixel_rect(image, frame, 3 + hx, 1 + hy, 10, 3, shadow)
+			_paint_pixel_rect(image, frame, 4 + hx, 1 + hy, 8, 1, light)
+			_paint_pixel_rect(image, frame, 3 + hx, 3 + hy, 2, 3, shadow)
+			_paint_pixel_rect(image, frame, 11 + hx, 3 + hy, 2, 3, shadow)
+			_paint_pixel_rect(image, frame, 5 + hx, 4 + hy, 6, 4, ink)
+			_paint_pixel_rect(image, frame, 6 + hx, 5 + hy, 1, 1, trim)
+			_paint_pixel_rect(image, frame, 9 + hx, 5 + hy, 1, 1, trim)
+		"moon_mask":
+			# 拉普兰德：银白面罩盖住上半脸，眉眼处开一道月牙缺口，
+			# 缺口里透出一点月痕蓝；短发压在面罩上方。
+			_paint_pixel_rect(image, frame, 4 + hx, 0 + hy, 8, 1, hair)
+			_paint_pixel_rect(image, frame, 5 + hx, 1 + hy, 6, 3, hair)
+			_paint_pixel_rect(image, frame, 5 + hx, 1 + hy, 2, 1, Color(hair, 1.0).lightened(0.4))
+			_paint_pixel_rect(image, frame, 5 + hx, 4 + hy, 6, 4, metal)
+			_paint_pixel_rect(image, frame, 6 + hx, 5 + hy, 4, 1, ink)
+			_paint_pixel_rect(image, frame, 6 + hx, 5 + hy, 1, 1, trim_light)
+			_paint_pixel_rect(image, frame, 9 + hx, 6 + hy, 1, 1, trim_light)
+			_paint_pixel_rect(image, frame, 5 + hx, 7 + hy, 6, 1, shadow)
 		"helm":
 			# 骑士：全盔 + 面甲缝 + 呼吸孔，头顶两格羽饰。
 			_paint_pixel_rect(image, frame, 4 + hx, 1 + hy, 8, 7, ink)
@@ -313,6 +363,7 @@ static func _hero_weapon(image: Image, frame: int, look: Dictionary) -> void:
 	var ink := Color(str(look["ink"]))
 	var metal := Color(str(look["metal"]))
 	var light := Color(str(look["coat_light"]))
+	var trim := Color(str(look["trim"]))
 	var trim_light := Color(str(look["trim_light"]))
 	var shadow := Color(str(look["coat_shadow"]))
 	match str(look["weapon"]):
@@ -427,6 +478,45 @@ static func _hero_weapon(image: Image, frame: int, look: Dictionary) -> void:
 				_:
 					_paint_pixel_rect(image, frame, 12, 10, 3, 1, trim_light)
 					_paint_pixel_rect(image, frame, 13, 11, 2, 1, Color(light, 0.6))
+		"thorn":
+			# 佩施塔：荆棘飞刃。短刃横在右手外侧，刃身暗红、刃背带三颗倒刺，
+			# 攻击帧整枚刃翻到身前，技能帧脱手悬在右上方（预备投掷）。
+			match frame:
+				2:
+					_paint_pixel_rect(image, frame, 11, 10, 5, 1, trim)
+					_paint_pixel_rect(image, frame, 15, 9, 1, 3, trim)
+					_paint_pixel_rect(image, frame, 13, 9, 1, 1, trim_light)
+					_paint_pixel_rect(image, frame, 14, 11, 1, 1, trim_light)
+				3:
+					_paint_pixel_rect(image, frame, 12, 4, 3, 1, trim)
+					_paint_pixel_rect(image, frame, 11, 5, 1, 2, trim)
+					_paint_pixel_rect(image, frame, 14, 5, 1, 2, trim)
+					_paint_pixel_rect(image, frame, 13, 5, 1, 1, Color("ffe3c0"))
+				_:
+					_paint_pixel_rect(image, frame, 12, 10, 4, 1, trim)
+					_paint_pixel_rect(image, frame, 15, 9, 1, 2, trim)
+					_paint_pixel_rect(image, frame, 13, 9, 1, 1, trim_light)
+		"floating_blade":
+			# 拉普兰德：四枚浮游刃只画两枚（另两枚在身后，靠位移错觉补足），
+			# 刃身是冷白窄条 + 月痕蓝高光；攻击帧两枚刃向目标方向前移，
+			# 技能帧四枚同时亮起一圈，表示群刃解放。
+			var blade_color := Color("e8f4ff")
+			match frame:
+				2:
+					_paint_pixel_rect(image, frame, 12, 8, 4, 1, blade_color)
+					_paint_pixel_rect(image, frame, 0, 8, 3, 1, blade_color)
+					_paint_pixel_rect(image, frame, 13, 8, 2, 1, trim_light)
+					_paint_pixel_rect(image, frame, 0, 8, 2, 1, trim_light)
+				3:
+					_paint_pixel_rect(image, frame, 11, 5, 5, 1, blade_color)
+					_paint_pixel_rect(image, frame, 0, 5, 4, 1, blade_color)
+					_paint_pixel_rect(image, frame, 12, 6, 3, 1, trim_light)
+					_paint_pixel_rect(image, frame, 0, 6, 3, 1, trim_light)
+					_paint_pixel_rect(image, frame, 7, 3, 2, 1, Color(trim_light, 0.8))
+				_:
+					_paint_pixel_rect(image, frame, 13, 6, 3, 1, blade_color)
+					_paint_pixel_rect(image, frame, 0, 7, 3, 1, blade_color)
+					_paint_pixel_rect(image, frame, 14, 6, 1, 1, trim_light)
 
 
 

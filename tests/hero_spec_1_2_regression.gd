@@ -116,7 +116,7 @@ func _test_companion_loop() -> void:
 	expect(HeroSpec.recall(small), "recall succeeds with sufficient resource")
 	expect(int(small["entity_count"]) == 1 and not bool(small["dormant"]), "recall restores exactly one entity")
 	expect(str(small["form"]) == HeroSpec.FORM_GUARD, "recall defaults to guard form")
-	expect(is_equal_approx(float(small["hp"]), 17.0), "recall hp respects the 85% ceiling")
+	expect(is_equal_approx(float(small["hp"]), 13.0), "recall hp starts at 65% of max, not the 85% ceiling")
 	expect(int(small["resource"]) == 15, "recall cost is deducted once")
 	expect(not HeroSpec.recall(small), "recall is guarded against duplicate input")
 	expect(HeroSpec.validate_companion(small).is_empty(), "recalled companion validates")
