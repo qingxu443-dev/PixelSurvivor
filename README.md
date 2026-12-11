@@ -82,9 +82,9 @@ for t in tests/*.gd; do
 done
 ```
 
-CI 在 `Godot 4.7.2` 上执行同一组检查（门禁配置见 `.github/workflows/godot-validation.yml`；新套件的门禁改动因 token 权限暂在本地 `ci-1.1-workflow` 分支，待有 `workflow` scope 的 token 推送）。**CI 通过不等于真机通过**：Android 触屏、多屏比例、长局帧率仍需实机验证，见 [docs/ANDROID_ACCEPTANCE.md](docs/ANDROID_ACCEPTANCE.md) 与 [docs/RELEASE_BLOCKERS.md](docs/RELEASE_BLOCKERS.md)。
+CI 在 `Godot 4.7.2` 上执行门禁检查（配置见 `.github/workflows/godot-validation.yml`，监听 `dev/0.9` / `dev/1.0`）。新门禁（Godot 4.7.2、资源路径触发、音频/角色平衡/主题审计，以及 5 项静态审计）已全部推送到远程 `dev/1.0`；**GitHub Actions [#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) 于 2026-12-11 在 commit `422bfae` 上 28/28 步骤全绿**。CI 覆盖 17 个 Godot 套件 + 主题审计探针 + 5 项静态审计，其余 10 个套件仅在本地全量跑（口径区别见 [TEST_REPORT.md](TEST_REPORT.md)）。**CI 通过不等于真机通过**：Android 触屏、多屏比例、长局帧率仍需实机验证，见 [docs/ANDROID_ACCEPTANCE.md](docs/ANDROID_ACCEPTANCE.md) 与 [docs/RELEASE_BLOCKERS.md](docs/RELEASE_BLOCKERS.md)。
 
-> CI 监听 `dev/1.0`。`main` 与它内容一致，但当前的工作流文件没有 `main` 触发项；改 `.github/workflows/` 需要带 `workflow` 权限的令牌，普通提交会被拒绝。发布判定以 `dev/1.0` 的 CI 记录为准。
+> CI 监听 `dev/0.9` / `dev/1.0`，不监听 `main`。`main` 与 `dev/1.0` 内容一致；发布判定以 `dev/1.0` 的 CI 记录为准。改动 `.github/workflows/` 需要带 `workflow` scope 的令牌（本次即使用此类令牌推送）。
 
 ## 挑战模式
 

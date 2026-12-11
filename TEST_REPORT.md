@@ -1,10 +1,16 @@
 # 测试报告
 
-Last updated: 2026-12-11（1.1，dev/1.0 @ b5bfa06）
+Last updated: 2026-12-11（1.1，dev/1.0 @ `422bfae`；CI [#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) 全绿）
 
 ## 执行环境
 
-本报告数字来自本地 Godot 4.7.2（`godot --headless --path . --script`）对 `tests/*.gd` 的全量实跑，27 个套件、2535 条断言全部通过；5 项静态审计（source / regression / gdscript / upgrade / asset_integrity）全部通过。CI workflow `.github/workflows/godot-validation.yml` 已把引擎版本对齐到 4.7.2，并把音频、角色平衡、主题审计三个新套件纳入门禁。CI 状态以 GitHub Actions 实际运行为准，本报告只记录本地可复现的结果，不把「headless 通过」表述为「Android 真机通过」。
+**两套口径，务必区分**：
+
+- **本地全量**：Godot 4.7.2（`godot --headless --path . --script`）对 `tests/*.gd` 全跑，**27 个套件、2535 条断言**全部通过；5 项静态审计（source / regression / gdscript / upgrade / asset_integrity）全部通过。这是本报告断言数字的唯一来源。
+- **CI 实际覆盖**：workflow `.github/workflows/godot-validation.yml`（引擎 4.7.2）在远程跑 **17 个 Godot 套件 + `theme_audit` 探针 + 5 项静态审计**，共 28 个步骤；其余 10 个套件（`hero_anim`、`skill_text`、`upgrade_live`、`ui_layout`、`semmelweis`、`challenge_flow`、`challenge_matrix`、`semmelweis_art`、`vfx_sprites`、`vfx_skills`）**只在本地全量跑，不进 CI 门禁**。因此「27 套件 / 2535 断言」≠ CI 覆盖范围，两者不可混为一谈。
+- **CI 结果**：新门禁已推送到远程 `dev/1.0`，GitHub Actions [#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) 在 commit `422bfae` 上 **28/28 步骤 success**（2026-12-11）。
+
+不把「headless 通过」表述为「Android 真机通过」；真机项见"这套测试没证明什么"。
 
 ## 怎么跑
 
@@ -99,15 +105,17 @@ done
 
 ## CI 门禁覆盖（godot-validation.yml）
 
-workflow 在 push 到 `dev/0.9` / `dev/1.0` 且命中 gd/py/tscn/tres/import/png/ogg/wav、`project.godot`、`assets/`、`addons/`、`systems/`、`data/`、`core/`、`challenges/`、`docs/` 等路径时触发。门禁顺序：
+workflow 在 push 到 `dev/0.9` / `dev/1.0` 且命中 gd/py/tscn/tres/import/png/ogg/wav、`project.godot`、`assets/`、`addons/`、`systems/`、`data/`、`core/`、`challenges/`、`docs/` 等路径时触发（也支持 `workflow_dispatch` 手动触发）。门禁顺序：
 
 1. `git diff --check`：拦截尾随空格（已修复 `theme_showcase.gd` 第 87 行）。
-2. Godot 4.7.2 导入解析 + 主场景启动：`SCRIPT ERROR` / `ERROR` 即失败。
+2. Godot 4.7.2 导入解析 + 主场景启动。因全新 checkout 首次 headless 导入会输出 109 条 `.ctex` 瞬态 ERROR（仓库跟踪 `.import` 但不跟踪 `.godot/imported/*.ctex` 缓存），先做一次**预热导入**生成缓存，再做严格导入；失败判定统一走 `tests/ci_strict_grep.sh`，过滤 Godot 退出期已知无害噪音（`N resources still in use at exit`），保留对真实 `SCRIPT ERROR` / `ERROR` 的拦截。
 3. 内容审计、运行时冒烟、交互回归、模式回归、存档/纪录迁移、五类挑战、音效降级等既有套件。
 4. **新增**：`audio_manager_regression`（音频三总线/节流/按 key 并发/优先级/淡入淡出/异常值/持久化）、`hero_balance_regression`（引力使控制链与补强倍率）、`tests/probes/theme_audit.gd`（暖金配色/九宫格/全局主题 CJK 安全/配置指向）。
 5. 静态审计：`source_audit.py`、`regression_audit.py`、`gdscript_sanity.py`、`upgrade_audit.py`、`asset_integrity_audit.py`。
 
-CI 实际运行结果（含运行号与是否全绿）以 GitHub Actions 页面为准；本清单工作分支为 `dev/1.0`，未执行跨分支合并。**新门禁的 workflow 改动因 token 缺 `workflow` scope 暂无法推送，落在本地 `ci-1.1-workflow` 分支**（提交 `2cd8b4b` / `45a4a4e`），换有权限的 token 一次推送即可生效。
+**CI 覆盖 = 17 个 Godot 套件 + 主题审计探针 + 5 项静态审计 = 28 步骤；不含仅本地跑的 10 个套件**（见"执行环境"）。
+
+**实际运行结果**：新门禁已推送到远程 `dev/1.0`，[GitHub Actions #325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) 于 2026-12-11 在 commit `422bfae3e5f58464e2d09a64ef6bf56b3d5ba610`（`422bfae`）上 **28/28 步骤 success**，结论 `success`、run_attempt 1。相关提交：门禁对齐 `2e961c2` / `b994c67`（由原 `ci-1.1-workflow` 的 `2cd8b4b` / `45a4a4e` cherry-pick），预热导入修复 `7452743`，严格错误过滤 `00302d7` / `422bfae`。工作分支为 `dev/1.0`，未执行跨分支合并。此前"CI 因 token 缺 `workflow` scope 只能留在本地分支、未确认全绿"的说法已由本次远程推送与 #325 成功运行取代。
 
 ## 1.1 测试包
 
@@ -118,4 +126,4 @@ CI 实际运行结果（含运行号与是否全绿）以 GitHub Actions 页面�
 | 文件数 | 551 |
 | 生成命令 | `git archive --format=zip --prefix=PixelSurvivor-1.1/ -o <out> HEAD` |
 
-注意：包内 CI workflow 为 `dev/1.0` 版本；新门禁改动在未推送的 `ci-1.1-workflow` 分支，故不在包内。
+注意：该包是**打包时刻的源码快照**——包内 CI workflow 仍为 Godot 4.4.1、无新门禁、也不含 `tests/ci_strict_grep.sh`（已于 11:03 前打包）。此后门禁对齐、预热导入与严格错误过滤修复均已推送到远程 `dev/1.0`（HEAD `422bfae`），并在 [#325](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48704425032) 全绿。包内容与当前远程的差异仅在这几次 CI 提交；游戏源码/测试套件一致。若需含最新 CI 门禁的源码包，应从 `422bfae` 重新打包。
