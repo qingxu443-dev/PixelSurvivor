@@ -34,5 +34,27 @@ func _run() -> void:
 	if theme.default_font == null:
 		push_error("THEME AUDIT FAIL: default font missing")
 		quit(1); return
-	print("THEME AUDIT PASS: warm-gold palette, 9-slice margins, font OK")
+
+	# --- 全局默认主题（阶段3）：暖金样式 + CJK 安全字体 ---
+	var global_theme := load("res://addons/pixel_ui_scifi/themes/project_global.tres") as Theme
+	if global_theme == null:
+		push_error("THEME AUDIT FAIL: global theme did not load")
+		quit(1); return
+	# 全局主题不能带 ASCII-only 像素字体，否则中文界面变方块
+	if global_theme.default_font != null:
+		push_error("THEME AUDIT FAIL: global theme has ASCII font (breaks CJK)")
+		quit(1); return
+	# 全局主题必须保留暖金九宫格
+	var gsb := global_theme.get_stylebox("normal", "Button") as StyleBoxTexture
+	if gsb == null or gsb.texture == null:
+		push_error("THEME AUDIT FAIL: global theme lost warm-gold stylebox")
+		quit(1); return
+	# project.godot 必须指向全局主题
+	var cfg := ConfigFile.new()
+	cfg.load("res://project.godot")
+	var custom := str(cfg.get_value("gui", "theme/custom", ""))
+	if custom != "res://addons/pixel_ui_scifi/themes/project_global.tres":
+		push_error("THEME AUDIT FAIL: project global theme not configured: " + custom)
+		quit(1); return
+	print("THEME AUDIT PASS: warm-gold palette, 9-slice margins, project global theme CJK-safe")
 	quit(0)
