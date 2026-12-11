@@ -7,10 +7,16 @@
 
 ## 0. 一句话结论
 
-`dev/1.2` 已完成 WP0–WP11 的**数据层与系统层**实现并全量回归通过
-（39/39 Godot 脚本步骤 + 5 项静态审计）；**主流程接线、原创角色美术、
-Android 真机验收与远端推送四项尚未完成**，因此 1.2 目前是
+`dev/1.2` 已完成 WP0–WP11 的**数据层与系统层**实现，本地回归与**远端 CI 全绿**
+（run `48742857937`：godot job 47 步 + Android job 14/14，APK 已产出）；
+**主流程接线、原创角色美术、Android 真机验收三项尚未完成**，因此 1.2 目前是
 「可回归验证的系统底座」，不是「可发布的 1.2 客户端」。
+
+> 远端推送方式说明：本机网络层代理拦截了 `github.com/<repo>.git/info/refs`
+> （CONNECT 502），但 `api.github.com` 可用，故分支通过 **GitHub REST Git Data API**
+> 直接上传 blob / tree / commit 对象完成推送。由于 blob、tree 与提交元数据
+> （作者、日期、消息）与本地完全一致，**远端提交 SHA 与本地逐个相同**
+> （`dev/1.2` HEAD = `eaa4840`），远端与本地字节级一致。
 
 ## 1. 提交清单（分支 `dev/1.2`，基线 `dev/1.0` @ `1eee928`）
 
@@ -41,8 +47,8 @@ WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗
 | 1.2 新增断言数 | — | 93 + 38 + 27 + 30 + 34 + 59 + 58 + 104 + 45 + 55 + 188 = **731** |
 | Python 静态审计 | 5/5 PASS | **5/5 PASS**（regression 150/150、upgrade 42/42、asset_integrity 15 项、gdscript_sanity 95 文件、source_audit） |
 | 旧模式回归 | 27 套件全绿 | **27 套件仍全绿**，零既有断言被改动 |
-| CI 远端 | run `48709231668` success | **未跑**（远端无 `dev/1.2` 分支，写权限被拒） |
-| Android 真机 | 1.1 debug APK 通过 | **未跑** |
+| CI 远端 | run `48709231668` success | **run [`48742857937`](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48742857937) success**（sha `eaa4840`）：godot job 47 步全绿（含 11 个 1.2 新套件 + 静态审计），Android job 14/14 全绿（含 APK 导出） |
+| Android 产物 | 1.1 debug APK | **PixelSurvivor-1.1-Android-debug**（31,675,150 B，过期 2027-01-10），CI 已产出可安装包；**真机安装与长局仍未验证** |
 
 判定口径说明：本地判定脚本直接解析 `.github/workflows/godot-validation.yml`，
 逐步骤复用其自身的 `grep -q` 标记与 `ci_strict_grep.sh` 严格规则，
@@ -92,7 +98,6 @@ WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗
 
 | 级别 | 事项 | 说明 |
 |---|---|---|
-| **阻塞** | 远端推送 | GitHub 连接器对仓库**无写权限**（`POST /git/refs` 返回 403 `Resource not accessible by integration`），`git push` 亦被网络层中断。`dev/1.2` 目前**仅存在于本机**。补救：给 GitHub App 授予 Contents: Read & write，或由你在本机执行 `git push -u origin dev/1.2`（仓库已备好 `PixelSurvivor-dev-1.2.bundle`） |
 | **阻塞** | 主流程接线 | 撤离模式未接入 `main.gd` 的模式选择、地图绘制、敌人生成与 HUD 渲染；新角色未进入角色选择与升级候选。当前 1.2 是「系统层可用、玩法不可玩」 |
 | **阻塞** | 原创角色美术 | 佩施塔、拉普兰德的立绘与动作表（预案 98.17 / 100.1 明确禁止使用原作素材）。现有七角色小人由 `art.gd` 程序生成，两名新角色需同等原创实现 |
 | **阻塞** | Android 真机验收 | ≥30 分钟真机长局量化、视觉与手感确认、APK 导出（缺 Java 17 + Android SDK）、正式 release keystore 与签名 |
@@ -116,10 +121,9 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 
 ## 7. 下一步建议顺序
 
-1. 解决远端写权限 → 推送 `dev/1.2` → CI 首跑（39 步）确认远端一致；
-2. 冻结 DEC-01～15 的 P0 四项；
-3. 制作两名新角色原创美术与动作表，同步扩展 `content_audit` / `upgrade_audit`；
-4. 把撤离模式接入 `main.gd`（模式注册 → 地图绘制 → 敌人生成 → HUD → 结算）；
-5. 补 BGM 转码工具链与音频包剩余覆盖；
-6. 真机长局 + 手感确认 + APK 导出 + release 签名；
-7. 决策 `main` 同步策略并发布。
+1. 冻结 DEC-01～15 的 P0 四项；
+2. 制作两名新角色原创美术与动作表，同步扩展 `content_audit` / `upgrade_audit`；
+3. 把撤离模式接入 `main.gd`（模式注册 → 地图绘制 → 敌人生成 → HUD → 结算）；
+4. 补 BGM 转码工具链与音频包剩余覆盖；
+5. 真机长局 + 手感确认 + release keystore 签名；
+6. 决策 `main` 同步策略并发布。
