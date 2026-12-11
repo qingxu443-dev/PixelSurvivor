@@ -4,22 +4,22 @@ class_name CrimsonCirculationRunner
 ## Run-local systems for the Semmelweis unlock trial. The host owns combat,
 ## enemy entities, player health and the canonical Semmelweis blood pool.
 
-const NODE_COST := 20.0
-const NODE_REPAIR_COST := 15.0
-const NODE_INTERACTION_TIME := 0.75
+const NODE_COST := 12.0
+const NODE_REPAIR_COST := 8.0
+const NODE_INTERACTION_TIME := 0.6
 const NODE_INTERACTION_RANGE := 58.0
 const NODE_MAX_INTEGRITY := 3
 const NODE_DISABLED_TIME := 8.0
-const BLOOD_RETURN_INTERVAL := 10.0
-const BLOOD_RETURN_AMOUNT := 2.0
-const BLOOD_RETURN_CAP := 20.0
-const HAZARD_START := 150.0
-const HAZARD_INTERVAL := 18.0
+const BLOOD_RETURN_INTERVAL := 6.0
+const BLOOD_RETURN_AMOUNT := 3.0
+const BLOOD_RETURN_CAP := 36.0
+const HAZARD_START := 210.0
+const HAZARD_INTERVAL := 26.0
 const HAZARD_WARNING := 2.0
 const HAZARD_ACTIVE := 4.0
 const HAZARD_RADIUS := 130.0
 const HAZARD_GRACE := 0.5
-const HAZARD_DAMAGE_INTERVAL := 1.5
+const HAZARD_DAMAGE_INTERVAL := 2.5
 
 var host: Node
 var nodes: Array = []

@@ -77,9 +77,9 @@ const CHALLENGES := {
 	"crimson_circulation": {
 		"available":true, "name":"猩红循环",
 		"desc":"塞梅尔维斯专属五分钟角色解锁试炼；重建血液循环并击败无脉之核。",
-		"objective":"在 5:00 倒计时结束前击败无脉之核；首次通关永久解锁塞梅尔维斯。",
-		"failure":"玩家死亡，或 05:00 倒计时结束时无脉之核仍存活。",
-		"time":300.0, "boss_at":240.0, "hero_id":"semmelweis", "map_id":"crimson_clinic", "map_fixed":true, "hud":"crimson",
+		"objective":"在 5:30 倒计时结束前击败无脉之核；首次通关永久解锁塞梅尔维斯。",
+		"failure":"玩家死亡，或 05:30 倒计时结束时无脉之核仍存活。",
+		"time":330.0, "boss_at":200.0, "hero_id":"semmelweis", "map_id":"crimson_clinic", "map_fixed":true, "hud":"crimson",
 		"pool":"crimson_circulation",
 		"rating":{
 			"bronze":[],

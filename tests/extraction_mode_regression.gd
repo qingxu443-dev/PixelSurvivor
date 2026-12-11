@@ -65,6 +65,25 @@ func _run() -> void:
 	_expect(device.distance_to(pad) > 200.0, "the device and the extraction pad are genuinely apart")
 	game.set("invincible", 999.0)
 
+	# --- 暂停界面必须能查到本关的机制与目标 ---
+	game.call("toggle_pause")
+	_expect(bool(game.get("paused")), "the run pauses")
+	var pause_cards: Array = game.get("cards")
+	var has_brief := false
+	for card in pause_cards:
+		if str(card.get("id", "")) == "mission_brief":
+			has_brief = true
+	_expect(has_brief, "the pause menu offers the mission briefing")
+	game.call("choose", {"id": "mission_brief"})
+	var brief_text := str(game.get("info").text)
+	_expect(brief_text.contains("通关目标"), "the briefing states the objective")
+	_expect(brief_text.contains("机制详解"), "the briefing explains the mechanics")
+	_expect(brief_text.contains("操作引导"), "the briefing gives guidance")
+	_expect(brief_text.contains("撤离区范围内永远不会刷怪"), "the briefing states the safe-zone rule")
+	game.call("choose", {"id": "mission_brief_back"})
+	game.call("toggle_pause")
+	_expect(not bool(game.get("paused")), "the run resumes after reading the briefing")
+
 	# --- 终端交互：主任务未完成时撤离点不开放 ---
 	game.set("pos", pad)
 	game.call("update_facilities", 0.016)

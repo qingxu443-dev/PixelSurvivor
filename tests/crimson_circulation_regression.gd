@@ -38,8 +38,8 @@ func _run() -> void:
 	expect(runner.active_node_count() == 0, "all nodes begin dormant")
 	expect(float(game.get("sem_blood")) == 0.0, "trial uses the existing Semmelweis blood pool")
 	var config: Dictionary = Modes.CHALLENGES.get("crimson_circulation", {})
-	expect(float(config.get("time", 0.0)) == 300.0, "challenge has a fixed 300-second timer")
-	expect(float(config.get("boss_at", 0.0)) == 240.0, "Pulseless Core is scheduled with one minute remaining")
+	expect(float(config.get("time", 0.0)) == 330.0, "challenge has a fixed 330-second timer")
+	expect(float(config.get("boss_at", 0.0)) == 200.0, "Pulseless Core is scheduled with more than two minutes remaining")
 	expect(str(config.get("hero_id", "")) == "semmelweis" and bool(config.get("map_fixed", false)), "challenge forces Semmelweis and a fixed map")
 	var crimson_pool: Dictionary = game.call("active_skill_data")
 	expect(crimson_pool.get("exclusive", {}).has("cc_blood_return"), "challenge loads its isolated Semmelweis upgrade pool")
@@ -79,15 +79,15 @@ func _run() -> void:
 	expect(int(game.call("_run_end_priority", false, "挑战超时")) > int(game.call("_run_end_priority", true, "Boss defeated")), "timeout outranks a later same-frame victory event")
 	expect(int(game.call("_run_end_priority", true, "Boss defeated")) > int(game.call("_run_end_priority", false, "主动撤离")), "valid victory outranks voluntary exit")
 
-	# First activation costs 20 and completes only after the hold duration.
+	# First activation costs 12 and completes only after the hold duration.
 	game.set("skills", {"cc_blood_return_mending":1})
 	game.set("pos", Vector2(800, 336))
-	game.set("sem_blood", 19.0)
+	game.set("sem_blood", 11.0)
 	game.set_meta("cc_interact_required", true)
 	expect(not runner.has_interactable_node(), "node action is unavailable when blood is below its cost")
 	runner.update(0.8)
 	expect(float(runner.nodes[0].progress) == 0.0, "insufficient blood cannot build node interaction progress")
-	game.set("sem_blood", 20.0)
+	game.set("sem_blood", 12.0)
 	game.set_meta("cc_interact_pressed", false)
 	expect(runner.has_interactable_node(), "touch affordance detects a nearby affordable dormant node")
 	runner.update(0.2)
@@ -101,12 +101,12 @@ func _run() -> void:
 	expect(float(runner.nodes[0].progress) == 0.0, "taking a hit cancels the node interaction hold")
 	game.set("pos", Vector2(800, 336))
 	game.set_meta("cc_interact_pressed", true)
-	runner.update(0.74)
-	expect(not bool(runner.nodes[0].active), "node does not activate before 0.75 seconds")
-	expect(float(game.get("sem_blood")) == 20.0, "blood is not deducted before interaction completes")
-	runner.update(0.02)
+	runner.update(0.52)
+	expect(not bool(runner.nodes[0].active), "node does not activate before 0.6 seconds")
+	expect(float(game.get("sem_blood")) == 12.0, "blood is not deducted before interaction completes")
+	runner.update(0.12)
 	expect(bool(runner.nodes[0].active), "node activates after the interaction hold")
-	expect(float(game.get("sem_blood")) == 0.0, "first activation costs exactly 20 blood")
+	expect(float(game.get("sem_blood")) == 0.0, "first activation costs exactly 12 blood")
 	game.set_meta("cc_interact_required", false)
 	game.set_meta("cc_interact_pressed", false)
 	expect(absf(float(runner.adjust_blood_gain(2.0)) - 2.0) < 0.01, "heart-node multiplier rounds small blood gains down")
@@ -133,9 +133,9 @@ func _run() -> void:
 	runner.update(8.1)
 	expect(float(runner.nodes[0].disabled) <= 0.0 and int(runner.nodes[0].integrity) == 3, "disabled node restores full integrity after eight seconds")
 	game.set("pos", Vector2(800, 336))
-	game.set("sem_blood", 15.0)
+	game.set("sem_blood", 8.0)
 	runner.update(0.75)
-	expect(bool(runner.nodes[0].active) and float(game.get("sem_blood")) == 0.0, "a broken node can be repaired for exactly 15 blood")
+	expect(bool(runner.nodes[0].active) and float(game.get("sem_blood")) == 0.0, "a broken node can be repaired for exactly 8 blood")
 
 	# Activate the second node through the same proximity/hold path.
 	game.set("pos", Vector2(400, 780))
@@ -148,19 +148,19 @@ func _run() -> void:
 	runner.blood_return_timer = 0.01
 	game.set("sem_blood", 0.0)
 	runner.update(0.02)
-	expect(float(game.get("sem_blood")) == 2.0, "two active nodes return 2 blood")
-	expect(float(runner.blood_returned) == 2.0, "blood return is tracked against the per-run cap")
+	expect(float(game.get("sem_blood")) == 3.0, "two active nodes return 3 blood")
+	expect(float(runner.blood_returned) == 3.0, "blood return is tracked against the per-run cap")
 	game.set("pos", Vector2(1200, 780))
 	game.set("sem_blood", 20.0)
 	game.set("hp", 4)
 	runner.update(0.75)
 	expect(bool(runner.nodes[2].active), "third node activates through the normal interaction")
 	expect(int(game.get("hp")) == 5, "node mending rounds its accumulated fractional healing once")
-	runner.blood_returned = 18.0
+	runner.blood_returned = 34.0
 	runner.blood_return_timer = 0.01
 	game.set("sem_blood", 0.0)
 	runner.update(0.02)
-	expect(float(runner.blood_returned) == 20.0, "node blood return stops at the 20-point run cap")
+	expect(float(runner.blood_returned) == 36.0, "node blood return stops at the 36-point run cap")
 
 	# Domain clears a current contamination zone once, not future cycles.
 	game.set("pos", Vector2(800,600))
@@ -175,7 +175,7 @@ func _run() -> void:
 	runner.contamination_damage = 0
 	runner._apply_contamination_damage(0.5)
 	expect(runner.contamination_damage == 0, "contamination grants its half-second entry grace")
-	runner._apply_contamination_damage(1.5)
+	runner._apply_contamination_damage(2.5)
 	expect(runner.contamination_damage == 1, "contamination deals one damage event after the grace and interval")
 
 	# Stage announcements and hazard rotation are driven by elapsed run time.
@@ -183,11 +183,11 @@ func _run() -> void:
 	runner.update(0.016)
 	expect(int(runner.announced_stage) == 1, "the 03:50 phase transition is announced")
 	# Deterministic hazard schedule starts at 2:30 elapsed.
-	game.set("time", 150.0)
+	game.set("time", 210.0)
 	runner.hazard_cycle_timer = 0.0
 	runner.hazards.clear()
 	runner.update(0.016)
-	expect(runner.hazards.size() == 1, "contamination begins at 150 seconds")
+	expect(runner.hazards.size() == 1, "contamination begins at 210 seconds")
 	expect(float(runner.hazards[0].warning) > 0.0, "contamination has a visible warning phase")
 	var deterministic_runner = Runner.new()
 	deterministic_runner.setup(game)
@@ -196,7 +196,7 @@ func _run() -> void:
 	deterministic_runner.clear()
 
 	# The challenge boss is recognized by its dedicated identity and telegraphs.
-	game.set("time", 240.0)
+	game.set("time", 200.0)
 	game.call("spawn_boss")
 	var boss: Dictionary = {}
 	for candidate in game.get("enemies"):
@@ -223,7 +223,7 @@ func _run() -> void:
 		game.set("pos", Vector2(disabled_node.pos))
 		game.set("sem_blood", 15.0)
 		runner.update(0.75)
-		expect(bool(disabled_node.get("active", false)), "disabled node can be reactivated at the 15 blood repair cost")
+		expect(bool(disabled_node.get("active", false)), "disabled node can be reactivated at the 8 blood repair cost")
 
 	# Three active nodes improve the first Reverse Circulation cast.
 	for node in runner.nodes:

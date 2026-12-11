@@ -11,6 +11,7 @@ const MissionGraph = preload("res://systems/mission_graph.gd")
 const ExtractionFlow = preload("res://systems/extraction_flow.gd")
 const EncounterDirector = preload("res://systems/encounter_director.gd")
 const RewardLedger = preload("res://systems/reward_ledger.gd")
+const ChallengeBriefing = preload("res://core/challenge_briefing.gd")
 const ChallengeSkills = preload("res://data/challenge_skills.gd")
 const RecordStore = preload("res://systems/record_store.gd")
 const SaveManager = preload("res://systems/save_manager.gd")
@@ -942,6 +943,9 @@ func show_pause_cards() -> void:
 	]
 	if mode_id == "challenge" and challenge_id == "crimson_circulation":
 		cards.append({"id":"crimson_rules","tag":"TRIAL RULES","name":"猩红循环规则","desc":"重新查看节点、污染和 Boss 机制","color":Color("a84a5c")})
+	elif not ChallengeBriefing.briefing_for(mode_id, challenge_id).is_empty():
+		# 1.2：所有模式与挑战在暂停界面都能查到「目标 / 机制 / 引导」。
+		cards.append({"id":"mission_brief","tag":"BRIEFING","name":"关卡简报","desc":"查看本关目标、机制详解与操作引导","color":Color("69b9a2")})
 	show_cards(cards)
 
 func toggle_pause() -> void:
@@ -3606,8 +3610,16 @@ func show_challenge_archive() -> void:
 		var title_unlock := str(ModeRegistry.reward_ids(id).get("title", "title_" + str(id)))
 		var title_text := "称号：" + ("已解锁" if unlocks.has(title_unlock) else "未解锁")
 		lines.append("%s\n  %s\n  %s\n  徽记 %s · %s · 挑战 %d 次" % [str(item.get("name", id)), " · ".join(parts), recent_text, badge, title_text, int(total.get("starts", 0))])
+	# 1.2：两名新角色的专属挑战尚未开放，先把机制与目标写进档案，
+	# 让玩家看得懂「解锁后要打什么、怎么打」，而不是面对空白关卡。
+	for brief in ChallengeBriefing.upcoming_challenge_briefings():
+		lines.append("%s（待开放）\n  %s\n  %s" % [str(brief["title"]), str(brief["objective"]), str(brief["failure"])])
 	info.text = "当前难度：" + str(ModeRegistry.DIFFICULTIES[difficulty_id].name) + " · 徽记与称号只做展示，不提供属性。\n\n" + "\n".join(lines)
-	show_cards([{"id":"back_base","tag":"BACK","name":"返回指挥中心","desc":"","color":Color("697386")}])
+	var cards: Array = [{"id":"back_base","tag":"BACK","name":"返回指挥中心","desc":"","color":Color("697386")}]
+	for brief in ChallengeBriefing.upcoming_challenge_briefings():
+		cards.insert(cards.size() - 1, {"id":"brief:" + str(brief["challenge_id"]), "tag":"BRIEFING",
+			"name": str(brief["title"]).split(" · ")[0], "desc":"查看机制详解与操作引导", "color":Color("69b9a2")})
+	show_cards(cards)
 
 func show_heroes() -> void:
 	choosing = true
@@ -5804,12 +5816,28 @@ func choose(offer: Dictionary) -> void:
 	if id == "back_challenge_list":
 		show_challenge_select()
 		return
-	if id == "crimson_rules":
-		title.text = "// 猩红循环 · 试炼规则"
-		info.text = "五分钟内击败无脉之核。\n\n血液飞弹命中与击杀可积累血液。靠近循环节点并保持 0.75 秒可激活：首次消耗 20 血液，失守后重新激活消耗 15；离开范围或受到攻击会中断。\n\n同时激活两个节点后，每 10 秒回流 2 点血液，整局最多 20 点。心脏提高血液获取，左血管延长领域，右血管扩大术阵。\n\n02:30 起出现血红污染，观察地面预警并移动；血红之域可以清除当前污染区域。\n\n无脉之核会切断节点、释放血液喷涌，并蓄力发动可被攻击打断的逆向循环。全部三个节点激活可削弱首次逆向循环。"
-		show_cards([{"id":"crimson_rules_back","tag":"BACK","name":"返回暂停菜单","desc":"继续查看或恢复战斗","color":Color("697386")}])
+	if id.begins_with("brief:"):
+		var target_id := id.trim_prefix("brief:")
+		for brief in ChallengeBriefing.upcoming_texts():
+			if str(brief.get("challenge_id", "")) == target_id:
+				title.text = "// " + str(brief["title"])
+				info.text = str(brief["text"])
+				show_cards([{"id":"brief_back","tag":"BACK","name":"返回挑战档案","desc":"","color":Color("697386")}])
+				return
+		title.text = "// 挑战档案"
+		show_challenge_archive()
 		return
-	if id == "crimson_rules_back":
+	if id == "brief_back":
+		show_challenge_archive()
+		return
+	if id == "mission_brief" or id == "crimson_rules":
+		# 1.2：关卡简报页。目标 / 失败条件 / 机制详解 / 操作引导，全部来自数据层。
+		var brief := ChallengeBriefing.briefing_for(mode_id, challenge_id)
+		title.text = "// " + str(brief.get("title", "关卡简报"))
+		info.text = ChallengeBriefing.text_for(mode_id, challenge_id)
+		show_cards([{"id":"mission_brief_back","tag":"BACK","name":"返回暂停菜单","desc":"继续查看或恢复战斗","color":Color("697386")}])
+		return
+	if id == "mission_brief_back":
 		title.text = "// 作战暂停"
 		show_pause_cards()
 		return

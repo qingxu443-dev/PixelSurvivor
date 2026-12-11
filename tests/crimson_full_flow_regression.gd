@@ -80,10 +80,10 @@ func _run() -> void:
 		if bool(enemy.get("boss", false)) and str(enemy.get("boss_name", "")) == "无脉之核":
 			boss_found = true
 			break
-	expect(boss_found, "the real challenge update loop spawns Pulseless Core at 04:00 elapsed")
-	expect(float(game.get("time")) >= 240.0, "challenge clock advances during active simulation")
+	expect(boss_found, "the real challenge update loop spawns Pulseless Core at 03:20 elapsed")
+	expect(float(game.get("time")) >= 200.0, "challenge clock advances during active simulation")
 
-	game.set("time", 299.0)
+	game.set("time", 329.0)
 	game.call("_process", 1.0)
 	var result: Dictionary = game.get("run_result")
 	expect(bool(game.get("dead")), "timeout finalizes the run")
@@ -150,7 +150,7 @@ func _run() -> void:
 	clear_game.set("ring_timer", 9999.0)
 	clear_game.set("event_timer", 9999.0)
 	var clear_boss: Dictionary = {}
-	for second in range(299):
+	for second in range(329):
 		clear_game.call("_process", 1.0)
 		for enemy in clear_game.get("enemies"):
 			if bool(enemy.get("boss", false)) and str(enemy.get("boss_name", "")) == "无脉之核":
@@ -158,7 +158,7 @@ func _run() -> void:
 				clear_boss["hp"] = 1000000.0
 				clear_boss["max_life"] = 1000000.0
 				break
-	expect(absf(float(clear_game.get("time")) - 299.0) < 0.01, "successful scenario advances the real game loop for 4:59")
+	expect(absf(float(clear_game.get("time")) - 329.0) < 0.01, "successful scenario advances the real game loop for 5:29")
 	expect(not clear_boss.is_empty(), "successful-clear scenario uses the real boss spawn")
 	if not clear_boss.is_empty():
 		clear_boss["hp"] = 0.0

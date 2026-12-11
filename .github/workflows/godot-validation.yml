@@ -319,6 +319,17 @@ jobs:
             echo "1.2 new hero balance regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 challenge briefing regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/challenge_briefing_regression.gd 2>&1 | tee "$log"
+          grep -q "CHALLENGE BRIEFING REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'CHALLENGE BRIEFING FAILURE:|CHALLENGE BRIEFING REGRESSION FAILED:'; then
+            echo "1.2 challenge briefing regression reported failures."
+            exit 1
+          fi
       - name: Run Semmelweis unlock flow regression
         shell: bash
         run: |
