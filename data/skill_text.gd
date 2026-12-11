@@ -1,5 +1,7 @@
 extends RefCounted
 
+const SemRules = preload("res://systems/semmelweis_rules.gd")
+
 ## 技能升级文本的唯一来源。
 ##
 ## 卡片上显示两段：`data.gd` 里的一句机制说明，加上这里算出的"下一级"增量。
@@ -128,71 +130,17 @@ static func delta(id: String, lv: int) -> String:
 			return "追猎伤害 +12%，优先标记精英与 Boss"
 		# ---------------- 塞梅尔维斯 ----------------
 		"coagulation":
-			if nxt == 3:
-				return "飞弹穿透 2→3，伤害 +12%"
-			if nxt == 5:
-				return "每 5 发追加 1 枚侧向飞弹（65% 伤害）"
-			if nxt == 7:
-				return "对精英与 Boss 伤害 +8%，飞弹伤害 +12%"
-			if nxt == 10:
-				return "侧射升级为每 4 发 2 枚"
-			if nxt in [2, 6]:
-				return "飞弹速度 +10%（累计），伤害 +12%"
-			return "飞弹伤害 +12%"
+			return SemRules.level_effect("coagulation", maxi(nxt, 1))
 		"red_domain":
-			if nxt in [2, 4, 7]:
-				return "领域半径 +8%，脉冲伤害 +12%"
-			if nxt in [5, 8, 10]:
-				return "领域持续 +1 秒，脉冲伤害 +12%"
-			if nxt == 9:
-				return "脉冲间隔 1.0→0.9 秒"
-			return "脉冲伤害 +12%"
+			return SemRules.level_effect("red_domain", maxi(nxt, 1))
 		"circulation":
-			if nxt == 1:
-				return "命中回血 3→4，单敌冷却 0.60 秒"
-			if nxt in [2, 7]:
-				return "精英与 Boss 击杀额外 +2 血液"
-			if nxt in [4, 8]:
-				return "杂兵击杀回血 +1（当前 %d）" % (4 if nxt == 4 else 5)
-			if nxt == 5:
-				return "Boss 击杀额外 +5 血液"
-			if nxt == 6:
-				return "单敌冷却 0.60→0.52 秒"
-			if nxt == 9:
-				return "单敌冷却 0.52→0.46 秒"
-			return "所有血液收益 +5%%（当前 +%d%%）" % (5 * nxt)
+			return SemRules.level_effect("circulation", maxi(nxt, 1))
 		"sacrifice":
-			if nxt == 2:
-				return "低血领域伤害再 +6%（合计 +10%）"
-			if nxt == 6:
-				return "低血领域伤害再 +4%（合计 +22%）"
-			if nxt in [4, 8]:
-				return "回血所需击杀 -2（当前 %d）" % (10 if nxt == 4 else 8)
-			if nxt == 5:
-				return "领域内不受伤时回血需求降至 7 杀"
-			if nxt == 7:
-				return "未回血时改为 +1 血液"
-			if nxt == 10:
-				return "首次领域 20 杀额外回 1 血"
-			return "低血领域伤害 +2%%（当前 +%d%%）" % _sem_low_hp_pct(nxt)
+			return SemRules.level_effect("sacrifice", maxi(nxt, 1))
 		"spreading":
-			if nxt == 1:
-				return "解锁血术阵：领域外也能触发（弱化版）"
-			if nxt in [2, 6]:
-				return "术阵半径 +10%，伤害 +12%"
-			if nxt in [4, 7]:
-				return "术阵间隔 -0.1 秒"
-			if nxt in [9, 10]:
-				return "领域内术阵上限 +6（当前 %d）" % (30 if nxt == 9 else 36)
-			return "术阵伤害 +12%"
+			return SemRules.level_effect("spreading", maxi(nxt, 1))
 		"finale":
-			if nxt in [2, 4, 8]:
-				return "结束爆发半径 +5%，伤害 +12%"
-			if nxt == 5:
-				return "结束爆发对精英与 Boss +15%"
-			if nxt in [7, 9, 10]:
-				return "领域内击杀累积额外伤害（最多 +35%）"
-			return "结束爆发伤害 +12%"
+			return SemRules.level_effect("finale", maxi(nxt, 1))
 		# ---------------- 佩施塔 ----------------
 		"vow_guard":
 			return "守誓承伤比例 +5 个百分点（当前 %.0f%%）" % (50.0 + 5.0 * float(nxt - 1))
@@ -303,17 +251,20 @@ static func _milestone_note(id: String, lv: int) -> String:
 		"dimension_hunt":
 			return "标记 4.5 秒 · 处决 %.0f" % (2.0 * (1.0 + 0.12 * maxi(lv - 1, 0)))
 		"coagulation":
-			return "飞弹 %.2f× 基础伤害 · 穿透 %d" % [1.0 * (1.0 + 0.12 * maxi(lv - 1, 0) + 0.2 * int(lv / 5.0)), 3 if lv >= 3 else 2]
+			return "飞弹 %.2f× · 穿透 %d" % [SemRules.branch_mult(lv, 1.0), 3 if lv >= 3 else 2]
 		"red_domain":
-			return "领域半径 %.0f px · %.1f 秒" % [_sem_domain_radius(lv), _sem_domain_duration(lv)]
+			return "半径 %.0f px · %.1f 秒 · 脉冲 %.2f×" % [SemRules.domain_radius(lv, false, false), SemRules.domain_duration(lv),
+				SemRules.branch_mult(lv, 1.0) * SemRules.PULSE_COEFF]
 		"circulation":
-			return "命中回 %d 血 · 冷却 %.2fs · 血液 +%d%%" % [4 if lv >= 1 else 3, _sem_hit_cd(lv), 5 * lv]
+			return "命中 %d Blood / %.2fs · 收益 +%d%%（不治疗）" % [int(SemRules.hit_blood(lv, false)), SemRules.hit_cooldown(lv, false),
+				int(round((SemRules.blood_multiplier(lv) - 1.0) * 100.0))]
 		"sacrifice":
-			return "回血需 %d 杀 · 低血伤害 +%d%%" % [_sem_recover_need(lv), _sem_low_hp_pct(lv)]
+			return "HP≤50%% 增伤 +%d%% · 恢复 %d 杀" % [int(round((SemRules.LOW_HP_BONUS[maxi(lv, 1) - 1]) * 100.0)), SemRules.recovery_need(lv)]
 		"spreading":
-			return "术阵半径 %.0f px · 上限 %d" % [38.0 * (1.0 + 0.1 * float(int(lv >= 2) + int(lv >= 6))), 36 if lv >= 10 else (30 if lv >= 9 else 24)]
+			return "术阵 %.0f px · 上限 %d · 共鸣 %.0f%%" % [SemRules.rune_radius(lv, true), SemRules.rune_cap(lv, true),
+				100.0 * float(SemRules.RESONANCE_CAP[maxi(lv, 1) - 1])]
 		"finale":
-			return "结束爆发半径 %.0f px" % (150.0 * (1.0 + 0.05 * float(int(lv >= 2) + int(lv >= 4) + int(lv >= 8))))
+			return "爆发 %.2f× · 半径 %.0f px" % [SemRules.branch_mult(lv, 1.0) * SemRules.FINALE_COEFF, SemRules.finale_radius(lv)]
 		# ---------------- 佩施塔 ----------------
 		"vow_guard":
 			return "守誓承伤 %.0f%%" % (50.0 + 5.0 * float(maxi(lv - 1, 0)))

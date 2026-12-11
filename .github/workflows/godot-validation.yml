@@ -623,6 +623,14 @@ jobs:
           godot --headless --path . --script res://tests/semmelweis_regression.gd 2>&1 | tee "$log"
           grep -q "SEMMELWEIS REGRESSION PASSED" "$log"
           bash tests/ci_strict_grep.sh "$log" 'SEMMELWEIS FAILURE:|SEMMELWEIS REGRESSION FAIL:'
+      - name: Run Semmelweis rework regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/semmelweis_rework_regression.gd 2>&1 | tee "$log"
+          grep -q "SEM_REWORK PASS" "$log"
+          bash tests/ci_strict_grep.sh "$log" 'SEM REWORK FAILURE:|SEM_REWORK FAIL:'
       - name: Run skill text regression
         shell: bash
         run: |

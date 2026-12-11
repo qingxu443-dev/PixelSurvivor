@@ -18,6 +18,7 @@ const RewardLedger = preload("res://systems/reward_ledger.gd")
 const ChallengeBriefing = preload("res://core/challenge_briefing.gd")
 const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
 const LapplandBlades = preload("res://systems/lappland_blades.gd")
+const SemRules = preload("res://systems/semmelweis_rules.gd")
 const TrialRunner = preload("res://challenges/trial_runner.gd")
 const ChallengeSkills = preload("res://data/challenge_skills.gd")
 const RecordStore = preload("res://systems/record_store.gd")
@@ -2755,6 +2756,8 @@ func main_attack(dir: Vector2) -> void:
 			if lv("coagulation") >= 2: speed_mult += 0.10
 			if lv("coagulation") >= 6: speed_mult += 0.10
 			var bolt_damage := 1.0 * bp("coagulation")
+			# 缺失生命共鸣只作用一次：飞弹在发射时结算，穿透命中的每个目标共享同一数值。
+			bolt_damage *= SemRules.resonance_multiplier("bolt", lv("spreading"), float(hp), float(max_hp))
 			# 基础穿透 2 + 3 级再加 1：真空期至少要能穿开一小串杂兵。
 			var bolt_pierce := 2
 			if lv("coagulation") >= 3: bolt_pierce += 1
@@ -3260,43 +3263,24 @@ func _sem_try_open_domain() -> void:
 	vfx_play("blood_nova", pos, clampf(_sem_domain_radius() * 2.0 / 96.0, 0.8, 2.4), 1.1, 0.9, Color("ff8fa3"))
 
 func _sem_domain_duration() -> float:
-	var total := 8.5
-	if lv("red_domain") >= 5: total += 1.0
-	if lv("red_domain") >= 8: total += 1.0
-	if lv("red_domain") >= 10: total += 1.0
+	var external := 0.0
 	if crimson_runner != null:
-		total += crimson_runner.domain_duration_bonus()
-	return minf(total, 11.5)
+		external = crimson_runner.domain_duration_bonus()
+	return SemRules.domain_duration(lv("red_domain"), external)
 
 func _sem_pulse_interval() -> float:
-	return 0.9 if lv("red_domain") >= 9 else 1.0
+	return SemRules.pulse_interval(lv("red_domain"))
 
 func _sem_domain_radius() -> float:
-	var mult := 1.0
-	if lv("red_domain") >= 2: mult += 0.08
-	if lv("red_domain") >= 4: mult += 0.08
-	if lv("red_domain") >= 7: mult += 0.08
-	if skills.has("evo_broad_rite"): mult += 0.25
-	if skills.has("evo_high_pulse"): mult -= 0.10
-	return 145.0 * maxf(mult, 0.1) * area()
+	return SemRules.domain_radius(lv("red_domain"), skills.has("evo_broad_rite"), skills.has("evo_high_pulse"), area())
 
 func _sem_pulse_damage() -> float:
-	var amount := 0.44 * bp("red_domain")
-	if skills.has("evo_broad_rite"): amount *= 0.90
-	if skills.has("evo_high_pulse"): amount *= 1.25
-	return amount * _sem_low_hp_bonus()
+	return SemRules.pulse_damage(lv("red_domain"), bp("red_domain"), skills.has("evo_broad_rite"),
+		skills.has("evo_high_pulse"), lv("sacrifice"), float(hp), float(max_hp), skills.has("evo_danger_bloom"))
 
 func _sem_low_hp_bonus() -> float:
-	# 3 点血以内都算"低血"：献血后通常停在 1~3 点，如果只在 1~2 点生效，
-	# 玩家一捡回血球加成就消失，升级体感会非常差。
-	if hp > 3:
-		return 1.0
-	# 每级 +2%，2/6 级再各给一次小跃升，保证每一级都能在低血时看出变化。
-	var bonus := 0.02 * float(lv("sacrifice"))
-	if lv("sacrifice") >= 2: bonus += 0.06
-	if lv("sacrifice") >= 6: bonus += 0.04
-	if skills.has("evo_danger_bloom"): bonus += 0.20
-	return 1.0 + bonus
+	# 低生命判定改为缺失生命比例：HP/maxHP ≤ 50%，不再用固定点数。
+	return SemRules.low_hp_multiplier(lv("sacrifice"), float(hp), float(max_hp), skills.has("evo_danger_bloom"))
 
 func _sem_domain_pulse_hit() -> void:
 	var radius := _sem_domain_radius()
@@ -3319,23 +3303,18 @@ func _sem_close_domain() -> void:
 	# A victory or death frame must not add a second blast on top of the result.
 	if dead:
 		return
-	var radius := 150.0 * _sem_finale_area_mult() * area()
-	var amount := 2.15 * bp("finale")
-	var kill_bonus := 0.0
-	if lv("finale") >= 7 and sem_domain_kills >= 10: kill_bonus += 0.10
-	if lv("finale") >= 9 and sem_domain_kills >= 20: kill_bonus += 0.10
-	if lv("finale") >= 10 and sem_domain_kills >= 30: kill_bonus += 0.15
-	amount *= 1.0 + minf(kill_bonus, 0.35)
-	amount *= _sem_low_hp_bonus()
+	var radius := SemRules.finale_radius(lv("finale"), area())
+	var amount := SemRules.finale_damage(lv("finale"), bp("finale"), sem_domain_kills, lv("sacrifice"),
+		float(hp), float(max_hp), skills.has("evo_danger_bloom"))
 	var hits := _sem_blast(pos, radius, amount)
 	if skills.has("evo_aftershock_finale"):
-		sem_aftershocks.append({"pos": pos, "delay": 0.8, "radius": radius * 0.70, "amount": amount * 0.45})
+		sem_aftershocks.append({"pos": pos, "delay": 0.8, "radius": SemRules.aftershock_radius(radius), "amount": SemRules.aftershock_damage(amount)})
 	_sem_domain_recovery(hits)
 	# 领域关闭后血液不清零：残余血液凝成 20 点起、按击杀数最多留到 32 点，
 	# 下一次领域不用从零开始叠。挑战《猩红循环》的节点经济依赖"每次领域清空"，
 	# 所以挑战里维持原规则。
 	if crimson_runner == null:
-		sem_blood = maxf(sem_blood, minf(20.0 + float(sem_domain_kills) * 0.4, 32.0))
+		sem_blood = maxf(sem_blood, SemRules.residual_blood(sem_domain_kills))
 
 func _sem_finale_area_mult() -> float:
 	var mult := 1.0
@@ -3352,37 +3331,24 @@ func _sem_blast(center: Vector2, radius: float, amount: float) -> int:
 		if Vector2(e.pos).distance_to(center) > radius + float(e.get("size", 12.0)) / 2.0:
 			continue
 		var dealt := amount
-		if lv("finale") >= 5 and (bool(e.get("elite", false)) or bool(e.get("boss", false))):
-			dealt *= 1.15
-		if skills.has("evo_execution_feast"):
-			if bool(e.get("boss", false)):
-				dealt *= 1.10
-			elif float(e.get("hp", 0.0)) <= float(e.get("max_life", 1.0)) * 0.5:
-				dealt *= 1.35
+		if skills.has("evo_execution_feast") or lv("finale") >= 5:
+			dealt *= SemRules.finale_target_multiplier(lv("finale"), bool(e.get("elite", false)), bool(e.get("boss", false)),
+				float(e.get("hp", 0.0)), float(e.get("max_life", 1.0)), skills.has("evo_execution_feast"))
 		hit(e, dealt, "sem_finale")
 		hits += 1
 	fx.append({"type": "ring", "pos": center, "radius": radius, "life": 0.4, "color": Color("ff5f7a")})
 	return hits
 
 func _sem_domain_recovery(blast_hits: int) -> void:
-	if skills.has("evo_danger_bloom"):
-		return
-	var recover := 0
-	if lv("sacrifice") >= 1:
-		var need := 12
-		if lv("sacrifice") >= 4: need = 10
-		if lv("sacrifice") >= 8: need = 8
-		if lv("sacrifice") >= 5 and sem_domain_clean: need = 7
-		if sem_domain_kills >= need: recover = 1
-	if skills.has("evo_blood_pact") and blast_hits >= 5:
-		recover = 1
-	if lv("sacrifice") >= 10 and sem_domain_is_first and not sem_extra_recover_used and sem_domain_kills >= 20:
-		recover += 1
+	var plan := SemRules.recovery_plan(lv("sacrifice"), sem_domain_kills, blast_hits, sem_domain_clean,
+		sem_domain_is_first, sem_extra_recover_used, skills.has("evo_blood_pact"), skills.has("evo_danger_bloom"))
+	if bool(plan.get("extra_used", false)):
 		sem_extra_recover_used = true
-	recover = mini(recover, 2)
+	var recover := int(plan["heal"])
 	if recover > 0:
+		# 领域恢复与治疗共用同一份白名单，绝不产血、绝不由血返血。
 		heal(recover, "sem_domain_recovery")
-	elif lv("sacrifice") >= 7:
+	elif int(plan.get("blood_refund", 0)) > 0:
 		_sem_add_blood(1.0)
 
 func _sem_update_aftershocks(delta: float) -> void:
@@ -3393,42 +3359,30 @@ func _sem_update_aftershocks(delta: float) -> void:
 	sem_aftershocks = sem_aftershocks.filter(func(a): return float(a.delay) > 0.0)
 
 func _sem_rune_cap() -> int:
-	var cap := 24
-	if lv("spreading") >= 10: cap = 36
-	elif lv("spreading") >= 9: cap = 30
-	# 领域外的术阵只是"血滴"，上限压到 8 个，避免真空期比领域还强。
-	if sem_domain_time <= 0.0: cap = mini(cap, 8)
-	return cap
+	return SemRules.rune_cap(lv("spreading"), sem_domain_time > 0.0)
 
 func _sem_rune_interval() -> float:
-	var interval := 1.2
-	if lv("spreading") >= 7: interval = 1.0
-	elif lv("spreading") >= 4: interval = 1.1
-	if sem_domain_time <= 0.0: interval *= 1.6
-	return interval
+	return SemRules.rune_interval(lv("spreading"), sem_domain_time > 0.0)
 
 func _sem_rune_radius() -> float:
-	var mult := 1.0
-	if lv("spreading") >= 2: mult += 0.10
-	if lv("spreading") >= 6: mult += 0.10
-	if sem_domain_time <= 0.0: mult *= 0.85
+	var radius := SemRules.rune_radius(lv("spreading"), sem_domain_time > 0.0, area())
 	if crimson_runner != null:
-		mult *= crimson_runner.rune_radius_multiplier()
-	return 38.0 * mult * area()
+		radius *= crimson_runner.rune_radius_multiplier()
+	return radius
 
 func _sem_spawn_rune(enemy: Dictionary) -> void:
 	if lv("spreading") <= 0:
 		return
-	if sem_runes.size() >= _sem_rune_cap() or sem_rune_burst >= 5:
+	if sem_runes.size() >= _sem_rune_cap() or sem_rune_burst >= SemRules.RUNE_BURST_CAP:
 		return
 	var uid := int(enemy.get("uid", -1))
 	if sem_rune_cd.has(uid) and float(sem_rune_cd[uid]) > 0.0:
 		return
 	sem_rune_cd[uid] = _sem_rune_interval()
 	sem_rune_burst += 1
-	var amount := 0.35 * bp("spreading")
-	if sem_domain_time <= 0.0: amount *= 0.55
-	sem_runes.append({"pos": Vector2(enemy.pos), "delay": 0.45, "radius": _sem_rune_radius(), "amount": amount, "done": false})
+	var amount := SemRules.rune_damage(lv("spreading"), bp("spreading"), sem_domain_time > 0.0)
+	amount *= SemRules.resonance_multiplier("rune", lv("spreading"), float(hp), float(max_hp))
+	sem_runes.append({"pos": Vector2(enemy.pos), "delay": SemRules.RUNE_DELAY, "radius": _sem_rune_radius(), "amount": amount, "done": false})
 
 func _sem_update_runes(delta: float) -> void:
 	for r in sem_runes:
@@ -3520,41 +3474,35 @@ func _sem_bolt_splash(enemy: Dictionary, amount: float) -> void:
 	if amount <= 0.0:
 		return
 	var center := Vector2(enemy.get("pos", Vector2.ZERO))
-	var splash := amount * 0.35
+	var splash := SemRules.splash_damage(amount)
+	var splash_radius := SemRules.splash_radius(lv("spreading"), float(hp), float(max_hp))
 	var struck := 0
 	for other in enemies:
 		if other == enemy or float(other.get("hp", 0.0)) <= 0.0:
 			continue
-		if Vector2(other.pos).distance_to(center) > 30.0 + float(other.get("size", 12.0)) / 2.0:
+		if Vector2(other.pos).distance_to(center) > splash_radius + float(other.get("size", 12.0)) / 2.0:
 			continue
 		hit(other, splash, "sem_bolt_splash", false, false)
 		struck += 1
 		if struck >= 4:
 			break
 	if struck > 0:
-		fx.append({"type": "ring", "pos": center, "radius": 30.0, "life": 0.16, "color": Color("d8435c")})
+		fx.append({"type": "ring", "pos": center, "radius": splash_radius, "life": 0.16, "color": Color("d8435c")})
 
 func _sem_hit_blood() -> float:
-	var value := 3.0
-	if lv("circulation") >= 1: value += 1.0
-	if skills.has("evo_fast_cycle"): value += 2.0
-	return value
+	return SemRules.hit_blood(lv("circulation"), skills.has("evo_fast_cycle"))
 
 func _sem_hit_cd() -> float:
-	if skills.has("evo_fast_cycle"): return 0.50
-	if lv("circulation") >= 9: return 0.46
-	if lv("circulation") >= 6: return 0.52
-	return 0.60
+	return SemRules.hit_cooldown(lv("circulation"), skills.has("evo_fast_cycle"))
 
 func _sem_add_blood(value: float) -> void:
 	# Blood never accrues while the domain is open, and never from healing.
 	if sem_domain_time > 0.0:
 		return
-	# 血液循环每级都给 5% 血液收益，避免出现"升了级但数值完全没变"的空级。
-	var adjusted := value * (1.0 + 0.05 * float(lv("circulation")))
+	var adjusted := value * SemRules.blood_multiplier(lv("circulation"))
 	if crimson_runner != null:
 		adjusted = crimson_runner.adjust_blood_gain(adjusted)
-	sem_blood = clampf(sem_blood + adjusted, 0.0, SEM_BLOOD_MAX)
+	sem_blood = clampf(sem_blood + adjusted, 0.0, SemRules.BLOOD_MAX)
 
 func _sem_on_kill(e: Dictionary) -> void:
 	if hero != "semmelweis":
@@ -3564,18 +3512,11 @@ func _sem_on_kill(e: Dictionary) -> void:
 		return
 	var value := 0.0
 	if bool(e.get("boss", false)):
-		value = 18.0
-		if lv("circulation") >= 5: value += 5.0
-		if skills.has("evo_precise_bleed"): value += 8.0
+		value = SemRules.kill_blood("boss", lv("circulation"), skills.has("evo_precise_bleed"))
 	elif bool(e.get("elite", false)):
-		value = 10.0
-		if lv("circulation") >= 2: value += 2.0
-		if lv("circulation") >= 7: value += 2.0
-		if skills.has("evo_precise_bleed"): value += 8.0
+		value = SemRules.kill_blood("elite", lv("circulation"), skills.has("evo_precise_bleed"))
 	else:
-		value = 3.0
-		if lv("circulation") >= 4: value += 1.0
-		if lv("circulation") >= 8: value += 1.0
+		value = SemRules.kill_blood("normal", lv("circulation"), skills.has("evo_precise_bleed"))
 	_sem_add_blood(value)
 
 # ================= 怪物 =================

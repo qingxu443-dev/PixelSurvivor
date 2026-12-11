@@ -287,3 +287,41 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 
 - 新增 `tests/boss_profile_1_2_regression.gd`（**358 断言**）：两名 Boss 各三项区分机制、三阶段、召唤上限、每招预警窗口与判定参数、暴露/重启窗口随阶段收紧、攻击间隔按阶段递减且有 2.6 s 下限、九次攻击覆盖三机制且不出现空招式、同输入同输出。
 - 本地全量 **55/55 PASS，93.5 s**；静态审计 0 failure（`gdscript_sanity` 127 文件）。
+
+## 12. 追加 13：塞梅尔维斯角色重做（P0）
+
+依据《PixelSurvivor｜塞梅尔维斯角色全面重做规格》。这一轮只做可被 headless 证明的 P0 层：把公式收进唯一模块、补齐缺失能力、修掉文案误述，并把规格 §9 的数据层断言固化成回归。实战平衡与真机验收（P2）不在本轮。
+
+**新增 `systems/semmelweis_rules.gd`（约 430 行，纯静态、无节点依赖）**
+
+- 唯一数值来源：`branch_mult()` 实现 `B(n)=P×(1+0.12×max(n-1,0)+0.20×floor(n/5))`，Lv1-10 为 1.00/1.12/1.24/1.36/1.68/1.80/1.92/2.04/2.16/2.48。
+- 三资源分离：`BLOOD_MAX=100`、`DOMAIN_COST_HP=1`、`missing_hp_ratio()` / `is_low_hp()`（HP ≤ 50% 最大生命），血液与治疗互不产生对方。
+- 六分支全部参数化：领域（半径/时长/脉冲/低血增伤）、循环（命中/击杀/冷却/倍率）、术阵（半径/间隔/伤害/上限/溅射）、终结爆发（半径/击杀档位/精英修正/余震）、恢复计划（需求/血契/首域/上限 2 HP/7 级返还）。
+- 新增缺失生命共鸣：`H=1-HP/maxHP`，系数 18/24/30/36%、上限 10/15/20/30%，`resonance_applies_to()` 明确"飞弹恒生效、术阵血池 8 级起、领域脉冲与终结爆发永不生效"。
+- `preview(branch, level)` 输出结构化行 `{label, before, after, delta, unit, condition, cap}`；`level_effect()` 与 `branch_summary()` 由它派生，升级卡与图鉴不再各写一套公式。
+- `validate()` 自检表长、单调性与 Lv5/Lv10 关键值，回归直接调用。
+
+**运行时接线（`main.gd`）**
+
+- `_sem_domain_duration/_sem_pulse_interval/_sem_domain_radius/_sem_pulse_damage/_sem_low_hp_bonus/_sem_rune_cap/_sem_rune_interval/_sem_rune_radius/_sem_hit_blood/_sem_hit_cd/_sem_add_blood/_sem_on_kill/_sem_close_domain/_sem_domain_recovery` 全部改为薄封装，公式只剩规则模块一份。
+- 低血判定从固定 `hp > 3` 改为 `HP/max_hp ≤ 50%`，最大生命成长后不再误判。
+- 飞弹发射时结算一次共鸣；术阵 8 级起继承；溅射半径 Lv5 且 H≥30% 时 30→33 px。
+- 领域恢复改走 `recovery_plan()`，`evo_danger_bloom` 同时取消恢复与 7 级血液返还；`evo_blood_pact` 与基础恢复合并后仍封顶 2 HP。
+
+**文案（`data.gd` / `data/skill_text.gd`）**
+
+- 七处误述全部改掉：循环分支不再写"命中回血/杂兵击杀回血"，改为 Blood 口径；献血分支写"缺失生命 ≥50%"而非"3 点血以内"；快速循环从 0.8 秒改为 0.50 秒。
+- 六分支 Lv1-10 的增量文本改为 `SemRules.level_effect()` 生成，显示真实的 `before→after`（如 `飞弹伤害倍率 1.00×→1.12×`），不再手写"伤害 +12%"。
+- 六分支显示名对齐规格推荐名（凝血武装 / 血红之域 / 血液循环 / 献血契约 / 鲜血共鸣 / 终末血宴），内部 ID 不变。
+
+**验证**
+
+- 新增 `tests/semmelweis_rework_regression.gd`（**241 检查**）：倍率表逐级、三资源边界、低血比例规则、共鸣系数/上限/作用对象、血液获取与冷却、领域窗口、术阵内外差异、终结爆发档位与处决修正、恢复计划十种组合、文案不含"回血"且每级有真实增量。
+- 本地全量 **56/56 PASS，98.9 s**；静态审计 153/153、`gdscript_sanity` 129 文件 PASS。
+- 既有塞梅尔维斯三套（98 / art / unlock）与 `skill_text`（1687）、`upgrade_live` 全部保持通过。
+
+**未覆盖（明确留给后续）**
+
+- P1 的升级卡 UI 结构化渲染：数据接口 `preview()` 已就绪，卡片仍走文本行，未改成 before/after 三列版式。
+- P1 的 VFX 差异表现（飞弹拖尾、献血支付、术阵符文、终结爆发分层）与图鉴运行时同源只剩文案层，表现层未动。
+- P2 的站桩/移动实战平衡、Boss 击杀时间、领域覆盖率与 Android 真机验收，需要实机长局数据。
