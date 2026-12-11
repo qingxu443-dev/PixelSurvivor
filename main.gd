@@ -13,6 +13,7 @@ const ExtractionFlow = preload("res://systems/extraction_flow.gd")
 const EncounterDirector = preload("res://systems/encounter_director.gd")
 const ThreatBudget = preload("res://systems/threat_budget.gd")
 const EliteAffixes = preload("res://systems/elite_affixes.gd")
+const BossProfiles = preload("res://systems/boss_profiles_1_2.gd")
 const RewardLedger = preload("res://systems/reward_ledger.gd")
 const ChallengeBriefing = preload("res://core/challenge_briefing.gd")
 const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
@@ -1879,6 +1880,12 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 	var affix_guard := float(e.get("affix_damage_taken", 1.0))
 	if affix_guard < 1.0:
 		amount *= affix_guard
+	# 1.2 主题 Boss 的窗口：重启期减伤，暴露期增伤——输出靠抓窗口，不靠堆血量。
+	if bool(e.get("boss", false)):
+		if float(e.get("boss_reboot_time", 0.0)) > 0.0:
+			amount *= BossProfiles.REBOOT_ARMOR
+		elif float(e.get("boss_expose_time", 0.0)) > 0.0:
+			amount *= BossProfiles.EXPOSE_MULTIPLIER
 	# 1.2 震荡弹匣：普攻命中概率减速普通敌人（精英减半，Boss 仅反馈）。
 	if _relic_1_2_held("shock_magazine") and source_id != "" and not source_id.begins_with("relic_"):
 		_apply_shock_magazine(e)
@@ -3755,6 +3762,29 @@ func spawn_fixed_entity(kind: String, at: Vector2, size: float = 26.0) -> Dictio
 	enemies.append(entity)
 	return entity
 
+## Boss 的增援与投影复制：都走同一个入口，假身额外降到 35% 生命并带 `decoy` 标记，
+## 绘制时用空心弧区分，保证"真身有核心光点、假身没有"这条线索成立。
+func _spawn_boss_adds(boss: Dictionary, count: int, kind: String, decoy: bool) -> void:
+	for index in range(maxi(count, 0)):
+		if enemies.size() >= 26:
+			break
+		var angle := TAU * float(index) / float(maxi(count, 1))
+		var at: Vector2 = Vector2(boss["pos"]) + Vector2.from_angle(angle) * 96.0
+		var before := enemies.size()
+		spawn_enemy(kind, at)
+		if enemies.size() <= before:
+			continue
+		var unit: Dictionary = enemies[-1]
+		if decoy:
+			unit["decoy"] = true
+			unit["hp"] = maxf(float(unit["hp"]) * 0.35, 1.0)
+			unit["max_life"] = float(unit["hp"])
+			unit["size"] = float(unit["size"]) * 1.2
+			unit["speed"] = float(unit["speed"]) * 0.8
+		else:
+			unit["boss_add"] = true
+
+
 func _build_boss_attack_spec(boss_map: String, phase: int, toward: Vector2, weak_nodes: int) -> Array:
 	var spec: Array = []
 	if boss_map == "industrial":
@@ -3975,6 +4005,11 @@ func update_enemies(delta: float) -> void:
 		var distance = e.pos.distance_to(target_pos)
 		var toward = e.pos.direction_to(target_pos)
 		if e.get("boss",false):
+			# 1.2 主题 Boss 的窗口计时：暴露期是输出窗口，重启期是减伤期。
+			if float(e.get("boss_expose_time", 0.0)) > 0.0:
+				e.boss_expose_time = maxf(float(e.boss_expose_time) - delta, 0.0)
+			if float(e.get("boss_reboot_time", 0.0)) > 0.0:
+				e.boss_reboot_time = maxf(float(e.boss_reboot_time) - delta, 0.0)
 			var high_cut := 0.70 if (mode_id == "challenge" and challenge_id in ["phase_dodge","flame_calamity"]) else 0.68
 			var low_cut := 0.35 if (mode_id == "challenge" and challenge_id in ["phase_dodge","flame_calamity"]) else 0.32
 			var phase = 1 if e.hp > e.max_life*high_cut else (2 if e.hp > e.max_life*low_cut else 3)
@@ -4006,6 +4041,10 @@ func update_enemies(delta: float) -> void:
 					e.boss_attack_spec = _hunter_spec(phase, toward)
 				elif mode_id == "challenge" and challenge_id == "flame_calamity":
 					e.boss_attack_spec = _ember_heart_spec(phase, toward)
+				elif str(e.get("boss_id", "")) != "":
+					# 1.2 主题 Boss：三机制按攻击序号轮转，预警窗口由 zone 的 warn 承载。
+					e.boss_attack_spec = BossProfiles.build_spec(str(e.boss_id), phase, toward,
+						int(e.boss_attack_weak_nodes), Vector2(e.boss_attack_origin), pos, int(e.get("boss_attack_seq", 0)))
 				else:
 					e.boss_attack_spec = _build_boss_attack_spec(map_id, phase, toward, e.boss_attack_weak_nodes)
 			if e.boss_timer <= 0.0:
@@ -4030,10 +4069,26 @@ func update_enemies(delta: float) -> void:
 							"attack_id": str(e.boss_attack_id) + "-b",
 							"origin": Vector2(e.boss_attack_origin)
 						})
+					elif spec_kind == "adds":
+						_spawn_boss_adds(e, int(shot_spec.get("count", 1)), str(shot_spec.get("kind_id", "looter")), false)
+					elif spec_kind == "decoy":
+						_spawn_boss_adds(e, int(shot_spec.get("count", 1)), str(shot_spec.get("kind_id", "looter")), true)
 					else:
 						enemy_shots.append({"pos":e.boss_attack_origin,"vel":shot_spec.direction * shot_spec.speed,"life":shot_spec.life,"damage":shot_spec.damage,"attack_id":e.boss_attack_id,"source_id":"boss_attack"})
 				e.boss_attack_spec = []
-				e.boss_timer = (4.8 if phase == 1 else 3.9 if phase == 2 else 3.0) if map_id != "wastes" else (5.0 if phase == 1 else 3.8 if phase == 2 else 2.9)
+				var boss_id_now := str(e.get("boss_id", ""))
+				if boss_id_now != "":
+					# 攻击结束才是输出窗口/重启期的起点：先判定，再排下一次攻击。
+					var effect := BossProfiles.on_attack_end(boss_id_now, phase, int(e.get("boss_attack_seq", 0)), int(e.get("weak_nodes", 0)))
+					if float(effect["expose"]) > 0.0:
+						e.boss_expose_time = float(effect["expose"])
+					if float(effect["reboot"]) > 0.0:
+						e.boss_reboot_time = float(effect["reboot"])
+					if str(effect["label"]) != "":
+						say(str(effect["label"]))
+					e.boss_timer = BossProfiles.attack_interval(boss_id_now, phase)
+				else:
+					e.boss_timer = (4.8 if phase == 1 else 3.9 if phase == 2 else 3.0) if map_id != "wastes" else (5.0 if phase == 1 else 3.8 if phase == 2 else 2.9)
 			if distance < e.size/2+10: hurt_player(2, "boss_contact")
 			continue
 		if e.elite:
@@ -5093,6 +5148,11 @@ func _update_extraction(delta: float) -> void:
 			"beacon_complete":
 				say("信标已启动，守住撤离区。")
 				sfx("extraction_signal_ready")
+				# 信标亮起＝进入高风险收尾：本图主题 Boss 登场（预案 §4.1 / §6）。
+				if not boss_spawned and BossProfiles.for_map(map_id, mode_id) != "":
+					spawn_boss()
+					boss_spawned = true
+					say("%s 介入撤离区！" % BossProfiles.name_of(BossProfiles.for_map(map_id, mode_id)))
 				# 进入守点阶段换紧张层（Level 3）：守点与随后 90 秒倒计时共用同一层。
 				play_bgm("extraction_hold")
 			"hold_interrupted":
@@ -6427,9 +6487,21 @@ func spawn_boss() -> void:
 		while crimson_adds.size() > 6:
 			enemies.erase(crimson_adds.pop_back())
 	boss.boss_map = map_id
+	# 撤离模式换 1.2 主题 Boss（熔炉监管者 / 零号监管 AI）；其他模式继续用 1.1 的地图 Boss。
+	var profile_id := BossProfiles.for_map(map_id, mode_id)
+	if profile_id != "":
+		var boss_profile: Dictionary = BossProfiles.get_boss(profile_id)
+		boss.boss_id = profile_id
+		boss.boss_name = str(boss_profile["name"])
+		boss.hp = float(boss_profile["hp"]) * float(boss_difficulty.hp); boss.max_life = boss.hp
+		boss.size = float(boss_profile["size"]); boss.speed = float(boss_profile["speed"])
+		boss.boss_expose_time = 0.0
+		boss.boss_reboot_time = 0.0
 	var encountered_bosses: Array = profile.get("codex", {}).get("bosses_encountered", [])
 	if not encountered_bosses.has(map_id):
 		encountered_bosses.append(map_id); profile.codex.bosses_encountered = encountered_bosses; _save_profile_checked()
+	if str(boss.get("boss_id", "")) != "" and not encountered_bosses.has(str(boss.boss_id)):
+		encountered_bosses.append(str(boss.boss_id)); profile.codex.bosses_encountered = encountered_bosses; _save_profile_checked()
 	boss.weak_node_hps = []
 	# Weak-point armour belongs to the three map-boss challenges. The two
 	# character challenges bring their own boss mechanics (exposure window and
@@ -6437,7 +6509,10 @@ func spawn_boss() -> void:
 	# numbers frozen in design 5.1.5.
 	var boss_has_weak_points := mode_id != "challenge" or challenge_id in ["breakout", "trial", "machine"]
 	if boss_has_weak_points:
-		for node_index in int(Catalog.BOSSES[map_id].get("weakness_nodes", 2)):
+		var node_count := int(Catalog.BOSSES[map_id].get("weakness_nodes", 2))
+		if str(boss.get("boss_id", "")) != "":
+			node_count = int(BossProfiles.get_boss(str(boss.boss_id)).get("weakness_nodes", 2))
+		for node_index in node_count:
 			boss.weak_node_hps.append(90.0)
 	boss.weak_nodes = boss.weak_node_hps.size()
 	boss.boss_warning = false
@@ -7903,6 +7978,10 @@ func _draw() -> void:
 			draw_arc(e.pos, e.size + 6.0, 0, TAU, 20, Color("f0d27a"), 2)
 		if e.elite:
 			draw_arc(e.pos, e.size, 0, TAU, 20, Color("ffc62e"), 2)
+		if bool(e.get("decoy", false)):
+			# 假身：只有一段空心弧、没有核心光点，和真 Boss 的红圈区分。
+			draw_arc(e.pos, e.size + 4.0, 0.4, TAU - 0.4, 18, Color("7fd6ff", 0.55), 1)
+		if e.elite:
 			# 词缀标记：精英头顶按词缀色点出识别色块（隐匿在透明度上也看得出来）。
 			var affix_list: Array = e.get("affixes", [])
 			for affix_index in range(affix_list.size()):
@@ -7911,6 +7990,11 @@ func _draw() -> void:
 				box(pip, 5, Color(str(affix_spec.get("color", "ffc62e"))))
 		if e.get("boss",false):
 			draw_arc(e.pos, e.size+7.0, 0, TAU, 28, Color("ff5368"), 3)
+			# 暴露期（输出窗口）与重启期（减伤）用一圈彩色弧表达，颜色和词缀色不冲突。
+			if float(e.get("boss_expose_time", 0.0)) > 0.0:
+				draw_arc(e.pos, e.size + 13.0, 0, TAU, 30, Color("ffd23f"), 2)
+			elif float(e.get("boss_reboot_time", 0.0)) > 0.0:
+				draw_arc(e.pos, e.size + 13.0, 0, TAU, 30, Color("7fd6ff"), 3)
 			if e.get("boss_warning", false):
 				var warning_origin: Vector2 = e.get("boss_attack_origin", e.pos)
 				for shot_spec in e.get("boss_attack_spec", []):

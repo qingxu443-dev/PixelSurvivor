@@ -242,6 +242,17 @@ jobs:
             echo "1.2 elite affix regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 boss profile regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/boss_profile_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "BOSS PROFILE REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'BOSS PROFILE FAILURE:|BOSS PROFILE REGRESSION FAILED:'; then
+            echo "1.2 boss profile regression reported failures."
+            exit 1
+          fi
       - name: Run 1.2 enemy roster regression
         shell: bash
         run: |
