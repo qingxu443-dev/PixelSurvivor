@@ -524,6 +524,11 @@ const HERO_SHOT_SFX := {
 }
 
 func setup_audio() -> void:
+	# Headless regression runs exercise UI and gameplay logic without an audio
+	# device. Avoid loading OGG streams or creating playback objects in CI;
+	# Godot's AudioServer can retain Vorbis playback resources at shutdown.
+	if DisplayServer.get_name() == "headless":
+		return
 	# 8 个池位：三个特效音同时炸、再叠 UI 与拾取也不会互相截断。
 	for i in 8:
 		var player = AudioStreamPlayer.new()
