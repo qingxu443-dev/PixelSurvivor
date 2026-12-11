@@ -283,3 +283,4 @@ jobs:
           python3 tests/regression_audit.py
           python3 tests/gdscript_sanity.py
           python3 tests/upgrade_audit.py
+          python3 tests/asset_integrity_audit.py
