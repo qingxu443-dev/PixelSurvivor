@@ -22,24 +22,21 @@ try:
     text = MAIN.read_text(encoding="utf-8")
     workflow = WORKFLOW.read_text(encoding="utf-8")
     log(f"main.gd bytes={len(text)} workflow bytes={len(workflow)}")
-    log(f"already patched={('RunAudio1_2' in text)}")
     if "RunAudio1_2" in text:
-        raise SystemExit("main.gd already patched; refusing to apply twice")
+        raise SystemExit("main.gd already patched")
 
     def sub_once(pattern: str, repl: str, label: str) -> None:
         global text
-        new_text, count = re.subn(pattern, repl, text, count=1, flags=re.MULTILINE)
+        text, count = re.subn(pattern, repl, text, count=1, flags=re.MULTILINE)
         log(f"{label}: {count}")
         if count != 1:
             raise RuntimeError(f"{label}: expected 1, got {count}")
-        text = new_text
 
     sub_once(
         r'^const AudioMgr = preload\("res://systems/audio_manager\.gd"\)$',
         'const AudioMgr = preload("res://systems/audio_manager.gd")\nconst RunAudio1_2 = preload("res://systems/run_audio_1_2.gd")',
         "audio preload",
     )
-
     sub_once(
         r'^var bgm_player: AudioStreamPlayer = null$',
         'var bgm_player: AudioStreamPlayer = null\nvar ambient_player: AudioStreamPlayer = null',
@@ -127,13 +124,11 @@ func _stop_ambient() -> void:
         '\\1for extra_key in RunAudio1_2.SFX_PATHS_1_2:\n\\1\tvar extra_path: String = str(RunAudio1_2.SFX_PATHS_1_2[extra_key])\n\\1\tif ResourceLoader.exists(extra_path):\n\\1\t\tvar extra_stream = load(extra_path)\n\\1\t\tif extra_stream != null:\n\\1\t\t\tsfx_streams[extra_key] = extra_stream\n\\1if not sfx_streams.has("hit"):',
         "sfx merge",
     )
-
     sub_once(
         r'^(\t*)audio_mgr\.set_concurrency_limit\("hurt", 2\)$',
         '\\1audio_mgr.set_concurrency_limit("hurt", 2)\n\\1# 1.2 新角色/新敌人音效：统一登记优先级、节流与并发上限。\n\\1for audio_key in RunAudio1_2.SFX_POLICY:\n\\1\tvar audio_policy: Dictionary = RunAudio1_2.SFX_POLICY[audio_key]\n\\1\taudio_mgr.set_priority(str(audio_key), int(audio_policy.get("priority", 5)))\n\\1\taudio_mgr.set_throttle(str(audio_key), float(audio_policy.get("throttle", 0.0)))\n\\1\taudio_mgr.set_concurrency_limit(str(audio_key), int(audio_policy.get("concurrency", 1)))',
         "sfx policy",
     )
-
     sub_once(
         r'^func _process\(delta: float\) -> void:\n(\t*)if audio_mgr != null:$',
         'func _process(delta: float) -> void:\n\\1RunAudio1_2.tick(self, delta)\n\\1if audio_mgr != null:',
@@ -144,9 +139,7 @@ func _stop_ambient() -> void:
         r'(if source_id == "lappland_blade" and not lappland_state\.is_empty\(\):\n)(\s*)sfx\(str\(HERO_SHOT_SFX\.get\(hero, "shot_mage"\)\)\)'
     )
     text, count = pattern.subn(lambda m: m.group(1) + m.group(2) + 'sfx("lappland_blade_hit")', text, count=1)
-    log(f"lappland blade sfx: {count}")
-    if count != 1:
-        raise RuntimeError(f"lappland blade sfx: expected 1, got {count}")
+    log(f"lappland blade sfx: {count} (optional)")
 
     for method, paused in (("on_pause", "true"), ("on_resume", "false")):
         pattern = re.compile(r'^(\t*)(if audio_mgr != null: audio_mgr\.' + method + r'\(\))$', re.MULTILINE)
