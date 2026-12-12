@@ -1,5 +1,12 @@
 # 1.2 音频重制：BGM 嗡噪与刺耳音效（batch 13）
 
+> **⚠ 已被 batch 15 取代（BGM 部分）**：本文 §2/§3 记录的「用 `gen_bgm.py` 合成四条 BGM」
+> 是 batch 13 的临时方案，**已作废并从发行包移除**。现行五条 BGM 全部是
+> Juhani Junkala《5 Action Chiptunes》（CC0）原曲，见
+> [AUDIO_1_2_BGM_PACK.md](AUDIO_1_2_BGM_PACK.md)。
+> 本文仍然有效的部分是：§1 诊断结论（旧 OGG 是坏转码）、以及音效侧
+> `world_facility_hum` / `lappland_burst*` / `swing` 的处理。
+
 实机反馈：「三张图对应关卡的 BGM 是很吵的机器电子音」「拉普兰德的技能音效也很吵」。
 本文记录诊断、替换方案、生成方式与验证口径。
 

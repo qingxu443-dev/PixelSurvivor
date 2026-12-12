@@ -75,7 +75,7 @@ Last updated: 2026-12-12
 | 撤离 | `systems/mission_graph.gd`（任务图 + 软锁保护）、`systems/extraction_flow.gd`（六阶段状态机 + HUD 数据 + 幂等结算）、`systems/encounter_director.gd`（精英原型 + Boss 弱点阶段） |
 | 角色 | `core/hero_spec_1_2.gd`（佩施塔 6 分支/18 节点/12 互斥进化 + 唯一伙伴三形态；拉普兰德沿用项目无封顶成长 + 四刃集火）、`core/challenge_framework.gd`（通用解锁挑战框架） |
 | 奖励与存档 | `systems/reward_ledger.gd`（藏品无上限 / 10 秒护盾兜底 / 承伤顺序守卫）、`core/save_migration_1_2.gd`（加法式迁移，可逆幂等） |
-| 素材 | `core/extraction_feedback.gd` 事件映射（16 类事件 → 音效/图标/既有 VFX）；11 关独立战斗 BGM（逐挑战四元组）、12 条新角色音效、设施与敌人音效接入；batch 13 起 BGM/环境底噪/拉普兰德刃爆为自制波形（`tools/audio_1_2/gen_bgm.py`）替换原嗡噪素材；72 张自绘像素图（Boss / 六类设施四态 / 城区 / 22 图标）；循环底噪见 `docs/AUDIO_1_2_LOOP_AMBIENCE.md`；授权口径 4 处不一致已修正 |
+| 素材 | `core/extraction_feedback.gd` 事件映射（16 类事件 → 音效/图标/既有 VFX）；11 关独立战斗 BGM（逐挑战四元组）、12 条新角色音效、设施与敌人音效接入；BGM 五条为 Juhani Junkala《5 Action Chiptunes》CC0 原曲（batch 15 用无损源重母带，`tools/audio_1_2/import_bgm.py`，见 `docs/AUDIO_1_2_BGM_PACK.md`）；环境底噪/拉普兰德刃爆/挥砍为自制短音效（`gen_bgm.py`）；72 张自绘像素图（Boss / 六类设施四态 / 城区 / 22 图标）；循环底噪见 `docs/AUDIO_1_2_LOOP_AMBIENCE.md`；授权口径 4 处不一致已修正 |
 | 测试 | **66 个 Godot 测试脚本** + 5 项 Python 静态审计（`gdscript_sanity` 覆盖 153 个文件）；1.2 新增套件全部进 CI 门禁 |
 
 ## 版本证据索引

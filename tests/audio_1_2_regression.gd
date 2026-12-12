@@ -50,14 +50,27 @@ func _check_challenge_coverage() -> void:
 		check(ModeRegistry.CHALLENGES.has(id), "profile without challenge: " + str(id))
 
 func _check_bgm_assets() -> void:
+	# batch 15：五条 BGM 全部回到 Juhani Junkala《5 Action Chiptunes》（CC0）真曲。
+	# 时长窗按原曲卡死，既能挡住占位/静音，也能挡住再被换成 synthetic 短循环：
+	#   Title Screen 11.3 s（原包就短，单列窗口），Level 1/2/3 与 Ending 都在 44-82 s。
+	var expect := {
+		"title": [10.5, 12.5],
+		"combat": [70.0, 78.0],
+		"extraction": [69.0, 77.0],
+		"extraction_hold": [78.0, 86.0],
+		"ending": [42.0, 47.0],
+	}
 	for id in RunAudio.BGM_KEYS:
 		var path := "res://assets/audio/bgm/%s.ogg" % str(id)
 		check(ResourceLoader.exists(path), "missing bgm file: " + path)
 		var stream = load(path)
 		check(stream is AudioStreamOggVorbis, "bgm not ogg: " + path)
-		if stream is AudioStreamOggVorbis:
+		check(expect.has(str(id)), "no duration window declared for bgm: " + str(id))
+		if stream is AudioStreamOggVorbis and expect.has(str(id)):
 			var bgm_len: float = stream.get_length()
-			check(bgm_len >= 20.0, "bgm too short, placeholder? %s -> %.1fs" % [path, bgm_len])
+			var win: Array = expect[str(id)]
+			check(bgm_len >= float(win[0]) and bgm_len <= float(win[1]),
+				"bgm not the pack track (%s -> %.2fs, expect %.1f-%.1f)" % [path, bgm_len, float(win[0]), float(win[1])])
 	for map_id in ModeRegistry.MAPS:
 		var ambient: Dictionary = RunAudio.ambient_profile(str(map_id))
 		var path := str(ambient.get("path", ""))

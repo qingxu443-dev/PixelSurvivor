@@ -2,11 +2,13 @@ extends RefCounted
 
 ## 1.2 音频扩展：逐挑战战斗 BGM、环境底噪、新角色/新敌人音效策略。
 ##
-## 约束：不引入任何新素材包。曲目与音效来自仓库既有 CC0 文件，
-## 以及 batch 13 用 tools/audio_1_2/gen_bgm.py 自行合成的替代曲/音效。
-## batch 13 背景：1.0 起入仓的 title/combat/extraction/extraction_hold 四条 OGG
-## 实为满频带嗡噪（谱心 2.7-3.2 kHz、平坦度 0.45+），实机表现为「很吵的机器电子音」，
-## 已用自制柔和曲目整条替换；check `docs/AUDIO_1_2_REMASTER.md`。
+## BGM（batch 15 口径）：五条都是原包真曲 —— Juhani Junkala《5 Action Chiptunes》
+## （CC0 1.0，<https://opengameart.org/content/5-chiptunes-action>）：
+##   title←Title Screen、combat←Level 1、extraction←Level 2、
+##   extraction_hold←Level 3、ending←Ending。
+## 母带只做「去直流 / 6 kHz 高频架式 -4 dB / 14 kHz 低通 / RMS 定值」，
+## 由 tools/audio_1_2/import_bgm.py 生成，不合成任何音符；
+## 详见 docs/AUDIO_1_2_BGM_PACK.md。batch 13 那版是临时自制曲，已作废。
 ## 5 首源曲无法一对一覆盖 11 个挑战，因此每个挑战使用
 ## 「曲目 + 调性 + 起始段 + 循环段」四元组区分；四元组互不重复，
 ## 并且都有单元测试守住，避免后续新增挑战时悄悄退回同一段音乐。

@@ -1,23 +1,25 @@
 # 1.2 音频：逐挑战战斗 BGM 与新角色音效
 
-本文件记录 1.2 的音频实现口径。所有素材均为仓库已有 CC0 文件或自制波形，未新增素材包。
+本文件记录 1.2 的音频实现口径。所有素材均为仓库已有 CC0 文件或自制短音效，未新增素材包。
 
-> **batch 13 变更（2026-12-12）**：原 `combat` / `extraction` / `extraction_hold` / `title`
-> 四条 OGG 经频谱复核为满频带嗡噪（实机听感「很吵的机器电子音」），已整条替换为
-> `tools/audio_1_2/gen_bgm.py` 合成的柔和循环曲；`ending.ogg` 保留。详见
-> [AUDIO_1_2_REMASTER.md](AUDIO_1_2_REMASTER.md)。
+> **batch 15 变更（2026-12-12，现行口径）**：五条 BGM 全部回到素材包原曲 ——
+> Juhani Junkala《5 Action Chiptunes》（CC0 1.0）：`title`←Title Screen、
+> `combat`←Level 1、`extraction`←Level 2、`extraction_hold`←Level 3、`ending`←Ending。
+> batch 13 用 `gen_bgm.py` 合成的四条曲目**已作废**（它是代码合成，不符合「用素材包」的口径），
+> 合成 BGM 段也已从脚本里删除。母带链、源哈希与谱学断言见
+> [AUDIO_1_2_BGM_PACK.md](AUDIO_1_2_BGM_PACK.md)。
 
 ## 1. 为什么用“同源变形”而不是 11 首新曲
 
-曲目共 5 条（batch 13 后 4 条为自制，`ending` 沿用 Juhani Junkala CC0 原曲）：
+曲目共 5 条，全部为 Juhani Junkala CC0 原曲（batch 15 起）：
 
 | 键 | 文件 | 用途 |
 | --- | --- | --- |
 | `combat` | `assets/audio/bgm/combat.ogg` | 常规战斗与多数挑战 |
 | `extraction` | `assets/audio/bgm/extraction.ogg` | 撤离与高速挑战 |
 | `extraction_hold` | `assets/audio/bgm/extraction_hold.ogg` | 高压/守点挑战 |
-| `title` | `assets/audio/bgm/title.ogg` | 主菜单（自制） |
-| `ending` | `assets/audio/bgm/ending.ogg` | 结算（原曲，未改动） |
+| `title` | `assets/audio/bgm/title.ogg` | 主菜单（原曲 Title Screen，11.3 s 循环） |
+| `ending` | `assets/audio/bgm/ending.ogg` | 结算（原曲 Ending，未改动） |
 
 用户要求“只用已有资源包”，同时“每个挑战关卡不同战斗音乐”。5 首源曲无法一对一覆盖 11 个挑战，因此每个挑战使用四元组区分：
 

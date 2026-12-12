@@ -86,10 +86,20 @@ Boss / 门禁）的 30 条由 `core/entity_feedback.gd` 登记，两者都只作
 
 ## 背景音乐 · `assets/audio/bgm/`
 
-来源：`ending.ogg` 为 **Juhani Junkala — Retro Game Music Pack**（CC0）；其余四条在
-batch 13 改为**自制**（`tools/audio_1_2/gen_bgm.py`，加法合成，无第三方采样），原因见
-[AUDIO_1_2_REMASTER.md](AUDIO_1_2_REMASTER.md)。全部在运行时设置
-`AudioStreamOggVorbis.loop = true`，否则 OGG 播完会静音。
+来源：全部五条为 **Juhani Junkala《5 Action Chiptunes》**（CC0 1.0，
+<https://opengameart.org/content/5-chiptunes-action>）里的真人作曲成品，batch 15 用无损源 WAV
+重新母带（去直流 / 6 kHz 高频架式 −4 dB / 14 kHz 低通 / RMS 定值）后转 Ogg Vorbis q5，
+**不含代码合成的乐章**。逐曲来源、源哈希、谱学断言见
+[AUDIO_1_2_BGM_PACK.md](AUDIO_1_2_BGM_PACK.md)；batch 13 的临时自制曲已作废。
+全部在运行时设置 `AudioStreamOggVorbis.loop = true`，否则 OGG 播完会静音。
+
+| 文件 | 原曲 | 场景 |
+| --- | --- | --- |
+| `title.ogg` | Title Screen | 主菜单与所有准备界面（`show_main_menu`） |
+| `combat.ogg` | Level 1 | 对局中（`start_new_run`，挑战与常规模式） |
+| `ending.ogg` | Ending | 结算页（`finish_run`） |
+| `extraction.ogg` | Level 2 | 撤离对局探索层（`start_new_run` 中 `mode_id == "extraction"` 分流） |
+| `extraction_hold.ogg` | Level 3 | 撤离守点与全局倒计时层（`beacon_complete` 事件切曲） |
 
 | 文件 | 场景 |
 | --- | --- |

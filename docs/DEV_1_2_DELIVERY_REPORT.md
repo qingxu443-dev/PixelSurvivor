@@ -716,3 +716,41 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
   [AUDIO_1_2_SFX_TAME.md](AUDIO_1_2_SFX_TAME.md)。
 - 仍需实机：各模式各跑一局听普攻与爆炸的层次是否还够"有手感"。
 
+
+
+## 28. 追加 O：BGM 从"代码合成"换回素材包原曲（batch 15）
+
+实机反馈：「这些音乐貌似是你用代码合成的，能复用并选择一下之前的素材包吗？」——属实，
+batch 13 那四条是 `gen_bgm.py` 加法合成的临时曲。
+
+**为什么当初会合成**：1.0 入库的四条 OGG 是 Juhani Junkala 原曲的坏转码
+（谱质心 2.7–3.2 kHz、平坦度 0.45+，是宽带嗡噪而不是乐句），当时手头没有可用源 WAV，
+又受"不新增第三方包"约束，只好自制。
+
+**这一批的做法**：回到仓库文档一直登记的那个 CC0 原包
+《5 Action Chiptunes By Juhani Junkala》（OpenGameArt，作者是职业作曲家，授权原文
+"you can do anything you want with these tunes"），拿 5 个无损 WAV，用新增的
+`tools/audio_1_2/import_bgm.py` 重新母带后写回：
+
+| 仓库文件 | 原曲 | 时长 | 质心 | 自相关 |
+| --- | --- | --- | --- | --- |
+| `title.ogg` | Title Screen | 11.30 s | 302 Hz | 0.52 |
+| `combat.ogg` | Level 1 | 74.25 s | 374 Hz | 0.52 |
+| `extraction.ogg` | Level 2 | 72.80 s | 426 Hz | 0.47 |
+| `extraction_hold.ogg` | Level 3 | 81.90 s | 481 Hz | 0.48 |
+| `ending.ogg` | Ending | 44.65 s | 未改动 | — |
+
+母带只做工程处理（去直流 / 6 kHz 架式 −4 dB / 14 kHz 低通 / RMS 定值 −17…−18 dB /
+峰值 0.94 以上软限幅），**不生成任何音符**；循环接缝只在 Level 2 换点跳变 0.53 处补
+3 ms 余弦，其余四首原包自带无缝循环，不加淡入淡出。
+`gen_bgm.py` 里合成 BGM 的整段代码已删除，只保留 4 条自制短音效
+（`world_facility_hum` / `lappland_burst` / `lappland_burst_end` / `swing`）。
+
+**测试**：`import_bgm.py --check` PASS（时长 / RMS / 质心 ≤1100 Hz / 自相关 ≥0.40 /
+平坦度 ≤0.62）；`tests/audio_1_2_regression.gd` 从"≥20 s"改为按原曲时长卡窗口
+（title 10.5–12.5 s、combat 70–78、extraction 69–77、hold 78–86、ending 42–47），
+占位静音或再被换回合成短循环都会直接红。
+
+- 详见 [AUDIO_1_2_BGM_PACK.md](AUDIO_1_2_BGM_PACK.md)。
+- 仍需实机：五首都是 chiptune 音色，母带压了 6 kHz 以上 4 dB，**到底还吵不吵必须人耳确认**
+  （云主机没有声卡）。`title.ogg` 只有 11.3 s，菜单里会听出循环点。
