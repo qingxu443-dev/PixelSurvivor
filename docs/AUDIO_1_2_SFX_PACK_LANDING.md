@@ -8,7 +8,7 @@
 | 工作流提交 | `4189298` `ci(1.2): point art-land to batch 16 sfx patch and bump trigger` |
 | 代码提交 | `a17e519` `fix(1.2): swap remaining synth sfx for pack samples (batch 16)` |
 | art-land-1-2 | run #32 **SUCCESS**（补丁 16 个 diff 头，含 4 条 OGG 二进制 + 1 个删除 + 1 个新增） |
-| 主门禁 godot-validation | 由本记录提交触发 |
+| 主门禁 godot-validation | run #405 **SUCCESS**（`bbb4c70`，本记录提交触发） |
 
 补丁 CDN：`https://aka.doubaocdn.com/s/rgSiuVgOWa`（209 KB）。
 
