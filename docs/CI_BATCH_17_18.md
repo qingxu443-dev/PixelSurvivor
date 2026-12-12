@@ -13,4 +13,5 @@
   本提交同时更新本记录以对含 batch 22 的 HEAD 重跑 `godot-validation`（art-bot 的提交不触发 workflow）。
 - batch 23（规格剩余机制）：迷雾 15/5、召回减伤、守护冲击、反击/强化、动态权重、觉醒卡面；
   新增 `tests/peschta_batch23_regression.gd`（31 断言）。本地 77/77 套件 PASS、5 项 Python 审计 rc=0；
-  art-land **#42 SUCCESS**，落地 `8dfe961`。本提交把新套件接进 `hero-r9-gaps-tests.yml` 并重跑 validation。
+  art-land **#42 SUCCESS**，落地 `8dfe961`。`6cf066f` 把新套件接进 `hero-r9-gaps-tests.yml`：
+  `hero-r9-gaps-tests` **#2 SUCCESS**（同机跑 batch 23 + batch 22 两套件），`godot-validation` **#413 SUCCESS**。
