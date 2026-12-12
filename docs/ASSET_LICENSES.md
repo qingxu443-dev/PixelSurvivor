@@ -19,6 +19,9 @@
 | Pixel UI Sci-Fi Free 1.0.2 | 是 | CC BY 4.0 | **必须** | 暖金派生主题，署名行见下 |
 | Open Game SFX Index | 是 | 音效本体 CC0 1.0；索引代码/文档 MIT | 无（建议保留来源） | MIT 只覆盖索引代码，不覆盖音效 |
 | Juhani Junkala — 5 Action Chiptunes | 是（5/5 首全部在发行包） | CC0 1.0 | 无（建议保留来源） | batch 15 起五条 BGM 全部回到本包原曲，见 [AUDIO_1_2_BGM_PACK.md](AUDIO_1_2_BGM_PACK.md) |
+| Kenney Impact Sounds | 是（2 条采样，batch 16） | CC0 1.0 | 无 | 刃爆 `impactMining_000`、收刃 `impactMetal_medium_003` |
+| Kenney RPG Audio | 部分（仅取 `knifeSlice` 等做对照，最终未采用） | CC0 1.0 | 无 | 亮度过高，不用于最终音效 |
+| SpritePilot Sound Effects | 是（2 条采样，batch 16） | CC0 1.0 | 无（建议留链接） | 挥砍与城市夜晚底噪来源 |
 | Kenney UI Pack 2.0 | 是 | CC0 1.0 | 无 | 灰白底运行时染色 |
 | Kenney Music Jingles | 是 | CC0 1.0 | 无 | 6 条短乐句（1.2 第三批），见下节专表 |
 | PVFX Foundry 1.3.0 | 是 | **限定范围 CC0** | 无（pixelfx 工具为 MIT，仅作 credit） | 只覆盖指定文件，不含 VFX Studio 软件与效果程序源码 |
@@ -294,20 +297,21 @@ batch 13 那版四条自制曲**已作废并从发行包移除**（`gen_bgm.py` 
 旧哈希 `aad8b61091a0` / `9b675f76c139` / `6fbf26e29381` / `b98c37deb88f` 仅留档，
 用于识别历史构建。
 
-## 自制音效（batch 13–15，无第三方采样、无署名义务）
+## 音效：素材包采样（batch 16 起）
 
-这些是**短音效**，不是乐曲：波形由 `tools/audio_1_2/gen_bgm.py` 生成，
-不含任何第三方采样，因此不新增许可与署名义务；下表供完整性核对（哈希前 12 位）。
+batch 13–15 里这 4 条是代码合成的，batch 16 全部换成素材包真采样，只做裁剪/滤波/定值 RMS；
+逐条处理参数与谱学断言见 [AUDIO_1_2_SFX_PACK.md](AUDIO_1_2_SFX_PACK.md)。
 
-| 仓库文件 | 生成方式 | 时长 | 仓库 SHA-256（前 12） | 许可 |
-|---|---|---|---|---|
-| `assets/audio/sfx/world_facility_hum.ogg` | 自制（55–110 Hz 低频嗡鸣，循环） | 8.00 s | `113856b19e7b` | 自制，随项目 |
-| `assets/audio/sfx/lappland_burst.ogg` | 自制（下扫噪声 + 低频冲击） | 0.55 s | `b43fdd1a3767` | 自制，随项目 |
-| `assets/audio/sfx/lappland_burst_end.ogg` | 自制（下行三角波短句） | 0.50 s | `ae26579c2116` | 自制，随项目 |
-| `assets/audio/sfx/swing.ogg` | 自制（1.2k→600 Hz 暗扫频） | 0.16 s | 见 batch 14 表 | 自制，随项目 |
+| 仓库文件 | 采样来源 | 时长 | 许可 |
+|---|---|---|---|
+| `assets/audio/sfx/world_facility_hum.ogg` | SpritePilot `ambient/city-night`（HP 38 / LP 400，尾部交叉淡化） | 12.97 s | CC0 1.0 |
+| `assets/audio/sfx/lappland_burst.ogg` | Kenney Impact `impactMining_000`（截 0.55 s） | 0.56 s | CC0 1.0 |
+| `assets/audio/sfx/lappland_burst_end.ogg` | Kenney Impact `impactMetal_medium_003`（LP 3.2 k） | 0.27 s | CC0 1.0 |
+| `assets/audio/sfx/swing.ogg` | SpritePilot `combat/sword-swing`（取 0.12–0.28 s） | 0.18 s | CC0 1.0 |
 
-被替换的旧文件（不再发行）：`world_facility_hum.ogg`（Kenney `engineCircular_003.ogg` 派生，
-谱心 3499 Hz）。复现与判定依据见 [AUDIO_1_2_REMASTER.md](AUDIO_1_2_REMASTER.md)。
+复现：`python3 tools/audio_1_2/pack_sfx.py --src <素材库> --check`。
+`tools/audio_1_2/gen_bgm.py`（batch 13 的合成器）已随本批删除，仓库里不再有合成音频的
+生成代码；1.0 遗留的 `pickup.ogg` 100 ms 合成短音仍是唯一例外，见本文开头说明。
 
 ## 自制音频补充（batch 14：交战音效降噪 / 挥砍重制）
 

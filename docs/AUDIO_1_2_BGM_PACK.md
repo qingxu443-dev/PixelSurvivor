@@ -101,7 +101,5 @@ combat 70–78 s、extraction 69–77 s、extraction_hold 78–86 s、ending 42�
   已列入 `docs/AUDIO_1_2_CHALLENGE_BGM.md` 的待确认项。
 - `ending.ogg` 沿用 1.0 的转码（未改动），如果人耳觉得它比其他四条偏亮，用同一脚本
   加一条 `ending` 目标重跑即可（脚本已把 Ending 的 sha 记在表里）。
-- 音效侧仍有自制品：`world_facility_hum`（环境低频嗡鸣）、`lappland_burst` /
-  `lappland_burst_end` / `swing`（短瞬态，最长 0.55 s）。它们不是乐曲，且是为解决
-  「刺耳 / 太长」专门做的；如要求全部换成素材包采样，需要指定候选文件再改
-  `SFX_PATHS_1_2` 与 `gen_bgm.py` 的输出表。
+- 音效侧的 4 条自制品已在 batch 16 换成素材包采样（Kenney Impact / SpritePilot），
+  详见 [AUDIO_1_2_SFX_PACK.md](AUDIO_1_2_SFX_PACK.md)；仓库里已没有合成音频的生成器。

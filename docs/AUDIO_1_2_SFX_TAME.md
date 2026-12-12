@@ -31,7 +31,7 @@ BGM 的嗡噪（batch 13 已换）与这一层叠加，才让问题显得"到处
    放宽到 3200 Hz，因为帧数太少统计会偏）。
 
 `swing.ogg` 不再走降噪：原文件是 0.10 s 的宽频噪声，压完仍然是"电鸣"。改为由
-`tools/audio_1_2/gen_bgm.py::make_swing()` 合成 0.16 s 的暗扫频"刃风"
+SpritePilot `combat/sword-swing` 采样裁切出的 0.18 s 暗刃风（batch 16，见 [AUDIO_1_2_SFX_PACK.md](AUDIO_1_2_SFX_PACK.md)）
 （1.4k→0.6k，低通 2.2k），替换同名文件。
 
 ## 3. 结果

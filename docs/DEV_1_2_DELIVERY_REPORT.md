@@ -754,3 +754,27 @@ batch 13 那四条是 `gen_bgm.py` 加法合成的临时曲。
 - 详见 [AUDIO_1_2_BGM_PACK.md](AUDIO_1_2_BGM_PACK.md)。
 - 仍需实机：五首都是 chiptune 音色，母带压了 6 kHz 以上 4 dB，**到底还吵不吵必须人耳确认**
   （云主机没有声卡）。`title.ogg` 只有 11.3 s，菜单里会听出循环点。
+
+## 29. 追加 P：最后四条合成音效换成素材包采样（batch 16）
+
+继续 batch 15 的"去合成化"：`world_facility_hum` / `lappland_burst` /
+`lappland_burst_end` / `swing` 这 4 条此前是 `gen_bgm.py` 合成的，本轮全部换成
+素材包真采样，只做裁剪 / 滤波 / 定值 RMS / 循环交叉淡化：
+
+| 仓库文件 | 采样来源 | 处理 | 时长 | 谱质心 |
+| --- | --- | --- | --- | --- |
+| `swing.ogg` | SpritePilot `combat/sword-swing` | 取 0.12–0.28 s，HP45/LP6k | 0.18 s | 728 Hz |
+| `lappland_burst.ogg` | Kenney Impact `impactMining_000` | 截 0.55 s，HP45/LP5.2k | 0.56 s | 118 Hz |
+| `lappland_burst_end.ogg` | Kenney Impact `impactMetal_medium_003` | LP3.2k，原长 0.26 s | 0.27 s | 1148 Hz |
+| `world_facility_hum.ogg` | SpritePilot `ambient/city-night` | 13.2 s 整段，HP38/LP400，尾 0.25 s 交叉淡化 | 12.97 s | 173 Hz |
+
+两个包都是 CC0 1.0（LICENSE 原文核对过），本来就在项目素材库里，不是新引入来源。
+新增 `tools/audio_1_2/pack_sfx.py`（`--src/--check/--sha`），
+并**整份删除 `gen_bgm.py`**——四个合成器已无调用方，留着只会被误运行。
+测试侧新增四条时长窗口断言（hum 8–20 s、burst 0.40–0.70、burst_end 0.18–0.40、
+swing 0.10–0.30），占位静音或误挂整段原曲都会红。
+
+- 验证：`pack_sfx.py --check` PASS、`tame_sfx.py --check` PASS、本地 69/69 套件 PASS。
+- 详见 [AUDIO_1_2_SFX_PACK.md](AUDIO_1_2_SFX_PACK.md)。
+- 仍需实机：挥砍只有 0.18 s、滤波会削质感，"够不够利"要人耳定；`city-night` 里
+  偶有远处城市事件，压到 −18 dB / 400 Hz 以下基本只剩低频，安静环境戴耳机可能听得出。

@@ -80,10 +80,26 @@ func _check_sfx_assets() -> void:
 	for key in RunAudio.SFX_PATHS_1_2:
 		var path := str(RunAudio.SFX_PATHS_1_2[key])
 		check(ResourceLoader.exists(path), "missing sfx file for %s: %s" % [str(key), path])
-		# batch 13：刃爆/收刃改用自制短音效，不得再挂 5 秒 Boss 登场轰鸣
+		# batch 16：刃爆/收刃是素材包采样裁出来的短音，不得再挂 5 秒 Boss 登场轰鸣
 		if str(key) == "lappland_burst" or str(key) == "lappland_burst_end":
-			check(path.find("lappland_") >= 0, "%s should use self-made sfx: %s" % [str(key), path])
+			check(path.find("lappland_") >= 0, "%s should use pack sample: %s" % [str(key), path])
 		check(RunAudio.SFX_POLICY.has(key), "missing policy for " + str(key))
+	# batch 16：四条素材包采样的时长窗口，占位/整段原曲都会被挡下
+	var sfx_len := {
+		"world_facility_hum": [8.0, 20.0],
+		"lappland_burst": [0.40, 0.70],
+		"lappland_burst_end": [0.18, 0.40],
+		"swing": [0.10, 0.30],
+	}
+	for id in sfx_len:
+		var p := "res://assets/audio/sfx/%s.ogg" % str(id)
+		var st = load(p) if ResourceLoader.exists(p) else null
+		check(st != null, "missing pack sfx: " + p)
+		if st != null:
+			var l: float = st.get_length()
+			var w: Array = sfx_len[str(id)]
+			check(l >= float(w[0]) and l <= float(w[1]),
+				"pack sfx length out of window (%s -> %.2fs, expect %.2f-%.2f)" % [p, l, float(w[0]), float(w[1])])
 	for key in RunAudio.SFX_POLICY:
 		check(RunAudio.SFX_PATHS_1_2.has(key), "policy without sfx: " + str(key))
 		var policy: Dictionary = RunAudio.SFX_POLICY[key]

@@ -8,8 +8,9 @@ extends Node
 ##   - 逐挑战 BGM 需要替换 main 已经启动的 combat 曲目，autoload 能在 run 变化时
 ##     重新装载段落与循环点，而不改 main 的播放状态机。
 ##
-## 约束：只用仓库已有 OGG（CC0 素材 + batch 13 自制曲目），
-## 不下载、不新增第三方素材包；自制曲目由 tools/audio_1_2/gen_bgm.py 复现。
+## 约束：只用仓库已有 OGG（CC0 素材包采样 + 原曲），不下载、不新增第三方素材包。
+## 五条 BGM 是 Juhani Junkala 原曲（tools/audio_1_2/import_bgm.py 母带）；
+## 设施底噪/刃爆/收刃/挥砍是素材包采样（tools/audio_1_2/pack_sfx.py）。
 
 const RunAudio = preload("res://systems/run_audio_1_2.gd")
 
