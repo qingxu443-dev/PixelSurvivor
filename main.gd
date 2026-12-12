@@ -15,6 +15,7 @@ const ThreatBudget = preload("res://systems/threat_budget.gd")
 const EliteAffixes = preload("res://systems/elite_affixes.gd")
 const BossProfiles = preload("res://systems/boss_profiles_1_2.gd")
 const FacilitySites = preload("res://systems/facility_sites_1_2.gd")
+const LoopAmbience = preload("res://systems/loop_ambience_1_2.gd")
 const CityRoute = preload("res://systems/city_route_1_2.gd")
 const BossAnim12 = preload("res://systems/boss_anim_1_2.gd")
 const SkillFx12 = preload("res://systems/skill_fx_1_2.gd")
@@ -99,6 +100,10 @@ var profile_write_error := ""
 var record_write_error := ""
 var settings_sfx := true
 var audio_mgr: AudioManager = null
+# 1.2 循环底噪（batch 9）：独立于 8 个一次性池位，按距离衰减/淡入淡出。
+var ambience_players := {}   # voice -> AudioStreamPlayer
+var ambience_gain := {}      # voice -> 当前增益 0..1
+var ambience_tick := 0.0
 var settings_vibration := true
 var joystick_scale := 1.0
 var joystick_offset := Vector2.ZERO
@@ -767,6 +772,7 @@ func setup_audio() -> void:
 		var stream = load(path)
 		if stream != null:
 			sfx_streams[key] = stream
+	_setup_ambience()
 	# 素材缺失时用一段合成音兜底，保证静默失败不会变成"按了没反应"。
 	if not sfx_streams.has("hit"):
 		sfx_streams["hit"] = make_tone(180.0, 0.045)
@@ -976,6 +982,84 @@ func _reap_finished_sfx() -> void:
 ## 所有可点元素统一走的点击音，避免每个按钮各写一遍。
 func ui_click() -> void:
 	sfx("ui_click")
+
+# ================= 循环底噪（1.2 batch 9）=================
+## 两条 5 秒循环素材（无人机接近、设施运转）单独一组播放器：
+## 一次性池位播完即归还，撑不起「一直响、按距离变轻、离场淡出」。
+func _setup_ambience() -> void:
+	for voice in LoopAmbience.voices():
+		var key := LoopAmbience.sfx_key(str(voice))
+		if key == "" or not sfx_streams.has(key):
+			continue  # 素材缺失就不建播放器，静默跳过而不是报错
+		var player := AudioStreamPlayer.new()
+		var stream: AudioStream = sfx_streams[key]
+		# OggVorbis 用 loop 属性；音频是 ogg，这里加个存在性判断，换成 wav 也不会崩。
+		if stream.get("loop") != null:
+			stream.set("loop", true)
+		player.stream = stream
+		player.volume_db = LoopAmbience.gain_to_db(str(voice), 0.0)
+		_route_player_bus(player, key)
+		add_child(player)
+		ambience_players[str(voice)] = player
+		ambience_gain[str(voice)] = 0.0
+
+
+## 当前该有几处底噪声源。只收活着的、和该声道对应的东西。
+func _ambience_points(voice: String) -> Array:
+	var points: Array = []
+	if voice == "drone":
+		# 撤离模式才启用无人机底噪（预案把它挂在撤离敌人链上，其他模式保持原样）。
+		if mode_id != "extraction":
+			return points
+		for e in enemies:
+			var d: Dictionary = e
+			if str(d.get("kind", "")) != "tracking_drone":
+				continue
+			if float(d.get("hp", 0.0)) <= 0.0:
+				continue
+			points.append(Vector2(d.get("pos", Vector2.ZERO)))
+	elif voice == "hum":
+		for raw in facility_sites:
+			var site: Dictionary = raw
+			if str(site.get("state", "")) in ["idle", "silent", "offline", "lost", "left", ""]:
+				continue
+			points.append(Vector2(site.get("pos", Vector2.ZERO)))
+	return points
+
+
+## 每帧推进底噪：算目标增益 → 按 FADE_TIME 靠近 → 写音量/起停。
+## 选卡、暂停、死亡、关音效时目标一律 0，走淡出而不是硬切。
+func _update_ambience(delta: float) -> void:
+	if ambience_players.is_empty():
+		return
+	ambience_tick -= delta
+	if ambience_tick > 0.0:
+		for voice in ambience_players:
+			_apply_ambience_volume(str(voice))
+		return
+	ambience_tick = LoopAmbience.TICK
+	var muted := paused or choosing or dead or hp <= 0.0 or not settings_sfx
+	for voice in ambience_players:
+		var key := str(voice)
+		var target := 0.0
+		if not muted:
+			target = LoopAmbience.target_gain(key, pos, _ambience_points(key))
+		ambience_gain[key] = LoopAmbience.approach(float(ambience_gain.get(key, 0.0)), target, LoopAmbience.TICK)
+		_apply_ambience_volume(key)
+
+
+func _apply_ambience_volume(voice: String) -> void:
+	var player: AudioStreamPlayer = ambience_players.get(voice, null)
+	if player == null or not is_instance_valid(player):
+		return
+	var gain := float(ambience_gain.get(voice, 0.0))
+	if LoopAmbience.is_audible(gain):
+		player.volume_db = LoopAmbience.gain_to_db(voice, gain)
+		if not player.playing:
+			player.play()
+	elif player.playing:
+		player.stop()
+
 
 # ================= 输入 =================
 func _default_touch_layout() -> Dictionary:
@@ -1264,6 +1348,7 @@ func toggle_pause() -> void:
 func _process(delta: float) -> void:
 	if audio_mgr != null:
 		audio_mgr.update_fade(delta)
+	_update_ambience(delta)
 	crimson_unlock_flash = maxf(0.0, crimson_unlock_flash - delta)
 	choose_delay = maxf(0.0, choose_delay - delta)
 	if choose_delay <= 0.0:
