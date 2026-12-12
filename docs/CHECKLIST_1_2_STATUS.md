@@ -29,7 +29,7 @@
 
 | 项 | 状态 | 证据 | 还缺什么 |
 | --- | --- | --- | --- |
-| P2-01 音频补齐 | **自动化通过** | 11 挑战逐关 BGM（曲目+移调+起始段+循环段）、7 图环境底噪、12 个新角色音效键、设施 12 条音效接入真实交互事件、并发/节流/优先级；`audio_1_2_regression` + `audio_manager_regression` | 真机混音、循环点爆音、暂停/恢复听感 |
+| P2-01 音频补齐 | **自动化通过** | 11 挑战逐关 BGM（曲目+移调+起始段+循环段）、7 图环境底噪、循环底噪（无人机/设施，batch 9）、12 个新角色音效键、设施 12 条音效接入真实交互事件、6 条短乐句 jingle（升级/开箱/解锁/首领/通关/失败，batch 10）、并发/节流/优先级；`audio_1_2_regression` + `audio_manager_regression` + `loop_ambience_1_2_regression` + `jingles_1_2_regression` | 真机混音、jingle 情绪是否贴切、循环点爆音、暂停/恢复听感 |
 | P2-02 Credits 与素材署名 | **自动化通过（页面）** | `main.gd show_credits()` 改为**可滚动逐项清单**：每组列「名称 / 作者 / 来源 URL / 许可 / 修改 / 使用位置」，覆盖 Pixel UI Sci-Fi（CC BY 4.0 保留署名）、Kenney、Open Game SFX、Juhani Junkala、PVFX；入口在设置页 | 真机窄屏滚动与字号确认；新增素材时同步 `docs/ASSET_LICENSES.md` |
 | P2-03 旧模式回归 | **自动化通过** | 常规/无限/挑战/撤离 + 角色解锁、升级池、藏品、永久记录、存档迁移、暂停重开；`mode_regression`、`record_store*`、`relic_inventory_regression`、`save_migration*`、`hero_unlock_regression` | 真机跑一遍旧模式（回归只能证明逻辑，不证明手感） |
 | P2-04 正式发布准备 | **构建链路已就绪 / 未执行签名发布** | 新增 `Android Release` 导出预设（version 1.2 / code 3，`build/PixelSurvivor-release.apk`）；`export_presets.cfg` 与 Debug 断言同步到 1.2/3；新增 `.github/workflows/android-release.yml`（**缺 Secrets 直接失败**，不产出未签名包；apksigner 校验 + 包名/版本断言 + SHA256）；`dev/1.2` 与 `main` 保持分离，不自动合并 | 提供 keystore 四个 Secrets 后实跑一次；干净环境安装 Release 包验证覆盖/卸载；发布冻结记录与回滚方案 |

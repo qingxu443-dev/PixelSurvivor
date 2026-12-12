@@ -72,6 +72,12 @@ CC BY 4.0（未采纳）；PVFX Foundry 的 CC0 只覆盖指定文件，不含 V
 是立体声的 13 条也在这一轮重编码成单声道，理由与第一批相同。逐文件的上游哈希与
 仓库哈希见 [ASSET_LICENSES.md](ASSET_LICENSES.md)「1.2 第二批素材」。
 
+1.2 第三批是 **6 条短乐句（jingle）**，取自同一个索引的 `music-jingles/`（Kenney
+《Music Jingles》，CC0 1.0，共 85 条，本轮只用 6 条）。源文件是 44.1 kHz 立体声 OGG，
+统一转 44.1 kHz 单声道 OGG（`libvorbis -q:a 4`），未裁剪、未变速。用途与选曲口径见
+[AUDIO_1_2_JINGLES.md](AUDIO_1_2_JINGLES.md)，逐文件哈希见
+[ASSET_LICENSES.md](ASSET_LICENSES.md)「1.2 第三批素材」。
+
 运行时通过 `main.gd` 的 `SFX_PATHS` 查表加载；任何一个文件缺失都不会报错，
 `setup_audio()` 会退回合成音，所以删掉素材也能跑。撤离状态机新增音效的 bus、优先级、
 冷却与并发上限由 `core/extraction_feedback.gd` 统一登记；场景实体（设施 / 敌人 /

@@ -16,6 +16,7 @@ const EliteAffixes = preload("res://systems/elite_affixes.gd")
 const BossProfiles = preload("res://systems/boss_profiles_1_2.gd")
 const FacilitySites = preload("res://systems/facility_sites_1_2.gd")
 const LoopAmbience = preload("res://systems/loop_ambience_1_2.gd")
+const Jingle12 = preload("res://systems/jingle_1_2.gd")
 const CityRoute = preload("res://systems/city_route_1_2.gd")
 const BossAnim12 = preload("res://systems/boss_anim_1_2.gd")
 const SkillFx12 = preload("res://systems/skill_fx_1_2.gd")
@@ -103,6 +104,12 @@ var audio_mgr: AudioManager = null
 # 1.2 循环底噪（batch 9）：独立于 8 个一次性池位，按距离衰减/淡入淡出。
 var ambience_players := {}   # voice -> AudioStreamPlayer
 var ambience_gain := {}      # voice -> 当前增益 0..1
+# 1.2 batch 10：短乐句走独立播放器（MUSIC 总线 + 压 BGM），不抢 8 个一次性池位。
+var jingle_player: AudioStreamPlayer = null
+var jingle_streams := {}
+var jingle_key := ""
+var jingle_elapsed := 0.0
+const BGM_BASE_DB := -16.0
 var ambience_tick := 0.0
 var settings_vibration := true
 var joystick_scale := 1.0
@@ -773,6 +780,7 @@ func setup_audio() -> void:
 		if stream != null:
 			sfx_streams[key] = stream
 	_setup_ambience()
+	_setup_jingles()
 	# 素材缺失时用一段合成音兜底，保证静默失败不会变成"按了没反应"。
 	if not sfx_streams.has("hit"):
 		sfx_streams["hit"] = make_tone(180.0, 0.045)
@@ -1349,6 +1357,7 @@ func _process(delta: float) -> void:
 	if audio_mgr != null:
 		audio_mgr.update_fade(delta)
 	_update_ambience(delta)
+	_update_jingle(delta)
 	crimson_unlock_flash = maxf(0.0, crimson_unlock_flash - delta)
 	choose_delay = maxf(0.0, choose_delay - delta)
 	if choose_delay <= 0.0:
@@ -1657,6 +1666,7 @@ func award_chest_exhaustion_shield() -> void:
 	run_shield_gained += 1
 
 func open_chest() -> void:
+	play_jingle("jingle_chest")
 	var bonus_relic_roll: bool = pending_chest_relic_bonus
 	pending_chest_relic_bonus = false
 	var pool := available_relic_pool()
@@ -7151,6 +7161,7 @@ func spawn_elite(at: Vector2 = Vector2(-1.0, -1.0)) -> int:
 
 func spawn_boss() -> void:
 	sfx("boss")
+	play_jingle("jingle_boss_intro")
 	var at = pos + Vector2(0,-340)
 	# 撤离模式：首领落在城区最深的竞技场里；竞技场不可用或离玩家过近时才退回旧逻辑。
 	if mode_id == "extraction" and not city_route.is_empty():
@@ -7339,6 +7350,7 @@ func finish_run(success: bool, reason: String) -> void:
 	if dead:
 		return
 	play_bgm("ending")
+	play_jingle("jingle_victory" if success else "jingle_defeat")
 	# 通关演出：先让角色摆一下再走结算，输了不演。
 	if success and victory_time <= 0.0:
 		victory_time = 2.0
@@ -7505,6 +7517,7 @@ func _finalize_run(success: bool, reason: String) -> void:
 			var trial_hero_name := _hero_display_name(hero)
 			if trial_unlock_granted and profile_saved:
 				sfx("crimson_unlock")
+				play_jingle("jingle_unlock")
 				crimson_unlock_flash = 2.0
 				info.text += "\n%s已永久解锁！" % trial_hero_name
 				result_cards.append({"id":"codex_hero:" + hero,"tag":"NEW HERO","name":"查看%s档案" % trial_hero_name,"desc":"新角色已加入可用角色名单","color":Color("c34c66")})
@@ -7529,6 +7542,7 @@ func level_up() -> void:
 	xp -= xp_need
 	level += 1
 	sfx("level")
+	play_jingle("jingle_levelup")
 	vfx_play("level_up", pos + Vector2(0, 8), 0.75, 1.3)
 	xp_need = 3 + level * 2 + int(level * level / 12.0)
 	choosing = true; choose_delay = 0.4; release_sticks()
@@ -8072,6 +8086,7 @@ func choose(offer: Dictionary) -> void:
 		SaveMigration.ensure(profile)
 		if _save_profile_checked():
 			sfx("crimson_unlock")
+			play_jingle("jingle_unlock")
 			crimson_unlock_flash = 2.0
 			info.text += "\n%s已永久解锁！" % _hero_display_name(retry_hero)
 			title.text = "// 角色解锁成功"
@@ -9656,3 +9671,56 @@ func _draw_vfx_sprite(f: Dictionary) -> void:
 	draw_set_transform(pivot_pos, angle, Vector2.ONE)
 	draw_texture_rect_region(clip.texture, Rect2((origin - pivot_pos).round(), region.size * s), region, tint)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+# ================= 短乐句 jingle（1.2 batch 10）=================
+## 6 条 Kenney CC0 短乐句：升级 / 开箱 / 解锁 / 首领登场 / 通关 / 失败。
+## 与一次性池位分开：jingle 长 0.5~1.8 秒，塞进池位会把打击音挤掉；它还要压 BGM，需要独立播放器。
+## 选曲、优先级与打断规则在 systems/jingle_1_2.gd（纯计算，可单测）。
+func _setup_jingles() -> void:
+	jingle_player = AudioStreamPlayer.new()
+	jingle_player.volume_db = -6.0
+	if audio_mgr != null and audio_mgr.bus_index(AudioMgr.BUS_MUSIC) >= 0:
+		jingle_player.bus = AudioMgr.BUS_MUSIC
+	add_child(jingle_player)
+	for id in Jingle12.keys():
+		var path := str((Jingle12.entry(str(id)) as Dictionary).get("file", ""))
+		if path == "" or not ResourceLoader.exists(path):
+			continue  # 缺素材就跳过，静默降级而不是报错
+		var stream = load(path)
+		if stream != null:
+			jingle_streams[str(id)] = stream
+
+
+## 播一条 jingle。低优先级会被正在响的高优先级挡掉；同一条在冷却内不重放。
+func play_jingle(id: String) -> void:
+	if not settings_sfx or jingle_player == null or not jingle_streams.has(id):
+		return
+	var current := jingle_key if jingle_player.playing else ""
+	if not Jingle12.should_play(current, jingle_elapsed, id):
+		return
+	jingle_player.stream = jingle_streams[id]
+	jingle_player.volume_db = Jingle12.volume_db(id)
+	jingle_player.play()
+	jingle_key = id
+	jingle_elapsed = 0.0
+
+
+## 每帧推进 jingle 计时，并按「有没有 jingle 在响」压/放 BGM。
+func _update_jingle(delta: float) -> void:
+	if jingle_player == null:
+		return
+	if jingle_player.playing:
+		jingle_elapsed += delta
+	else:
+		jingle_key = ""
+		jingle_elapsed = 0.0
+	if bgm_player != null:
+		var want := Jingle12.bgm_duck_db(BGM_BASE_DB, jingle_player.playing and not _jingle_duck_blocked())
+		if absf(bgm_player.volume_db - want) > 0.01:
+			bgm_player.volume_db = want
+
+
+## 暂停/结算界面里不压 BGM：那里 BGM 本来就被别的逻辑管着。
+func _jingle_duck_blocked() -> bool:
+	return paused or dead

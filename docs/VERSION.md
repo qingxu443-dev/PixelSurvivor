@@ -11,11 +11,12 @@ Last updated: 2026-12-12
 |---|---|---|
 | 版本号 / 代码 | **1.2 / 3** | `export_presets.cfg`（`version/name="1.2"`、`version/code=3`）；`tests/*` 有版本断言 |
 | 开发分支 | `dev/1.2`（从 `dev/1.0` @ `1eee928` 拉出） | **已在远端**；HEAD 以 `git rev-parse dev/1.2` 为准 |
-| CI 门禁 | `.github/workflows/godot-validation.yml` | Godot job **66 个测试脚本** + 5 项 Python 静态审计；表现层另有 `presentation-1-2-check.yml`，美术落地 `art-land-1-2.yml` |
+| CI 门禁 | `.github/workflows/godot-validation.yml` | Godot job **67 个测试脚本** + 5 项 Python 静态审计；表现层另有 `presentation-1-2-check.yml`，美术落地 `art-land-1-2.yml`，音频专项 `audio-1-2-tests.yml`（4 个套件，含 jingle 回归） |
 | 状态 | **候选版本 待验收** | 自动化全绿；Android 真机验收、实机平衡（`BALANCE_VERIFIED=false`）、Release 签名未做 |
 | 发布 | 未发布、未合 `main` | `android-release.yml` 缺 keystore Secrets 会直接失败（设计如此） |
 
-> 1.2 未完成项与证据见 `docs/CHECKLIST_1_2_STATUS.md`、`docs/DEV_1_2_DELIVERY_REPORT.md`；
+> 1.2 音频已收口：音效 / 循环底噪 / 逐挑战 BGM / 短乐句 jingle 全部入库并接线，说明见
+> `docs/AUDIO_1_2_JINGLES.md`。1.2 未完成项与证据见 `docs/CHECKLIST_1_2_STATUS.md`、`docs/DEV_1_2_DELIVERY_REPORT.md`；
 > 本文下面的「当前版本」一节描述的是**已发布的 1.1 基线**，不要拿它当 1.2 的口径。
 
 ## 当前版本

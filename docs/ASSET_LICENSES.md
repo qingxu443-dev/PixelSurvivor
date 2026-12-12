@@ -20,6 +20,7 @@
 | Open Game SFX Index | 是 | 音效本体 CC0 1.0；索引代码/文档 MIT | 无（建议保留来源） | MIT 只覆盖索引代码，不覆盖音效 |
 | Juhani Junkala — 5 Action Chiptunes | 是 | CC0 1.0 | 无 | 5 首 WAV，全部接入（1.1 三首 + 1.2 第二批两首） |
 | Kenney UI Pack 2.0 | 是 | CC0 1.0 | 无 | 灰白底运行时染色 |
+| Kenney Music Jingles | 是 | CC0 1.0 | 无 | 6 条短乐句（1.2 第三批），见下节专表 |
 | PVFX Foundry 1.3.0 | 是 | **限定范围 CC0** | 无（pixelfx 工具为 MIT，仅作 credit） | 只覆盖指定文件，不含 VFX Studio 软件与效果程序源码 |
 | Crisp Pixel Free Theme | **否** | 美术 CC BY 4.0 / GDScript MIT | 若采用则必须 | 风格冲突，未采纳 |
 
@@ -200,6 +201,39 @@
 本批独立提交，回滚 `git revert <TS 第二批 SHA>`；二进制回退需同时删除上述
 32 个 `.ogg` 与对应 `.import`，并把 `SFX_PATHS` / `BGM_PATHS` / `core/entity_feedback.gd`
 一并回退，否则 `feedback_mapping_regression` 会因为键数不符而失败。
+
+## 1.2 第三批素材（WP11 第三批：短乐句 jingle，2026-12-12）
+
+来源：仍为 `open-game-sfx-index-main.zip` 内的 `audio/music-jingles/`，原始上游是
+**Kenney《Music Jingles》**（<https://kenney.nl/assets/music-jingles>，**CC0 1.0**）。
+**本批不新增署名义务**，作者仍为 Kenney；索引代码/文档的 MIT 不覆盖音效本体。
+
+处理方式：源为 44.1 kHz **立体声** OGG，统一转 44.1 kHz **单声道** OGG
+（`libvorbis -q:a 4`），未裁剪、未变速、未混音。因为重编码，仓库哈希与上游不同，
+下表同时记录上游哈希以便逐条追溯。
+
+| 仓库文件 | 原始文件 | 时长 | 用途 | 上游 SHA-256（前 12） | 仓库 SHA-256（前 12） | 许可 | 来源页 |
+|---|---|---|---|---|---|---|---|
+| `jingle_victory.ogg` | `music-jingles/jingles_NES00.ogg` | 1.76 s | 通关 / 撤离成功 | `1010c9b566d6` | `18cd3b5d0f5b` | CC0-1.0 | https://kenney.nl/assets/music-jingles |
+| `jingle_defeat.ogg` | `music-jingles/jingles_SAX07.ogg` | 1.74 s | 阵亡 / 撤离失败 | `241c8570fbde` | `5e92ba7898c8` | CC0-1.0 | https://kenney.nl/assets/music-jingles |
+| `jingle_boss_intro.ogg` | `music-jingles/jingles_STEEL07.ogg` | 1.58 s | 首领登场 | `206b5cb18870` | `cb5f1cbc0c1c` | CC0-1.0 | https://kenney.nl/assets/music-jingles |
+| `jingle_unlock.ogg` | `music-jingles/jingles_PIZZI14.ogg` | 0.93 s | 节点 / 藏品解锁 | `b6c0e64f9e69` | `57750f189ab9` | CC0-1.0 | https://kenney.nl/assets/music-jingles |
+| `jingle_levelup.ogg` | `music-jingles/jingles_NES13.ogg` | 1.07 s | 升级三选一 | `da3b3d2334dc` | `69909c8cb231` | CC0-1.0 | https://kenney.nl/assets/music-jingles |
+| `jingle_chest.ogg` | `music-jingles/jingles_NES16.ogg` | 0.54 s | 开补给箱 | `f39a24acc1a4` | `8cb7df4b2a85` | CC0-1.0 | https://kenney.nl/assets/music-jingles |
+
+### 使用位置与当前状态
+
+- 表：`systems/jingle_1_2.gd`（6 条，含优先级、音量、时长、来源文件名）。
+- 接线：`main.gd` 的 `_setup_jingles()` / `play_jingle()` / `_update_jingle()`，
+  六个触发点均已接线（升级、开箱、解锁 ×2、首领登场、局终按成败分叉）。
+- 独立 `AudioStreamPlayer` 走 **Music** 总线，播放时 BGM 压低 9 dB，不占一次性 SFX 池位。
+- **已完成**：资源 + 注册 + 接线 + 回归（74 断言）。**未完成**：真机混音与听感确认。
+
+### 批次与回滚
+
+本批独立提交，回滚 `git revert <TS 第三批 SHA>`；二进制回退需同时删除 6 个
+`jingle_*.ogg` 与 6 个 `.import`，并把 `systems/jingle_1_2.gd`、`main.gd` 的 jingle 段
+与 `tests/jingles_1_2_regression.gd` 一并回退。
 
 ## Crisp Pixel Free Theme（评估后未采纳，未进入发行包）
 
