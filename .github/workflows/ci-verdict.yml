@@ -1,0 +1,75 @@
+name: CI verdict snapshot
+
+on:
+  push:
+    branches:
+      - dev/1.2
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  verdict:
+    name: Record validation verdict
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - name: Wait for the validation run of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          status=""
+          concl=""
+          run_url=""
+          for i in $(seq 1 120); do
+            line="$(gh run list --repo "$REPO" --commit "$SHA" --limit 20 \
+              --json workflowName,status,conclusion,url \
+              --jq '[.[] | select(.workflowName=="PixelSurvivor Godot validation")][0] | "\(.status) \(.conclusion) \(.url)"' \
+              2>/dev/null || true)"
+            if [ -n "$line" ]; then
+              status="$(printf '%s' "$line" | awk '{print $1}')"
+              concl="$(printf '%s' "$line" | awk '{print $2}')"
+              run_url="$(printf '%s' "$line" | awk '{print $3}')"
+              echo "poll $i: $status $concl"
+              if [ "$status" = "completed" ]; then
+                break
+              fi
+            else
+              echo "poll $i: no validation run for $SHA yet"
+            fi
+            sleep 30
+          done
+          mkdir -p ci-verdict
+          {
+            echo "sha=$SHA"
+            echo "godot_validation_status=${status:-unknown}"
+            echo "godot_validation_conclusion=${concl:-unknown}"
+            echo "run_url=$run_url"
+            echo "recorded_at=$(date -u +%FT%TZ)"
+          } > ci-verdict/status.txt
+          cat ci-verdict/status.txt
+      - name: Publish verdict to ci-status branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global user.name "ci-verdict-bot"
+          git config --global user.email "ci-verdict-bot@users.noreply.github.com"
+          work="$(mktemp -d)"
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if ! git clone --depth 1 --branch ci-status "$url" "$work" 2>/dev/null; then
+            rm -rf "$work"
+            git clone --depth 1 "$url" "$work"
+            git -C "$work" checkout -B ci-status
+          fi
+          cp "$GITHUB_WORKSPACE/ci-verdict/status.txt" "$work/status.txt"
+          cp "$GITHUB_WORKSPACE/ci-verdict/status.txt" "$work/status-${GITHUB_SHA:0:7}.txt"
+          git -C "$work" add status.txt "status-${GITHUB_SHA:0:7}.txt"
+          git -C "$work" commit -m "ci: verdict ${GITHUB_SHA:0:7}" || true
+          git -C "$work" push origin HEAD:ci-status

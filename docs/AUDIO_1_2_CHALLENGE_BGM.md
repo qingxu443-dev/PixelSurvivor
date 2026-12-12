@@ -91,3 +91,11 @@
 - 逐挑战差异来自同一批源曲的段落/调性变化，不是 11 首独立作曲；这是“只用已有资源包”约束下的取舍。
 - 真机混音（手机扬声器/耳机）仍需实机验收；代码层只保证映射、启停、并发与音量分类。
 - 未新增任何 CC BY 素材，现有 Credits 中的 CC BY 4.0 署名行保持不变。
+- 拉普兰德普攻沿用 `HERO_SHOT_SFX` 的 `shot_mage`，刃痕命中音另叠一层；两者是否需要在真机上压低旧音，留待听感确认。
+
+## 7. 验证记录
+
+- 导入：`AUDIO 1.2 REGRESSION PASS: 11 challenges, 12 sfx keys`；`AUDIO MANAGER REGRESSION PASS (74 assertions)`。
+- 覆盖提交：`d7fa37c`（含刃击/猎印观察器）。日志见分支 `audio-test-report` 的 `audio_test_report.txt`。
+- 全量 59 步验证由 `PixelSurvivor Godot validation` 负责；每次 push 的结论会被 `.github/workflows/ci-verdict.yml` 写入 `ci-status` 分支的 `status.txt`，无需登录 Actions 页面。
+- 仍需实机：音量平衡、循环点是否有爆音、暂停/恢复是否干净。
