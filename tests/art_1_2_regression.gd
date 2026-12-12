@@ -72,6 +72,12 @@ const EXPECTED := {
 	"prop_vent": Vector2i(16, 12),
 	"prop_rubble": Vector2i(20, 14),
 	"prop_sign": Vector2i(16, 16),
+	# batch 11：Boss 逐帧帧表 4×4（每格 96×96）、墙顶盖、撤离台地标。
+	"boss_furnace_overseer_sheet": Vector2i(384, 384),
+	"boss_warden_zero_ai_sheet": Vector2i(384, 384),
+	"wall_cap_industrial": Vector2i(64, 12),
+	"wall_cap_city": Vector2i(64, 12),
+	"evac_pad": Vector2i(128, 128),
 }
 
 func expect(value: bool, label: String) -> void:
@@ -96,6 +102,15 @@ func _initialize() -> void:
 	# 清单完整性：目录里除联系表外每张 png 都在 EXPECTED 里，防止加了图却没登记。
 	for key in Art12.keys():
 		expect(EXPECTED.has(key), "目录里的图都登记过：" + key)
+	# 帧表不能有空格：16 格全空等于动作阶段在游戏里看不到。
+	for sheet_key in ["boss_furnace_overseer_sheet", "boss_warden_zero_ai_sheet"]:
+		var sheet := Art12.tex(sheet_key)
+		if sheet == null:
+			continue
+		var img := sheet.get_image()
+		for cell in 16:
+			var px := Vector2i((cell % 4) * 96 + 48, (cell / 4) * 96 + 48)
+			expect(img.get_pixelv(px).a > 0.0, "%s 第 %d 格有像素" % [sheet_key, cell])
 	# 缓存命中：第二次拿同一张必须是同一个对象。
 	var a := Art12.tex("floor_city")
 	var b := Art12.tex("floor_city")

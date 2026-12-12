@@ -613,3 +613,40 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 - 验证：`tests/jingles_1_2_regression.gd` 74 断言 PASS；全量 67 个 Godot 脚本 + 5 项 Python 审计 PASS；
   `audio-1-2-tests.yml` 增加该套件步骤。
 - 仍未做：真机混音与六条 jingle 的情绪确认（离线无法试听，改一条只需改表里对应项的 `file`）。
+
+## 24. 追加 K：Boss 帧表与撤离台关键贴图（美术终稿，batch 11）
+
+本批把 P1-01 / P1-04 从「程序化形状 + 平铺面板」推到**贴图层终稿**，取舍由制作方
+（用户）授权自主决定，口径仍是「只用仓库已有素材 + 自制，不引入第三方或 AI 图」。
+
+### 24.1 Boss 逐帧帧表（P1-01）
+
+- 新增 `tools/art_1_2/gen_extra.py`（独立模块，`gen_art.py` 的 `main()` 末尾调用，
+  CI 的 art-land 因此会自动重生成这几张图）。
+- 产物：`boss_furnace_overseer_sheet.png`、`boss_warden_zero_ai_sheet.png`，均 384×384，
+  4×4 格、每格 96×96：0–3 idle / 4–7 windup / 8 brace / 9–11 release / 12–13 phase / 14–15 expose。
+- 新增 `systems/boss_sheet_1_2.gd`：`frame_for()` 决定画哪一格（暴露 > 重启 > 动作 > 待机），
+  `region()` 把帧号换成图集矩形。手臂角度、伸展、后仰量直接读 `systems/boss_anim_1_2.gd`
+  的同一组常量，保证「美术第 N 格 = 代码第 N 格」。
+- `main.gd`：`draw_boss_silhouette()` 命中帧表时改 `draw_texture_rect_region`；
+  程序化手臂抽成 `_draw_boss_limbs()`，只在缺图回退时调用。斩击弧、冲击环、核心光仍作为
+  FX 叠加（亮度跟帧同步），假身半透明与阶段/重启染色不变。
+
+### 24.2 地图关键贴图（P1-04）
+
+- `wall_cap_industrial.png` / `wall_cap_city.png`（64×12）：每段墙的上沿横向平铺，补出墙的顶面厚度；
+  按 0.74 压暗，避免比墙身亮而读成"横梁"。缺图时回退到原来的 2px 亮线。
+- `evac_pad.png`（128×128）：撤离台地标（双圈 + 四向箭头 + 四角斜纹 + 中心十字），
+  0.72 透明度叠在运行时高亮环下面，配色与撤离环同族（青绿），暗图里先靠它定位再靠环读状态。
+
+### 24.3 验证
+
+- 新增 `tests/boss_sheet_1_2_regression.gd`：65 断言（idle 四格在动、各阶段直取帧号、
+  优先级、越界夹紧、`region()` 尺寸与边界、两个 Boss 的 key）。
+- `tests/art_1_2_regression.gd`：290 断言（新增 5 张图的尺寸 + 两张帧表 16 格逐格非空）。
+- 全量 **68 个 Godot 测试脚本 + 5 项 Python 审计 PASS**；`xvfb-run` 实拍四姿态与地图确认接图正确。
+
+### 24.4 仍未做
+
+- 帧表的格与格之间靠位移/光强区分，不是 16 张独立构图；要更细可按同一 `frame_for` 扩容列数。
+- 真机分辨率与低亮屏下的对比度（零号青色环）仍需人眼确认。

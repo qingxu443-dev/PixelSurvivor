@@ -17,6 +17,7 @@ const BossProfiles = preload("res://systems/boss_profiles_1_2.gd")
 const FacilitySites = preload("res://systems/facility_sites_1_2.gd")
 const LoopAmbience = preload("res://systems/loop_ambience_1_2.gd")
 const Jingle12 = preload("res://systems/jingle_1_2.gd")
+const BossSheet = preload("res://systems/boss_sheet_1_2.gd")
 const CityRoute = preload("res://systems/city_route_1_2.gd")
 const BossAnim12 = preload("res://systems/boss_anim_1_2.gd")
 const SkillFx12 = preload("res://systems/skill_fx_1_2.gd")
@@ -165,6 +166,8 @@ var map_floor_tex: Texture2D = null
 var map_wall_tex: Texture2D = null
 var map_floor_tex_b: Texture2D = null
 var map_wall_tex_b: Texture2D = null
+# P1-04：墙顶盖贴图（64×12），让墙有顶面厚度；缺图时退回原来的 2px 亮线。
+var map_wall_cap_tex: Texture2D = null
 var map_decals: Array = []
 var hero_move_dir := Vector2.ZERO
 var hero_anim_phase := 0.0
@@ -5261,7 +5264,7 @@ func start_new_run() -> void:
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0; _vfx_cd.clear()
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
 	if audio_mgr != null: audio_mgr.on_new_run()
-	event_timer = 180.0; active_event = ""; event_time = 0.0; event_pos = Vector2.ZERO; event_state = ""; event_wave_timer = 0.0; event_waves_spawned = 0; event_target_uid = -1; event_seen.clear(); storm_active = false; energy_fragments = 0; facility_guard_uid = -1; facility_guard_pos = Vector2.ZERO; facility_seal_active = false; facility_seal_timer = 0.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = Vector2.ZERO; pending_chest_relic_bonus = false; map_hazard_timer = 24.0; map_hazards.clear(); facility_nodes.clear(); nearby_facility = -1; active_facility = ""; facility_sites.clear(); facility_site_near = -1; facility_channel_index = -1; facility_spawn_block = 0.0; facility_reveal_left = 0.0; facility_scan_left = 0.0; city_route.clear(); city_area_id = -1; city_area_role = ""; city_area_hint = ""; city_area_banner_left = 0.0; map_floor_tex = null; map_decals.clear(); hero_move_dir = Vector2.ZERO; hero_anim_phase = 0.0; temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0; temporary_bonus_time = 0.0
+	event_timer = 180.0; active_event = ""; event_time = 0.0; event_pos = Vector2.ZERO; event_state = ""; event_wave_timer = 0.0; event_waves_spawned = 0; event_target_uid = -1; event_seen.clear(); storm_active = false; energy_fragments = 0; facility_guard_uid = -1; facility_guard_pos = Vector2.ZERO; facility_seal_active = false; facility_seal_timer = 0.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = Vector2.ZERO; pending_chest_relic_bonus = false; map_hazard_timer = 24.0; map_hazards.clear(); facility_nodes.clear(); nearby_facility = -1; active_facility = ""; facility_sites.clear(); facility_site_near = -1; facility_channel_index = -1; facility_spawn_block = 0.0; facility_reveal_left = 0.0; facility_scan_left = 0.0; city_route.clear(); city_area_id = -1; city_area_role = ""; city_area_hint = ""; city_area_banner_left = 0.0; map_floor_tex = null; map_wall_cap_tex = null; map_decals.clear(); hero_move_dir = Vector2.ZERO; hero_anim_phase = 0.0; temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0; temporary_bonus_time = 0.0
 	for facility_id in Catalog.FACILITIES:
 		if facility_nodes.size() >= 3: break
 		var facility_pos = (pos + Vector2.from_angle(randf()*TAU)*randf_range(260.0,480.0)).clamp(Vector2(60,60),MAP.size-Vector2(60,60))
@@ -5781,6 +5784,12 @@ func draw_extraction_markers() -> void:
 		pad_color = Color(1.0, 0.33, 0.41, 0.9)
 	elif phase == RunContext.PHASE_HOLD or phase == RunContext.PHASE_BEACON:
 		pad_color = Color(1.0, 0.78, 0.2, 0.9)
+	var pad_tex: Texture2D = Art12.tex("evac_pad")
+	if pad_tex != null:
+		# 静态地标叠在运行时高亮环下面：暗图里先靠它定位，再靠环读状态。
+		var pad_span := pad_radius * 2.2
+		var pad_rect := Rect2(extraction_pad_pos - Vector2(pad_span, pad_span) * 0.5, Vector2(pad_span, pad_span))
+		draw_texture_rect(pad_tex, pad_rect, false, Color(1, 1, 1, 0.72))
 	draw_arc(extraction_pad_pos, pad_radius, 0.0, TAU, 48, pad_color, 2.0)
 	draw_arc(extraction_pad_pos, pad_radius * 0.34, 0.0, TAU, 24, pad_color, 2.0)
 	draw_line(extraction_pad_pos + Vector2(-9, 0), extraction_pad_pos + Vector2(9, 0), pad_color, 2.0)
@@ -8624,6 +8633,8 @@ func _build_map_art() -> void:
 	# 第二套地面/墙体：只在部分格子/墙段上盖一层，打散整张图同一张 64 px 贴图的重复感。
 	map_floor_tex_b = _themed_tile_texture("floor_b")
 	map_wall_tex_b = _themed_tile_texture("wall_broken")
+	# 顶盖只有 impeccable 主题两张，没有就退回原来的程序化亮线。
+	map_wall_cap_tex = Art12.tex("wall_cap_" + ("city" if map_id == "city" else "industrial"))
 	map_decals = _build_map_decals()
 
 
@@ -8892,13 +8903,20 @@ func _draw_world_walls() -> void:
 			var segment_hash := int(hash(str(world_map.get("layout_hash", "")) + ":wall:%d:%d" % [int(wall.position.x), int(wall.position.y)]))
 			var tex_pick: Texture2D = wall_tex_alt if absi(segment_hash) % 6 == 0 else map_wall_tex
 			draw_texture_rect(tex_pick, wall, true)
+			# 顶盖：横向平铺，只覆盖墙的上沿，给墙一个"顶面"。
+			if map_wall_cap_tex != null:
+				# 压暗一档：盖片是"墙的顶面"，不该比墙身还亮，否则读成一排横梁。
+				draw_texture_rect(map_wall_cap_tex, Rect2(wall.position, Vector2(wall.size.x, minf(12.0, wall.size.y))),
+					true, Color(0.74, 0.74, 0.80, 0.92))
 		else:
 			draw_rect(wall, wall_color)
 	# 顶面高光：只有上边缘受光，和投影一起构成「顶面 + 立面」的读法。
-	for rect in world_map.get("wall_rects", []):
-		var wall_top: Rect2 = rect
-		draw_line(Vector2(wall_top.position.x + 2.0, wall_top.position.y + 1.0),
-			Vector2(wall_top.end.x - 2.0, wall_top.position.y + 1.0), Color(edge_color, 0.32), 2.0)
+	if map_wall_cap_tex == null:
+		# 没顶盖时才用这条 2px 亮线兜底，避免和盖片的上缘叠成一条粗白边。
+		for rect in world_map.get("wall_rects", []):
+			var wall_top: Rect2 = rect
+			draw_line(Vector2(wall_top.position.x + 2.0, wall_top.position.y + 1.0),
+				Vector2(wall_top.end.x - 2.0, wall_top.position.y + 1.0), Color(edge_color, 0.32), 2.0)
 	for segment in world_map.get("wall_edges", []):
 		var pair: Array = segment
 		draw_line(pair[0], pair[1], Color(edge_color, 0.62), 2.0)
@@ -8972,6 +8990,36 @@ func _draw_flame_nodes() -> void:
 		draw_rect(Rect2(seed_pos + Vector2(-34, -46), Vector2(68.0 * ratio, 5)), Color("ff9c45"))
 		draw_arc(seed_pos, 34.0, 0, TAU, 24, Color("ff9c45"), 2.0)
 
+## 帧表缺失时的回退画法：肩 → 肘 → 手 → 武器，用几何线拼一条手臂。
+## 抽成函数只是为了让 draw_boss_silhouette 主干不再被二十多行绘制细节占满。
+func _draw_boss_limbs(at: Vector2, size: float, lean_px: float, hover: float, base: Color, tint: Color, anim: Dictionary) -> void:
+	var arm_reach := float(anim["arm_reach"])
+	var arm_vec: Vector2 = anim["arm_dir"]
+	if arm_reach <= 0.01:
+		return
+	var shoulder := at + Vector2(lean_px * 0.6, -size * 0.16 + hover)
+	# 两段式前臂：肩→肘→手，挥击时手肘先抬起来再甩出去，单段直线读不出"关节"。
+	var elbow := shoulder + arm_vec * size * arm_reach * 0.55 + Vector2(-arm_vec.y, arm_vec.x) * size * 0.06
+	var hand := shoulder + arm_vec * size * arm_reach
+	var limb := Color(base.r * 0.92, base.g * 0.92, base.b * 0.92, tint.a)
+	var bone := Color(0.04, 0.05, 0.07, tint.a)
+	var limb_w := maxf(3.0, size * 0.155)
+	draw_line(shoulder, elbow, bone, limb_w + 2.0)
+	draw_line(elbow, hand, bone, limb_w)
+	draw_line(shoulder, elbow, limb, limb_w - 1.0)
+	draw_line(elbow, hand, limb, limb_w - 2.0)
+	draw_circle(elbow, maxf(1.5, size * 0.075), base)
+	draw_circle(hand, maxf(2.0, size * 0.10), Color(base.r, base.g, base.b, tint.a))
+	# 武器：短而宽的刃 + 十字护手，避免细长白线看起来像一道划痕。
+	var blade_tip := hand + arm_vec * size * 0.30
+	var guard := Vector2(-arm_vec.y, arm_vec.x) * size * 0.12
+	draw_line(hand - guard, hand + guard, bone, maxf(2.0, size * 0.065))
+	draw_line(hand - guard, hand + guard, Color(0.82, 0.86, 0.90, tint.a), maxf(1.0, size * 0.035))
+	draw_line(hand, blade_tip, bone, maxf(3.0, size * 0.10))
+	draw_line(hand, blade_tip, Color(0.88, 0.92, 0.97, tint.a), maxf(1.5, size * 0.055))
+	draw_circle(blade_tip, maxf(1.0, size * 0.035), Color(1.0, 1.0, 1.0, tint.a))
+
+
 ## 1.2 主题 Boss 的像素剪影（P1-01 代码侧）。
 ##
 ## 目标：两名 Boss 不再共用「放大坦克 + 红环」，而是各自有可辨认的躯干、部件和状态：
@@ -8988,7 +9036,9 @@ func draw_boss_silhouette(e: Dictionary) -> void:
 	var spec: Dictionary = BossProfiles.get_boss(boss_id)
 	var base := Color(str(spec.get("color", "ff8b43")))
 	var boss_tex: Texture2D = Art12.tex("boss_" + boss_id)
-	if boss_tex != null:
+	# P1-01 终稿：优先用 4×4 逐帧帧表（96×96 ×16 格），动作直接读图。
+	var sheet_tex: Texture2D = Art12.tex(BossSheet.sheet_key(boss_id))
+	if sheet_tex != null or boss_tex != null:
 		# 手工像素立绘：96×96 一张，按 3.1 倍放大保持像素边。
 		# 假身半透明、暴露期叠一层核心光、重启期指示灯转蓝，状态差异仍然可读。
 		# 没有逐帧序列时用"程序化姿态"承担动作：呼吸缩放、悬浮起伏、朝玩家侧倾、
@@ -9009,36 +9059,20 @@ func draw_boss_silhouette(e: Dictionary) -> void:
 			tint = Color(1.0, 0.86, 0.82, tint.a)
 		if reboot:
 			tint = Color(0.72, 0.90, 1.0, tint.a)
-		draw_texture_rect(boss_tex, rect, false, tint)
+		if sheet_tex != null:
+			var frame_idx: int = BossSheet.frame_for(str(anim["stage"]), int(anim["frame"]),
+				exposed, reboot, phase, time)
+			draw_texture_rect_region(sheet_tex, rect, BossSheet.region(frame_idx), tint)
+		else:
+			draw_texture_rect(boss_tex, rect, false, tint)
 		var anim_glow := float(anim["glow"])
 		if anim_glow > 0.01:
 			# 蓄力/释放的核心亮度：叠在立绘中心，颜色跟 Boss 主题色走。
 			draw_circle(at + Vector2(0, size * 0.02), size * (0.30 + 0.16 * anim_glow), Color(base.r, base.g, base.b, 0.30 * anim_glow))
-			# 逐帧挥击：肩膀 → 手 → 武器，角度按帧跳变（4 格抬手 / 1 格压缩 / 3 格挥击）。
-			var arm_reach := float(anim["arm_reach"])
 			var arm_vec: Vector2 = anim["arm_dir"]
-			if arm_reach > 0.01:
-				var shoulder := at + Vector2(lean_px * 0.6, -size * 0.16 + hover)
-				# 两段式前臂：肩→肘→手，挥击时手肘先抬起来再甩出去，单段直线读不出"关节"。
-				var elbow := shoulder + arm_vec * size * arm_reach * 0.55 + Vector2(-arm_vec.y, arm_vec.x) * size * 0.06
-				var hand := shoulder + arm_vec * size * arm_reach
-				var limb := Color(base.r * 0.92, base.g * 0.92, base.b * 0.92, tint.a)
-				var bone := Color(0.04, 0.05, 0.07, tint.a)
-				var limb_w := maxf(3.0, size * 0.155)
-				draw_line(shoulder, elbow, bone, limb_w + 2.0)
-				draw_line(elbow, hand, bone, limb_w)
-				draw_line(shoulder, elbow, limb, limb_w - 1.0)
-				draw_line(elbow, hand, limb, limb_w - 2.0)
-				draw_circle(elbow, maxf(1.5, size * 0.075), base)
-				draw_circle(hand, maxf(2.0, size * 0.10), Color(base.r, base.g, base.b, tint.a))
-				# 武器：短而宽的刃 + 十字护手，避免细长白线看起来像一道划痕。
-				var blade_tip := hand + arm_vec * size * 0.30
-				var guard := Vector2(-arm_vec.y, arm_vec.x) * size * 0.12
-				draw_line(hand - guard, hand + guard, bone, maxf(2.0, size * 0.065))
-				draw_line(hand - guard, hand + guard, Color(0.82, 0.86, 0.90, tint.a), maxf(1.0, size * 0.035))
-				draw_line(hand, blade_tip, bone, maxf(3.0, size * 0.10))
-				draw_line(hand, blade_tip, Color(0.88, 0.92, 0.97, tint.a), maxf(1.5, size * 0.055))
-				draw_circle(blade_tip, maxf(1.0, size * 0.035), Color(1.0, 1.0, 1.0, tint.a))
+			if sheet_tex == null:
+				# 帧表已经把手臂烘进图里；只有缺图回退时才临时拼一条。
+				_draw_boss_limbs(at, size, lean_px, hover, base, tint, anim)
 			var slash := float(anim["slash"])
 			if slash > 0.01:
 				# 斩击弧：跟着手臂走的窄扇面，只在挥击三格里出现，亮度和手臂同帧。

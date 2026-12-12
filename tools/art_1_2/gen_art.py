@@ -688,6 +688,10 @@ def main():
         paths.append(p)
     contact_sheet(paths, os.path.join(OUT, "_contact_sheet.png"))
     print("wrote", len(paths), "sprites to", os.path.abspath(OUT))
+    # batch 11（P1-01 帧表 / P1-04 墙顶盖与撤离台）单独一个模块，但必须由本入口触发，
+    # 否则 CI 的 art-land 只跑 main() 就产不出这几张图。
+    import gen_extra
+    gen_extra.generate_extra()
 
 if __name__ == "__main__":
     main()

@@ -262,4 +262,15 @@ Crisp 均为 CC BY 4.0，需署名**，不可笼统写作「全部 CC0」。
 - 来源：本项目自制，`tools/art_1_2/gen_art.py` 用 PIL 逐像素绘制，无第三方素材、无 AI 生成。
 - 许可：随项目发布，视同项目自有素材（CC0 口径），不含外部署名义务。
 - 清单：2 套地面、2 套墙体、6 件道具、6 类设施、2 个 Boss 立绘；`_contact_sheet.png` 仅审阅用。
+- 1.2 美术终稿批次（batch 11，由 `tools/art_1_2/gen_extra.py` 生成）：
+
+| 文件 | 尺寸 | sha256（前 16 位） |
+|---|---|---|
+| `boss_furnace_overseer_sheet.png` | 384×384 | `1fcfd3e59d1b59cb` |
+| `boss_warden_zero_ai_sheet.png` | 384×384 | `50ba5aa70ad53f0f` |
+| `wall_cap_industrial.png` | 64×12 | `6c363c596880a2f7` |
+| `wall_cap_city.png` | 64×12 | `77a8adc024061a7a` |
+| `evac_pad.png` | 128×128 | `1eaf52b0ffc454b3` |
+
+  同口径：自制、CC0、无外部署名义务；改图先改生成器（`gen_extra.py`）再重跑。
 - 维护：改图先改生成器再重跑，不要手改 PNG，否则下次生成会把改动覆盖。
