@@ -1,7 +1,7 @@
 name: PixelSurvivor 1.2 art pack check
 
-# 1.2 美术包专用检查：只验「贴图在不在、尺寸对不对、加载器能不能拿到」。
-# 与 godot-validation（62 步游玩回归）分开跑，美术包单独坏了一眼能看出来。
+# 1.2 美术包专项检查：贴图在不在、尺寸对不对，以及角色动作表帧序是否成立。
+# 与 godot-validation（62 步游玩回归）分开跑，美术单独坏了一眼能看出来。
 # 结果写到 art-status 分支的 ART_CHECK_RESULT.txt，不用登录也能看到。
 
 on:
@@ -11,7 +11,9 @@ on:
     paths:
       - 'assets/art_1_2/**'
       - 'systems/art_1_2.gd'
+      - 'art.gd'
       - 'tests/art_1_2_regression.gd'
+      - 'tests/hero_anim_1_2_regression.gd'
       - 'tools/art_1_2/**'
   workflow_dispatch:
 
@@ -40,6 +42,12 @@ jobs:
           set -euo pipefail
           godot --headless --path . --script res://tests/art_1_2_regression.gd 2>&1 | tee "$RUNNER_TEMP/art.log"
           grep -q "ART 1.2 PASS" "$RUNNER_TEMP/art.log"
+      - name: Hero animation regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/hero_anim_1_2_regression.gd 2>&1 | tee "$RUNNER_TEMP/hero.log"
+          grep -q "HERO ANIM 1.2 PASS" "$RUNNER_TEMP/hero.log"
       - name: Publish result
         if: always()
         shell: bash
@@ -50,7 +58,9 @@ jobs:
             echo "sha=${{ github.sha }}"
             echo "date=$(date -u +%FT%TZ)"
             echo "--- art test ---"
-            tail -40 "$RUNNER_TEMP/art.log" 2>&1 || true
+            tail -30 "$RUNNER_TEMP/art.log" 2>&1 || true
+            echo "--- hero anim test ---"
+            tail -30 "$RUNNER_TEMP/hero.log" 2>&1 || true
           } > "$RUNNER_TEMP/ART_CHECK_RESULT.txt"
           rm -f ART_CHECK_RESULT.txt
           git fetch origin art-status || true
