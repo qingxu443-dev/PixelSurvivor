@@ -75,7 +75,15 @@ func _run() -> void:
 			has_brief = true
 	_expect(has_brief, "the pause menu offers the mission briefing")
 	game.call("choose", {"id": "mission_brief"})
-	var brief_text := str(game.get("info").text)
+	# 1.2 起正文放进可滚动的 detail_scroll（info 只保留"可滚动"提示），
+	# 否则长简报会从面板底边漏出去、也没法滑动。
+	var brief_scroll: ScrollContainer = game.get("detail_scroll")
+	_expect(bool(brief_scroll.visible), "the briefing body is scrollable")
+	_expect(int(brief_scroll.vertical_scroll_mode) == ScrollContainer.SCROLL_MODE_AUTO, "the briefing body allows vertical scrolling")
+	var brief_text := ""
+	for child in game.get("detail_list").get_children():
+		if child is Label:
+			brief_text += str(child.text)
 	_expect(brief_text.contains("通关目标"), "the briefing states the objective")
 	_expect(brief_text.contains("机制详解"), "the briefing explains the mechanics")
 	_expect(brief_text.contains("操作引导"), "the briefing gives guidance")

@@ -1246,6 +1246,20 @@ func _input(event: InputEvent) -> void:
 			lappland_cycle_focus()
 		if event.pressed and not event.echo and event.keycode == KEY_G and _relic_1_2_held("decoy_beacon") and not choosing and not paused and not dead:
 			_deploy_decoy_beacon()
+		if event.pressed and not event.echo and detail_scroll.visible and choosing:
+			# 长正文页（关卡简报/挑战档案）：卡片行已收起，方向键与翻页键专门用来滚动正文。
+			# 滚轮与触屏拖动由 ScrollContainer 自己处理，这里只补键盘。
+			var step := 0
+			match event.keycode:
+				KEY_UP: step = -28
+				KEY_DOWN: step = 28
+				KEY_PAGEUP: step = -int(detail_scroll.size.y - 24.0)
+				KEY_PAGEDOWN: step = int(detail_scroll.size.y - 24.0)
+				KEY_HOME: step = -100000
+				KEY_END: step = 100000
+			if step != 0:
+				detail_scroll.scroll_vertical += step
+				return
 		if event.pressed and not event.echo:
 			if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
 				toggle_pause()
@@ -1303,6 +1317,8 @@ func _crimson_interact_rect() -> Rect2:
 	return Rect2(center - button_size * 0.5, button_size)
 
 func show_pause_cards() -> void:
+	# 暂停页本身没有说明文字；从简报页返回时把提示清掉，别把"正文可滚动"留在暂停菜单上。
+	info.text = ""
 	var cards: Array = [
 		{"id": "resume", "tag": "RESUME", "name": "继续作战", "desc": "按 P 或 Esc 也可以", "color": Color("ff7a2f"), "icon": "icon_play"},
 		{"id": "restart", "tag": "RETREAT", "name": "结束本局", "desc": "放弃本局（需要二次确认）", "color": Color("3d4652"), "icon": "icon_retreat"},
@@ -7779,6 +7795,40 @@ func make_label(text: String, font_size: int, color: Color) -> Label:
 	label.add_theme_color_override("font_color", color)
 	return label
 
+## 简报/档案这类长正文统一走这里：正文放进可滚动的 detail_scroll。
+## 以前直接写 info.text，正文一超过面板高度就从屏幕底边漏出去，且没有任何滚动入口，
+## 暂停页的「关卡简报」在 576×384 这种窗口下只有前 4 行能看到。
+func show_scroll_body(text: String) -> void:
+	for child in detail_list.get_children():
+		detail_list.remove_child(child)
+		child.queue_free()
+	detail_scroll.scroll_vertical = 0
+	var body := make_label(text, 10, Color("c8cbe0"))
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.custom_minimum_size = Vector2(_overlay_body_width(), 0)
+	detail_list.add_child(body)
+	# 高度按窗口算：先扣掉标题、返回键和边距，剩下多少给正文。
+	# 上限 300 是为了在大窗口里也别把正文拉成一条超长的窄带。
+	var avail := get_viewport_rect().size.y - 168.0
+	detail_scroll.custom_minimum_size = Vector2(_overlay_body_width(), clampf(avail, 120.0, 300.0))
+	detail_scroll.visible = true
+
+func _overlay_body_width() -> float:
+	return minf(540.0, maxf(280.0, get_viewport_rect().size.x - 56.0))
+
+## 长正文页：收起卡片行，顶部固定一个返回键，把高度让给可滚动正文。
+## 卡片行本身 176 px，在本作常见的 576×384 窗口下留着它正文就只剩几十像素。
+func show_scroll_page(heading: String, body: String, back_action: String, back_label: String) -> void:
+	title.text = heading
+	info.text = "正文可滚动：滚轮 / 拖动，或方向键上下翻"
+	show_cards([{"id": back_action, "tag": "BACK", "name": "返回", "desc": "", "color": Color("697386")}])
+	card_scroll.visible = false
+	pinned_back_action = back_action
+	pinned_back_button.text = back_label
+	pinned_back_button.visible = true
+	show_scroll_body(body)
+
 func card_style(color: Color, fill: Color) -> StyleBoxFlat:
 	var style = StyleBoxFlat.new()
 	style.bg_color = fill
@@ -7801,6 +7851,7 @@ func show_cards(offers: Array) -> void:
 		pinned_back_button.visible = false
 		pinned_back_action = ""
 	detail_scroll.visible = false
+	detail_scroll.custom_minimum_size = Vector2(_overlay_body_width(), 224)
 	card_scroll.visible = true
 	if not paused:
 		relic_scroll.visible = false
@@ -8121,9 +8172,8 @@ func choose(offer: Dictionary) -> void:
 		var target_id := id.trim_prefix("brief:")
 		for brief in ChallengeBriefing.upcoming_texts():
 			if str(brief.get("challenge_id", "")) == target_id:
-				title.text = "// " + str(brief["title"])
-				info.text = str(brief["text"])
-				show_cards([{"id":"brief_back","tag":"BACK","name":"返回挑战档案","desc":"","color":Color("697386")}])
+				show_scroll_page("// " + str(brief["title"]), str(brief["text"]),
+					"brief_back", "‹ 返回挑战档案")
 				return
 		title.text = "// 挑战档案"
 		show_challenge_archive()
@@ -8134,9 +8184,9 @@ func choose(offer: Dictionary) -> void:
 	if id == "mission_brief" or id == "crimson_rules":
 		# 1.2：关卡简报页。目标 / 失败条件 / 机制详解 / 操作引导，全部来自数据层。
 		var brief := ChallengeBriefing.briefing_for(mode_id, challenge_id)
-		title.text = "// " + str(brief.get("title", "关卡简报"))
-		info.text = ChallengeBriefing.text_for(mode_id, challenge_id)
-		show_cards([{"id":"mission_brief_back","tag":"BACK","name":"返回暂停菜单","desc":"继续查看或恢复战斗","color":Color("697386")}])
+		show_scroll_page("// " + str(brief.get("title", "关卡简报")),
+			ChallengeBriefing.text_for(mode_id, challenge_id),
+			"mission_brief_back", "‹ 返回暂停菜单")
 		return
 	if id == "mission_brief_back":
 		title.text = "// 作战暂停"

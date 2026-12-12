@@ -650,3 +650,20 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 
 - 帧表的格与格之间靠位移/光强区分，不是 16 张独立构图；要更细可按同一 `frame_for` 扩容列数。
 - 真机分辨率与低亮屏下的对比度（零号青色环）仍需人眼确认。
+
+## 25. 追加 L：关卡简报/档案正文可滚动（UI 缺陷修复）
+
+真机与窗口截图反馈：暂停页的「关卡简报」正文一长就从面板底边漏出去，且没有任何滚动入口
+（`info` 是一个不滚动的 Label，窗口按 640×360 基准时正文只显示得下前 4 行）。所有挑战共用
+同一段暂停页逻辑，因此每个关卡都一样。
+
+- `main.gd`：新增 `show_scroll_body()` / `show_scroll_page()`，长正文改放进已有的
+  `detail_scroll`（`ScrollContainer`，纵向 AUTO、带细滚动条）——滚轮、触屏拖动天然可用。
+- 简报页收起 176 px 的卡片行，改为顶部固定「‹ 返回暂停菜单」按钮，把高度让给正文；
+  正文高度按 `get_viewport_rect().size.y - 168` 计算并夹在 120–300 之间。
+- `_input`：长正文页支持 ↑/↓、PageUp/PageDown、Home/End 滚动。
+- 返回暂停菜单时清掉提示文案、还原 `detail_scroll` 高度，并把 `info` 复原（`show_pause_cards` 顶部清空）。
+- 覆盖面：`mission_brief` / `crimson_rules`（暂停页简报）与 `brief:<id>`（挑战档案里的简报）都走同一套。
+- 测试：`tests/extraction_mode_regression.gd` 的简报断言改为读滚动区正文，并新增
+  「正文可滚动（visible + SCROLL_MODE_AUTO）」两条断言（42 断言 PASS）。
+- 实拍核对：576×384（3:2 小窗）与 1280×720 下各截一张，顶部/滚到底/返回暂停三态均正常。
