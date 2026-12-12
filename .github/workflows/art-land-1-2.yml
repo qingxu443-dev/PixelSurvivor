@@ -38,9 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
-          # 固定指向本批（batch 3：塞梅尔维斯 8 帧 + 三处测试对齐）的补丁产物；
+          # 固定指向本批（batch 4：阵亡帧改 palette 入参，过 gdscript_sanity）的补丁产物；
           # 已应用的会被下一步的 reverse-check 拦住。
-          curl -fsSL "https://aka.doubaocdn.com/s/LVh1ni6A8S" -o tools/art_1_2/art_1_2.patch
+          curl -fsSL "https://aka.doubaocdn.com/s/ao24JR0tPv" -o tools/art_1_2/art_1_2.patch
           grep -c '^diff --git' tools/art_1_2/art_1_2.patch
 
       - name: Apply code patch
@@ -79,7 +79,7 @@ jobs:
             echo "nothing to commit"
             exit 0
           fi
-          git commit -m "art(1.2): semmelweis 8 frames and test alignment"
+          git commit -m "art(1.2): semmelweis down frame palette refactor"
           git push
 
       - name: Report status
