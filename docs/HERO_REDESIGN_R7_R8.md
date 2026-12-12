@@ -56,9 +56,15 @@
 
 ## 仍未做
 
-- 12 个进化的**效果**仍沿用之前实现，其中 `threefold_rotation` 依赖的
-  `rotation_pending` 仍然是死字段（规格的「循环后强化下一次攻击」没有接线）；
-  `red_fruit_lure` / `last_companion` 的语义与规格文本仍有偏差。
-  这三条需要单独排期，不宜和节点系统混在一批里改。
+- 12 个进化的**效果**多数沿用之前实现，与 Notion 规格的语义仍有系统性差异。
+  逐条判定见 `docs/AUDIT_1_2_R9.md` 第 2 节：7 条完整生效、4 条部分生效、
+  `red_fruit_lure` 无任何效果（`main.gd:3048` 那行 `maxf(1.0, ...)` 是恒等表达式）。
 - 觉醒仍复用 `bp()` 的 5 级阶跃，没有独立表现。
 - 实机手感与数值平衡仍未验证。
+
+## 更正（2026-12-13 R9 复核）
+
+本篇上线时写的「`threefold_rotation` 的 `rotation_pending` 仍是死字段」**已过时**：
+本批在 `PeschtaCompanion.cycle_form()` 里补了置位，探针确认完整一圈后 `consume_rotation_bonus`
+恰好生效一次、第二次返回 false。原文「其余 11 条本就已接」的说法也不够准确——它们确实有消费者，
+但相对 Notion 规格，**没有一条**是按规格重写的。准确表述以 `AUDIT_1_2_R9.md` 为准。
