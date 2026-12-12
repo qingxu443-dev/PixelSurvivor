@@ -33,6 +33,12 @@
 - 静音条件：`paused / choosing / dead / hp<=0 / settings_sfx=false` 一律目标 0，
   **走淡出**（0.35 s）不硬切——这条是 `entity_feedback` 原文的要求。
 
+### 3. CI 门禁
+
+新套件进了 `audio-1-2-tests.yml`（`Run loop ambience regression` 步骤，先 `grep "LOOP AMBIENCE 1.2 PASS"`
+再用 `ci_strict_grep.sh` 卡 `LOOP AMBIENCE 1.2 FAILURE:`），并把 `systems/loop_ambience_1_2.gd`
+与测试文件加入该 workflow 的 `paths` 触发条件；主门禁 `godot-validation.yml` 仍跑全量 66 脚本（含本套件）。
+
 ## 验证
 
 | 项 | 结果 |
@@ -41,12 +47,14 @@
 | 覆盖 | 声道表与素材键 / 内圈满-外圈零-中间线性 / 越近越响 / 分贝单调且零增益落到 floor / 字典声源能被挑中 / 空列表与全超距都静音 / 淡变一步走满与半程约半 / 主场景建出两条循环播放器且流 `loop==true` / 撤离模式收活无人机、漏掉死无人机、非撤离模式不启用 / 12 拍淡入后确实在播 / 暂停与关音效后淡到无声并停播放器 / 待激活设施不发声、运转设施发声 |
 | Godot 测试脚本 | **66 个全过**，无 `SCRIPT ERROR` / `Parse Error` |
 | Python 审计 | `source_audit` PASS、`regression_audit` 153/153、`gdscript_sanity` 153 文件 PASS、`upgrade_audit` 54 支 PASS、`asset_integrity_audit` 15 项 PASS |
+| GitHub Actions | `Audio 1.2 regression` 跑通三个套件（含本套件）；主门禁等本次文档推送触发后的结论 |
 
 ## 顺带修的口径
 
 `docs/VERSION.md` 此前停在 1.1 口径（写着 `dev/1.2`「尚未推送远端」、门禁「27 套件」）。
 本批新增「当前开发版本（1.2）」一节：版本 1.2/code 3、分支已在远端、门禁 66 脚本 + 5 项静态审计、
-状态「候选版本 待验收」；1.1 那节保留为**已发布基线**并注明不要当 1.2 口径用。
+状态「候选版本 待验收」；并把 `1.1 → 1.2` 那段过时的「未改 `export_presets.cfg`」「39 步」一起勘误。
+1.1 那节保留为**已发布基线**并注明不要当 1.2 口径用。
 
 ## 仍未做
 
