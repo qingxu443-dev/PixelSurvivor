@@ -38,9 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
-          # 固定指向本批（batch 19：佩施塔伙伴治疗改名 heal_companion，满足 heal-source 审计）的补丁产物；
+          # 固定指向本批（batch 20：补齐 1.2 美术与音频缺失的 .import / .uid 边车文件）的补丁产物；
           # 已应用的会被下一步的 reverse-check 拦住。
-          curl -fsSL "https://aka.doubaocdn.com/s/zz5Sk0ZUaM" -o tools/art_1_2/art_1_2.patch
+          curl -fsSL "https://aka.doubaocdn.com/s/CR1R9S4Dch" -o tools/art_1_2/art_1_2.patch
           grep -c '^diff --git' tools/art_1_2/art_1_2.patch
 
       - name: Apply code patch
@@ -79,7 +79,7 @@ jobs:
             echo "nothing to commit"
             exit 0
           fi
-          git commit -m "fix(1.2): companion heal rename (batch 19)"
+          git commit -m "chore(1.2): commit missing .import and .uid sidecars (batch 20)"
           git push
 
       - name: Report status
