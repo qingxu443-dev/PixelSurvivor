@@ -1,13 +1,78 @@
-name: Audio 1.2 patch probe
+name: Audio 1.2 patch
+
+# 一次性维护工作流：把逐挑战 BGM 与新角色音效接到 main.gd，
+# 跑新回归后再提交，并手动触发完整验证。
 
 on:
+  push:
+    paths:
+      - '.github/workflows/audio-1_2-patch.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
-  probe:
+  patch:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - run: echo probe
+      - name: Checkout dev/1.2
+        uses: actions/checkout@v4
+        with:
+          ref: dev/1.2
+          fetch-depth: 0
+
+      - name: Install Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+
+      - name: Apply anchored patch
+        run: python3 tools/apply_audio_1_2_patch.py
+
+      - name: Import and parse patched project
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/warm.log || true
+          log="$(mktemp)"
+          godot --headless --editor --path . --quit 2>&1 | tee "$log"
+          bash tests/ci_strict_grep.sh "$log"
+
+      - name: Run 1.2 audio regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/audio_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "AUDIO 1.2 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'AUDIO 1.2 FAILURE:'; then
+            exit 1
+          fi
+
+      - name: Run audio manager regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/audio_manager_regression.gd 2>&1 | tee "$log"
+          grep -q "AUDIO MANAGER REGRESSION PASS" "$log"
+
+      - name: Commit and push
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name qingxu443-dev
+          git config user.email qingxu443-dev@users.noreply.github.com
+          git add main.gd .github/workflows/godot-validation.yml
+          git diff --cached --check
+          git commit -m "feat(1.2): per-challenge battle BGM, ambient loop and new hero SFX"
+          git push origin HEAD:dev/1.2
+
+      - name: Dispatch full validation
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run godot-validation.yml --ref dev/1.2 || true
