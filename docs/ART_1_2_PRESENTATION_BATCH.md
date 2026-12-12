@@ -30,6 +30,40 @@
 ## 仍未做
 
 - Android 真机验收（拆包、帧率、触控热区、小屏可读性）；
-- UI 图标只接了暂停/返回两个按钮，其余旧图标未全量替换；
-- 技能特效仍是原有矢量层，未按新技能重做逐帧；
-- Boss 普攻仍走 zone 预警，没有逐帧的挥击序列（靠姿态曲线表现节奇）。
+- 技能特效仍是原有矢量层，未按新技能重做逐帧。
+（UI 图标只接两个按钮、Boss 没有逐帧挥击这两条，已在下面第二批处理。）
+
+---
+
+# 第二批（batch 6）：界面图标接线 + Boss 逐帧挥击
+
+第一批留下三件“没做完”，这一批处理掉前两件（技能特效逐帧仍属可选打磨）。
+
+## 这一批做了什么
+
+| 项 | 文件 | 验证 |
+|---|---|---|
+| 图标扩到 22 个 | `tools/art_1_2/gen_art.py`：新增 play / restart / retreat / focus / burst / recall / decoy / interact / heart / coin / lock / book，全部 16×16 手写像素 | `tests/art_1_2_regression.gd` 238 断言 |
+| HUD 六个按钮全挂图标 | `main.gd`：暂停、交互、集火、诱饵、召回、群刃 `icon` + `icon_max_width 11` | `tests/presentation_1_2_regression.gd` |
+| 卡片图标回退链 | `show_cards()` 解析顺序改为 藏品 → 敌人/角色 → `ui_tex`；命中界面图标时高度 18 px | 同上（暂停卡 resume/restart 断言） |
+| 暂停卡配图 | `show_pause_cards()`：继续作战 `icon_play`、结束本局 `icon_retreat`、关卡简报 `icon_book`、猩红循环 `icon_skull` | 同上 |
+| Boss 逐帧挥击 | `systems/boss_anim_1_2.gd`：`WINDUP_FRAMES 4 / BRACE 1 / RELEASE 3`，`frame_of()` 把阶段进度切成格号，手臂角度/伸展/斩击亮度按格跳变；`main.gd` 画两段式手臂（肩→肘→手）+ 十字护手短刃 + 随手臂扫过的窄斩击弧 | `tests/boss_anim_1_2_regression.gd` 46 断言 |
+
+美术包 47 → 59 张。判定、数值、BALANCE_VERIFIED 一律未动。
+
+## 本地验证
+
+| 项 | 结果 |
+|---|---|
+| Godot 测试脚本 | 64 个，全过，无 `SCRIPT ERROR` |
+| `tests/art_1_2_regression.gd` | ART 1.2 PASS: 238 断言 |
+| `tests/boss_anim_1_2_regression.gd` | BOSS ANIM 1.2 PASS: 46 断言 |
+| `tests/presentation_1_2_regression.gd` | PRESENTATION 1.2 PASS: 63 断言 |
+| `source_audit` / `regression_audit`(153) / `gdscript_sanity`(149) / `asset_integrity_audit`(15) | 全部 PASS |
+
+## 仍未做
+
+- Android 真机验收（拆包、帧率、触控热区、小屏可读性），只能实机做；
+- 技能特效仍是原有矢量层，未按新技能重做逐帧（当前按技能区分的是颜色/半径/时长）。
+
+（`docs/ART_1_2_PIXEL_PACK.md` §9 与 §13 表里「图标只接两个按钮」「Boss 无逐帧」两句已被本页第二批覆盖，以本页为准。）
