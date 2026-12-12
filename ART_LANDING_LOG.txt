@@ -1,13 +1,13 @@
 status=success
-sha=78c0ff652513996dd13cb3075043c42ac929fb02
-date=2026-12-12T12:59:06Z
+sha=7d203180e67ea2fec94df1c4bcc6bb31bb8e7ea8
+date=2026-12-12T12:59:49Z
 --- tracked files ---
 --- art dir ---
 total 324
--rw-r--r-- 1 runner runner  4477 Dec 12 12:59 _batch11_contact.png
+-rw-r--r-- 1 runner runner  4502 Dec 12 12:59 _batch11_contact.png
 -rw-r--r-- 1 runner runner 41401 Dec 12 12:59 _contact_sheet.png
 -rw-r--r-- 1 runner runner   803 Dec 12 12:59 boss_furnace_overseer.png
--rw-r--r-- 1 runner runner  7649 Dec 12 12:59 boss_furnace_overseer_sheet.png
+-rw-r--r-- 1 runner runner  7210 Dec 12 12:59 boss_furnace_overseer_sheet.png
 -rw-r--r-- 1 runner runner  1507 Dec 12 12:59 boss_warden_zero_ai.png
 -rw-r--r-- 1 runner runner 15385 Dec 12 12:59 boss_warden_zero_ai_sheet.png
 -rw-r--r-- 1 runner runner   421 Dec 12 12:59 building_ruin_1.png
@@ -44,33 +44,7 @@ total 324
 -rw-r--r-- 1 runner runner   194 Dec 12 12:59 icon_coin.png
 -rw-r--r-- 1 runner runner   158 Dec 12 12:59 icon_decoy.png
 --- step log ---
-17
-error: assets/art_1_2/boss_furnace_overseer_sheet.png: already exists in working directory
-error: assets/art_1_2/boss_warden_zero_ai_sheet.png: already exists in working directory
-error: assets/art_1_2/evac_pad.png: already exists in working directory
-error: assets/art_1_2/wall_cap_city.png: already exists in working directory
-error: assets/art_1_2/wall_cap_industrial.png: already exists in working directory
-error: docs/ART_1_2_BATCH11.md: already exists in working directory
-error: patch failed: docs/ASSET_LICENSES.md:262
-error: docs/ASSET_LICENSES.md: patch does not apply
-error: patch failed: docs/ASSET_SOURCES.md:171
-error: docs/ASSET_SOURCES.md: patch does not apply
-error: patch failed: docs/CHECKLIST_1_2_STATUS.md:10
-error: docs/CHECKLIST_1_2_STATUS.md: patch does not apply
-error: patch failed: docs/DEV_1_2_DELIVERY_REPORT.md:613
-error: docs/DEV_1_2_DELIVERY_REPORT.md: patch does not apply
-error: patch failed: docs/VERSION.md:11
-error: docs/VERSION.md: patch does not apply
-error: patch failed: main.gd:17
-error: main.gd: patch does not apply
-error: systems/boss_sheet_1_2.gd: already exists in working directory
-error: patch failed: tests/art_1_2_regression.gd:72
-error: tests/art_1_2_regression.gd: patch does not apply
-error: tests/boss_sheet_1_2_regression.gd: already exists in working directory
-error: patch failed: tools/art_1_2/gen_art.py:688
-error: tools/art_1_2/gen_art.py: patch does not apply
-error: tools/art_1_2/gen_extra.py: already exists in working directory
-patch already applied
+2
 Python 3.14.4
 Traceback (most recent call last):
   File "<string>", line 1, in <module>
@@ -79,4 +53,7 @@ ModuleNotFoundError: No module named 'PIL'
 wrote 59 sprites to /home/runner/work/PixelSurvivor/PixelSurvivor/assets/art_1_2
 batch 11: wrote 5 sprites
 66
-nothing to commit
+[dev/1.2 7d20318] art(1.2): keep boss arms inside frame cells (batch 11b)
+ 4 files changed, 176 insertions(+), 1292 deletions(-)
+To https://github.com/qingxu443-dev/PixelSurvivor
+   3acfc53..7d20318  dev/1.2 -> dev/1.2
