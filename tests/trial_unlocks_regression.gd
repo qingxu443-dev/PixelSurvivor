@@ -123,7 +123,7 @@ func _test_locked_card_routing() -> void:
 
 
 func _test_trial_runner() -> void:
-	var state := TrialRunner.create("winter_return", "peschta", {"node_count": 3, "boss_name": "枯冠猎主", "boss_at": 210.0})
+	var state := TrialRunner.create("winter_return", "peschta", {"node_count": 3, "boss_name": "枯冠猎主", "boss_at": 210.0, "guard_enabled": false})
 	expect(TrialRunner.validate(state).is_empty(), "a fresh trial validates")
 	TrialRunner.place_nodes(state, Vector2(800, 600))
 	expect((state["nodes"] as Array).size() == 3, "three nodes are placed")
@@ -142,7 +142,7 @@ func _test_trial_runner() -> void:
 	var events := TrialRunner.tick(state, 0.016, 10.0)
 	expect(events.has("boss_ready"), "the boss is summoned once every node is lit")
 	expect(TrialRunner.tick(state, 0.016, 10.0).is_empty(), "the boss is not summoned twice")
-	var late := TrialRunner.create("moonhunt", "lappland", {"node_count": 2, "boss_name": "狩场主宰", "boss_at": 180.0})
+	var late := TrialRunner.create("moonhunt", "lappland", {"node_count": 2, "boss_name": "狩场主宰", "boss_at": 180.0, "guard_enabled": false})
 	expect(TrialRunner.tick(late, 0.016, 200.0).has("boss_ready"), "the boss appears at the fallback time even without nodes")
 
 
@@ -163,7 +163,11 @@ func _boot_trial(challenge_id: String, hero: String) -> void:
 func _activate_all_nodes() -> void:
 	var state: Dictionary = game.get("trial_state")
 	for node in state.get("nodes", []):
-		TrialRunner.activate_node(state, str(node.get("id", "")))
+		var node_id := str(node.get("id", ""))
+		var result := TrialRunner.activate_node(state, node_id)
+		# 正式配置带守卫精英：测试里直接判定守卫倒下，等价于玩家清掉守卫。
+		if bool(result.get("guard", false)):
+			TrialRunner.resolve_guard_defeated(state, node_id)
 
 
 func _kill_boss() -> void:
@@ -187,6 +191,10 @@ func _test_winter_return_flow() -> void:
 	expect(int(game.get("nearby_trial_node")) == 1, "the node the player stands on is detected")
 	expect(not bool(game.get("facility_button").visible) == false, "the interaction button appears next to a node")
 	game.call("open_facility")
+	# 正式配置下首次交互会先召出守卫精英：这里直接判定守卫倒下，等价于玩家清掉它。
+	var node_id := str(state["nodes"][1]["id"])
+	if bool((state["nodes"] as Array)[1].get("guard_alive", false)):
+		TrialRunner.resolve_guard_defeated(state, node_id)
 	expect(int(state["nodes_activated"]) == 1, "interacting lights the node")
 	expect(bool(state["nodes"][1]["active"]), "the lit node is marked active")
 

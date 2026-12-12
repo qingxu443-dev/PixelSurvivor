@@ -314,3 +314,115 @@ static func category_counts() -> Dictionary:
 		else:
 			out["all"] = int(out["all"]) + 1
 	return out
+
+## ── §82.3 四级稀有度与权重（提案值，weight_version 用于回归对比）──
+const WEIGHT_VERSION := 1
+const RARITY_ORDER := ["common", "rare", "epic", "legendary"]
+const RARITY_SHARE := {"common": 60.0, "rare": 27.0, "epic": 10.0, "legendary": 3.0}
+const RARITY_WEIGHT := {"common": 60.0, "rare": 27.0, "epic": 10.0, "legendary": 3.0}
+
+## 每件藏品的稀有度。分配口径：撤离专属且改变生存/经济的定 legendary，
+## 直接加伤/减伤的高影响件定 epic，其余按通用强度落到 common/rare。
+const RARITY := {
+	"overclock_chip": "rare",
+	"tactical_marker": "common",
+	"insulation_coat": "rare",
+	"magnet_collector": "common",
+	"emergency_stim": "epic",
+	"shock_magazine": "common",
+	"decoy_beacon": "rare",
+	"warsector_scanner": "common",
+	"emergency_armor": "epic",
+	"portable_capacitor": "rare",
+	"elite_tracker": "common",
+	"overload_fuse": "legendary",
+	"backup_battery": "rare",
+	"signal_cracker": "epic",
+	"breach_tool": "rare",
+	"anti_recon": "common",
+	"backup_beacon": "legendary",
+	"battle_recorder": "legendary",
+}
+
+## 模式权重修正：撤离专属在撤离模式略加权，通用件在挑战模式略降权，
+## 保证"模式专属内容在对应模式更容易出现"。
+const MODE_WEIGHT_MODIFIER := {
+	"extraction_exclusive_in_extraction": 1.15,
+	"universal_in_challenge": 0.90,
+}
+
+
+static func rarity_of(relic_id: String) -> String:
+	return str(RARITY.get(relic_id, "common"))
+
+
+static func base_weight(relic_id: String) -> float:
+	return float(RARITY_WEIGHT.get(rarity_of(relic_id), 60.0))
+
+
+## 模式权重：只对 1.2 定义生效；旧藏品恒为 1.0。
+static func mode_weight_modifier(relic_id: String, mode_id: String) -> float:
+	if not DEFINITIONS.has(relic_id):
+		return 1.0
+	var tags: Array = DEFINITIONS[relic_id].get("mode_tags", ["all"])
+	if tags.has(MODE_EXTRACTION) and mode_id == "extraction":
+		return float(MODE_WEIGHT_MODIFIER["extraction_exclusive_in_extraction"])
+	if tags.has(MODE_ALL) and mode_id == "challenge":
+		return float(MODE_WEIGHT_MODIFIER["universal_in_challenge"])
+	return 1.0
+
+
+static func effective_weight(relic_id: String, mode_id: String) -> float:
+	return base_weight(relic_id) * mode_weight_modifier(relic_id, mode_id)
+
+
+## 加权不放回抽取。返回 {"picks": [...], "snapshot": {id: weight}, "fallback": bool}。
+## fallback=true 表示池子权重全为 0（例如只剩被排除项），调用方应改用兜底。
+static func weighted_pick(pool: Array, mode_id: String, count: int, rng: RandomNumberGenerator, exclude: Array = [], weight_bonus: Dictionary = {}) -> Dictionary:
+	var candidates: Array = []
+	var snapshot: Dictionary = {}
+	for id in pool:
+		var key := str(id)
+		if exclude.has(key):
+			continue
+		var weight := effective_weight(key, mode_id) * float(weight_bonus.get(key, 1.0))
+		if weight <= 0.0:
+			continue
+		candidates.append(key)
+		snapshot[key] = weight
+	var picks: Array = []
+	while picks.size() < count and not candidates.is_empty():
+		var total := 0.0
+		for key in candidates:
+			total += float(snapshot.get(key, 0.0))
+		if total <= 0.0:
+			break
+		var roll := rng.randf() * total
+		var chosen := str(candidates[candidates.size() - 1])
+		for key in candidates:
+			roll -= float(snapshot.get(key, 0.0))
+			if roll <= 0.0:
+				chosen = str(key)
+				break
+		picks.append(chosen)
+		candidates.erase(chosen)
+	return {"picks": picks, "snapshot": snapshot, "fallback": picks.is_empty()}
+
+
+## 权重与稀有度自检（回归用）。
+static func validate_weights() -> Array:
+	var problems: Array = []
+	var total_share := 0.0
+	for rarity in RARITY_ORDER:
+		if not RARITY_SHARE.has(rarity):
+			problems.append("missing rarity share %s" % rarity)
+		else:
+			total_share += float(RARITY_SHARE[rarity])
+	if absf(total_share - 100.0) > 0.001:
+		problems.append("rarity shares must sum to 100")
+	for id in DEFINITIONS.keys():
+		if not RARITY.has(id):
+			problems.append("%s missing rarity" % str(id))
+		elif not RARITY_ORDER.has(str(RARITY[id])):
+			problems.append("%s has unknown rarity %s" % [str(id), str(RARITY[id])])
+	return problems

@@ -15,10 +15,11 @@ func expect(cond: bool, label: String) -> void:
 func _initialize() -> void:
 	_test_achievement_definitions()
 	_test_achievement_idempotency()
+	_test_boss_finisher_achievements()
 	_test_archive_record()
 
 	if failures.is_empty():
-		print("ACHIEVEMENT/ARCHIVE 1.2 REGRESSION PASS (3 checks)")
+		print("ACHIEVEMENT/ARCHIVE 1.2 REGRESSION PASS (4 checks)")
 		quit(0)
 	else:
 		push_error("ACHIEVEMENT/ARCHIVE 1.2 REGRESSION FAILED: %d checks" % failures.size())
@@ -40,6 +41,25 @@ func _test_achievement_idempotency() -> void:
 	profile["achievements"] = new_ach
 	var again := Achievements1_2.evaluate(profile, result)
 	expect(not again.has("first_extraction"), "already-unlocked achievement is not re-returned")
+
+func _test_boss_finisher_achievements() -> void:
+	expect(Achievements1_2.DEFINITIONS.has("furnace_overseer_kill"), "监管者终结 achievement is defined")
+	expect(Achievements1_2.DEFINITIONS.has("warden_zero_kill"), "零号终结 achievement is defined")
+	expect(str(Achievements1_2.DEFINITIONS["furnace_overseer_kill"].get("name", "")) == "监管者终结", "furnace finisher name matches spec")
+	expect(str(Achievements1_2.DEFINITIONS["warden_zero_kill"].get("group", "")) == "战斗", "boss finishers live in 战斗 group")
+	var profile := {"achievements": [], "stats": {"runs": 3, "boss_kills": 2, "bosses_defeated": {"furnace_overseer": 1, "warden_zero_ai": 0}}}
+	var unlocked := Achievements1_2.evaluate(profile, {})
+	expect(unlocked.has("furnace_overseer_kill"), "furnace overseer kill unlocks 监管者终结")
+	expect(not unlocked.has("warden_zero_kill"), "warden zero stays locked until defeated")
+	profile["stats"]["bosses_defeated"]["warden_zero_ai"] = 1
+	var unlocked2 := Achievements1_2.evaluate(profile, {})
+	expect(unlocked2.has("warden_zero_kill"), "warden zero kill unlocks 零号终结")
+	profile["achievements"] = unlocked2
+	expect(Achievements1_2.evaluate(profile, {}).is_empty(), "boss finishers are not re-returned once unlocked")
+	# 没有 bosses_defeated 表的旧档案不应崩，也不应误解锁。
+	var legacy := {"achievements": [], "stats": {"boss_kills": 5}}
+	expect(not Achievements1_2.evaluate(legacy, {}).has("furnace_overseer_kill"), "legacy profile without boss ledger does not unlock")
+
 
 func _test_archive_record() -> void:
 	var profile := {}

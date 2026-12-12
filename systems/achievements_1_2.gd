@@ -39,6 +39,9 @@ const DEFINITIONS := {
 	"silent_operation":       {"name": "静默行动", "group": "挑战"},
 	"all_rounder":            {"name": "多面手", "group": "构筑"},
 	"damage_less_record":     {"name": "无损记录", "group": "撤离"},
+	# —— 1.2 Boss 终结（撤离模式两名主题 Boss，按 boss_id 累计）——
+	"furnace_overseer_kill":  {"name": "监管者终结", "group": "战斗"},
+	"warden_zero_kill":       {"name": "零号终结", "group": "战斗"},
 }
 
 
@@ -88,6 +91,12 @@ static func evaluate(profile: Dictionary, result: Dictionary = {}) -> Array:
 		out.append("first_elite")
 	if int(stats.get("boss_kills", 0)) > 0 and not already.has("first_boss"):
 		out.append("first_boss")
+	# 两名 1.2 主题 Boss：按 boss_id 累计击杀，不依赖地图或模式字段。
+	var defeated: Dictionary = stats.get("bosses_defeated", {})
+	if int(defeated.get("furnace_overseer", 0)) > 0 and not already.has("furnace_overseer_kill"):
+		out.append("furnace_overseer_kill")
+	if int(defeated.get("warden_zero_ai", 0)) > 0 and not already.has("warden_zero_kill"):
+		out.append("warden_zero_kill")
 	var heroes_used: Array = stats.get("heroes_used", [])
 	if heroes_used.size() >= 9 and not already.has("all_heroes"):
 		out.append("all_heroes")

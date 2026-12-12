@@ -125,6 +125,14 @@ func _test_peschta() -> void:
 	_expect(str(companion["form"]) != form, "the companion can change form")
 	_expect(float(companion["hp"]) == hp_snapshot, "changing form preserves companion hp")
 	_expect(float(companion["resource"]) == resource_snapshot, "changing form preserves the resource")
+	# 玩家主动指定形态：只改职责，不重置生命/雪恨；同形态与休眠形态都会被拒绝。
+	var manual_hp := float(companion["hp"])
+	_expect(PeschtaCompanion.set_form(companion, "hunt"), "player can set the hunt form directly")
+	_expect(str(companion["form"]) == "hunt", "manual form switch lands on hunt")
+	_expect(float(companion["hp"]) == manual_hp, "manual switch preserves companion hp")
+	_expect(not PeschtaCompanion.set_form(companion, "hunt"), "re-selecting the same form is a no-op")
+	_expect(not PeschtaCompanion.set_form(companion, "unknown"), "unknown form is rejected")
+	_expect(not PeschtaCompanion.finale_ready(companion), "finale is not ready without the evolution")
 
 	# 休眠与召回：雪恨不足不能召回，足够后召回并回到守誓形态。
 	PeschtaCompanion.damage_companion(companion, 1.0e6)

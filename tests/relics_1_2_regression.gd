@@ -18,9 +18,11 @@ func _initialize() -> void:
 	_test_mode_filtering()
 	_test_unique_exhaustion()
 	_test_deep_trigger_fields()
+	_test_rarity_weights()
+	_test_weighted_pick()
 
 	if failures.is_empty():
-		print("RELICS 1.2 REGRESSION PASS (%d checks)" % (5))
+		print("RELICS 1.2 REGRESSION PASS (%d checks)" % (7))
 		quit(0)
 	else:
 		push_error("RELICS 1.2 REGRESSION FAILED: %d checks" % failures.size())
@@ -77,3 +79,46 @@ func _test_deep_trigger_fields() -> void:
 	# backup_beacon / battle_recorder：一次性/被动，unique 或 passive。
 	expect(str(defs["backup_beacon"].get("stack_rule", "")) == "unique", "backup_beacon is unique")
 	expect(str(defs["battle_recorder"].get("stack_rule", "")) == "unique", "battle_recorder is unique")
+
+func _test_rarity_weights() -> void:
+	expect(Relics1_2.validate_weights().is_empty(), "rarity/weight table is complete and shares sum to 100")
+	var shares: Dictionary = Relics1_2.RARITY_SHARE
+	expect(float(shares["common"]) == 60.0, "common share is 60%")
+	expect(float(shares["rare"]) == 27.0, "rare share is 27%")
+	expect(float(shares["epic"]) == 10.0, "epic share is 10%")
+	expect(float(shares["legendary"]) == 3.0, "legendary share is 3%")
+	expect(Relics1_2.rarity_of("battle_recorder") == "legendary", "battle_recorder is legendary")
+	expect(Relics1_2.base_weight("magnet_collector") > Relics1_2.base_weight("emergency_armor"), "common outweighs epic")
+	# 模式修正：撤离专属在撤离模式加权，通用件在挑战模式降权。
+	expect(Relics1_2.mode_weight_modifier("backup_beacon", "extraction") > 1.0, "extraction-exclusive gains weight in extraction")
+	expect(Relics1_2.mode_weight_modifier("magnet_collector", "challenge") < 1.0, "universal relic loses weight in challenge")
+	expect(Relics1_2.mode_weight_modifier("magnet_collector", "extraction") == 1.0, "universal relic keeps base weight in extraction")
+	expect(Relics1_2.mode_weight_modifier("blood_vial", "extraction") == 1.0, "legacy relic has neutral weight")
+
+func _test_weighted_pick() -> void:
+	var pool: Array = Relics1_2.DEFINITIONS.keys()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20260112
+	var result := Relics1_2.weighted_pick(pool, "extraction", 3, rng)
+	var picks: Array = result.get("picks", [])
+	expect(picks.size() == 3, "weighted pick returns requested count")
+	expect(not bool(result.get("fallback", true)), "normal pool does not fall back")
+	var unique := {}
+	for id in picks:
+		unique[str(id)] = true
+	expect(unique.size() == picks.size(), "weighted pick never repeats an id")
+	# 稀有度分布：抽样 4000 次，common 应显著多于 legendary。
+	var hits := {"common": 0, "rare": 0, "epic": 0, "legendary": 0}
+	var probe := RandomNumberGenerator.new()
+	probe.seed = 7
+	for i in range(4000):
+		var one := Relics1_2.weighted_pick(pool, "extraction", 1, probe)
+		for id in one.get("picks", []):
+			var r := Relics1_2.rarity_of(str(id))
+			hits[r] = int(hits[r]) + 1
+	expect(int(hits["common"]) > int(hits["legendary"]) * 4, "common relics appear far more often than legendary")
+	expect(int(hits["legendary"]) > 0, "legendary relics still appear")
+	# 全排除：权重池为空，返回 fallback 供调用方兜底。
+	var excluded := Relics1_2.weighted_pick(pool, "extraction", 3, probe, pool)
+	expect(bool(excluded.get("fallback", false)), "empty candidate pool reports fallback")
+	expect((excluded.get("picks", []) as Array).is_empty(), "fallback returns no picks")

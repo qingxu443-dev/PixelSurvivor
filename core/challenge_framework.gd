@@ -16,7 +16,29 @@ const PHASE_BRIEFING := "briefing"
 const PHASE_RUNNING := "running"
 const PHASE_RESOLVED := "resolved"
 
-## 阶段边界全部为占位值，DEC 冻结前不得作为最终设计数值。
+## 《冬林归途》与《月下狩场》共用框架但各有自己的阶段表，不再共用一张 0/60/135/220。
+const TIMELINES := {
+	"winter_return": {
+		"total_seconds": 300.0,
+		"stages": [
+			{"id": "lost", "label": "迷途", "start": 0.0},
+			{"id": "broken", "label": "断枝", "start": 60.0},
+			{"id": "return", "label": "归林", "start": 135.0},
+			{"id": "final", "label": "终局", "start": 220.0},
+		],
+	},
+	"moonhunt": {
+		"total_seconds": 300.0,
+		"stages": [
+			{"id": "moonrise", "label": "月起", "start": 0.0},
+			{"id": "flare", "label": "燃痕", "start": 45.0},
+			{"id": "pursuit", "label": "逐影", "start": 105.0},
+			{"id": "final", "label": "狩场", "start": 180.0},
+		],
+	},
+}
+
+## 兼容旧引用：默认时间轴仍是冬林归途。
 const TIMELINE := {
 	"total_seconds": 300.0,
 	"stages": [
@@ -91,9 +113,19 @@ static func validate(state: Dictionary) -> Array:
 	return problems
 
 
-static func stage_at(elapsed: float) -> int:
+static func timeline_for(timeline_id: String) -> Dictionary:
+	return (TIMELINES.get(timeline_id, TIMELINE) as Dictionary)
+
+
+static func timeline_of(state: Dictionary) -> String:
+	var definition: Dictionary = state.get("definition", {})
+	var tid := str(definition.get("timeline", "winter_return"))
+	return tid if TIMELINES.has(tid) else "winter_return"
+
+
+static func stage_at(elapsed: float, timeline_id: String = "winter_return") -> int:
 	var index := 0
-	var stages: Array = TIMELINE["stages"]
+	var stages: Array = timeline_for(timeline_id)["stages"]
 	for i in range(stages.size()):
 		if elapsed >= float(stages[i]["start"]):
 			index = i
@@ -115,11 +147,11 @@ static func update(state: Dictionary, delta: float) -> Array:
 	if str(state.get("phase", "")) != PHASE_RUNNING or delta <= 0.0:
 		return emitted
 	state["elapsed"] = float(state["elapsed"]) + delta
-	var index := stage_at(float(state["elapsed"]))
+	var index := stage_at(float(state["elapsed"]), timeline_of(state))
 	if index != int(state.get("stage_index", 0)):
 		state["stage_index"] = index
 		emitted.append("stage_changed")
-	if float(state["elapsed"]) >= float(TIMELINE["total_seconds"]):
+	if float(state["elapsed"]) >= float(timeline_for(timeline_of(state))["total_seconds"]):
 		emitted.append("time_expired")
 	for event in emitted:
 		(state["events"] as Array).append(event)

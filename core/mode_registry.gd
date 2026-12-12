@@ -96,7 +96,7 @@ const CHALLENGES := {
 			"failure":"玩家死亡，或 05:00 倒计时结束时枯冠猎主仍存活。",
 			"time":300.0, "boss_at":210.0, "hero_id":"peschta", "map_id":"winter_forest", "map_fixed":true, "hud":"trial",
 			"pool":"winter_return",
-			"trial":{"node_count":3,"node_label":"枯枝节点","boss_name":"枯冠猎主","boss_hp":1400.0,"node_spread":420.0,"node_radius":58.0},
+			"trial":{"node_count":3,"node_label":"枯枝节点","boss_name":"枯冠猎主","boss_hp":1400.0,"boss_at":210.0,"node_spread":420.0,"node_radius":58.0,"guard_kind":"枯枝守卫","corruption_count":2,"stability_decay":0.020},
 			"rating":{
 				"bronze":[],
 				"silver":[{"m":"trial_nodes_activated","op":">=","v":2},{"m":"trial_boss_time","op":"<=","v":90.0}],
@@ -111,7 +111,7 @@ const CHALLENGES := {
 			"failure":"玩家死亡，或 05:00 倒计时结束时狩场主宰仍存活。",
 			"time":300.0, "boss_at":180.0, "hero_id":"lappland", "map_id":"moon_hunt", "map_fixed":true, "hud":"trial",
 			"pool":"moonhunt",
-			"trial":{"node_count":4,"node_label":"猎场信标","boss_name":"狩场主宰","boss_hp":1500.0,"node_spread":440.0,"node_radius":58.0},
+			"trial":{"node_count":4,"node_label":"猎场信标","boss_name":"狩场主宰","boss_hp":1500.0,"boss_at":180.0,"node_spread":440.0,"node_radius":58.0,"guard_kind":"裂面猎手","corruption_count":2,"stability_decay":0.022},
 			"rating":{
 				"bronze":[],
 				"silver":[{"m":"trial_nodes_activated","op":">=","v":3},{"m":"trial_boss_time","op":"<=","v":90.0}],

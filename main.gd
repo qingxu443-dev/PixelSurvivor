@@ -20,6 +20,7 @@ const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
 const LapplandBlades = preload("res://systems/lappland_blades.gd")
 const SemRules = preload("res://systems/semmelweis_rules.gd")
 const TrialRunner = preload("res://challenges/trial_runner.gd")
+const ChallengeFramework = preload("res://core/challenge_framework.gd")
 const ChallengeSkills = preload("res://data/challenge_skills.gd")
 const RecordStore = preload("res://systems/record_store.gd")
 const SaveManager = preload("res://systems/save_manager.gd")
@@ -159,17 +160,28 @@ var peschta_lure_pos := Vector2.ZERO
 var peschta_lure_time := 0.0
 var peschta_marked := {}
 var peschta_thorn_cooldown := {}
+# 佩施塔：休眠累计时间与形态切换输入节流。
+var peschta_dormant_time := 0.0
+var peschta_form_cooldown := 0.0
 var lappland_state := {}
 var lappland_focus_id := ""
 var lappland_focus_manual := false
 var trial_state := {}
 var nearby_trial_node := -1
+# 试炼节点修复：最近的可修复节点下标，以及当前试炼的临时强化汇总（移动/减伤/Boss 增伤）。
+var nearby_trial_repair := -1
+var trial_buff_mods: Dictionary = {}
+var trial_stage_seen := 0
 var temporary_damage_bonus := 0.0
 var temporary_area_bonus := 0.0
 var temporary_bonus_time := 0.0
 var facility_button: Button
 var focus_button: Button
 var decoy_button: Button
+# 佩施塔三形态按钮 + 上下文按钮，拉普兰德群刃按钮。
+var form_buttons: Array = []
+var companion_button: Button
+var burst_button: Button
 var event_time := 0.0
 var boss_spawned := false
 var boss_defeated := false
@@ -208,6 +220,9 @@ var relic_1_2_state: Dictionary = {}
 # 战术标记器：uid -> 标记剩余秒数
 var relic_marked_targets: Dictionary = {}
 var pending_relic = ""
+# 1.2 §82.3 藏品稀有度抽样：最近一次宝箱的权重快照（id -> 权重）与兜底次数，供摘要/测试读取。
+var last_relic_weight_snapshot: Dictionary = {}
+var fallback_relic_rolls := 0
 # 1.2 撤离规则变体挑战 ID（zero_supply / high_risk_recovery / signal_silence），空为普通撤离。
 var extraction_variant_id := ""
 # 1.2 撤离变体的结算指标：带出的高价值物资数、撤离完成时间。
@@ -457,9 +472,39 @@ func _ready() -> void:
 	decoy_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	decoy_button.offset_left = 82; decoy_button.offset_right = 142; decoy_button.offset_top = 112; decoy_button.offset_bottom = 140
 	decoy_button.pressed.connect(_deploy_decoy_beacon)
+	# 佩施塔三形态按钮（玩家主动切换）+ 上下文按钮（召回/终曲/百怨）。
+	form_buttons = []
+	for form_id in [PeschtaCompanion.FORM_GUARD, PeschtaCompanion.FORM_LURE, PeschtaCompanion.FORM_HUNT]:
+		var form_button := Button.new()
+		form_button.text = _peschta_form_label(str(form_id))
+		form_button.focus_mode = Control.FOCUS_NONE
+		form_button.visible = false
+		form_button.add_theme_font_size_override("font_size", 12)
+		form_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		form_button.custom_minimum_size = Vector2(44, 44)
+		form_button.pressed.connect(peschta_set_form.bind(str(form_id)))
+		form_buttons.append(form_button)
+		layer.add_child(form_button)
+	companion_button = Button.new()
+	companion_button.text = "召回"
+	companion_button.focus_mode = Control.FOCUS_NONE
+	companion_button.visible = false
+	companion_button.add_theme_font_size_override("font_size", 12)
+	companion_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	companion_button.pressed.connect(_companion_action_pressed)
+	# 拉普兰德「群刃」主动爆发按钮。
+	burst_button = Button.new()
+	burst_button.text = "群刃"
+	burst_button.focus_mode = Control.FOCUS_NONE
+	burst_button.visible = false
+	burst_button.add_theme_font_size_override("font_size", 12)
+	burst_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	burst_button.pressed.connect(lappland_release_burst)
 	layer.add_child(facility_button)
 	layer.add_child(focus_button)
 	layer.add_child(decoy_button)
+	layer.add_child(companion_button)
+	layer.add_child(burst_button)
 	apply_touch_layout()
 
 	overlay = ColorRect.new()
@@ -916,8 +961,9 @@ func apply_touch_layout() -> void:
 	var safe := _safe_area_rect()
 	var pause_center := safe.position + _layout_point("pause_center", Vector2(0.92, 0.17)) * safe.size
 	var facility_center := safe.position + _layout_point("facility_center", Vector2(0.17, 0.17)) * safe.size
-	var pause_size := Vector2(64, 28) * clampf(float(touch_layout.get("pause_scale", 1.0)), 0.75, 1.35)
-	var facility_size := Vector2(60, 28) * clampf(float(touch_layout.get("facility_scale", 1.0)), 0.75, 1.35)
+	var pause_size := Vector2(64, 44) * clampf(float(touch_layout.get("pause_scale", 1.0)), 0.75, 1.35)
+	# 触控物理尺寸下限 44×44：原来 28 px 高的按钮在手机上点不中。
+	var facility_size := Vector2(maxf(60.0, 44.0), maxf(28.0, 44.0)) * clampf(float(touch_layout.get("facility_scale", 1.0)), 0.75, 1.35)
 	pause_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	pause_button.position = pause_center - pause_size / 2.0
 	pause_button.size = pause_size
@@ -939,6 +985,40 @@ func apply_touch_layout() -> void:
 		decoy_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		decoy_button.position = decoy_center - facility_size / 2.0
 		decoy_button.size = facility_size
+	# 佩施塔三形态按钮：左下角移动摇杆上方横排，每个 48×44，避免与右手操作区打架。
+	if not form_buttons.is_empty():
+		var move_center := safe.position + _layout_point("move_center", Vector2(0.14, 0.82)) * safe.size
+		var form_size := Vector2(48, 44)
+		for i in form_buttons.size():
+			var fb: Button = form_buttons[i]
+			if not is_instance_valid(fb):
+				continue
+			var slot := Vector2(-(form_size.x + 4.0) + float(i) * (form_size.x + 4.0), -(STICK_RADIUS * 1.2 + 34.0))
+			fb.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			fb.position = move_center + slot
+			fb.size = form_size
+		if is_instance_valid(companion_button):
+			var action_size := Vector2(64, 44)
+			companion_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			companion_button.position = move_center + Vector2(-(form_size.x + 4.0), -(STICK_RADIUS * 1.2 + 34.0) - action_size.y - 4.0)
+			companion_button.size = action_size
+	# 群刃按钮：集火按钮正上方一档，月痕满时右手拇指可直接按到。
+	if is_instance_valid(burst_button):
+		var aim_center3 := safe.position + _layout_point("aim_center", Vector2(0.90, 0.82)) * safe.size
+		var burst_center := aim_center3 + Vector2(0.0, -(STICK_RADIUS * 1.6 + 40.0) - facility_size.y - 6.0)
+		burst_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		burst_button.position = burst_center - facility_size / 2.0
+		burst_button.size = facility_size
+
+## 佩施塔上下文按钮：按当前可用动作分派，避免一个按钮承担互相冲突的语义。
+func _companion_action_pressed() -> void:
+	match companion_action_kind():
+		"recall":
+			peschta_recall_now()
+		"finale":
+			peschta_release_finale()
+		"grudge":
+			peschta_release_grudge()
 
 func stick_center() -> Vector2:
 	var safe := _safe_area_rect()
@@ -1229,7 +1309,8 @@ func move_player(delta: float) -> void:
 		dir = move_stick
 	still_time = still_time + delta if dir == Vector2.ZERO else 0.0
 	var wall_walk := 1.15 if flame_wall_speed_time > 0.0 else 1.0
-	var movement = dir.limit_length(1.0) * 110.0 * (1.0 + 0.08 * mini(lv("speed"),5)) * wall_walk * delta
+	var trial_move := 1.0 + float(trial_buff_mods.get("move_speed", 0.0)) if not trial_state.is_empty() else 1.0
+	var movement = dir.limit_length(1.0) * 110.0 * (1.0 + 0.08 * mini(lv("speed"),5)) * wall_walk * trial_move * delta
 	pos += movement
 	# 墙体分离：夹取只保证不出场，这里再保证不站在墙里（MAP-005）。
 	pos = MapLayout.resolve(world_map, pos, PLAYER_RADIUS)
@@ -1293,6 +1374,9 @@ func add_temp(count: int) -> void:
 
 func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: String = "") -> void:
 	amount = int(ceil(float(amount) * float(ModeRegistry.DIFFICULTIES[difficulty_id].get("damage", 1.0))))
+	# 试炼临时强化「树皮护符 / 月痕护体」：受击减伤，只在本局试炼内生效。
+	if not trial_state.is_empty():
+		amount = maxi(1, int(ceil(float(amount) * (1.0 + float(trial_buff_mods.get("damage_taken", 0.0))))))
 	if hp <= 0 or invincible > 0:
 		return
 	# 1.2 过载保险丝：一次性抵消一次环境/区域类伤害（非普通接触），每局一次。
@@ -1430,14 +1514,24 @@ func open_chest() -> void:
 		say("所有藏品均已收集：获得 10 秒护盾")
 		return
 	var weighted_pool: Array = pool.duplicate()
+	# 1.2 §82.3：按稀有度权重加权抽样，不再纯 shuffle；额外宝箱让条件类藏品权重翻倍。
+	var weight_bonus: Dictionary = {}
 	if bonus_relic_roll:
 		for relic_id in pool:
-			if str(Data.RELICS[relic_id].type) in ["cond", "cool", "once"]: weighted_pool.append(relic_id)
-	weighted_pool.shuffle()
-	var selected_relics: Array = []
-	for relic_id in weighted_pool:
-		if not selected_relics.has(relic_id): selected_relics.append(relic_id)
-		if selected_relics.size() >= mini(3, pool.size()): break
+			if str(Data.RELICS[relic_id].type) in ["cond", "cool", "once"]:
+				weight_bonus[str(relic_id)] = 2.0
+	var pick_rng := RandomNumberGenerator.new()
+	pick_rng.seed = randi()
+	var picked := Relics1_2.weighted_pick(weighted_pool, mode_id, mini(3, pool.size()), pick_rng, [], weight_bonus)
+	var selected_relics: Array = picked.get("picks", [])
+	last_relic_weight_snapshot = picked.get("snapshot", {})
+	if selected_relics.is_empty():
+		# 兜底：权重全 0（极端池）时退回原有洗牌，保证宝箱永不开空。
+		fallback_relic_rolls += 1
+		weighted_pool.shuffle()
+		for relic_id in weighted_pool:
+			if not selected_relics.has(relic_id): selected_relics.append(relic_id)
+			if selected_relics.size() >= mini(3, pool.size()): break
 	var offers = []
 	for id in selected_relics:
 		offers.append({"id":"relic:"+id,"tag":"藏品 · "+str(Data.RELICS[id].type),"name":Data.RELICS[id].name,"desc":Data.RELICS[id].desc,"color":Color("b78bff"),"icon":id})
@@ -1996,6 +2090,9 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 		flame_runner.ignite_at(Vector2(e.pos))
 	if allow_combo_triggers and flame_branches != null and is_fire_source(source_id):
 		flame_branches.on_fire_hit(e, source_id, amount)
+	# 试炼临时强化「猎手刻印 / 猎迹直觉」：只对试炼首领加伤。
+	if mode_id == "challenge" and not trial_state.is_empty() and bool(e.get("boss", false)):
+		amount *= 1.0 + float(trial_buff_mods.get("boss_damage", 0.0))
 	e.hp -= amount
 	if mode_id == "challenge" and challenge_id == "flame_calamity" and bool(e.get("boss", false)) and flame_runner != null and flame_runner.boss_locked():
 		# The Ember Heart cannot die while a seed still powers it.
@@ -2439,53 +2536,122 @@ func _init_hero_1_2_state() -> void:
 func _init_trial_run() -> void:
 	trial_state = {}
 	nearby_trial_node = -1
+	nearby_trial_repair = -1
+	trial_buff_mods = {}
+	trial_stage_seen = 0
 	if mode_id != "challenge":
 		return
 	var params: Dictionary = ModeRegistry.CHALLENGES.get(challenge_id, {}).get("trial", {})
 	if params.is_empty():
 		return
+	# 兜底时间以挑战注册表为准：月下狩场 3:00 催首领，冬林归途 3:30。
+	if not params.has("boss_at"):
+		params = params.duplicate(true)
+		params["boss_at"] = float(ModeRegistry.CHALLENGES.get(challenge_id, {}).get("boss_at", 210.0))
 	trial_state = TrialRunner.create(challenge_id, hero, params)
 	TrialRunner.place_nodes(trial_state, pos)
+	TrialRunner.place_corruption(trial_state, pos)
 
-## 试炼节点交互：靠近后按交互键点亮。
+## 试炼节点交互：靠近后按交互键点亮；已亮但失稳的节点先修复。
 func _trial_interact() -> void:
-	if trial_state.is_empty() or nearby_trial_node < 0:
+	if trial_state.is_empty():
 		return
 	var nodes: Array = trial_state.get("nodes", [])
-	if nearby_trial_node >= nodes.size():
+	if nearby_trial_repair >= 0 and nearby_trial_repair < nodes.size():
+		var repaired := TrialRunner.repair_node(trial_state, str(nodes[nearby_trial_repair].get("id", "")))
+		if bool(repaired.get("repaired", false)):
+			say("%s 稳定度修复至 %d%%。" % [str(nodes[nearby_trial_repair].get("label", "节点")), int(round(float(repaired.get("stability", 0.0)) * 100.0))])
+			if bool(repaired.get("reactivated", false)):
+				say("失守的节点重新亮起。")
+			sfx("extraction_signal_ready")
+		nearby_trial_repair = -1
 		return
-	var result := TrialRunner.activate_node(trial_state, str(nodes[nearby_trial_node].get("id", "")))
-	if bool(result.get("activated", false)):
-		say("%s 已点亮（%d / %d）。" % [str(nodes[nearby_trial_node].get("label", "节点")), int(result["count"]), nodes.size()])
+	if nearby_trial_node < 0 or nearby_trial_node >= nodes.size():
+		return
+	var node: Dictionary = nodes[nearby_trial_node]
+	var result := TrialRunner.activate_node(trial_state, str(node.get("id", "")))
+	if bool(result.get("guard", false)):
+		# 守卫精英登场：先杀它，节点才真正计入通关条件。
+		var guard_at: Vector2 = Vector2(node.get("pos", pos))
+		var before := enemies.size()
+		spawn_enemy("tank", guard_at, true, "guard")
+		if enemies.size() > before:
+			enemies[-1].speed *= 0.86
+			TrialRunner.assign_guard(trial_state, str(node.get("id", "")), int(enemies[-1].uid))
+			say("%s 在你靠近时现身，先击破它。" % str(result.get("guard_kind", "守卫")))
+			sfx("boss")
+	elif bool(result.get("activated", false)):
+		say("%s 已点亮（%d / %d）。" % [str(node.get("label", "节点")), int(result["count"]), nodes.size()])
 		sfx("extraction_signal_ready")
 	elif bool(result.get("all_active", false)):
 		say("全部节点已亮，首领即将现身。")
 	nearby_trial_node = -1
 
-## 试炼推进：节点全亮或到兜底时间后召唤首领；首领被击杀即通关。
+## 试炼推进：节点点亮/兜底时间召唤首领；节点失稳、守卫清除、阶段临时强化都在这里结算。
 func _update_trial(delta: float) -> void:
 	if trial_state.is_empty():
 		return
+	var in_corruption := TrialRunner.in_corruption(trial_state, pos)
 	for event in TrialRunner.tick(trial_state, delta, time):
 		if event == "boss_ready":
 			spawn_boss(); boss_spawned = true
 			say("%s 现身！" % str((trial_state.get("config", {}) as Dictionary).get("boss_name", "首领")))
 			sfx("boss")
+		elif event == "boss_phase":
+			var phase := int(trial_state.get("boss_phase", 1))
+			if phase >= 2:
+				say("首领进入阶段 %d —— %s" % [phase, TrialRunner.boss_phase_text(challenge_id, phase)])
+				sfx("boss")
+	for event in TrialRunner.stability_tick(trial_state, delta, pos, in_corruption):
+		if event == "node_unstable":
+			say("有节点开始失稳，靠近看护或交互修复。")
+		elif event == "node_lost":
+			say("一处节点失守，必须重新修复才能召唤首领。")
+			sfx("hurt")
+	# 守卫精英倒下 → 节点正式点亮。
+	for node in trial_state.get("nodes", []):
+		if not bool(node.get("guard_alive", false)):
+			continue
+		var uid := int(node.get("guard_uid", -1))
+		var alive := false
+		for e in enemies:
+			if int(e.get("uid", -2)) == uid and float(e.get("hp", 0.0)) > 0.0:
+				alive = true
+				break
+		if not alive:
+			var resolved := TrialRunner.resolve_guard_defeated(trial_state, str(node.get("id", "")))
+			if bool(resolved.get("activated", false)):
+				say("守卫倒下，%s 正式点亮（%d / %d）。" % [str(node.get("label", "节点")), int(resolved["count"]), (trial_state.get("nodes", []) as Array).size()])
+			if bool(resolved.get("all_active", false)):
+				say("全部节点已亮，首领即将现身。")
+	# 阶段推进：按各自时间轴发一条临时强化。
+	var stage := ChallengeFramework.stage_at(time, TrialRunner.timeline_id(challenge_id))
+	if stage > trial_stage_seen:
+		trial_stage_seen = stage
+		var buff := TrialRunner.grant_buff(trial_state, stage)
+		if not buff.is_empty():
+			say("临时强化 · %s：%s" % [str(buff.get("name", "")), str(buff.get("desc", ""))])
+			sfx("upgrade")
+			trial_buff_mods = TrialRunner.buff_modifiers(trial_state)
 	if bool(boss_defeated) and not bool(trial_state.get("resolved", false)):
 		TrialRunner.resolve_boss_defeated(trial_state, time)
 		finish_run(true, "试炼通关")
 
 ## 佩施塔：伙伴跟随、出手、引猎诱饵与猎印、形态循环与召回。
 func peschta_skills(delta: float) -> void:
+	peschta_form_cooldown = maxf(0.0, peschta_form_cooldown - delta)
 	if peschta_companion.is_empty(): return
 	var companion := peschta_companion
 	if bool(companion.get("dormant", false)):
 		PeschtaCompanion.dormant_regen(companion, delta)
-		# 伙伴休眠时，技能自动转为召回操作：雪恨够了就召回。
-		if ready_timer("peschta_recall", 1.0, delta) and PeschtaCompanion.recall(companion):
-			say("旅伴回应呼唤，重新加入战斗。")
+		# 休眠只提供长时间兜底召回；主路径是玩家点「召回」。兜底前给出明确倒计时提示。
+		peschta_dormant_time += delta
+		if peschta_dormant_time >= 15.0 and PeschtaCompanion.recall(companion):
+			say("旅伴自行回应呼唤，重新加入战斗。")
 			sfx("companion_recalled")
+			peschta_dormant_time = 0.0
 		return
+	peschta_dormant_time = 0.0
 	# 跟随：守誓与引猎保持距离，猎杀略微前压。
 	companion["follow_angle"] = float(companion.get("follow_angle", 0.0)) + delta * 0.7
 	var reach := 70.0 if str(companion.get("form", "")) != PeschtaCompanion.FORM_HUNT else 105.0
@@ -2513,32 +2679,91 @@ func peschta_skills(delta: float) -> void:
 	# 引猎形态：释放诱饵并给普通敌人挂猎印。
 	if str(companion.get("form", "")) == PeschtaCompanion.FORM_LURE and ready_timer("peschta_lure", 6.0, delta):
 		_peschta_apply_lure()
-	# 形态循环（守誓 → 引猎 → 猎杀）。
-	if ready_timer("peschta_form", 8.0, delta):
-		var new_form := PeschtaCompanion.cycle_form(companion)
-		say("旅伴切换形态：" + new_form)
-		sfx("form_changed")
-	# 冬日狩猎：消耗 60 雪恨触发终曲。
-	if PeschtaCompanion.try_finale(companion):
-		match str(companion.get("form", "")):
-			PeschtaCompanion.FORM_GUARD:
-				invincible = maxf(invincible, 1.0)
-				chest_shields.append(10.0)
-				say("终曲 · 守誓：强化承伤窗口。")
-			PeschtaCompanion.FORM_LURE:
-				_peschta_apply_lure()
-				say("终曲 · 引猎：范围诱饵。")
-			_:
-				hurt_area(pos, 120.0, power() * 2.5, 0.0, 0.0, "peschta_finale")
-				say("终曲 · 猎杀：范围荆棘。")
-	# 百怨归林：雪恨满 100 时自动消耗 30 点触发范围爆发。
-	if PeschtaCompanion.try_grudge_burst(companion):
-		hurt_area(pos, 130.0, power() * 2.5, 0.0, 0.0, "peschta_grudge_burst")
-		say("百怨归林！")
-	# 诱饵与猎印的持续时间到期后清除标记。
+	# 形态由玩家主动切换（HUD 三按钮）；这里不再定时轮换，避免抢走操作权。
+	# 冬日狩猎：雪恨足够时由「终曲」按钮主动释放，不再自动触发。
 	peschta_lure_time = maxf(0.0, peschta_lure_time - delta)
 	if peschta_lure_time <= 0.0:
 		peschta_marked = {}
+
+## 佩施塔：玩家点形态按钮。休眠/同形态/过快连点都会被明确拒绝，不静默吞输入。
+func peschta_set_form(form: String) -> void:
+	if peschta_companion.is_empty():
+		return
+	if bool(peschta_companion.get("dormant", false)):
+		say("旅伴正在休眠，先召回再切换形态。")
+		return
+	if str(peschta_companion.get("form", "")) == form:
+		return
+	if peschta_form_cooldown > 0.0:
+		return
+	if PeschtaCompanion.set_form(peschta_companion, form):
+		peschta_form_cooldown = 0.35
+		say("旅伴切换形态：" + _peschta_form_label(form))
+		sfx("form_changed")
+
+func _peschta_form_label(form: String) -> String:
+	match form:
+		PeschtaCompanion.FORM_GUARD:
+			return "守誓"
+		PeschtaCompanion.FORM_LURE:
+			return "引猎"
+		_:
+			return "猎杀"
+
+## 佩施塔：手动召回。雪恨不足时给出还差多少，而不是按钮无反应。
+func peschta_recall_now() -> void:
+	if peschta_companion.is_empty():
+		return
+	var companion := peschta_companion
+	if not bool(companion.get("dormant", false)):
+		return
+	if PeschtaCompanion.recall(companion):
+		peschta_dormant_time = 0.0
+		say("旅伴回应呼唤，重新加入战斗。")
+		sfx("companion_recalled")
+	else:
+		var need := PeschtaCompanion.recall_cost(companion)
+		say("雪恨不足：召回需要 %d，当前 %d。" % [need, int(float(companion.get("resource", 0.0)))])
+
+## 佩施塔：终曲主动释放（雪恨 ≥ 60，冬日狩猎进化）。
+func peschta_release_finale() -> void:
+	if peschta_companion.is_empty():
+		return
+	var companion := peschta_companion
+	if not PeschtaCompanion.try_finale(companion):
+		return
+	match str(companion.get("form", "")):
+		PeschtaCompanion.FORM_GUARD:
+			invincible = maxf(invincible, 1.0)
+			chest_shields.append(10.0)
+			say("终曲 · 守誓：强化承伤窗口。")
+		PeschtaCompanion.FORM_LURE:
+			_peschta_apply_lure()
+			say("终曲 · 引猎：范围诱饵。")
+		_:
+			hurt_area(pos, 120.0, power() * 2.5, 0.0, 0.0, "peschta_finale")
+			say("终曲 · 猎杀：范围荆棘。")
+
+## 佩施塔：百怨归林主动释放（雪恨 ≥ 100，百怨归林进化）。
+func peschta_release_grudge() -> void:
+	if peschta_companion.is_empty():
+		return
+	if PeschtaCompanion.try_grudge_burst(peschta_companion):
+		hurt_area(pos, 130.0, power() * 2.5, 0.0, 0.0, "peschta_grudge_burst")
+		say("百怨归林！")
+
+## 伙伴上下文按钮：召回 > 终曲 > 百怨，按可用性只显示最该按的那个。
+func companion_action_kind() -> String:
+	if peschta_companion.is_empty():
+		return ""
+	if bool(peschta_companion.get("dormant", false)):
+		return "recall"
+	if PeschtaCompanion.finale_ready(peschta_companion):
+		return "finale"
+	if PeschtaCompanion.grudge_ready(peschta_companion):
+		return "grudge"
+	return ""
+
 
 ## 引猎：把附近普通敌人标记为猎印并减速。Boss 不吃诱饵，也不改写它的阶段。
 func _peschta_apply_lure() -> void:
@@ -2665,14 +2890,33 @@ func lappland_skills(delta: float) -> void:
 	if not lappland_focus_manual:
 		var candidates := _lappland_focus_candidates()
 		lappland_focus_id = "" if candidates.is_empty() else str(int((candidates[0] as Dictionary)["uid"]))
-	# 群刃解放：月痕满时自动释放。
-	if float(lappland_state.get("moon_trace", 0.0)) >= LapplandBlades.moon_trace_cap(lappland_state):
-		if LapplandBlades.start_burst(lappland_state):
-			say("群刃解放！")
-			sfx("extraction_elite")
+	if not lappland_state.is_empty():
+		lappland_state["burst_hint_cd"] = maxf(0.0, float(lappland_state.get("burst_hint_cd", 0.0)) - delta)
+	if not bool(lappland_state.get("burst_active", false)) and float(lappland_state.get("burst_time", 0.0)) > 0.0:
+		lappland_state["burst_active"] = true
+	if bool(lappland_state.get("burst_active", false)) and float(lappland_state.get("burst_time", 0.0)) <= 0.0:
+		lappland_state["burst_active"] = false
+	# 群刃解放改为玩家主动释放（HUD「群刃」按钮）；月痕满只做提示，不抢操作。
+	if not bool(lappland_state.get("burst_active", false)) and float(lappland_state.get("burst_time", 0.0)) <= 0.0 and float(lappland_state.get("moon_trace", 0.0)) >= LapplandBlades.moon_trace_cap(lappland_state) and float(lappland_state.get("burst_hint_cd", 0.0)) <= 0.0:
+		say("月痕已满：可释放群刃解放。")
+		lappland_state["burst_hint_cd"] = 8.0
 	# 星群扩散：生成一枚短暂幻刃。
 	if LapplandBlades.spawn_phantom(lappland_state):
 		say("幻刃现身。")
+
+## 拉普兰德：玩家点「群刃」按钮释放。未满或正在爆发时拒绝，状态提示由 HUD 给出。
+func lappland_release_burst() -> void:
+	if lappland_state.is_empty():
+		return
+	if float(lappland_state.get("burst_time", 0.0)) > 0.0:
+		return
+	if float(lappland_state.get("moon_trace", 0.0)) < LapplandBlades.moon_trace_cap(lappland_state):
+		say("月痕未满：%d / %d。" % [int(float(lappland_state.get("moon_trace", 0.0))), int(LapplandBlades.moon_trace_cap(lappland_state))])
+		return
+	if LapplandBlades.start_burst(lappland_state):
+		say("群刃解放！")
+		sfx("extraction_elite")
+
 
 ## 浮游刃命中结算：叠刃痕、判猎印、累积月痕。
 func lappland_on_hit(blade_id: int, target_id: int, is_boss: bool) -> Dictionary:
@@ -4414,6 +4658,13 @@ func cleanup(delta: float) -> void:
 				if not discovered_bosses.has(map_id): discovered_bosses.append(map_id)
 				profile.codex.bosses = discovered_bosses
 				profile.stats.boss_kills = int(profile.stats.get("boss_kills",0))+1
+				# 1.2 两名主题 Boss 需要按 boss_id 记账，成就「监管者终结」「零号终结」直接读这张表。
+				var boss_key := str(e.get("boss_id", ""))
+				if boss_key == "":
+					boss_key = "legacy"
+				var defeated_bosses: Dictionary = profile.stats.get("bosses_defeated", {})
+				defeated_bosses[boss_key] = int(defeated_bosses.get(boss_key, 0)) + 1
+				profile.stats.bosses_defeated = defeated_bosses
 				gems.append({"pos":e.pos,"value":30,"pulled":false})
 				if mode_id == "survival" or (mode_id == "challenge" and challenge_id in ["breakout","machine","phase_dodge","crimson_circulation"]): finish_run(true,"终局目标已击败")
 				elif mode_id == "challenge" and challenge_id == "trial" and challenge_wave >= 5: finish_run(true,"五波精英试炼完成")
@@ -5718,8 +5969,25 @@ func show_settings() -> void:
 	{"id":"sfx_vol_down","tag":"SFX","name":"音效音量 -10%","desc":"当前 %d%%" % sfx_pct,"color":Color("63b6c7")},
 	{"id":"sfx_vol_up","tag":"SFX","name":"音效音量 +10%","desc":"当前 %d%%" % sfx_pct,"color":Color("63b6c7")},
 	{"id":"ui_vol_down","tag":"UI","name":"界面音量 -10%","desc":"当前 %d%%" % ui_pct,"color":Color("8fd0a0")},
-	{"id":"ui_vol_up","tag":"UI","name":"界面音量 +10%","desc":"当前 %d%%" % ui_pct,"color":Color("8fd0a0")},{"id":"toggle_vibration","tag":"HAPTIC","name":"震动："+("开启" if settings_vibration else "关闭"),"desc":"仅在支持震动的设备生效","color":Color("8b96aa")},{"id":"stick_size_down","tag":"CONTROL","name":"缩小摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"stick_size_up","tag":"CONTROL","name":"放大摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"aim_left","tag":"LAYOUT","name":"瞄准区左移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_right","tag":"LAYOUT","name":"瞄准区右移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_up","tag":"LAYOUT","name":"瞄准区上移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_down","tag":"LAYOUT","name":"瞄准区下移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"layout_reset","tag":"LAYOUT","name":"恢复默认触控布局","desc":"尺寸与位置恢复默认","color":Color("697386")},{"id":"layout_editor","tag":"LAYOUT","name":"编辑触控布局","desc":"拖动移动区、瞄准区与界面按钮；预览后保存","color":Color("55d9e8")},{"id":"backup_create","tag":"BACKUP","name":"立即创建备份","desc":"手动保存当前本地档案","color":Color("8b96aa")},{"id":"backup_restore","tag":"RESTORE","name":"恢复历史备份","desc":"选择备份并二次确认","color":Color("e8a800")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
+	{"id":"ui_vol_up","tag":"UI","name":"界面音量 +10%","desc":"当前 %d%%" % ui_pct,"color":Color("8fd0a0")},{"id":"toggle_vibration","tag":"HAPTIC","name":"震动："+("开启" if settings_vibration else "关闭"),"desc":"仅在支持震动的设备生效","color":Color("8b96aa")},{"id":"stick_size_down","tag":"CONTROL","name":"缩小摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"stick_size_up","tag":"CONTROL","name":"放大摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"aim_left","tag":"LAYOUT","name":"瞄准区左移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_right","tag":"LAYOUT","name":"瞄准区右移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_up","tag":"LAYOUT","name":"瞄准区上移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_down","tag":"LAYOUT","name":"瞄准区下移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"layout_reset","tag":"LAYOUT","name":"恢复默认触控布局","desc":"尺寸与位置恢复默认","color":Color("697386")},{"id":"layout_editor","tag":"LAYOUT","name":"编辑触控布局","desc":"拖动移动区、瞄准区与界面按钮；预览后保存","color":Color("55d9e8")},{"id":"backup_create","tag":"BACKUP","name":"立即创建备份","desc":"手动保存当前本地档案","color":Color("8b96aa")},{"id":"backup_restore","tag":"RESTORE","name":"恢复历史备份","desc":"选择备份并二次确认","color":Color("e8a800")},{"id":"credits","tag":"CREDITS","name":"素材与许可（Credits）","desc":"第三方素材署名与许可条款","color":Color("c9a45b")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
 
+## 1.2 P2-02 Credits：游戏内可见的素材署名入口，覆盖 CC BY 4.0 的强制署名行。
+func show_credits() -> void:
+	title.text = "// 素材与许可（Credits）"
+	var credit_lines: Array = [
+		"Pixel UI Sci-Fi Free by heyheythere",
+		"https://heyheythere.itch.io/pixel-ui-scifi-free",
+		"许可 CC BY 4.0 · 已修改（青色主题重染为暖金派生主题）",
+		"",
+		"Kenney UI Pack 2.0 · CC0 1.0 · https://kenney.nl/assets",
+		"Open Game SFX Index · 音效 CC0 1.0 · 索引代码 MIT",
+		"Juhani Junkala — 5 Action Chiptunes · CC0 1.0",
+		"PVFX Foundry 1.3.0 · 限定范围 CC0（pixelfx 工具 MIT，仅作 credit）",
+		"",
+		"未采用的资源不进入发行包；完整清单见 docs/ASSET_LICENSES.md。",
+	]
+	info.text = "\n".join(credit_lines)
+	show_cards([{"id":"back_settings","tag":"BACK","name":"返回设置","desc":"","color":Color("697386")}])
 func show_layout_editor() -> void:
 	choosing = true
 	release_sticks()
@@ -6284,8 +6552,12 @@ func update_facilities(delta: float) -> void:
 		if not facility_nodes[i].used and pos.distance_to(facility_nodes[i].pos) < 58.0:
 			nearby_facility = i; break
 	nearby_trial_node = -1
+	nearby_trial_repair = -1
 	if not trial_state.is_empty():
-		nearby_trial_node = TrialRunner.nearest_node(trial_state, pos, float((trial_state.get("config", {}) as Dictionary).get("node_radius", 58.0)))
+		var trial_radius := float((trial_state.get("config", {}) as Dictionary).get("node_radius", 58.0))
+		nearby_trial_node = TrialRunner.nearest_node(trial_state, pos, trial_radius)
+		if nearby_trial_node < 0:
+			nearby_trial_repair = TrialRunner.nearest_unstable(trial_state, pos, trial_radius)
 	extraction_interact = ""
 	if mode_id == "extraction" and not extraction_flow.is_empty():
 		if pos.distance_to(extraction_device_pos) < 58.0:
@@ -6320,10 +6592,63 @@ func update_facilities(delta: float) -> void:
 			else:
 				decoy_button.text = "诱饵 %d/%d" % [db_used, db_cap]
 				decoy_button.disabled = false
-	facility_button.visible = (nearby_facility >= 0 or extraction_interact != "" or nearby_trial_node >= 0) and not choosing and not paused and not dead
+	# 1.2 佩施塔：三形态按钮 + 上下文按钮（召回/终曲/百怨）。当前形态高亮，休眠禁用。
+	if not form_buttons.is_empty():
+		var peschta_active := hero == "peschta" and not peschta_companion.is_empty()
+		var peschta_dormant := peschta_active and bool(peschta_companion.get("dormant", false))
+		var forms := [PeschtaCompanion.FORM_GUARD, PeschtaCompanion.FORM_LURE, PeschtaCompanion.FORM_HUNT]
+		for i in form_buttons.size():
+			var fb: Button = form_buttons[i]
+			if not is_instance_valid(fb):
+				continue
+			fb.visible = peschta_active and not choosing and not paused and not dead
+			if not fb.visible:
+				continue
+			var form_id := str(forms[i])
+			var current := str(peschta_companion.get("form", PeschtaCompanion.FORM_GUARD)) == form_id
+			fb.text = ("▣ " if current else "□ ") + _peschta_form_label(form_id)
+			fb.disabled = peschta_dormant
+			fb.modulate = Color(1, 1, 1, 1) if current else Color(0.82, 0.86, 0.94, 1)
+		if is_instance_valid(companion_button):
+			var action := companion_action_kind() if hero == "peschta" else ""
+			companion_button.visible = action != "" and not choosing and not paused and not dead
+			if companion_button.visible:
+				match action:
+					"recall":
+						companion_button.text = "召回 %d" % PeschtaCompanion.recall_cost(peschta_companion)
+						companion_button.disabled = false
+					"finale":
+						companion_button.text = "终曲"
+						companion_button.disabled = false
+					"grudge":
+						companion_button.text = "百怨"
+						companion_button.disabled = false
+	if is_instance_valid(burst_button):
+		var burst_visible := hero == "lappland" and not lappland_state.is_empty() and not choosing and not paused and not dead
+		burst_button.visible = burst_visible
+		if burst_visible:
+			var cap := LapplandBlades.moon_trace_cap(lappland_state)
+			var trace := float(lappland_state.get("moon_trace", 0.0))
+			if float(lappland_state.get("burst_time", 0.0)) > 0.0:
+				burst_button.text = "群刃 %.0fs" % float(lappland_state.get("burst_time", 0.0))
+				burst_button.disabled = true
+			elif trace >= cap:
+				burst_button.text = "群刃 就绪"
+				burst_button.disabled = false
+			else:
+				burst_button.text = "群刃 %d%%" % int(round(trace / maxf(cap, 1.0) * 100.0))
+				burst_button.disabled = true
+	facility_button.visible = (nearby_facility >= 0 or extraction_interact != "" or nearby_trial_node >= 0 or nearby_trial_repair >= 0) and not choosing and not paused and not dead
 	if nearby_trial_node >= 0:
 		var trial_nodes: Array = trial_state.get("nodes", [])
-		facility_button.text = "交互 · " + str(trial_nodes[nearby_trial_node].get("label", "节点"))
+		var trial_node: Dictionary = trial_nodes[nearby_trial_node]
+		var trial_label := str(trial_node.get("label", "节点"))
+		if bool(trial_node.get("guard_alive", false)):
+			facility_button.text = "交互 · " + str((trial_state.get("config", {}) as Dictionary).get("guard_kind", "守卫"))
+		else:
+			facility_button.text = "交互 · " + trial_label
+	elif nearby_trial_repair >= 0:
+		facility_button.text = "交互 · 修复节点"
 	elif extraction_interact == "device":
 		facility_button.text = "交互 · 信标终端"
 	elif extraction_interact == "pad":
@@ -6332,7 +6657,7 @@ func update_facilities(delta: float) -> void:
 		facility_button.text = "交互 · " + str(Catalog.FACILITIES[facility_nodes[nearby_facility].id].name)
 
 func open_facility() -> void:
-	if nearby_trial_node >= 0:
+	if nearby_trial_node >= 0 or nearby_trial_repair >= 0:
 		_trial_interact()
 		return
 	if extraction_interact != "":
@@ -7177,6 +7502,7 @@ func choose(offer: Dictionary) -> void:
 	if id == "challenge_archive": show_challenge_archive(); return
 	if id == "records": show_records(); return
 	if id == "settings": show_settings(); return
+	if id == "credits": show_credits(); return
 	if id == "layout_editor": show_layout_editor(); return
 	if id == "toggle_vibration":
 		settings_vibration = not settings_vibration; profile.settings.vibration = settings_vibration; _save_profile_checked(); show_settings(); return
@@ -7564,6 +7890,30 @@ func draw_hud() -> void:
 				branch_line += "仪式 %d" % int(top_stacks)
 			if branch_line != "":
 				text_at(Vector2(8, 220), branch_line, 9, Color("ffd9a8"))
+	if hero == "peschta" and not peschta_companion.is_empty():
+		# 伙伴状态独立成行：生命、形态、雪恨、休眠/召回条件，全部带文字不只靠颜色。
+		var comp := peschta_companion
+		var comp_ratio := clampf(float(comp.get("hp", 0.0)) / maxf(float(comp.get("max_hp", 1.0)), 1.0), 0.0, 1.0)
+		hud.draw_rect(Rect2(8, 158, 112, 5), Color("26364b"))
+		hud.draw_rect(Rect2(8, 158, 112.0 * comp_ratio, 5), Color("7fe3b0"))
+		var comp_state := "休眠 · 召回 %d" % PeschtaCompanion.recall_cost(comp) if bool(comp.get("dormant", false)) else _peschta_form_label(str(comp.get("form", "")))
+		text_at(Vector2(8, 174), "旅伴 %d%% · %s · 雪恨 %d/%d" % [int(round(comp_ratio * 100.0)), comp_state, int(float(comp.get("resource", 0.0))), int(PeschtaCompanion.resource_cap(comp))], 9, Color("b8f5d4"))
+	if hero == "lappland" and not lappland_state.is_empty():
+		var moon_cap := LapplandBlades.moon_trace_cap(lappland_state)
+		var moon := float(lappland_state.get("moon_trace", 0.0))
+		hud.draw_rect(Rect2(8, 158, 112, 5), Color("26364b"))
+		hud.draw_rect(Rect2(8, 158, 112.0 * clampf(moon / maxf(moon_cap, 1.0), 0.0, 1.0), 5), Color("bfe4ff"))
+		var focus_label := "自动"
+		if lappland_focus_manual and lappland_focus_id != "":
+			focus_label = "手动 " + lappland_focus_id
+		var burst_label := "爆发中 %.0fs" % float(lappland_state.get("burst_time", 0.0)) if float(lappland_state.get("burst_time", 0.0)) > 0.0 else ("就绪" if moon >= moon_cap else "%d%%" % int(round(moon / maxf(moon_cap, 1.0) * 100.0)))
+		text_at(Vector2(8, 174), "四刃 %d · 集火 %s · 月痕 %s" % [(lappland_state.get("blades", []) as Array).size(), focus_label, burst_label], 9, Color("cfe8ff"))
+	if not trial_state.is_empty():
+		# 试炼进度：点亮/失守节点、当前阶段、临时强化条数。
+		var trial_nodes_total := (trial_state.get("nodes", []) as Array).size()
+		var stage_id := ChallengeFramework.stage_at(time, TrialRunner.timeline_id(challenge_id))
+		var stage_label := str(((ChallengeFramework.timeline_for(TrialRunner.timeline_id(challenge_id))["stages"] as Array)[mini(stage_id, 3)] as Dictionary).get("label", ""))
+		text_at(Vector2(8, 190), "%s · 节点 %d/%d · 失守 %d · 强化 %d" % [stage_label, int(trial_state.get("nodes_activated", 0)), trial_nodes_total, int(trial_state.get("node_lost", 0)), (trial_state.get("temporary_buffs", []) as Array).size()], 9, Color("d9c8ff"))
 	if hero == "phase":
 		hud.draw_rect(Rect2(8, 158, 112, 5), Color("26364b"))
 		hud.draw_rect(Rect2(8, 158, 112.0 * phase_charge / 280.0, 5), Color("55d9e8"))
@@ -7924,10 +8274,58 @@ func _draw() -> void:
 	for facility in facility_nodes:
 		if not facility.used:
 			draw_rect(Rect2(facility.pos-Vector2(8,8),Vector2(16,16)),Color("55d9e8")); draw_arc(facility.pos,14,0,TAU,20,Color("55d9e8"),2)
+		if not trial_state.is_empty():
+			# 腐化区：只画边界与斜纹，避免遮住节点与敌人；颜色之外另有交叉标记可读。
+			for zone in trial_state.get("corruption", []):
+				var zone_pos := Vector2(zone.get("pos", Vector2.ZERO))
+				var zone_radius := float(zone.get("radius", 110.0))
+				soft_disc(zone_pos, zone_radius, Color(0.38, 0.16, 0.52), 0.10, 5)
+				draw_arc(zone_pos, zone_radius, 0.0, TAU, 40, Color(0.62, 0.34, 0.85, 0.55), 2.0)
+				for mark in 4:
+					var mark_angle := TAU * float(mark) / 4.0 + PI * 0.25
+					var mark_pos := zone_pos + Vector2.from_angle(mark_angle) * zone_radius * 0.72
+					draw_line(mark_pos + Vector2(-5, -5), mark_pos + Vector2(5, 5), Color(0.70, 0.45, 0.92, 0.65), 2.0)
+					draw_line(mark_pos + Vector2(-5, 5), mark_pos + Vector2(5, -5), Color(0.70, 0.45, 0.92, 0.65), 2.0)
+			for node in trial_state.get("nodes", []):
+				var node_pos := Vector2(node.get("pos", Vector2.ZERO))
+				var active := bool(node.get("active", false))
+				var contested := bool(node.get("guard_alive", false))
+				var stability := clampf(float(node.get("stability", 1.0)), 0.0, 1.0)
+				var node_color := Color("6fe3a8") if active else (Color("ff6b81") if contested else Color("cfd6e4"))
+				draw_rect(Rect2((node_pos - Vector2(7, 7)).round(), Vector2(14, 14)), node_color)
+				draw_rect(Rect2((node_pos - Vector2(3, 3)).round(), Vector2(6, 6)), Color(0.05, 0.06, 0.09, 0.85))
+				# 稳定度用弧长表达（不只靠颜色）：满圈=满稳定，残圈=正在失稳。
+				draw_arc(node_pos, 15.0, -PI * 0.5, -PI * 0.5 + TAU * stability, 28, node_color, 3.0)
+				if stability < 0.35 and not contested:
+					draw_line(node_pos + Vector2(-16, -16), node_pos + Vector2(-9, -9), Color("ffd166"), 2.0)
+					draw_line(node_pos + Vector2(9, -16), node_pos + Vector2(16, -9), Color("ffd166"), 2.0)
+				if contested:
+					draw_arc(node_pos, 22.0, 0.0, TAU, 20, Color(1.0, 0.36, 0.42, 0.75), 2.0)
 	for hazard in map_hazards:
 		var hazard_color = Color("ff9c45") if map_id == "wastes" else (Color("55d9e8") if map_id == "rift" else Color("f4e45c"))
 		soft_disc(hazard.pos, hazard.radius, hazard_color, 0.14 if hazard.active else 0.06, 4)
 		draw_arc(hazard.pos,hazard.radius,0,TAU,28,hazard_color,3 if not hazard.active else 1)
+	if hero == "lappland" and not lappland_state.is_empty():
+		# 四刃持续可见：待机绕身浮游，锁定目标时画一条细指向线，爆发中刃体放大。
+		var blades: Array = lappland_state.get("blades", [])
+		var burst_on := float(lappland_state.get("burst_time", 0.0)) > 0.0
+		for blade in blades:
+			var blade_id := int(blade.get("blade_id", 0))
+			var orbit_angle: float = time * 1.4 + TAU * float(blade_id) / 4.0
+			var orbit: Vector2 = pos + Vector2.from_angle(orbit_angle) * (34.0 + (6.0 if bool(blade.get("phantom", false)) else 0.0))
+			var blade_color := Color("d8c8ff") if bool(blade.get("phantom", false)) else Color("bfe4ff")
+			var blade_size := 7.0 if burst_on else 6.0
+			var target_id := str(blade.get("target_id", ""))
+			if target_id != "":
+				var target_pos := target_pos_for(int(target_id))
+				draw_line(orbit, target_pos, Color(blade_color, 0.35), 1.5)
+			draw_colored_polygon(PackedVector2Array([
+				orbit + Vector2(0, -blade_size),
+				orbit + Vector2(blade_size * 0.55, 0),
+				orbit + Vector2(0, blade_size),
+				orbit + Vector2(-blade_size * 0.55, 0),
+			]), blade_color)
+			draw_arc(orbit, blade_size + 2.5, 0.0, TAU, 12, Color(blade_color, 0.45), 1.0)
 	if hero == "semmelweis":
 		if sem_domain_time > 0.0:
 			var domain_radius := _sem_domain_radius()

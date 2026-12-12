@@ -99,6 +99,20 @@ static func validate(c: Dictionary) -> Array:
 	return problems
 
 
+## 玩家主动指定形态：不重置生命、雪恨、冷却；休眠或实体异常时拒绝并返回 false，
+## 由调用方给出「伙伴休眠」提示，不能静默吞掉输入。
+static func set_form(c: Dictionary, form: String) -> bool:
+	if not FORMS.has(form):
+		return false
+	if bool(c.get("dormant", false)) or int(c.get("entity_count", 0)) != 1:
+		return false
+	if str(c.get("form", FORM_GUARD)) == form:
+		return false
+	c["form"] = form
+	(c["events"] as Array).append("form_changed")
+	return true
+
+
 ## 形态切换：守誓 → 引猎 → 猎杀 → 守誓。生命、雪恨、冷却都不重置。
 static func cycle_form(c: Dictionary) -> String:
 	if bool(c.get("dormant", false)) or int(c.get("entity_count", 0)) != 1:
@@ -267,6 +281,15 @@ static func try_grudge_burst(c: Dictionary) -> bool:
 	c["resource"] = float(c["resource"]) - 30.0
 	(c["events"] as Array).append("grudge_burst")
 	return true
+
+
+## 终曲/百怨是否可主动释放（HUD 按钮亮起条件）。
+static func finale_ready(c: Dictionary) -> bool:
+	return bool((c.get("evolutions", {}) as Dictionary).get("winter_hunt", false)) and float(c.get("resource", 0.0)) >= 60.0 and not bool(c.get("dormant", false))
+
+
+static func grudge_ready(c: Dictionary) -> bool:
+	return bool((c.get("evolutions", {}) as Dictionary).get("hundred_grudges", false)) and float(c.get("resource", 0.0)) >= 100.0 and not bool(c.get("dormant", false))
 
 
 ## 积怨成刃：雪恨达到 50 时飞刃获得一次额外穿透。

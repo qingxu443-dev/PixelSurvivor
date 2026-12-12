@@ -386,3 +386,51 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 - 本地全量 **58/58 PASS，91.2 s**；静态审计 0 failure（`gdscript_sanity` 131 文件、`regression_audit` 153/153）。
 
 **边界**：以上为结构层验证（fx 条目、半径、时序、标记），不是像素级比对；实际可读性、遮挡与帧时间仍需真机长局。P2（站桩/移动平衡、Boss 击杀时间、领域覆盖率、Android 验收）保持未做。
+## 16. 追加 17：1.2 收尾批（Boss 成就 / 藏品稀有度 / 双试炼内容 / 主动操作 / Credits / 数值模拟）
+
+按《版本收尾总清单》和此前审计里"可自动化"的遗留项一次性补齐。WP8 九角色×3 战术方向按用户裁决**不做**。
+
+**16.1 Boss 终结成就**
+
+- `systems/achievements_1_2.gd`：新增「监管者终结」「零号终结」（战斗组），`evaluate()` 读 `stats.bosses_defeated`；旧档案没有该表时不误解锁。
+- `main.gd`：Boss 死亡时按 `boss_id`（缺省 `legacy`）累计到 `profile.stats.bosses_defeated`，成就与 `boss_kills` 解耦。
+
+**16.2 藏品四级稀有度与权重（§82.3/83/84/86）**
+
+- `systems/relics_1_2.gd`：`RARITY`（18 件逐件定级）、`RARITY_SHARE/RARITY_WEIGHT`（60/27/10/3）、`WEIGHT_VERSION`、`mode_weight_modifier()`（撤离专属在撤离 ×1.15、通用件在挑战 ×0.90）、`weighted_pick()`（加权不放回、可排除、可加权、权重全零时 `fallback`）、`validate_weights()`。
+- `main.gd open_chest()`：改为加权抽样；额外宝箱让 `cond/cool/once` 权重 ×2（保留原加成语义）；记录 `last_relic_weight_snapshot` 与 `fallback_relic_rolls`。
+
+**16.3 双试炼内容（冬林归途 / 月下狩场）**
+
+- `core/challenge_framework.gd`：`TIMELINES` 分离，月下改为 **0/45/105/180**，冬林保持 0/60/135/220；`stage_at()` 带时间轴参数，旧签名兼容。
+- `challenges/trial_runner.gd`：节点稳定度（点亮后离岗失稳、腐化加速、归零失守并回退计数）、`repair_node()`/`nearest_unstable()`、腐化区放置与判定、守卫精英（先杀守卫才点亮，`assign_guard`/`resolve_guard_defeated`）、枯冠猎主三阶段与狩场主宰四招文本、`boss_phase()` 按登场时间 0/38/76 s 推进、三条临时强化（每阶段一条、离场清空）、`isolation()` 遭遇隔离。
+- `core/mode_registry.gd`：两挑战补 `boss_at`（210/180）、守卫名、腐化数量与失稳速率。
+- `main.gd`：试炼初始化补腐化区；交互分流「点亮 / 打守卫 / 修复」；每帧推进稳定度与守卫判定；阶段切换发临时强化并即时更新 `trial_buff_mods`；受击减伤与对首领增伤、移动加成生效；`_draw()` 绘制腐化区、节点方形 + 稳定度弧 + 失守/争夺标记。
+
+**16.4 佩施塔主动控制（PO-03 代码层）**
+
+- `systems/peschta_companion.gd`：新增 `set_form()`（不改生命/雪恨，休眠或非法形态拒绝）、`finale_ready()`、`grudge_ready()`。
+- `main.gd`：删除 8 秒自动轮换与休眠自动召回；新增 HUD 三形态按钮（当前形态 ▣ 高亮、休眠禁用）、上下文按钮（召回 / 终曲 / 百怨）、雪恨不足时明示差额；15 秒休眠兜底召回并提示；HUD 新增伙伴生命/形态/雪恨行。
+
+**16.5 拉普兰德主动爆发与四刃表现（PO-04 代码层）**
+
+- 月痕满不再自动释放，改为 HUD「群刃」按钮（显示充能 % / 就绪 / 爆发剩余秒数，不可用时禁用并说明原因）；连续点击与爆发中重复释放被拒绝。
+- `_draw()` 常驻绘制四枚浮游刃（待机绕身、锁定目标画指向线、幻刃与爆发有区分），不再只存在于投射物瞬间。
+
+**16.6 触控尺寸与 Credits（P2-02 代码层）**
+
+- 底部/右侧按钮最小高度提升到 44 px（暂停、交互、集火、诱饵、形态、群刃）。
+- 设置页新增「素材与许可（Credits）」，可见 CC BY 4.0 强制署名行与 CC0 清单，并指向 `docs/ASSET_LICENSES.md`。
+
+**16.7 塞梅尔维斯数值模拟**
+
+- 新增 `tests/semmelweis_simulation.gd`（非 CI）与 `docs/SIMMELWEIS_BALANCE_SIM.md`：赤域/牺牲/扩散/循环四张表 + 观察结论；`SemRules.validate()` 为空。
+- 明确标注为规则自洽模拟，实战平衡仍属 PO-02 待实测。
+
+**验证**
+
+- 新增 `tests/trial_content_1_2_regression.gd`（6 组断言）并接入 CI 工作流（第 59 步）。
+- 扩展 `achievements_archive_1_2_regression`、`relics_1_2_regression`、`hero_pipeline_1_2_regression`、`trial_unlocks_regression`。
+- 本地全量 **59/59 PASS，103.8 s**；静态审计 0 failure（`gdscript_sanity` 132 文件、`regression_audit` 153/153、`asset_integrity` 15 检查）。
+
+**仍未覆盖**：Android 真机完整验收（PO-01）、数值基线冻结（PO-02，全部 `PLACEHOLDER` 需实测）、六类设施逐项验收与城区路线（P1-02/03）、音频环境循环与混音（P2-01）、Release 签名构建（P2-04）。

@@ -418,6 +418,17 @@ jobs:
             echo "1.2 trial and unlock regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 trial content regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/trial_content_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "TRIAL CONTENT 1.2 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'TRIAL CONTENT FAILURE:|TRIAL CONTENT 1.2 REGRESSION FAILED:'; then
+            echo "1.2 trial content regression reported failures."
+            exit 1
+          fi
       - name: Run 1.2 Lappland manual focus regression
         shell: bash
         run: |
