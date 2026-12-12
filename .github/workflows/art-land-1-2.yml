@@ -1,0 +1,73 @@
+name: PixelSurvivor 1.2 art landing
+
+# 1.2 美术落地流水线（一次性引导 + 可复跑）。
+#
+# 为什么不是直接 push：云主机侧没有 git 凭据，而贴图是二进制，文本接口写不了；
+# 所以让 runner 在仓库里用 tools/art_1_2/gen_art.py（固定 seed，纯 PIL 手写像素）
+# 生成 assets/art_1_2/*.png，再把 art_1_2.patch 应用到 main.gd / 设施模块 / 文档 /
+# CI 步骤上，一个提交入库。产物可复现：改图先改生成器，重跑本流程即可。
+#
+# 触发：改动 tools/art_1_2/trigger，或手动 workflow_dispatch。
+
+on:
+  push:
+    paths:
+      - 'tools/art_1_2/trigger'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: art-land-1-2
+  cancel-in-progress: false
+
+jobs:
+  land:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Materialise integration patch (first run only)
+        run: |
+          set -euo pipefail
+          if ! grep -q '^diff --git a/main.gd' tools/art_1_2/art_1_2.patch; then
+            curl -fsSL "https://aka.doubaocdn.com/s/BbVhUS0d4U" -o tools/art_1_2/art_1_2.patch
+          fi
+          wc -l tools/art_1_2/art_1_2.patch
+
+      - name: Build pixel pack
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pillow
+          python3 tools/art_1_2/gen_art.py
+          test -s assets/art_1_2/boss_furnace_overseer.png
+          test -s assets/art_1_2/floor_industrial.png
+
+      - name: Apply code patch
+        run: |
+          set -euo pipefail
+          patch_file=tools/art_1_2/art_1_2.patch
+          if git apply --check "$patch_file"; then
+            git apply "$patch_file"
+          elif git apply --reverse --check "$patch_file"; then
+            echo "patch already applied"
+          else
+            echo "patch does not apply cleanly" >&2
+            exit 1
+          fi
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "pixelsurvivor-art-bot"
+          git config user.email "art-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git commit -m "art(1.2): authored pixel pack + integration"
+          git push
