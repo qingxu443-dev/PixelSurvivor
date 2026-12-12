@@ -17,6 +17,7 @@ const BossProfiles = preload("res://systems/boss_profiles_1_2.gd")
 const FacilitySites = preload("res://systems/facility_sites_1_2.gd")
 const CityRoute = preload("res://systems/city_route_1_2.gd")
 const BossAnim12 = preload("res://systems/boss_anim_1_2.gd")
+const SkillFx12 = preload("res://systems/skill_fx_1_2.gd")
 const RewardLedger = preload("res://systems/reward_ledger.gd")
 const ChallengeBriefing = preload("res://core/challenge_briefing.gd")
 const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
@@ -2769,6 +2770,7 @@ func peschta_set_form(form: String) -> void:
 		return
 	if PeschtaCompanion.set_form(peschta_companion, form):
 		peschta_form_cooldown = 0.35
+		skill_fx("thorn", Vector2(peschta_companion.get("pos", pos)), 50.0, 0.30)
 		say("旅伴切换形态：" + _peschta_form_label(form))
 		sfx("form_changed")
 		# 冬林归途的「猎手刻印」不是纯数值：切形态时旧形态的余势真的会横扫一圈。
@@ -3000,6 +3002,7 @@ func lappland_release_burst() -> void:
 		say("月痕未满：%d / %d。" % [int(float(lappland_state.get("moon_trace", 0.0))), int(LapplandBlades.moon_trace_cap(lappland_state))])
 		return
 	if LapplandBlades.start_burst(lappland_state):
+		skill_fx("blade", pos, 78.0, 0.38)
 		say("群刃解放！")
 		sfx("extraction_elite")
 
@@ -3221,6 +3224,7 @@ func mage_skills(delta: float) -> void:
 			add_zone(e.pos, 32.0 + minf(lv("burn") * 3.0, 30.0), bp("burn") * 0.7, 3.0, 0.4 if skills.has("evo_lava") else 0.0, 0.0, Color("ff5a1f"), "mage_burn")
 	if lv("corona") > 0 and ready_timer("corona", 2.0 if skills.has("evo_pulse") else 4.0, delta):
 		hero_skill_time = 0.32
+		skill_fx("rune", pos, 56.0 + minf(lv("corona") * 5.0, 40.0))
 		hurt_area(pos, 65.0 + minf(lv("corona") * 6.0, 50.0), bp("corona") * 1.6, 0.0, 35.0 if skills.has("evo_flare") else 0.0, "mage_corona")
 
 func blade_size() -> float:
@@ -3244,6 +3248,7 @@ func sniper_skills(delta: float) -> void:
 				beam(from, from.direction_to(target.pos), 6.0, bp("drone") * 1.5, "sniper_drone")
 	if lv("mine") > 0 and ready_timer("mine", 2.5, delta):
 		hero_skill_time = 0.30
+		skill_fx("sight", pos, 42.0)
 		turrets.append({"kind": "mine", "pos": pos, "life": 15.0, "timer": 0.5, "radius": 18.0})
 	if lv("orbital") > 0 and ready_timer("orbital", 4.0, delta):
 		var near = in_range(390.0)
@@ -3286,6 +3291,7 @@ func engineer_skills(delta: float) -> void:
 		deploy("gun", 1 + mini(int((lv("turret") + 1) / 2.0), 5), 18.0, 170.0)
 	if lv("guardian") > 0 and ready_timer("guardian", 8.0 * deployment_factor, delta):
 		hero_skill_time = 0.34
+		skill_fx("gear", pos, 46.0)
 		deploy("guardian", 1, 12.0, (150.0 + 8.0 * lv("guardian")) * area())
 		var guardian = turrets.back()
 		if skills.has("mc_guardian_fortress"):
@@ -3414,6 +3420,7 @@ func warden_skills(delta: float) -> void:
 			# 牵引力 35→58：把散怪真正拧成一团，"引力"控场肉眼可见。
 			add_zone(well_at, radius, amount, 5.0 if wide else 3.0, 0.45, 58.0, Color("9a6bff"), "warden_well")
 			vfx_play("gravity_well", well_at, clampf(radius * 2.0 / 100.0, 0.6, 1.5), 1.0, 0.85, Color("b79bff"))
+			skill_fx("well", well_at, radius)
 	if lv("ripple") > 0 and ready_timer("ripple", 2.5 if skills.has("evo_echo") else 4.2, delta):
 		hero_skill_time = 0.32
 		hurt_area(pos, 90.0 + minf(lv("ripple") * 8.0, 70.0), bp("ripple"), 0.5, 55.0 if skills.has("evo_repulse") else 15.0, "warden_ripple")
@@ -3462,6 +3469,7 @@ func knight_skills(delta: float) -> void:
 					destination = pos + direction * 125.0
 			pos = destination.clamp(Vector2(8, 8), MAP.size - Vector2(8, 8))
 			hero_skill_time = 0.26
+			skill_fx("slash", pos, 54.0)
 			invincible = maxf(invincible, 0.22)
 			for e in enemies:
 				var closest = Geometry2D.get_closest_point_to_segment(e.pos, start, pos)
@@ -3557,6 +3565,7 @@ func phase_skills(delta: float) -> void:
 		var target = nearest(pos, 260.0)
 		if target != null:
 			hero_skill_time = 0.34
+			skill_fx("rift", target.pos, 58.0 + lv("rift") * 5.0)
 			add_zone(target.pos, 58.0 + lv("rift") * 5.0, bp("rift") * 0.45, 2.5, 0.2, 65.0, Color("8b63ff"), "phase_rift")
 			if skills.has("evo_network"):
 				add_zone(pos + pos.direction_to(target.pos) * 70.0, 42.0, bp("rift") * 0.3, 2.0, 0.2, 45.0, Color("8b63ff"), "phase_rift_network")
@@ -3603,6 +3612,7 @@ func _sem_try_open_domain() -> void:
 	sem_domain_total = _sem_domain_duration()
 	sem_domain_time = sem_domain_total
 	hero_skill_time = 0.6
+	skill_fx("blood", pos, 96.0, 0.50)
 	sem_domain_pulse = 0.0
 	sem_domain_kills = 0
 	sem_domain_clean = true
@@ -8259,6 +8269,14 @@ func box(center: Vector2, size: float, color: Color) -> void:
 #
 # 缺素材、缺 .tres、素材没导入都不会报错：VfxLibrary 返回 null 时这里直接
 # 跳过，原有的程序化绘制照常发生。这是刻意设计的降级路径。
+## 技能施法特效（batch 7）：收束 → 爆发 → 消散三格，形状按技能族固定。
+## 只影响绘制，伤害判定仍由各技能自己的 hurt_area / hit 负责。
+func skill_fx(kind: String, at: Vector2, radius: float = 48.0, total: float = 0.34) -> void:
+	var spec: Dictionary = SkillFx12.spec(kind)
+	var col := Color(str(spec.get("color", "ffffff")))
+	fx.append({"type": "cast", "kind": kind, "shape": str(spec.get("shape", "ring")),
+		"pos": at, "radius": radius, "life": total, "total": total, "color": col})
+
 func vfx_play(id: String, at: Vector2, scale: float = 1.0, speed: float = 1.0, alpha: float = 1.0, tint: Color = Color.WHITE, angle: float = 0.0) -> void:
 	if not VFX_SPRITES:
 		return
@@ -9271,6 +9289,8 @@ func _draw() -> void:
 				_draw_fx_blood(f)
 			"shock":
 				_draw_fx_shock(f)
+			"cast":
+				_draw_fx_cast(f)
 			"sprite":
 				_draw_vfx_sprite(f)
 	# 暗角最后画：压在场景最外层，只收边缘视线，不影响中心战斗区与 HUD（HUD 是独立 CanvasLayer）。
@@ -9348,6 +9368,99 @@ func _draw_fx_shock(f: Dictionary) -> void:
 	draw_arc(center, base * (0.35 + 0.65 * grow), 0.0, TAU, 36, Color(col, col.a * k), 2.0)
 	if grow > 0.25:
 		draw_arc(center, base * (0.20 + 0.42 * grow), 0.0, TAU, 28, Color(col, col.a * k * 0.55), 1.2)
+
+## 技能施法：三格（收束 → 爆发 → 消散），形状按技能族固定。
+## 每一格内部不再插值，所以看到的是"一格一格"的施法，而不是一圈慢慢放大。
+func _draw_fx_cast(f: Dictionary) -> void:
+	var total := maxf(float(f.get("total", 0.34)), 0.001)
+	var k := clampf(float(f.get("life", 0.0)) / total, 0.0, 1.0)
+	if k <= 0.0:
+		return
+	var frame := SkillFx12.frame_of(k)
+	var center := Vector2(f.get("pos", Vector2.ZERO))
+	var col: Color = f.get("color", Color.WHITE)
+	var base := float(f.get("radius", 48.0))
+	var shape := str(f.get("shape", "ring"))
+	# 三格的尺寸：收束收紧、爆发满格、消散撑开并变淡。
+	var grow := 0.42 if frame == 0 else (1.0 if frame == 1 else 1.18)
+	var alpha := (0.82 if frame == 0 else (1.0 if frame == 1 else 0.62)) * clampf(0.45 + 0.55 * k, 0.0, 1.0)
+	var r := base * grow
+	var c := Color(col, alpha)
+	match shape:
+		"diamond":
+			var pts := PackedVector2Array([center + Vector2(0, -r), center + Vector2(r * 0.62, 0),
+				center + Vector2(0, r), center + Vector2(-r * 0.62, 0)])
+			var loop := PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]])
+			draw_polyline(loop, c, 2.0, true)
+			if frame == 1:
+				var inner := PackedVector2Array()
+				for p_i in 5:
+					inner.append(center + (pts[p_i % 4] - center) * 0.55)
+				draw_polyline(inner, Color(1, 1, 1, alpha * 0.8), 1.0, true)
+		"fan":
+			for i in 3:
+				var off := -0.40 + 0.40 * float(i)
+				draw_arc(center, r * (0.75 + 0.12 * float(i)), -0.9 + off, 0.9 + off, 14, c, 2.0)
+		"crosshair":
+			draw_arc(center, r * 0.8, 0.0, TAU, 22, c, 1.5)
+			if frame < 2:
+				draw_arc(center, r * 0.34, 0.0, TAU, 16, c, 1.0)
+			for i in 4:
+				var d := Vector2.from_angle(TAU * float(i) / 4.0 + PI * 0.25)
+				draw_line(center + d * r * 0.86, center + d * r * 1.12, c, 2.0)
+			draw_circle(center, 1.6, Color(c, alpha))
+		"gear":
+			for i in 8:
+				var d := Vector2.from_angle(TAU * float(i) / 8.0)
+				draw_line(center + d * r * 0.78, center + d * r * 1.06, c, 2.0)
+			draw_arc(center, r * 0.78, 0.0, TAU, 24, c, 1.5)
+			if frame == 1:
+				draw_arc(center, r * 0.44, 0.0, TAU, 18, Color(c, alpha * 0.8), 1.0)
+		"implode":
+			for i in 3:
+				var a := TAU * float(i) / 3.0 + 0.4
+				var d := Vector2.from_angle(a)
+				var tip := center + d * r * (0.42 if frame == 0 else 0.30)
+				var tail := center + d * r * 1.05
+				draw_line(tail, tip, c, 2.0)
+				draw_line(tip, tip + d.rotated(0.4) * r * 0.14, c, 2.0)
+				draw_line(tip, tip + d.rotated(-0.4) * r * 0.14, c, 2.0)
+			draw_arc(center, r * 0.30, 0.0, TAU, 16, Color(c, alpha * 0.9), 1.0)
+		"blades":
+			var count := 3 if frame == 0 else (6 if frame == 1 else 4)
+			for i in count:
+				var a := TAU * float(i) / float(count)
+				var d := Vector2.from_angle(a)
+				draw_line(center + d * r * 0.30, center + d * r, Color(c, alpha), 2.0)
+				draw_circle(center + d * r, 1.4, Color(1, 1, 1, alpha * 0.9))
+		"sigil":
+			draw_arc(center, r * 0.82, 0.0, TAU, 24, c, 2.0)
+			draw_line(center + Vector2(0, -r * 0.82), center + Vector2(0, r * 0.82), Color(c, alpha * 0.9), 2.0)
+			draw_line(center + Vector2(-r * 0.5, -r * 0.18), center + Vector2(r * 0.5, -r * 0.18), Color(c, alpha * 0.7), 1.5)
+			if frame == 2:
+				for i in 3:
+					var d := Vector2.from_angle(TAU * float(i) / 3.0 + 1.0)
+					draw_circle(center + d * r * 1.08, 1.6, Color(c, alpha * 0.8))
+		"rift":
+			var zig := PackedVector2Array()
+			for i in 6:
+				var t := float(i) / 5.0
+				var dx := (r * 0.9) * (t - 0.5) * 1.2
+				var dy := r * (0.28 if i % 2 == 0 else -0.22)
+				zig.append(center + Vector2(dx, dy))
+			draw_polyline(zig, c, 2.0, true)
+			if frame == 1:
+				draw_polyline(PackedVector2Array([center + Vector2(-r * 0.5, r * 0.42), center + Vector2(r * 0.15, r * 0.10),
+					center + Vector2(-r * 0.12, -r * 0.30)]), Color(1, 1, 1, alpha * 0.75), 1.0)
+		"bramble":
+			for i in 6:
+				var d := Vector2.from_angle(TAU * float(i) / 6.0 + 0.3)
+				draw_line(center + d * r * 0.26, center + d * r, c, 2.0)
+				draw_circle(center + d * r, 1.8, Color(c, alpha * 0.9))
+			if frame == 1:
+				draw_arc(center, r * 0.34, 0.0, TAU, 16, Color(c, alpha * 0.8), 1.0)
+		_:
+			draw_arc(center, r, 0.0, TAU, 28, c, 2.0)
 
 ## 以前这里画的是实心圆，还是完全不透明的队伍色；血红之域每次脉冲都甩出
 ## 一张 145–200 px 的纯红大盘，法师爆炸是一张 100 px 的橙盘 —— 屏幕被糊住
