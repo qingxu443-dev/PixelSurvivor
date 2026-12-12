@@ -38,9 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
-          # 固定指向本批（batch 6：全量界面图标接线 + Boss 逐帧挥击）的补丁产物；
+          # 固定指向本批（batch 7：技能施法逐帧特效）的补丁产物；
           # 已应用的会被下一步的 reverse-check 拦住。
-          curl -fsSL "https://aka.doubaocdn.com/s/1H1qvHnCF8" -o tools/art_1_2/art_1_2.patch
+          curl -fsSL "https://aka.doubaocdn.com/s/Jqh7NFsX8t" -o tools/art_1_2/art_1_2.patch
           grep -c '^diff --git' tools/art_1_2/art_1_2.patch
 
       - name: Apply code patch
@@ -79,7 +79,7 @@ jobs:
             echo "nothing to commit"
             exit 0
           fi
-          git commit -m "art(1.2): full ui icon wiring, boss frame-by-frame swing"
+          git commit -m "art(1.2): frame-stepped skill cast fx for nine skill families"
           git push
 
       - name: Report status
