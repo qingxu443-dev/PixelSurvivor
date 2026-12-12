@@ -1,50 +1,63 @@
 status=success
-sha=0ade3016340c4058e612f58b06757e0905aa2373
-date=2026-12-12T16:53:08Z
+sha=7f9c0db06be5546cbef10b9adfdb42bff1281604
+date=2026-12-12T17:08:38Z
 --- tracked files ---
 --- art dir ---
 total 324
--rw-r--r-- 1 runner runner  4502 Dec 12 16:53 _batch11_contact.png
--rw-r--r-- 1 runner runner 41401 Dec 12 16:53 _contact_sheet.png
--rw-r--r-- 1 runner runner   803 Dec 12 16:53 boss_furnace_overseer.png
--rw-r--r-- 1 runner runner  7210 Dec 12 16:53 boss_furnace_overseer_sheet.png
--rw-r--r-- 1 runner runner  1507 Dec 12 16:53 boss_warden_zero_ai.png
--rw-r--r-- 1 runner runner 15385 Dec 12 16:53 boss_warden_zero_ai_sheet.png
--rw-r--r-- 1 runner runner   421 Dec 12 16:53 building_ruin_1.png
--rw-r--r-- 1 runner runner   429 Dec 12 16:53 building_ruin_2.png
--rw-r--r-- 1 runner runner  1730 Dec 12 16:53 evac_pad.png
--rw-r--r-- 1 runner runner   261 Dec 12 16:53 facility_alarm_tower.png
--rw-r--r-- 1 runner runner   325 Dec 12 16:53 facility_alarm_tower_active.png
--rw-r--r-- 1 runner runner   276 Dec 12 16:53 facility_alarm_tower_idle.png
--rw-r--r-- 1 runner runner   325 Dec 12 16:53 facility_furnace_valve.png
--rw-r--r-- 1 runner runner   396 Dec 12 16:53 facility_furnace_valve_active.png
--rw-r--r-- 1 runner runner   350 Dec 12 16:53 facility_furnace_valve_idle.png
--rw-r--r-- 1 runner runner   388 Dec 12 16:53 facility_jam_zone.png
--rw-r--r-- 1 runner runner   456 Dec 12 16:53 facility_jam_zone_active.png
--rw-r--r-- 1 runner runner   421 Dec 12 16:53 facility_jam_zone_idle.png
--rw-r--r-- 1 runner runner   246 Dec 12 16:53 facility_power_node.png
--rw-r--r-- 1 runner runner   336 Dec 12 16:53 facility_power_node_active.png
--rw-r--r-- 1 runner runner   295 Dec 12 16:53 facility_power_node_idle.png
--rw-r--r-- 1 runner runner   261 Dec 12 16:53 facility_surveillance_terminal.png
--rw-r--r-- 1 runner runner   336 Dec 12 16:53 facility_surveillance_terminal_active.png
--rw-r--r-- 1 runner runner   286 Dec 12 16:53 facility_surveillance_terminal_idle.png
--rw-r--r-- 1 runner runner   371 Dec 12 16:53 facility_transfer_point.png
--rw-r--r-- 1 runner runner   427 Dec 12 16:53 facility_transfer_point_active.png
--rw-r--r-- 1 runner runner   398 Dec 12 16:53 facility_transfer_point_idle.png
--rw-r--r-- 1 runner runner  2084 Dec 12 16:53 floor_city.png
--rw-r--r-- 1 runner runner  1883 Dec 12 16:53 floor_city_b.png
--rw-r--r-- 1 runner runner  2075 Dec 12 16:53 floor_industrial.png
--rw-r--r-- 1 runner runner  1645 Dec 12 16:53 floor_industrial_b.png
--rw-r--r-- 1 runner runner   148 Dec 12 16:53 icon_back.png
--rw-r--r-- 1 runner runner   147 Dec 12 16:53 icon_bag.png
--rw-r--r-- 1 runner runner   150 Dec 12 16:53 icon_bolt.png
--rw-r--r-- 1 runner runner   136 Dec 12 16:53 icon_book.png
--rw-r--r-- 1 runner runner   182 Dec 12 16:53 icon_burst.png
--rw-r--r-- 1 runner runner   137 Dec 12 16:53 icon_close.png
--rw-r--r-- 1 runner runner   194 Dec 12 16:53 icon_coin.png
--rw-r--r-- 1 runner runner   158 Dec 12 16:53 icon_decoy.png
+-rw-r--r-- 1 runner runner  4502 Dec 12 17:08 _batch11_contact.png
+-rw-r--r-- 1 runner runner 41401 Dec 12 17:08 _contact_sheet.png
+-rw-r--r-- 1 runner runner   803 Dec 12 17:08 boss_furnace_overseer.png
+-rw-r--r-- 1 runner runner  7210 Dec 12 17:08 boss_furnace_overseer_sheet.png
+-rw-r--r-- 1 runner runner  1507 Dec 12 17:08 boss_warden_zero_ai.png
+-rw-r--r-- 1 runner runner 15385 Dec 12 17:08 boss_warden_zero_ai_sheet.png
+-rw-r--r-- 1 runner runner   421 Dec 12 17:08 building_ruin_1.png
+-rw-r--r-- 1 runner runner   429 Dec 12 17:08 building_ruin_2.png
+-rw-r--r-- 1 runner runner  1730 Dec 12 17:08 evac_pad.png
+-rw-r--r-- 1 runner runner   261 Dec 12 17:08 facility_alarm_tower.png
+-rw-r--r-- 1 runner runner   325 Dec 12 17:08 facility_alarm_tower_active.png
+-rw-r--r-- 1 runner runner   276 Dec 12 17:08 facility_alarm_tower_idle.png
+-rw-r--r-- 1 runner runner   325 Dec 12 17:08 facility_furnace_valve.png
+-rw-r--r-- 1 runner runner   396 Dec 12 17:08 facility_furnace_valve_active.png
+-rw-r--r-- 1 runner runner   350 Dec 12 17:08 facility_furnace_valve_idle.png
+-rw-r--r-- 1 runner runner   388 Dec 12 17:08 facility_jam_zone.png
+-rw-r--r-- 1 runner runner   456 Dec 12 17:08 facility_jam_zone_active.png
+-rw-r--r-- 1 runner runner   421 Dec 12 17:08 facility_jam_zone_idle.png
+-rw-r--r-- 1 runner runner   246 Dec 12 17:08 facility_power_node.png
+-rw-r--r-- 1 runner runner   336 Dec 12 17:08 facility_power_node_active.png
+-rw-r--r-- 1 runner runner   295 Dec 12 17:08 facility_power_node_idle.png
+-rw-r--r-- 1 runner runner   261 Dec 12 17:08 facility_surveillance_terminal.png
+-rw-r--r-- 1 runner runner   336 Dec 12 17:08 facility_surveillance_terminal_active.png
+-rw-r--r-- 1 runner runner   286 Dec 12 17:08 facility_surveillance_terminal_idle.png
+-rw-r--r-- 1 runner runner   371 Dec 12 17:08 facility_transfer_point.png
+-rw-r--r-- 1 runner runner   427 Dec 12 17:08 facility_transfer_point_active.png
+-rw-r--r-- 1 runner runner   398 Dec 12 17:08 facility_transfer_point_idle.png
+-rw-r--r-- 1 runner runner  2084 Dec 12 17:08 floor_city.png
+-rw-r--r-- 1 runner runner  1883 Dec 12 17:08 floor_city_b.png
+-rw-r--r-- 1 runner runner  2075 Dec 12 17:08 floor_industrial.png
+-rw-r--r-- 1 runner runner  1645 Dec 12 17:08 floor_industrial_b.png
+-rw-r--r-- 1 runner runner   148 Dec 12 17:08 icon_back.png
+-rw-r--r-- 1 runner runner   147 Dec 12 17:08 icon_bag.png
+-rw-r--r-- 1 runner runner   150 Dec 12 17:08 icon_bolt.png
+-rw-r--r-- 1 runner runner   136 Dec 12 17:08 icon_book.png
+-rw-r--r-- 1 runner runner   182 Dec 12 17:08 icon_burst.png
+-rw-r--r-- 1 runner runner   137 Dec 12 17:08 icon_close.png
+-rw-r--r-- 1 runner runner   194 Dec 12 17:08 icon_coin.png
+-rw-r--r-- 1 runner runner   158 Dec 12 17:08 icon_decoy.png
 --- step log ---
 7
+error: patch failed: core/hero_spec_1_2.gd:67
+error: core/hero_spec_1_2.gd: patch does not apply
+error: patch failed: docs/DEV_1_2_DELIVERY_REPORT.md:798
+error: docs/DEV_1_2_DELIVERY_REPORT.md: patch does not apply
+error: docs/HERO_REDESIGN_R7_R8.md: already exists in working directory
+error: patch failed: main.gd:1
+error: main.gd: patch does not apply
+error: patch failed: systems/lappland_blades.gd:9
+error: systems/lappland_blades.gd: patch does not apply
+error: patch failed: systems/peschta_companion.gd:14
+error: systems/peschta_companion.gd: patch does not apply
+error: tests/hero_nodes_1_2_regression.gd: already exists in working directory
+patch already applied
 Python 3.14.4
 Traceback (most recent call last):
   File "<string>", line 1, in <module>
@@ -53,9 +66,4 @@ ModuleNotFoundError: No module named 'PIL'
 wrote 59 sprites to /home/runner/work/PixelSurvivor/PixelSurvivor/assets/art_1_2
 batch 11: wrote 5 sprites
 66
-[dev/1.2 0ade301] feat(1.2): hero redesign R7-R8 (batch 18)
- 8 files changed, 714 insertions(+), 1028 deletions(-)
- create mode 100644 docs/HERO_REDESIGN_R7_R8.md
- create mode 100644 tests/hero_nodes_1_2_regression.gd
-To https://github.com/qingxu443-dev/PixelSurvivor
-   ccd3923..0ade301  dev/1.2 -> dev/1.2
+nothing to commit
