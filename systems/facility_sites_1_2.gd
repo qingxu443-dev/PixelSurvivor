@@ -396,6 +396,9 @@ static func draw_all(canvas: CanvasItem, sites: Array, time: float, reveal_left:
 			var box := Vector2(span, span * float(tex.get_height()) / float(tex.get_width()))
 			canvas.draw_rect(Rect2((at + Vector2(-box.x * 0.34, box.y * 0.20)).round(), Vector2(box.x * 0.68, 3.0)), Color(0, 0, 0, 0.20))
 			canvas.draw_texture_rect(tex, Rect2((at - Vector2(box.x * 0.5, box.y * 0.72)).round(), box), false, tint)
+		# 状态表现：贴图只给"这是什么"，状态要靠这一层动起来。
+		# 每个状态至少有一处随时间变化的东西，玩家不用读文字也能看出设施在干嘛。
+		_draw_state_accent(canvas, kind, at, str(entry.get("state", "")), time, base)
 		match kind:
 			"power_node":
 				if tex == null:
@@ -458,6 +461,53 @@ static func draw_all(canvas: CanvasItem, sites: Array, time: float, reveal_left:
 		if reveal_left > 0.0:
 			canvas.draw_line(at + Vector2(-INTERACT_RADIUS, 0), at + Vector2(INTERACT_RADIUS, 0), Color(base.r, base.g, base.b, 0.5), 1.0)
 			canvas.draw_line(at + Vector2(0, -INTERACT_RADIUS), at + Vector2(0, INTERACT_RADIUS), Color(base.r, base.g, base.b, 0.5), 1.0)
+
+
+## 状态强调：只画"正在发生的事"，不重复主体外形。
+## 六个设施各有一套：供电上冲、阀门蒸汽、警报扩散、终端扫描线、干扰抖动、撤离读条。
+static func _draw_state_accent(canvas: CanvasItem, kind: String, at: Vector2, state: String, time: float, base: Color) -> void:
+	match kind:
+		"power_node":
+			if state == "activated":
+				# 三道向上冲的能量条，循环上升：读作"在供电"。
+				for i in 3:
+					var t := fmod(time * 1.6 + float(i) / 3.0, 1.0)
+					var h := 10.0 + t * 14.0
+					canvas.draw_line(at + Vector2(-6.0 + float(i) * 6.0, -12.0 - h * 0.4),
+						at + Vector2(-6.0 + float(i) * 6.0, -12.0 - h), Color(base.r, base.g, base.b, 0.55 * (1.0 - t)), 2.0)
+		"furnace_valve":
+			if state in ["operating", "done"]:
+				# 蒸汽：两团向上飘并淡出，越接近完成越密。
+				for i in 2:
+					var t := fmod(time * 0.9 + float(i) * 0.5, 1.0)
+					var puff := at + Vector2(-5.0 + float(i) * 10.0 + sin(t * 6.0) * 2.0, -18.0 - t * 16.0)
+					canvas.draw_circle(puff, 2.0 + t * 3.0, Color(0.78, 0.80, 0.84, 0.22 * (1.0 - t)))
+		"alarm_tower":
+			if state == "alarm":
+				# 警报扩散环：半径一直向外推，节奏比"激活光环"快一倍。
+				for i in 2:
+					var t := fmod(time * 1.8 + float(i) * 0.5, 1.0)
+					canvas.draw_arc(at + Vector2(0, -20.0), 6.0 + t * 26.0, 0.0, TAU, 24, Color(1.0, 0.33, 0.41, 0.65 * (1.0 - t)), 2.0)
+				canvas.draw_circle(at + Vector2(0, -20.0), 4.0, Color(1.0, 0.42, 0.48, 0.85 if int(time * 6.0) % 2 == 0 else 0.35))
+		"surveillance_terminal":
+			if state == "accessed":
+				# 扫描线：一条亮线在屏幕范围内上下扫，说明"已接入、还在读"。
+				var sweep := fmod(time * 0.8, 1.0)
+				var y := at.y - 8.0 + sweep * 14.0
+				canvas.draw_line(Vector2(at.x - 8.0, y), Vector2(at.x + 8.0, y), Color(base.r, base.g, base.b, 0.55), 1.0)
+		"jam_zone":
+			if state == "entered":
+				# 已进入：内圈加一层轻微抖动的锁环，提示"你正在干扰里"。
+				var wobble := sin(time * 12.0) * 1.5
+				canvas.draw_arc(at, 22.0 + wobble, 0.0, TAU, 20, Color(base.r, base.g, base.b, 0.55), 2.0)
+		"transfer_point":
+			if state == "online":
+				# 可撤离：外圈跑一段弧光，中间补三根读数刻度。
+				var spin := time * 2.2
+				canvas.draw_arc(at, 30.0, spin, spin + 1.6, 20, Color(base.r, base.g, base.b, 0.8), 3.0)
+				for i in 3:
+					var a := TAU * float(i) / 3.0 + spin * 0.5
+					canvas.draw_line(at + Vector2.from_angle(a) * 18.0, at + Vector2.from_angle(a) * 24.0, Color(base.r, base.g, base.b, 0.45), 1.0)
 
 
 ## 自检：目录表的六个 ID 必须都有运行时档案；状态与音效键不得缺。

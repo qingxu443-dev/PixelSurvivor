@@ -149,6 +149,8 @@ var city_area_banner_left := 0.0
 const Art12 = preload("res://systems/art_1_2.gd")
 var map_floor_tex: Texture2D = null
 var map_wall_tex: Texture2D = null
+var map_floor_tex_b: Texture2D = null
+var map_wall_tex_b: Texture2D = null
 var map_decals: Array = []
 var hero_move_dir := Vector2.ZERO
 var hero_anim_phase := 0.0
@@ -8255,6 +8257,9 @@ func vfx_cast(who: String, dir: Vector2) -> void:
 ## 优先级把"挨打"放在最前面：被围住的时候如果还在播攻击帧，
 ## 玩家根本看不出自己正在掉血。
 func hero_anim_frame() -> int:
+	# 阵亡优先于一切：宁可少播一次受击，也不要让尸体还在做攻击动作。
+	if dead:
+		return 7
 	if hero_hit_time > 0.0:
 		return 4
 	if hero_skill_time > 0.0:
@@ -8266,7 +8271,8 @@ func hero_anim_frame() -> int:
 	if hero == "semmelweis" and sem_domain_time > 0.0 and move_stick.length() < 0.1:
 		return 3 if int(time * 3.0) % 2 == 0 else 1
 	if move_stick.length() > 0.1:
-		return 5 if int(time * 8.0) % 2 == 0 else 1
+		# 5/6 两拍交替：只切 5/待机 时，待机帧的腿和行走帧差得太多，跑起来像在抽搐。
+		return 5 if int(time * 8.0) % 2 == 0 else 6
 	return int(time * 2.4) % 2
 
 func sprite(id: String, center: Vector2, width: float, tint: Color = Color.WHITE) -> void:
@@ -8376,6 +8382,9 @@ func draw_space() -> void:
 func _build_map_art() -> void:
 	map_floor_tex = _themed_tile_texture("floor")
 	map_wall_tex = _themed_tile_texture("wall")
+	# 第二套地面/墙体：只在部分格子/墙段上盖一层，打散整张图同一张 64 px 贴图的重复感。
+	map_floor_tex_b = _themed_tile_texture("floor_b")
+	map_wall_tex_b = _themed_tile_texture("wall_broken")
 	map_decals = _build_map_decals()
 
 
@@ -8440,6 +8449,12 @@ func _build_map_decals() -> Array:
 			cursor += Vector2.from_angle(angle) * step
 			points.append(cursor)
 		out.append({"kind": "crack", "points": points, "width": rng.randf_range(1.0, 2.5)})
+	# 积水：工业区与城区都有，压在空心地面上的深色椭圆，给地面一点"环境"。
+	for i in range(7):
+		var at := _decal_open_point(rng)
+		if at == Vector2.ZERO:
+			continue
+		out.append({"kind": "puddle", "pos": at, "size": Vector2(rng.randf_range(26.0, 54.0), rng.randf_range(12.0, 22.0))})
 	for i in range(14):
 		var at := _decal_open_point(rng)
 		if at == Vector2.ZERO:
@@ -8501,6 +8516,13 @@ func _draw_map_decals() -> void:
 				draw_polyline(decal["points"], Color(0.30, 0.62, 0.68, 0.14), 1.0)
 			"stripe":
 				draw_line(decal["from"], decal["to"], Color(0.92, 0.68, 0.22, 0.26), 3.0)
+			"puddle":
+				var puddle: Vector2 = decal["pos"]
+				var puddle_size: Vector2 = decal["size"]
+				draw_set_transform(puddle, 0.0, Vector2(1.0, puddle_size.y / maxf(puddle_size.x, 1.0)))
+				draw_circle(Vector2.ZERO, puddle_size.x * 0.5, Color(0.06, 0.08, 0.11, 0.42))
+				draw_circle(Vector2.ZERO, puddle_size.x * 0.42, Color(0.30, 0.42, 0.52, 0.10))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"prop":
 				var prop: Texture2D = Art12.tex(str(decal["key"]))
 				if prop == null:
@@ -8554,6 +8576,19 @@ func _draw_world_walls() -> void:
 	# 地面颗粒：一张 64×64 的主题色纹理平铺，一次 draw call，不做逐格噪点。
 	if map_floor_tex != null:
 		draw_texture_rect(map_floor_tex, MAP, true)
+	# 第二套地面按 256 px 分块稀疏替换（约每 7 块换一块），
+	# 位置由 layout_hash 决定，所以同一 seed 每次落在同样的地方。
+	if map_floor_tex_b != null:
+		var step := 256.0
+		var bx := 0.0
+		while bx < MAP.size.x:
+			var by := 0.0
+			while by < MAP.size.y:
+				var cell_hash := int(hash(str(world_map.get("layout_hash", "")) + ":floor_b:%d:%d" % [int(bx), int(by)]))
+				if absi(cell_hash) % 7 == 0:
+					draw_texture_rect(map_floor_tex_b, Rect2(bx, by, minf(step, MAP.size.x - bx), minf(step, MAP.size.y - by)), true)
+				by += step
+			bx += step
 	var grid := Color(edge_color, 0.06)
 	var x := 0.0
 	while x <= MAP.size.x:
@@ -8570,11 +8605,15 @@ func _draw_world_walls() -> void:
 	for rect in world_map.get("wall_rects", []):
 		var wall_shadow: Rect2 = rect
 		draw_rect(Rect2(wall_shadow.position + Vector2(0, 6), wall_shadow.size), Color(0, 0, 0, 0.16))
+	var wall_tex_alt := map_wall_tex_b if map_wall_tex_b != null else map_wall_tex
 	for rect in world_map.get("wall_rects", []):
 		var wall: Rect2 = rect
 		if map_wall_tex != null:
 			# 墙体走贴图：面板接缝、铆钉、混凝土裂纹都在纹理里，比纯色块更像墙。
-			draw_texture_rect(map_wall_tex, wall, true)
+			# 每 6 段墙换一次破损变体，长墙不会一路都是同一块面板。
+			var segment_hash := int(hash(str(world_map.get("layout_hash", "")) + ":wall:%d:%d" % [int(wall.position.x), int(wall.position.y)]))
+			var tex_pick: Texture2D = wall_tex_alt if absi(segment_hash) % 6 == 0 else map_wall_tex
+			draw_texture_rect(tex_pick, wall, true)
 		else:
 			draw_rect(wall, wall_color)
 	# 顶面高光：只有上边缘受光，和投影一起构成「顶面 + 立面」的读法。
@@ -8674,12 +8713,28 @@ func draw_boss_silhouette(e: Dictionary) -> void:
 	if boss_tex != null:
 		# 手工像素立绘：96×96 一张，按 3.1 倍放大保持像素边。
 		# 假身半透明、暴露期叠一层核心光、重启期指示灯转蓝，状态差异仍然可读。
-		var span := size * 3.1
-		var rect := Rect2((at - Vector2(span, span) * 0.5).round(), Vector2(span, span))
-		draw_texture_rect(boss_tex, rect, false, Color(1, 1, 1, 0.42 if decoy else 1.0))
+		# 没有逐帧序列时用"程序化姿态"承担动作：呼吸缩放、悬浮起伏、朝玩家侧倾、
+		# 阶段/暴露/重启三种染色。这些都不改判定，只改绘制。
+		var phase := int(e.get("boss_phase", 1))
+		var pulse := 1.0 + 0.018 * sin(time * (2.4 if phase < 2 else 3.4))
+		var span := size * 3.1 * pulse
+		var hover := sin(time * (1.7 if boss_id == "warden_zero_ai" else 1.2)) * (size * 0.06 if boss_id == "warden_zero_ai" else size * 0.02)
+		var face: Vector2 = Vector2(pos) - at
+		var lean_px := 0.0
+		if face.length() > 1.0:
+			lean_px = clampf(face.normalized().x, -1.0, 1.0) * size * 0.05
+		var rect := Rect2((at + Vector2(lean_px, hover) - Vector2(span, span) * 0.5).round(), Vector2(span, span))
+		var tint := Color(1, 1, 1, 0.42 if decoy else 1.0)
+		if phase >= 2:
+			# 二阶段整体压红：和"暴露期"的亮光区分开，前者是常驻，后者是瞬态。
+			tint = Color(1.0, 0.86, 0.82, tint.a)
+		if reboot:
+			tint = Color(0.72, 0.90, 1.0, tint.a)
+		draw_texture_rect(boss_tex, rect, false, tint)
 		if exposed:
-			draw_circle(at + Vector2(0, size * 0.06), size * 0.34, Color(base.r, base.g, base.b, 0.18))
-		draw_circle(at + Vector2(0, -size * 0.70), 3.0, Color("7fd6ff") if reboot else Color("ffd05e"))
+			var flash := 0.16 + 0.10 * sin(time * 9.0)
+			draw_circle(at + Vector2(0, size * 0.06), size * 0.34, Color(base.r, base.g, base.b, flash))
+		draw_circle(at + Vector2(0, -size * 0.70 + hover), 3.0, Color("7fd6ff") if reboot else Color("ffd05e"))
 		return
 	if boss_id == "furnace_overseer":
 		draw_rect(Rect2(at + Vector2(-size * 0.60, -size * 0.50), Vector2(size * 1.20, size * 1.06)), Color("1d1512"))

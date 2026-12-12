@@ -3,7 +3,7 @@ extends SceneTree
 ## 1.2 美术包回归（WP6）。
 ##
 ## 验的是「美术包在不在、能不能被代码拿到、尺寸对不对」：
-## 18 张手工像素贴图全部存在且能被 Art12 加载成 Texture2D，地面/墙体是可平铺的
+## 22 张手工像素贴图全部存在且能被 Art12 加载成 Texture2D，地面/墙体是可平铺的
 ## 64×64 / 32×32，Boss 96×96，设施 32×40，道具在 16 px 栅格上。
 ## 画面好不好看归真机验收；这里保证构建不会因为漏图退回到 1.1 的程序化画面。
 
@@ -15,8 +15,12 @@ var assertions := 0
 const EXPECTED := {
 	"floor_industrial": Vector2i(64, 64),
 	"floor_city": Vector2i(64, 64),
+	"floor_industrial_b": Vector2i(64, 64),
+	"floor_city_b": Vector2i(64, 64),
 	"wall_industrial": Vector2i(32, 32),
 	"wall_city": Vector2i(32, 32),
+	"wall_industrial_broken": Vector2i(32, 32),
+	"wall_city_broken": Vector2i(32, 32),
 	"boss_furnace_overseer": Vector2i(96, 96),
 	"boss_warden_zero_ai": Vector2i(96, 96),
 	"facility_power_node": Vector2i(32, 40),

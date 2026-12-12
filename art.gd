@@ -33,7 +33,9 @@ const COLORS := {
 
 ## 六个可玩角色的动作表规格。骨架统一（16×20、同一套帧序），只换材质、
 ## 头饰与武器，这样六个人站在一起高度和体量一致，像同一套素材而不是拼贴。
-## 帧序与塞梅尔维斯一致：0/1 待机、2 攻击、3 技能、4 受击、5 行走。
+## 帧序：0/1 待机、2 攻击、3 技能、4 受击、5/6 行走（两拍）、7 倒地。
+## 5/6 是在 1.2 收尾时补的第二拍：只换腿的那一帧和待机帧只差 8 个像素，
+## 22 px 显示尺寸下几乎看不出在跑；两拍交替才有"迈步"的节奏。
 const HERO_LOOKS := {
 	"mage": {
 		"ink": "2a1420", "skin": "f4c7a4", "skin_shadow": "bd8060",
@@ -156,10 +158,11 @@ static func _paint_pixel_rect(image: Image, frame: int, x: int, y: int, w: int, 
 # 差异只放三处：材质配色、头饰、武器。这样六个人像一套素材，而不是拼贴。
 
 static func _build_hero_sheet(id: String) -> ImageTexture:
-	var image := Image.create(96, 20, false, Image.FORMAT_RGBA8)
+	# 8 帧 × 16 px = 128；帧 7 是倒地（死亡），只在玩家阵亡后播。
+	var image := Image.create(128, 20, false, Image.FORMAT_RGBA8)
 	image.fill(Color(0, 0, 0, 0))
 	var look: Dictionary = HERO_LOOKS.get(id, HERO_LOOKS["mage"])
-	for frame in range(6):
+	for frame in range(8):
 		_paint_hero_frame(image, frame, look)
 	return ImageTexture.create_from_image(image)
 
@@ -167,6 +170,9 @@ static func _build_hero_sheet(id: String) -> ImageTexture:
 static func _paint_hero_frame(image: Image, frame: int, look: Dictionary) -> void:
 	# 姿态只动三样：头部呼吸浮动、躯干前后倾、腿的开合。
 	# 幅度都是 1 像素——27 px 高的角色再大就成"抽搐"了。
+	if frame == 7:
+		_hero_death(image, frame, look)
+		return
 	var bob := 0
 	var lean := 0
 	match frame:
@@ -174,9 +180,9 @@ static func _paint_hero_frame(image: Image, frame: int, look: Dictionary) -> voi
 		2: lean = 1
 		3: bob = -1
 		4: lean = -1
-		# 行走帧也起伏一格：只换两条腿的话一帧只差 8 个像素，
-		# 22 px 的显示尺寸下完全看不出在走路。
+		# 行走两拍都起伏一格，但起伏相位相反：两帧叠起来才像连续迈步。
 		5: bob = -1
+		6: bob = 0
 	_hero_legs(image, frame, look)
 	_hero_torso(image, frame, look, bob, lean)
 	_hero_head(image, frame, look, bob, lean)
@@ -186,6 +192,34 @@ static func _paint_hero_frame(image: Image, frame: int, look: Dictionary) -> voi
 		_paint_pixel_rect(image, frame, 3, 10, 1, 2, Color.WHITE)
 		_paint_pixel_rect(image, frame, 12, 13, 1, 2, Color.WHITE)
 		_paint_pixel_rect(image, frame, 5, 3, 1, 1, Color.WHITE)
+
+
+## 倒地帧（7）：整个人压到画面下沿，头朝右，武器脱手落在左侧。
+## 不做"血迹"和"尸体细节"——这是 16×20 的占位动作，只要一眼读出"倒下了"就够。
+static func _hero_death(image: Image, frame: int, look: Dictionary) -> void:
+	var ink := Color(str(look["ink"]))
+	var coat := Color(str(look["coat"]))
+	var shadow := Color(str(look["coat_shadow"]))
+	var light := Color(str(look["coat_light"]))
+	var skin := Color(str(look["skin"]))
+	var hair := Color(str(look["hair"]))
+	var metal := Color(str(look["metal"]))
+	# 躯干：横躺的 10×4，左右各留 1 px 描边
+	_paint_pixel_rect(image, frame, 3, 14, 11, 5, ink)
+	_paint_pixel_rect(image, frame, 4, 15, 9, 3, coat)
+	_paint_pixel_rect(image, frame, 4, 15, 9, 1, shadow)
+	_paint_pixel_rect(image, frame, 5, 17, 7, 1, light)
+	# 头：落在躯干右侧，脸朝上
+	_paint_pixel_rect(image, frame, 12, 13, 4, 5, ink)
+	_paint_pixel_rect(image, frame, 12, 14, 3, 3, skin)
+	_paint_pixel_rect(image, frame, 11, 13, 4, 1, hair)
+	_paint_pixel_rect(image, frame, 11, 14, 1, 2, hair)
+	# 摊开的披风/衣摆：向左散出去，让轮廓读成"倒下"而不是"站着变矮"
+	_paint_pixel_rect(image, frame, 1, 16, 3, 1, shadow)
+	_paint_pixel_rect(image, frame, 2, 17, 2, 1, shadow)
+	# 脱手的武器
+	_paint_pixel_rect(image, frame, 1, 18, 5, 1, ink)
+	_paint_pixel_rect(image, frame, 1, 18, 4, 1, metal)
 
 
 static func _hero_legs(image: Image, frame: int, look: Dictionary) -> void:
@@ -207,9 +241,14 @@ static func _hero_legs(image: Image, frame: int, look: Dictionary) -> void:
 		return
 	match frame:
 		5:
-			# 行走：一条腿在前、一条在后抬起，与待机帧交替才读得出步态。
+			# 行走第一拍：左腿在前、右腿抬起。
 			_paint_pixel_rect(image, frame, 4, 18, 4, 2, boot)
 			_paint_pixel_rect(image, frame, 9, 17, 3, 2, boot)
+		6:
+			# 行走第二拍：左右互换。两拍共用同一条下摆，只有脚换位置，
+			# 所以看起来是"这一步走完接着下一步"，而不是两套不同的腿。
+			_paint_pixel_rect(image, frame, 3, 17, 3, 2, boot)
+			_paint_pixel_rect(image, frame, 9, 18, 4, 2, boot)
 		3:
 			# 技能：双脚分开站稳，重心下沉。
 			_paint_pixel_rect(image, frame, 3, 18, 4, 2, boot)

@@ -81,6 +81,58 @@ def floor_city():
         rect(d, x, y, rng.randrange(2, 5), rng.randrange(2, 4), stain[:3] + (36,))
     return im
 
+def floor_industrial_b():
+    """工业区第二套地面：大块钢板 + 中间一条格栅带，用来打散单一平铺感。"""
+    im, d = img(64, 64, hexc("282d35"))
+    plate, seam, grate = hexc("31373f"), hexc("191d23"), hexc("232930")
+    light, rust = hexc("474f5c"), hexc("6b4a33")
+    rect(d, 1, 1, 62, 62, plate)
+    d.line([0, 0, 63, 0], fill=light)
+    d.line([0, 0, 0, 63], fill=light)
+    d.line([63, 0, 63, 63], fill=seam)
+    d.line([0, 63, 63, 63], fill=seam)
+    # 格栅带：横向 4 px 一组，读起来像排水沟
+    rect(d, 0, 28, 64, 8, grate)
+    for x in range(0, 64, 4):
+        rect(d, x, 29, 2, 6, seam)
+    for y in (12, 46):
+        d.line([4, y, 59, y], fill=hexc("3d444f"))
+    rng = random.Random(23)
+    noise(im, rng, light, 90, (14, 40))
+    noise(im, rng, seam, 70, (22, 56))
+    for _ in range(6):
+        x, y = rng.randrange(2, 58), rng.randrange(2, 58)
+        if 27 <= y <= 37:
+            continue
+        d.line([x, y, x + rng.randrange(2, 5), y + rng.randrange(-1, 2)], fill=rust[:3] + (55,))
+    return im
+
+
+def floor_city_b():
+    """城区第二套地面：沥青 + 褪色车道线 + 井盖，给大块城区地面换气。"""
+    im, d = img(64, 64, hexc("262320"))
+    base, patch, line = hexc("2e2a26"), hexc("35302a"), hexc("5a5346")
+    grout, stain = hexc("17150f"), hexc("40352a")
+    rect(d, 0, 0, 64, 64, base)
+    for (x, y, w, h) in ((4, 6, 20, 14), (30, 2, 22, 11), (6, 34, 26, 12), (38, 26, 20, 20)):
+        rect(d, x, y, w, h, patch)
+    # 褪色车道线：断续两段，边缘磨掉
+    for x in range(0, 64, 16):
+        rect(d, x + 2, 31, 10, 2, line)
+    rng = random.Random(31)
+    noise(im, rng, hexc("3c3630"), 120, (12, 38))
+    noise(im, rng, grout, 80, (26, 64))
+    # 井盖：同心圆 + 四条横栅
+    d.ellipse([24, 18, 40, 34], fill=hexc("33302b"))
+    d.ellipse([25, 19, 39, 33], outline=hexc("4a453c"))
+    for y in range(21, 33, 3):
+        d.line([27, y, 37, y], fill=hexc("26231f"))
+    for _ in range(5):
+        x, y = rng.randrange(2, 58), rng.randrange(2, 58)
+        rect(d, x, y, rng.randrange(2, 5), rng.randrange(2, 4), stain[:3] + (34,))
+    return im
+
+
 def wall_tile(theme):
     im, d = img(32, 32, hexc("343b46") if theme == "industrial" else hexc("3a3733"))
     if theme == "industrial":
@@ -114,6 +166,37 @@ def wall_tile(theme):
     return im
 
 # ---------------------------------------------------------------- props
+def wall_tile_broken(theme):
+    """破损墙：在标准墙块上开一道缺口露出内部结构，用于转角/受创墙面变体。"""
+    im, d = img(32, 32, hexc("343b46") if theme == "industrial" else hexc("3a3733"))
+    if theme == "industrial":
+        body, inner, edge = hexc("353c47"), hexc("1b2027"), hexc("5b6675")
+        rib = hexc("2a3039")
+        rect(d, 0, 0, 32, 32, body)
+        d.line([0, 0, 31, 0], fill=edge)
+        d.line([0, 31, 31, 31], fill=hexc("1f232a"))
+        for x in (7, 23):
+            rect(d, x, 4, 2, 24, rib)
+        # 缺口：右上角掀掉一块，露出深色内腔和一根断管
+        d.polygon([(20, 8), (31, 8), (31, 20), (24, 16)], fill=inner)
+        d.line([(20, 8), (31, 8)], fill=edge)
+        rect(d, 22, 12, 6, 2, hexc("5a4a3a"))
+        d.line([26, 10, 29, 14], fill=hexc("101418"))
+    else:
+        body, inner, edge = hexc("3a3733"), hexc("17140f"), hexc("565049")
+        rect(d, 0, 0, 32, 32, body)
+        d.line([0, 0, 31, 0], fill=edge)
+        d.line([0, 31, 31, 31], fill=hexc("1d1b18"))
+        # 缺口 + 露出的钢筋
+        d.polygon([(4, 22), (16, 26), (12, 31), (2, 31)], fill=inner)
+        for i in range(3):
+            d.line([6 + i * 3, 23, 8 + i * 3, 30], fill=hexc("6b4a33"))
+        d.line([14, 4, 18, 18], fill=hexc("2a2621"))
+    rng = random.Random(41)
+    noise(im, rng, hexc("151a20") if theme == "industrial" else hexc("241f1a"), 45, (18, 55))
+    return im
+
+
 def prop_crate():
     im, d = img(16, 16)
     ink, body, light, dark = hexc("120f0b"), hexc("6b4a2a"), hexc("8f6638"), hexc("3d2a18")
@@ -334,8 +417,12 @@ def main():
     outs = {}
     outs["floor_industrial"] = floor_industrial()
     outs["floor_city"] = floor_city()
+    outs["floor_industrial_b"] = floor_industrial_b()
+    outs["floor_city_b"] = floor_city_b()
     outs["wall_industrial"] = wall_tile("industrial")
     outs["wall_city"] = wall_tile("city")
+    outs["wall_industrial_broken"] = wall_tile_broken("industrial")
+    outs["wall_city_broken"] = wall_tile_broken("city")
     outs["prop_crate"] = prop_crate()
     outs["prop_barrel"] = prop_barrel()
     outs["prop_pipe"] = prop_pipe()
