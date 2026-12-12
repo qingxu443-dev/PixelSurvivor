@@ -1,50 +1,76 @@
 status=success
-sha=99877b8eb4af11ad8a0679a877dbfc1b696c9005
-date=2026-12-12T12:52:30Z
+sha=78c0ff652513996dd13cb3075043c42ac929fb02
+date=2026-12-12T12:59:06Z
 --- tracked files ---
 --- art dir ---
 total 324
--rw-r--r-- 1 runner runner  4477 Dec 12 12:52 _batch11_contact.png
--rw-r--r-- 1 runner runner 41401 Dec 12 12:52 _contact_sheet.png
--rw-r--r-- 1 runner runner   803 Dec 12 12:52 boss_furnace_overseer.png
--rw-r--r-- 1 runner runner  7649 Dec 12 12:52 boss_furnace_overseer_sheet.png
--rw-r--r-- 1 runner runner  1507 Dec 12 12:52 boss_warden_zero_ai.png
--rw-r--r-- 1 runner runner 15385 Dec 12 12:52 boss_warden_zero_ai_sheet.png
--rw-r--r-- 1 runner runner   421 Dec 12 12:52 building_ruin_1.png
--rw-r--r-- 1 runner runner   429 Dec 12 12:52 building_ruin_2.png
--rw-r--r-- 1 runner runner  1730 Dec 12 12:52 evac_pad.png
--rw-r--r-- 1 runner runner   261 Dec 12 12:52 facility_alarm_tower.png
--rw-r--r-- 1 runner runner   325 Dec 12 12:52 facility_alarm_tower_active.png
--rw-r--r-- 1 runner runner   276 Dec 12 12:52 facility_alarm_tower_idle.png
--rw-r--r-- 1 runner runner   325 Dec 12 12:52 facility_furnace_valve.png
--rw-r--r-- 1 runner runner   396 Dec 12 12:52 facility_furnace_valve_active.png
--rw-r--r-- 1 runner runner   350 Dec 12 12:52 facility_furnace_valve_idle.png
--rw-r--r-- 1 runner runner   388 Dec 12 12:52 facility_jam_zone.png
--rw-r--r-- 1 runner runner   456 Dec 12 12:52 facility_jam_zone_active.png
--rw-r--r-- 1 runner runner   421 Dec 12 12:52 facility_jam_zone_idle.png
--rw-r--r-- 1 runner runner   246 Dec 12 12:52 facility_power_node.png
--rw-r--r-- 1 runner runner   336 Dec 12 12:52 facility_power_node_active.png
--rw-r--r-- 1 runner runner   295 Dec 12 12:52 facility_power_node_idle.png
--rw-r--r-- 1 runner runner   261 Dec 12 12:52 facility_surveillance_terminal.png
--rw-r--r-- 1 runner runner   336 Dec 12 12:52 facility_surveillance_terminal_active.png
--rw-r--r-- 1 runner runner   286 Dec 12 12:52 facility_surveillance_terminal_idle.png
--rw-r--r-- 1 runner runner   371 Dec 12 12:52 facility_transfer_point.png
--rw-r--r-- 1 runner runner   427 Dec 12 12:52 facility_transfer_point_active.png
--rw-r--r-- 1 runner runner   398 Dec 12 12:52 facility_transfer_point_idle.png
--rw-r--r-- 1 runner runner  2084 Dec 12 12:52 floor_city.png
--rw-r--r-- 1 runner runner  1883 Dec 12 12:52 floor_city_b.png
--rw-r--r-- 1 runner runner  2075 Dec 12 12:52 floor_industrial.png
--rw-r--r-- 1 runner runner  1645 Dec 12 12:52 floor_industrial_b.png
--rw-r--r-- 1 runner runner   148 Dec 12 12:52 icon_back.png
--rw-r--r-- 1 runner runner   147 Dec 12 12:52 icon_bag.png
--rw-r--r-- 1 runner runner   150 Dec 12 12:52 icon_bolt.png
--rw-r--r-- 1 runner runner   136 Dec 12 12:52 icon_book.png
--rw-r--r-- 1 runner runner   182 Dec 12 12:52 icon_burst.png
--rw-r--r-- 1 runner runner   137 Dec 12 12:52 icon_close.png
--rw-r--r-- 1 runner runner   194 Dec 12 12:52 icon_coin.png
--rw-r--r-- 1 runner runner   158 Dec 12 12:52 icon_decoy.png
+-rw-r--r-- 1 runner runner  4477 Dec 12 12:59 _batch11_contact.png
+-rw-r--r-- 1 runner runner 41401 Dec 12 12:59 _contact_sheet.png
+-rw-r--r-- 1 runner runner   803 Dec 12 12:59 boss_furnace_overseer.png
+-rw-r--r-- 1 runner runner  7649 Dec 12 12:59 boss_furnace_overseer_sheet.png
+-rw-r--r-- 1 runner runner  1507 Dec 12 12:59 boss_warden_zero_ai.png
+-rw-r--r-- 1 runner runner 15385 Dec 12 12:59 boss_warden_zero_ai_sheet.png
+-rw-r--r-- 1 runner runner   421 Dec 12 12:59 building_ruin_1.png
+-rw-r--r-- 1 runner runner   429 Dec 12 12:59 building_ruin_2.png
+-rw-r--r-- 1 runner runner  1730 Dec 12 12:59 evac_pad.png
+-rw-r--r-- 1 runner runner   261 Dec 12 12:59 facility_alarm_tower.png
+-rw-r--r-- 1 runner runner   325 Dec 12 12:59 facility_alarm_tower_active.png
+-rw-r--r-- 1 runner runner   276 Dec 12 12:59 facility_alarm_tower_idle.png
+-rw-r--r-- 1 runner runner   325 Dec 12 12:59 facility_furnace_valve.png
+-rw-r--r-- 1 runner runner   396 Dec 12 12:59 facility_furnace_valve_active.png
+-rw-r--r-- 1 runner runner   350 Dec 12 12:59 facility_furnace_valve_idle.png
+-rw-r--r-- 1 runner runner   388 Dec 12 12:59 facility_jam_zone.png
+-rw-r--r-- 1 runner runner   456 Dec 12 12:59 facility_jam_zone_active.png
+-rw-r--r-- 1 runner runner   421 Dec 12 12:59 facility_jam_zone_idle.png
+-rw-r--r-- 1 runner runner   246 Dec 12 12:59 facility_power_node.png
+-rw-r--r-- 1 runner runner   336 Dec 12 12:59 facility_power_node_active.png
+-rw-r--r-- 1 runner runner   295 Dec 12 12:59 facility_power_node_idle.png
+-rw-r--r-- 1 runner runner   261 Dec 12 12:59 facility_surveillance_terminal.png
+-rw-r--r-- 1 runner runner   336 Dec 12 12:59 facility_surveillance_terminal_active.png
+-rw-r--r-- 1 runner runner   286 Dec 12 12:59 facility_surveillance_terminal_idle.png
+-rw-r--r-- 1 runner runner   371 Dec 12 12:59 facility_transfer_point.png
+-rw-r--r-- 1 runner runner   427 Dec 12 12:59 facility_transfer_point_active.png
+-rw-r--r-- 1 runner runner   398 Dec 12 12:59 facility_transfer_point_idle.png
+-rw-r--r-- 1 runner runner  2084 Dec 12 12:59 floor_city.png
+-rw-r--r-- 1 runner runner  1883 Dec 12 12:59 floor_city_b.png
+-rw-r--r-- 1 runner runner  2075 Dec 12 12:59 floor_industrial.png
+-rw-r--r-- 1 runner runner  1645 Dec 12 12:59 floor_industrial_b.png
+-rw-r--r-- 1 runner runner   148 Dec 12 12:59 icon_back.png
+-rw-r--r-- 1 runner runner   147 Dec 12 12:59 icon_bag.png
+-rw-r--r-- 1 runner runner   150 Dec 12 12:59 icon_bolt.png
+-rw-r--r-- 1 runner runner   136 Dec 12 12:59 icon_book.png
+-rw-r--r-- 1 runner runner   182 Dec 12 12:59 icon_burst.png
+-rw-r--r-- 1 runner runner   137 Dec 12 12:59 icon_close.png
+-rw-r--r-- 1 runner runner   194 Dec 12 12:59 icon_coin.png
+-rw-r--r-- 1 runner runner   158 Dec 12 12:59 icon_decoy.png
 --- step log ---
 17
+error: assets/art_1_2/boss_furnace_overseer_sheet.png: already exists in working directory
+error: assets/art_1_2/boss_warden_zero_ai_sheet.png: already exists in working directory
+error: assets/art_1_2/evac_pad.png: already exists in working directory
+error: assets/art_1_2/wall_cap_city.png: already exists in working directory
+error: assets/art_1_2/wall_cap_industrial.png: already exists in working directory
+error: docs/ART_1_2_BATCH11.md: already exists in working directory
+error: patch failed: docs/ASSET_LICENSES.md:262
+error: docs/ASSET_LICENSES.md: patch does not apply
+error: patch failed: docs/ASSET_SOURCES.md:171
+error: docs/ASSET_SOURCES.md: patch does not apply
+error: patch failed: docs/CHECKLIST_1_2_STATUS.md:10
+error: docs/CHECKLIST_1_2_STATUS.md: patch does not apply
+error: patch failed: docs/DEV_1_2_DELIVERY_REPORT.md:613
+error: docs/DEV_1_2_DELIVERY_REPORT.md: patch does not apply
+error: patch failed: docs/VERSION.md:11
+error: docs/VERSION.md: patch does not apply
+error: patch failed: main.gd:17
+error: main.gd: patch does not apply
+error: systems/boss_sheet_1_2.gd: already exists in working directory
+error: patch failed: tests/art_1_2_regression.gd:72
+error: tests/art_1_2_regression.gd: patch does not apply
+error: tests/boss_sheet_1_2_regression.gd: already exists in working directory
+error: patch failed: tools/art_1_2/gen_art.py:688
+error: tools/art_1_2/gen_art.py: patch does not apply
+error: tools/art_1_2/gen_extra.py: already exists in working directory
+patch already applied
 Python 3.14.4
 Traceback (most recent call last):
   File "<string>", line 1, in <module>
@@ -53,17 +79,4 @@ ModuleNotFoundError: No module named 'PIL'
 wrote 59 sprites to /home/runner/work/PixelSurvivor/PixelSurvivor/assets/art_1_2
 batch 11: wrote 5 sprites
 66
-[dev/1.2 99877b8] art(1.2): boss frame sheets + wall caps + evac pad (batch 11)
- 19 files changed, 2116 insertions(+), 39 deletions(-)
- create mode 100644 assets/art_1_2/_batch11_contact.png
- create mode 100644 assets/art_1_2/boss_furnace_overseer_sheet.png
- create mode 100644 assets/art_1_2/boss_warden_zero_ai_sheet.png
- create mode 100644 assets/art_1_2/evac_pad.png
- create mode 100644 assets/art_1_2/wall_cap_city.png
- create mode 100644 assets/art_1_2/wall_cap_industrial.png
- create mode 100644 docs/ART_1_2_BATCH11.md
- create mode 100644 systems/boss_sheet_1_2.gd
- create mode 100644 tests/boss_sheet_1_2_regression.gd
- create mode 100644 tools/art_1_2/gen_extra.py
-To https://github.com/qingxu443-dev/PixelSurvivor
-   bfc25ea..99877b8  dev/1.2 -> dev/1.2
+nothing to commit
