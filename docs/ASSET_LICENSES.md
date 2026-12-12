@@ -222,3 +222,10 @@
 [VFX_RESOURCE_SELECTION_AND_INTEGRATION.md](VFX_RESOURCE_SELECTION_AND_INTEGRATION.md)。
 统一口径：A-01 / A-02 / U-01 来源页标示 CC0；U-02 已弃用；**像素 UI Sci-Fi 与
 Crisp 均为 CC BY 4.0，需署名**，不可笼统写作「全部 CC0」。
+
+## 1.2 自制像素贴图（assets/art_1_2）
+
+- 来源：本项目自制，`tools/art_1_2/gen_art.py` 用 PIL 逐像素绘制，无第三方素材、无 AI 生成。
+- 许可：随项目发布，视同项目自有素材（CC0 口径），不含外部署名义务。
+- 清单：2 套地面、2 套墙体、6 件道具、6 类设施、2 个 Boss 立绘；`_contact_sheet.png` 仅审阅用。
+- 维护：改图先改生成器再重跑，不要手改 PNG，否则下次生成会把改动覆盖。

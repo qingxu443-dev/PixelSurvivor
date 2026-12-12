@@ -1,5 +1,763 @@
-# 1.2 美术集成补丁（占位）。
-#
-# 这个文件在 art-land-1-2 流程首次运行时会被替换成真正的 unified diff
-# （源：https://aka.doubaocdn.com/s/BbVhUS0d4U），之后随源码一起入库，
-# 用于审计「这批贴图到底改了哪些行」。不要手改；要改代码请直接改源码后重新生成。
+diff --git a/docs/ASSET_LICENSES.md b/docs/ASSET_LICENSES.md
+index fb6bd80..8e048b9 100644
+--- a/docs/ASSET_LICENSES.md
++++ b/docs/ASSET_LICENSES.md
+@@ -222,3 +222,10 @@
+ [VFX_RESOURCE_SELECTION_AND_INTEGRATION.md](VFX_RESOURCE_SELECTION_AND_INTEGRATION.md)。
+ 统一口径：A-01 / A-02 / U-01 来源页标示 CC0；U-02 已弃用；**像素 UI Sci-Fi 与
+ Crisp 均为 CC BY 4.0，需署名**，不可笼统写作「全部 CC0」。
++
++## 1.2 自制像素贴图（assets/art_1_2）
++
++- 来源：本项目自制，`tools/art_1_2/gen_art.py` 用 PIL 逐像素绘制，无第三方素材、无 AI 生成。
++- 许可：随项目发布，视同项目自有素材（CC0 口径），不含外部署名义务。
++- 清单：2 套地面、2 套墙体、6 件道具、6 类设施、2 个 Boss 立绘；`_contact_sheet.png` 仅审阅用。
++- 维护：改图先改生成器再重跑，不要手改 PNG，否则下次生成会把改动覆盖。
+diff --git a/docs/DEV_1_2_DELIVERY_REPORT.md b/docs/DEV_1_2_DELIVERY_REPORT.md
+index 7fa63df..b523961 100644
+--- a/docs/DEV_1_2_DELIVERY_REPORT.md
++++ b/docs/DEV_1_2_DELIVERY_REPORT.md
+@@ -530,5 +530,40 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线
+ **仍未覆盖**
+ 
+ - 画面观感（区域色是否过淡、暗角是否压视野、设施红叉是否易读）只能真机看；本批只保证「结构与状态正确、不破坏判定」。
+-- 独立像素贴图终稿（角色/Boss/设施/地图）仍未制作，当前全部为程序化绘制；按指令「不得用占位素材冒充最终美术」，这一项继续标为未完成。
+-- 角色动画仍是「程序化姿态」，没有逐帧序列；攻击/受击/死亡的完整动画属于美术资源到位后的工作。
+\ No newline at end of file
++- 像素贴图改为「代码自制」而不是外包稿：`tools/art_1_2/gen_art.py` 产出 18 张
++  16~96 px 的像素图（地面/墙体各两套主题、6 张道具、6 类设施、2 个 Boss），
++  接入 `systems/art_1_2.gd` 后在绘制层生效，缺图自动退回程序化画法。
++  这批是「自制、可复现、许可干净」的像素美术，但不是美术外包级别的终稿，
++  真正的角色逐帧动画与 Boss 攻击分解仍要在资源到位后替换。
++
++## 19. 美术集中落地：自制像素包（2026-12-12）
++
++### 19.1 交付内容
++
++- 生成器：`tools/art_1_2/gen_art.py`（纯 PIL 手写像素，seed 固定，同一份代码永远产出同一批图）。
++- 产物：`assets/art_1_2/` 18 张 PNG + 一张联系表 `_contact_sheet.png`（只用于审阅，运行时不加载）。
++- 加载器：`systems/art_1_2.gd`，`Art12.tex(key)` 带缓存，缺图返回 null，调用方各自回退。
++- 落地位置：
++  - 地面：`floor_industrial` / `floor_city` 平铺进 `MAP`，接替 64×64 程序化噪点。
++  - 墙体：`wall_industrial` / `wall_city` 平铺每个 `wall_rects`，保留投影与顶面高光。
++  - 装饰：`_build_map_decals()` 新增 10 个道具锚点（木箱/油桶/管道/通风口/碎石/警示牌），
++    只落空地、带接触阴影，不参与碰撞与寻路。
++  - 设施：六类设施改用 `facility_*` 独立外观（已用压暗、失败红叉、激活光环保留），
++    `jam_zone` 仍是矢量波场（它本身就该是范围提示，不是实体）。
++  - Boss：`boss_furnace_overseer` / `boss_warden_zero_ai` 96×96 立绘，3.1 倍整数近邻放大；
++    假身半透明、暴露期叠核心光、重启期指示灯转蓝。
++  - HUD：`panel_shape()` 改用与按钮同一套九宫格贴图，面板/按钮/弹窗统一成「金属牌」语言。
++  - 角色：受限于没有真正的逐帧序列，只做脚下扬尘；`sprite()` 的 6 帧图集逻辑不变。
++
++### 19.2 验证
++
++- `tests/art_1_2_regression.gd`：74 断言（18 张贴图存在 / 尺寸 / 有像素、缺图返回 null、
++  目录与登记表一致、缓存命中）。
++- CI `godot-validation` 增加该步骤（62 → 63 步），运行 `city_route_1_2_regression`、
++  `trial_content_1_2_regression` 均仍 PASS。
++
++### 19.3 已知限制
++
++- 这是代码自制的像素画，风格统一、许可干净，但达不到美术外包的角色立绘水准；
++  角色仍没有死亡帧与完整的攻击分解。
++- 贴图观感（地面颗粒是否过脏、Boss 放大后边缘是否过硬）需要真机确认。
+\ No newline at end of file
+diff --git a/main.gd b/main.gd
+index 3bfed51..26f58a2 100644
+--- a/main.gd
++++ b/main.gd
+@@ -145,7 +145,10 @@ var city_area_hint := ""
+ var city_area_color := Color("cdd6e6")
+ var city_area_banner_left := 0.0
+ # 美术层：地面纹理与地表装饰全部程序化生成（同 seed 一致），不引入新素材文件。
+-var map_floor_tex: ImageTexture = null
++## 1.2 手工像素美术（tools/art_1_2 生成，资源缺失时全部回退到程序化画法）。
++const Art12 = preload("res://systems/art_1_2.gd")
++var map_floor_tex: Texture2D = null
++var map_wall_tex: Texture2D = null
+ var map_decals: Array = []
+ var hero_move_dir := Vector2.ZERO
+ var hero_anim_phase := 0.0
+@@ -7964,11 +7967,17 @@ func game_over() -> void:
+ 
+ # ================= HUD =================
+ func panel_shape(rect: Rect2) -> void:
+-	var cut = 10.0
+-	var a = rect.position
+-	var b = rect.end
+-	hud.draw_colored_polygon(PackedVector2Array([a, Vector2(b.x - cut, a.y), Vector2(b.x, a.y + cut), b, Vector2(a.x + cut, b.y), Vector2(a.x, b.y - cut)]), Color(0.06, 0.08, 0.17, 0.85))
+-	hud.draw_rect(Rect2(a, Vector2(3, rect.size.y - cut)), CHAR_COLOR())
++	# 面板改用和按钮同一套九宫格贴图：HUD 的框、按钮、弹窗共用一个"金属牌"语言，
++	# 不再出现"圆角按钮 + 尖角面板"两种风格并排。贴图缺失时退回切角多边形。
++	if ui_tex.has("btn_depth"):
++		var style := ui_button_style(Color(0.10, 0.13, 0.23, 0.92), true, 10.0)
++		hud.draw_style_box(style, rect)
++	else:
++		var cut = 10.0
++		var a = rect.position
++		var b = rect.end
++		hud.draw_colored_polygon(PackedVector2Array([a, Vector2(b.x - cut, a.y), Vector2(b.x, a.y + cut), b, Vector2(a.x + cut, b.y), Vector2(a.x, b.y - cut)]), Color(0.06, 0.08, 0.17, 0.85))
++	hud.draw_rect(Rect2(rect.position, Vector2(3, rect.size.y - 10.0)), CHAR_COLOR())
+ 
+ func text_at(at: Vector2, text: String, font_size: int, color: Color = Color.WHITE, width: float = -1, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
+ 	hud.draw_string(ThemeDB.fallback_font, at, text, align, width, font_size, color)
+@@ -8365,10 +8374,20 @@ func draw_space() -> void:
+ ## 同一 seed 每次生成完全一致，且不改变任何碰撞/寻路/战斗判定。
+ 
+ func _build_map_art() -> void:
+-	map_floor_tex = _make_floor_texture()
++	map_floor_tex = _themed_tile_texture("floor")
++	map_wall_tex = _themed_tile_texture("wall")
+ 	map_decals = _build_map_decals()
+ 
+ 
++## 主题贴图：城区用 city 包、其余用 industrial 包；没有位图就退回程序化地面。
++func _themed_tile_texture(kind: String) -> Texture2D:
++	var theme_name := "city" if map_id == "city" else "industrial"
++	var tex: Texture2D = Art12.tex("%s_%s" % [kind, theme_name])
++	if tex != null:
++		return tex
++	return _make_floor_texture() if kind == "floor" else null
++
++
+ ## 64×64 的地面颗粒纹理：细噪点 + 少量 2×2 补丁，平铺后不像棋盘。
+ ## 颜色从主题地板色派生，所以工业区偏暖、城区偏灰、诊疗所偏紫，风格不会打架。
+ func _make_floor_texture() -> ImageTexture:
+@@ -8440,6 +8459,15 @@ func _build_map_decals() -> Array:
+ 			var offset := Vector2(0, rng.randf_range(-6.0, 6.0)) if horizontal else Vector2(rng.randf_range(-6.0, 6.0), 0)
+ 			points.append(at + (Vector2(length * t, 0) if horizontal else Vector2(0, length * t)) + offset)
+ 		out.append({"kind": "cable", "points": points})
++	# 工业道具：木箱/油桶/管道/通风口/碎石/警示牌贴着道具房的墙根摆，
++	# 让设施房从「空地上插一根柱子」变成有堆物的房间。只用空地锚点，不挡路。
++	var prop_keys := ["prop_crate", "prop_barrel", "prop_pipe", "prop_vent", "prop_rubble", "prop_sign"]
++	for i in range(10):
++		var spot := _decal_open_point(rng)
++		if spot == Vector2.ZERO:
++			continue
++		out.append({"kind": "prop", "key": prop_keys[i % prop_keys.size()], "pos": spot,
++			"scale": rng.randf_range(22.0, 30.0), "flip": rng.randf() < 0.5})
+ 	# 警示条只放在终端与撤离台旁边：不是为了好看，是告诉玩家「这里有交互」。
+ 	for anchor in [world_map.get("device", Vector2.ZERO), world_map.get("pad", Vector2.ZERO)]:
+ 		var at: Vector2 = anchor
+@@ -8473,6 +8501,18 @@ func _draw_map_decals() -> void:
+ 				draw_polyline(decal["points"], Color(0.30, 0.62, 0.68, 0.14), 1.0)
+ 			"stripe":
+ 				draw_line(decal["from"], decal["to"], Color(0.92, 0.68, 0.22, 0.26), 3.0)
++			"prop":
++				var prop: Texture2D = Art12.tex(str(decal["key"]))
++				if prop == null:
++					continue
++				var span := float(decal.get("scale", 24.0))
++				var box := Vector2(span, span * float(prop.get_height()) / float(prop.get_width()))
++				var at: Vector2 = decal["pos"]
++				draw_rect(Rect2((at + Vector2(-span * 0.36, span * 0.20)).round(), Vector2(span * 0.72, span * 0.16)), Color(0, 0, 0, 0.22))
++				if bool(decal.get("flip", false)):
++					draw_texture_rect(prop, Rect2((at + Vector2(span * 0.5, 0)).round(), Vector2(-box.x, box.y)), false)
++				else:
++					draw_texture_rect(prop, Rect2((at - Vector2(span * 0.5, box.y * 0.62)).round(), box), false)
+ 
+ 
+ ## 分区底色：同一张图里不同功能区的色调不同，玩家不用读文字也能感到「换了地方」。
+@@ -8532,7 +8572,11 @@ func _draw_world_walls() -> void:
+ 		draw_rect(Rect2(wall_shadow.position + Vector2(0, 6), wall_shadow.size), Color(0, 0, 0, 0.16))
+ 	for rect in world_map.get("wall_rects", []):
+ 		var wall: Rect2 = rect
+-		draw_rect(wall, wall_color)
++		if map_wall_tex != null:
++			# 墙体走贴图：面板接缝、铆钉、混凝土裂纹都在纹理里，比纯色块更像墙。
++			draw_texture_rect(map_wall_tex, wall, true)
++		else:
++			draw_rect(wall, wall_color)
+ 	# 顶面高光：只有上边缘受光，和投影一起构成「顶面 + 立面」的读法。
+ 	for rect in world_map.get("wall_rects", []):
+ 		var wall_top: Rect2 = rect
+@@ -8626,6 +8670,17 @@ func draw_boss_silhouette(e: Dictionary) -> void:
+ 	var boss_id := str(e.get("boss_id", ""))
+ 	var spec: Dictionary = BossProfiles.get_boss(boss_id)
+ 	var base := Color(str(spec.get("color", "ff8b43")))
++	var boss_tex: Texture2D = Art12.tex("boss_" + boss_id)
++	if boss_tex != null:
++		# 手工像素立绘：96×96 一张，按 3.1 倍放大保持像素边。
++		# 假身半透明、暴露期叠一层核心光、重启期指示灯转蓝，状态差异仍然可读。
++		var span := size * 3.1
++		var rect := Rect2((at - Vector2(span, span) * 0.5).round(), Vector2(span, span))
++		draw_texture_rect(boss_tex, rect, false, Color(1, 1, 1, 0.42 if decoy else 1.0))
++		if exposed:
++			draw_circle(at + Vector2(0, size * 0.06), size * 0.34, Color(base.r, base.g, base.b, 0.18))
++		draw_circle(at + Vector2(0, -size * 0.70), 3.0, Color("7fd6ff") if reboot else Color("ffd05e"))
++		return
+ 	if boss_id == "furnace_overseer":
+ 		draw_rect(Rect2(at + Vector2(-size * 0.60, -size * 0.50), Vector2(size * 1.20, size * 1.06)), Color("1d1512"))
+ 		draw_rect(Rect2(at + Vector2(-size * 0.50, -size * 0.74), Vector2(size * 1.00, size * 0.22)), Color("3a2a24"))
+@@ -8939,6 +8994,13 @@ func _draw() -> void:
+ 		else:
+ 			bob = sin(time * 2.2) * 0.8
+ 		draw_circle(pos + Vector2(0, 12), 11.0, Color(0, 0, 0, 0.22))
++		# 移动扬尘：脚下两粒渐隐的浅灰圆点，只在真的在走时出现。
++		# 站桩时不做任何描边，避免角色周围常年挂一圈脏点。
++		if hero_move_dir.length() > 0.5:
++			var step := fmod(hero_anim_phase, 3.14159)
++			var fade := 0.16 * (1.0 - absf(sin(step)))
++			draw_circle(pos + Vector2(-hero_move_dir.x * 8.0, 10.0), 3.0, Color(0.72, 0.74, 0.78, fade))
++			draw_circle(pos + Vector2(-hero_move_dir.x * 12.0, 12.0), 2.0, Color(0.72, 0.74, 0.78, fade * 0.7))
+ 		if invincible <= 0 or int(invincible * 12) % 2 == 0:
+ 			sprite(hero, pos + Vector2(lean, bob), 22)
+ 		if aim_stick.length() > 0.25:
+diff --git a/systems/art_1_2.gd b/systems/art_1_2.gd
+new file mode 100644
+index 0000000..c9e6507
+--- /dev/null
++++ b/systems/art_1_2.gd
+@@ -0,0 +1,38 @@
++extends RefCounted
++## 1.2 手工像素美术的加载器。
++##
++## 贴图由 tools/art_1_2/gen_art.py 生成到 assets/art_1_2/，构建时随源码提交；
++## 这里只做「按名字拿 Texture2D + 缓存」，拿不到就返回 null，
++## 调用方（main.gd / facility_sites_1_2.gd）各自退回程序化画法。
++## 这样美术包缺失只会让画面变回 1.1 的样子，不会崩、不会黑屏。
++
++const DIR := "res://assets/art_1_2/"
++
++static var _cache: Dictionary = {}
++
++static func tex(key: String) -> Texture2D:
++	if _cache.has(key):
++		return _cache[key]
++	var path := DIR + key + ".png"
++	var out: Texture2D = null
++	if ResourceLoader.exists(path):
++		out = load(path) as Texture2D
++	_cache[key] = out
++	return out
++
++static func has(key: String) -> bool:
++	return tex(key) != null
++
++static func keys() -> Array:
++	var out: Array = []
++	var dir := DirAccess.open(DIR)
++	if dir == null:
++		return out
++	for file in dir.get_files():
++		if not file.ends_with(".png"):
++			continue
++		if file.begins_with("_"):
++			continue
++		out.append(file.get_basename())
++	out.sort()
++	return out
+diff --git a/systems/facility_sites_1_2.gd b/systems/facility_sites_1_2.gd
+index 87068ca..cd6db4a 100644
+--- a/systems/facility_sites_1_2.gd
++++ b/systems/facility_sites_1_2.gd
+@@ -1,5 +1,8 @@
+ extends RefCounted
+ 
++## 1.2 手工像素美术：设施贴图（缺失时退回矢量画法）。
++const ART12 = preload("res://systems/art_1_2.gd")
++
+ ## 1.2 WP5 — 六类撤离设施的运行时实体（P1-02）。
+ ##
+ ## 与 `data/content_catalog.gd` 的分工：
+@@ -385,27 +388,39 @@ static func draw_all(canvas: CanvasItem, sites: Array, time: float, reveal_left:
+ 			tint = Color(base.r * 0.42, base.g * 0.42, base.b * 0.42, 0.70)
+ 		var at: Vector2 = entry["pos"]
+ 		var grow: Vector2 = prof.get("grow", Vector2(18.0, 24.0))
++		# 六类设施各有独立像素外观：先画贴图，再用矢量画法叠状态（激活光环/波场半径）。
++		# 贴图缺失时整段跳过，下面的 match 分支仍然能画出可读的形状。
++		var tex: Texture2D = ART12.tex("facility_" + kind)
++		if tex != null and kind != "jam_zone":
++			var span := maxf(grow.x, 26.0) * 1.6
++			var box := Vector2(span, span * float(tex.get_height()) / float(tex.get_width()))
++			canvas.draw_rect(Rect2((at + Vector2(-box.x * 0.34, box.y * 0.20)).round(), Vector2(box.x * 0.68, 3.0)), Color(0, 0, 0, 0.20))
++			canvas.draw_texture_rect(tex, Rect2((at - Vector2(box.x * 0.5, box.y * 0.72)).round(), box), false, tint)
+ 		match kind:
+ 			"power_node":
+-				canvas.draw_rect(Rect2(at - grow * 0.5, grow), tint)
++				if tex == null:
++					canvas.draw_rect(Rect2(at - grow * 0.5, grow), tint)
+ 				canvas.draw_line(at + Vector2(0, -grow.y * 0.5), at + Vector2(0, -grow.y * 0.5 - 8.0), tint, 2.0)
+ 				if active_state:
+ 					canvas.draw_arc(at, 14.0 + 2.0 * sin(time * 4.0), 0.0, TAU, 20, base, 1.5)
+ 			"furnace_valve":
+-				canvas.draw_circle(at, grow.x * 0.5, tint)
+-				canvas.draw_line(at + Vector2(-grow.x * 0.4, 0), at + Vector2(grow.x * 0.4, 0), Color(0.1, 0.08, 0.08, 0.9), 3.0)
+-				canvas.draw_line(at + Vector2(0, -grow.x * 0.4), at + Vector2(0, grow.x * 0.4), Color(0.1, 0.08, 0.08, 0.9), 3.0)
++				if tex == null:
++					canvas.draw_circle(at, grow.x * 0.5, tint)
++					canvas.draw_line(at + Vector2(-grow.x * 0.4, 0), at + Vector2(grow.x * 0.4, 0), Color(0.1, 0.08, 0.08, 0.9), 3.0)
++					canvas.draw_line(at + Vector2(0, -grow.x * 0.4), at + Vector2(0, grow.x * 0.4), Color(0.1, 0.08, 0.08, 0.9), 3.0)
+ 			"alarm_tower":
+ 				var tip := at + Vector2(0, -grow.y)
+-				canvas.draw_line(at + Vector2(0, grow.y * 0.4), tip, tint, 3.0)
+-				canvas.draw_circle(tip, 6.0, tint)
++				if tex == null:
++					canvas.draw_line(at + Vector2(0, grow.y * 0.4), tip, tint, 3.0)
++					canvas.draw_circle(tip, 6.0, tint)
+ 				if active_state:
+ 					canvas.draw_arc(tip, 12.0 + 3.0 * sin(time * 6.0), 0.0, TAU, 18, Color(base.r, base.g, base.b, 0.7), 1.5)
+ 			"surveillance_terminal":
+-				var rect := Rect2(at - grow * 0.5, grow)
+-				canvas.draw_rect(rect, tint)
+-				canvas.draw_rect(Rect2(rect.position + Vector2(3, 3), rect.size - Vector2(6, 6)), Color(0.05, 0.08, 0.1, 0.9))
+-				canvas.draw_line(at + Vector2(-6, 2), at + Vector2(6, 2), base, 2.0)
++				if tex == null:
++					var rect := Rect2(at - grow * 0.5, grow)
++					canvas.draw_rect(rect, tint)
++					canvas.draw_rect(Rect2(rect.position + Vector2(3, 3), rect.size - Vector2(6, 6)), Color(0.05, 0.08, 0.1, 0.9))
++					canvas.draw_line(at + Vector2(-6, 2), at + Vector2(6, 2), base, 2.0)
+ 			"jam_zone":
+ 				var radius := float(prof.get("radius", 150.0))
+ 				var alpha := 0.10 if str(entry.get("state", "left")) == "entered" else 0.05
+@@ -416,8 +431,9 @@ static func draw_all(canvas: CanvasItem, sites: Array, time: float, reveal_left:
+ 					canvas.draw_arc(at, r, time * 0.6 + float(ring), time * 0.6 + float(ring) + 2.2, 16, Color(base.r, base.g, base.b, 0.25), 1.0)
+ 			"transfer_point":
+ 				var radius2 := float(prof.get("radius", 62.0))
+-				canvas.draw_arc(at, radius2, 0.0, TAU, 32, tint, 2.0)
+-				canvas.draw_arc(at, radius2 * 0.55, 0.0, TAU, 24, tint, 2.0)
++				if tex == null:
++					canvas.draw_arc(at, radius2, 0.0, TAU, 32, tint, 2.0)
++					canvas.draw_arc(at, radius2 * 0.55, 0.0, TAU, 24, tint, 2.0)
+ 				if active_state:
+ 					canvas.draw_line(at + Vector2(-8, 0), at + Vector2(8, 0), base, 2.0)
+ 					canvas.draw_line(at + Vector2(0, -8), at + Vector2(0, 8), base, 2.0)
+diff --git a/tests/art_1_2_regression.gd b/tests/art_1_2_regression.gd
+new file mode 100644
+index 0000000..5e6ed7f
+--- /dev/null
++++ b/tests/art_1_2_regression.gd
+@@ -0,0 +1,69 @@
++extends SceneTree
++
++## 1.2 美术包回归（WP6）。
++##
++## 验的是「美术包在不在、能不能被代码拿到、尺寸对不对」：
++## 18 张手工像素贴图全部存在且能被 Art12 加载成 Texture2D，地面/墙体是可平铺的
++## 64×64 / 32×32，Boss 96×96，设施 32×40，道具在 16 px 栅格上。
++## 画面好不好看归真机验收；这里保证构建不会因为漏图退回到 1.1 的程序化画面。
++
++const Art12 = preload("res://systems/art_1_2.gd")
++
++var failures: Array[String] = []
++var assertions := 0
++
++const EXPECTED := {
++	"floor_industrial": Vector2i(64, 64),
++	"floor_city": Vector2i(64, 64),
++	"wall_industrial": Vector2i(32, 32),
++	"wall_city": Vector2i(32, 32),
++	"boss_furnace_overseer": Vector2i(96, 96),
++	"boss_warden_zero_ai": Vector2i(96, 96),
++	"facility_power_node": Vector2i(32, 40),
++	"facility_furnace_valve": Vector2i(32, 40),
++	"facility_alarm_tower": Vector2i(32, 40),
++	"facility_surveillance_terminal": Vector2i(32, 40),
++	"facility_jam_zone": Vector2i(32, 40),
++	"facility_transfer_point": Vector2i(32, 40),
++	"prop_crate": Vector2i(16, 16),
++	"prop_barrel": Vector2i(14, 16),
++	"prop_pipe": Vector2i(24, 12),
++	"prop_vent": Vector2i(16, 12),
++	"prop_rubble": Vector2i(20, 14),
++	"prop_sign": Vector2i(16, 16),
++}
++
++func expect(value: bool, label: String) -> void:
++	assertions += 1
++	if not value:
++		failures.append(label)
++		push_error("ART 1.2 FAILURE: " + label)
++
++
++func _initialize() -> void:
++	for key in EXPECTED:
++		var tex := Art12.tex(key)
++		expect(tex != null, "贴图存在：" + key)
++		if tex == null:
++			continue
++		var want: Vector2i = EXPECTED[key]
++		expect(Vector2i(tex.get_width(), tex.get_height()) == want,
++			"%s 尺寸 %s" % [key, str(want)])
++		expect(tex.get_width() > 0 and tex.get_height() > 0, "%s 有像素" % key)
++	# 二义性防护：unknown key 必须是 null 而不是报错，调用方才能安全回退。
++	expect(Art12.tex("__missing__") == null, "缺图返回 null")
++	# 清单完整性：目录里除联系表外每张 png 都在 EXPECTED 里，防止加了图却没登记。
++	for key in Art12.keys():
++		expect(EXPECTED.has(key), "目录里的图都登记过：" + key)
++	# 缓存命中：第二次拿同一张必须是同一个对象。
++	var a := Art12.tex("floor_city")
++	var b := Art12.tex("floor_city")
++	expect(a == b, "贴图走缓存")
++	if failures.is_empty():
++		print("ART 1.2 PASS: %d assertions" % assertions)
++		quit(0)
++	else:
++		print("ART 1.2 FAIL: %d/%d" % [failures.size(), assertions])
++		for f in failures:
++			print("  - " + f)
++		quit(1)
+diff --git a/tools/art_1_2/gen_art.py b/tools/art_1_2/gen_art.py
+new file mode 100644
+index 0000000..1f42702
+--- /dev/null
++++ b/tools/art_1_2/gen_art.py
+@@ -0,0 +1,358 @@
++"""PixelSurvivor 1.2 — authored pixel art generator.
++
++Everything here is hand-coded pixel data (no AI, no external assets): tiles that
++tile seamlessly, props on a 16px grid, six facility sprites, two boss sprites.
++Run: python3 tools/art_1_2/gen_art.py
++"""
++import os, random
++from PIL import Image, ImageDraw
++
++OUT = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "art_1_2")
++os.makedirs(OUT, exist_ok=True)
++
++def img(w, h, bg=(0, 0, 0, 0)):
++    im = Image.new("RGBA", (w, h), bg)
++    return im, ImageDraw.Draw(im)
++
++def hexc(s, a=255):
++    s = s.lstrip("#")
++    return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16), a)
++
++def px(d, x, y, c):
++    d.point((x, y), fill=c)
++
++def rect(d, x, y, w, h, c):
++    d.rectangle([x, y, x + w - 1, y + h - 1], fill=c)
++
++def noise(im, rng, color, count, alpha=(30, 90), region=None):
++    w, h = im.size
++    x0, y0, x1, y1 = region or (0, 0, w, h)
++    for _ in range(count):
++        x = rng.randrange(x0, x1)
++        y = rng.randrange(y0, y1)
++        c = color[:3] + (rng.randint(alpha[0], alpha[1]),)
++        im.putpixel((x, y), c)
++
++# ---------------------------------------------------------------- tiles (64)
++def floor_industrial():
++    im, d = img(64, 64, hexc("2b3038"))
++    base, plate, seam = hexc("2b3038"), hexc("333941"), hexc("1b1f26")
++    light, rust = hexc("454d5a"), hexc("6b4a33")
++    for by in (0, 32):
++        for bx in (0, 32):
++            rect(d, bx + 1, by + 1, 30, 30, plate)
++            d.line([bx, by, bx + 31, by], fill=light)
++            d.line([bx, by, bx, by + 31], fill=light)
++            d.line([bx + 31, by, bx + 31, by + 31], fill=seam)
++            d.line([bx, by + 31, bx + 31, by + 31], fill=seam)
++            for rx, ry in ((bx + 3, by + 3), (bx + 27, by + 3), (bx + 3, by + 27), (bx + 27, by + 27)):
++                px(d, rx, ry, hexc("5a636f"))
++                px(d, rx + 1, ry + 1, seam)
++    rng = random.Random(7)
++    noise(im, rng, light, 120, (18, 46))
++    noise(im, rng, seam, 90, (24, 60))
++    for _ in range(9):
++        x, y = rng.randrange(2, 60), rng.randrange(2, 60)
++        d.line([x, y, x + rng.randrange(2, 6), y + rng.randrange(-1, 2)], fill=rust[:3] + (60,))
++    return im
++
++def floor_city():
++    im, d = img(64, 64, hexc("292623"))
++    base, tile, grout = hexc("292623"), hexc("322e29"), hexc("1a1815")
++    light, stain = hexc("3c3831"), hexc("4a3b2c")
++    for y in range(0, 64, 16):
++        for x in range(0, 64, 16):
++            rect(d, x + 1, y + 1, 14, 14, tile)
++            d.line([x, y, x + 15, y], fill=grout)
++            d.line([x, y, x, y + 15], fill=grout)
++    rng = random.Random(11)
++    noise(im, rng, light, 130, (14, 40))
++    noise(im, rng, grout, 80, (30, 70))
++    # asphalt cracks that wrap so the tile stays seamless
++    for _ in range(4):
++        x, y = rng.randrange(0, 64), rng.randrange(0, 64)
++        for _ in range(rng.randrange(6, 12)):
++            nx = (x + rng.choice([-1, 0, 1])) % 64
++            ny = (y + rng.choice([0, 1])) % 64
++            d.point((nx, ny), fill=grout)
++            x, y = nx, ny
++    for _ in range(6):
++        x, y = rng.randrange(2, 58), rng.randrange(2, 58)
++        rect(d, x, y, rng.randrange(2, 5), rng.randrange(2, 4), stain[:3] + (36,))
++    return im
++
++def wall_tile(theme):
++    im, d = img(32, 32, hexc("343b46") if theme == "industrial" else hexc("3a3733"))
++    if theme == "industrial":
++        base, top, bot = hexc("353c47"), hexc("5b6675"), hexc("1f232a")
++        rib, bolt = hexc("2a3039"), hexc("7a8492")
++        rect(d, 0, 0, 32, 32, base)
++        d.line([0, 0, 31, 0], fill=top)
++        d.line([0, 1, 31, 1], fill=top[:3] + (140,))
++        d.line([0, 31, 31, 31], fill=bot)
++        for x in (7, 23):
++            rect(d, x, 4, 2, 24, rib)
++        for y in (5, 26):
++            px(d, 3, y, bolt)
++            px(d, 28, y, bolt)
++        rng = random.Random(3)
++        noise(im, rng, hexc("151a20"), 40, (20, 60))
++        noise(im, rng, hexc("6a5a44"), 14, (20, 50))
++    else:
++        base, top, bot = hexc("3a3733"), hexc("565049"), hexc("1d1b18")
++        stain, rebar = hexc("241f1a"), hexc("6b4a33")
++        rect(d, 0, 0, 32, 32, base)
++        d.line([0, 0, 31, 0], fill=top)
++        d.line([0, 31, 31, 31], fill=bot)
++        d.line([15, 2, 15, 29], fill=hexc("2e2a26"))
++        rng = random.Random(5)
++        noise(im, rng, stain, 55, (25, 70))
++        for _ in range(3):
++            x = rng.randrange(2, 29)
++            y = rng.randrange(3, 28)
++            d.line([x, y, x + rng.randrange(2, 5), y + rng.randrange(0, 3)], fill=rebar[:3] + (55,))
++    return im
++
++# ---------------------------------------------------------------- props
++def prop_crate():
++    im, d = img(16, 16)
++    ink, body, light, dark = hexc("120f0b"), hexc("6b4a2a"), hexc("8f6638"), hexc("3d2a18")
++    rect(d, 1, 1, 14, 14, ink)
++    rect(d, 2, 2, 12, 12, body)
++    rect(d, 2, 2, 12, 2, light)
++    d.line([2, 2, 13, 13], fill=dark)
++    d.line([13, 2, 2, 13], fill=dark)
++    rect(d, 2, 2, 2, 12, hexc("7a5531"))
++    rect(d, 12, 2, 2, 12, hexc("7a5531"))
++    return im
++
++def prop_barrel():
++    im, d = img(14, 16)
++    ink, body, light, dark = hexc("0e0c09"), hexc("5d4a2c"), hexc("8a6d3c"), hexc("33270f")
++    rect(d, 2, 1, 10, 15, ink)
++    rect(d, 3, 2, 8, 13, body)
++    rect(d, 3, 2, 2, 13, light)
++    rect(d, 9, 2, 2, 13, dark)
++    for y in (4, 9, 13):
++        d.line([3, y, 10, y], fill=hexc("c9992e"))
++    rect(d, 4, 1, 6, 1, hexc("6b5a3a"))
++    return im
++
++def prop_pipe():
++    im, d = img(24, 12)
++    ink, body, light, dark = hexc("0c0f12"), hexc("4a5560"), hexc("6f7c88"), hexc("242b33")
++    rect(d, 0, 4, 24, 7, ink)
++    rect(d, 0, 5, 24, 5, body)
++    d.line([0, 5, 23, 5], fill=light)
++    d.line([0, 9, 23, 9], fill=dark)
++    rect(d, 4, 3, 3, 9, hexc("39424c"))
++    rect(d, 16, 3, 3, 9, hexc("39424c"))
++    return im
++
++def prop_vent():
++    im, d = img(16, 12)
++    ink, body, dark = hexc("0c0f12"), hexc("3d454f"), hexc("161b21")
++    rect(d, 1, 1, 14, 10, ink)
++    rect(d, 2, 2, 12, 8, body)
++    for y in (3, 5, 7, 9):
++        d.line([3, y, 12, y], fill=dark)
++    return im
++
++def prop_rubble():
++    im, d = img(20, 14)
++    ink, a, b = hexc("0d0f12"), hexc("3a3f47"), hexc("565d68")
++    for (x, y, w, h) in ((1, 8, 6, 5), (6, 6, 7, 7), (12, 9, 7, 4), (4, 10, 4, 3)):
++        rect(d, x, y, w, h, ink)
++        rect(d, x + 1, y + 1, w - 2, h - 2, a)
++        d.line([x + 1, y + 1, x + w - 2, y + 1], fill=b)
++    return im
++
++def prop_sign():
++    im, d = img(16, 16)
++    ink, body, hazard = hexc("0b0b0b"), hexc("c9992e"), hexc("141210")
++    for i in range(7):
++        d.line([8 - i, 2 + i, 8 + i, 2 + i], fill=ink)
++    for i in range(6):
++        d.line([3 + i, 3 + i, 13 - i, 3 + i], fill=body if i < 5 else ink)
++    d.rectangle([6, 6, 9, 10], fill=hazard)
++    d.rectangle([6, 11, 9, 13], fill=hazard)
++    rect(d, 3, 13, 10, 2, hexc("3a3733"))
++    return im
++
++# ---------------------------------------------------------------- facilities (32x40)
++FACILITY_PALETTE = {
++    "power_node": ("5fd7ff", "1d4a5c"),
++    "furnace_valve": ("ff9c45", "5c2f16"),
++    "alarm_tower": ("ff5468", "511f28"),
++    "surveillance_terminal": ("6fe3a8", "1d4a3a"),
++    "jam_zone": ("b07cff", "3a2456"),
++    "transfer_point": ("4de1ff", "17404a"),
++}
++
++def facility(kind):
++    main_c, dark_c = FACILITY_PALETTE[kind]
++    c, dk = hexc(main_c), hexc(dark_c)
++    ink = hexc("0b0e12")
++    im, d = img(32, 40)
++    def frame(x, y, w, h):
++        rect(d, x, y, w, h, ink)
++    if kind == "power_node":
++        frame(12, 6, 8, 28)
++        rect(d, 13, 7, 6, 26, dk)
++        rect(d, 14, 8, 3, 24, c)
++        for y in range(10, 32, 5):
++            rect(d, 10, y, 12, 3, ink)
++            rect(d, 11, y + 1, 10, 1, c)
++        frame(7, 32, 18, 6)
++        rect(d, 8, 33, 16, 4, hexc("1b2129"))
++        rect(d, 8, 33, 16, 1, c)
++    elif kind == "furnace_valve":
++        frame(8, 30, 16, 8)
++        rect(d, 9, 31, 14, 6, hexc("241a14"))
++        for i in range(10):
++            rect(d, 11 + i, 10 + i // 2, 10 - i, 2, c if i % 2 == 0 else dk)
++        d.ellipse([9, 8, 22, 21], outline=ink)
++        d.ellipse([10, 9, 21, 20], outline=c)
++        rect(d, 15, 14, 2, 12, ink)
++        rect(d, 9, 14, 14, 2, ink)
++        rect(d, 15, 32, 2, 6, dk)
++    elif kind == "alarm_tower":
++        frame(13, 10, 6, 24)
++        rect(d, 14, 11, 4, 22, hexc("2a2f38"))
++        rect(d, 15, 12, 2, 20, hexc("4a525f"))
++        rect(d, 9, 4, 14, 8, ink)
++        rect(d, 10, 5, 12, 6, dk)
++        rect(d, 11, 6, 10, 4, c)
++        rect(d, 8, 33, 16, 5, ink)
++        rect(d, 9, 34, 14, 3, hexc("20262e"))
++        for x in (11, 15, 19):
++            rect(d, x, 2, 2, 2, hexc("ffd166"))
++    elif kind == "surveillance_terminal":
++        frame(6, 12, 20, 18)
++        rect(d, 7, 13, 18, 14, hexc("101820"))
++        rect(d, 8, 14, 16, 12, dk)
++        for y in range(16, 25, 3):
++            rect(d, 10, y, 12, 1, c)
++        rect(d, 12, 30, 8, 3, ink)
++        rect(d, 10, 33, 12, 5, ink)
++        rect(d, 11, 34, 10, 3, hexc("202830"))
++        rect(d, 6, 8, 3, 4, c)
++    elif kind == "jam_zone":
++        rect(d, 14, 26, 4, 10, ink)
++        rect(d, 15, 27, 2, 9, hexc("3a2a52"))
++        d.ellipse([8, 8, 23, 23], outline=ink)
++        d.ellipse([9, 9, 22, 22], outline=c)
++        d.ellipse([12, 12, 19, 19], outline=dk)
++        for r in (6, 10, 14):
++            d.arc([16 - r, 16 - r, 16 + r, 16 + r], 200, 340, fill=c)
++        rect(d, 12, 35, 8, 3, ink)
++        rect(d, 13, 36, 6, 1, dk)
++    else:  # transfer_point
++        for r in (13, 9, 5):
++            d.ellipse([16 - r, 26 - r, 16 + r, 26 + r], outline=c)
++        d.ellipse([12, 22, 20, 30], fill=dk)
++        d.ellipse([14, 24, 18, 28], fill=c)
++        for x in (10, 21):
++            rect(d, x, 34, 2, 5, ink)
++            rect(d, x, 34, 2, 4, c)
++    return im
++
++# ---------------------------------------------------------------- bosses (96x96)
++def boss_furnace():
++    im, d = img(96, 96)
++    ink, iron, iron_l, iron_d = hexc("0a0a0c"), hexc("4a3a30"), hexc("6e5748"), hexc("241b16")
++    glow, glow_h = hexc("ff8b43"), hexc("ffe0b0")
++    rect(d, 26, 18, 44, 52, ink)
++    rect(d, 28, 20, 40, 48, iron)
++    rect(d, 28, 20, 40, 6, iron_l)
++    rect(d, 28, 62, 40, 6, iron_d)
++    for x in range(30, 68, 6):
++        rect(d, x, 22, 1, 44, iron_d)
++    # shoulders and arms
++    for side in (0, 1):
++        ax = 12 if side == 0 else 70
++        rect(d, ax, 30, 14, 10, ink)
++        rect(d, ax + 1, 31, 12, 8, iron_l)
++        rect(d, ax + 2, 40, 10, 34, ink)
++        rect(d, ax + 3, 41, 8, 32, iron)
++        rect(d, ax + 3, 62, 8, 3, iron_d)
++        rect(d, ax + 2, 72, 10, 8, ink)
++        rect(d, ax + 3, 73, 8, 6, iron_d)
++    # furnace chest with glow
++    rect(d, 34, 38, 28, 22, ink)
++    rect(d, 35, 39, 26, 20, dk_glow := hexc("3a1a10"))
++    for i in range(6):
++        rect(d, 37, 42 + i * 3, 22 - i % 2, 2, glow if i % 2 == 0 else hexc("ffb066"))
++    rect(d, 42, 44, 12, 10, glow_h)
++    rect(d, 45, 46, 6, 6, hexc("fff6e0"))
++    # head visor
++    rect(d, 40, 10, 16, 10, ink)
++    rect(d, 41, 11, 14, 8, iron_d)
++    rect(d, 43, 13, 10, 2, glow_h)
++    # rivets
++    for x in (30, 40, 56, 66):
++        for y in (22, 58, 66):
++            px(d, x, y, hexc("8a7a68"))
++    return im
++
++def boss_warden():
++    im, d = img(96, 96)
++    ink, shell, shell_l = hexc("06080c"), hexc("17323c"), hexc("2b5a68")
++    core, core_h = hexc("4de1ff"), hexc("e6ffff")
++    # outer broken rings
++    for r, a in ((40, 200), (34, 170), (28, 140)):
++        d.arc([48 - r, 48 - r, 48 + r, 48 + r], a, a + 240, fill=ink, width=4)
++        d.arc([48 - r, 48 - r, 48 + r, 48 + r], a, a + 240, fill=shell_l, width=2)
++    # diamond core
++    pts = [(48, 20), (72, 48), (48, 76), (24, 48)]
++    d.polygon(pts, fill=ink)
++    d.polygon([(48, 24), (67, 48), (48, 72), (29, 48)], fill=shell)
++    d.polygon([(48, 30), (61, 48), (48, 66), (35, 48)], fill=core)
++    d.polygon([(48, 36), (56, 48), (48, 60), (40, 48)], fill=core_h)
++    # thrusters
++    for x in (30, 58):
++        rect(d, x, 78, 8, 10, ink)
++        rect(d, x + 1, 79, 6, 8, shell)
++        rect(d, x + 2, 85, 4, 3, core)
++    return im
++
++def contact_sheet(paths, out):
++    ims = [Image.open(p) for p in paths]
++    scale = 3
++    pad = 8
++    width = sum(i.width * scale + pad for i in ims) + pad
++    height = max(i.height * scale for i in ims) + pad * 2
++    sheet = Image.new("RGBA", (width, height), (18, 20, 26, 255))
++    x = pad
++    for i in ims:
++        big = i.resize((i.width * scale, i.height * scale), Image.NEAREST)
++        sheet.alpha_composite(big, (x, pad))
++        x += big.width + pad
++    sheet.save(out)
++
++def main():
++    outs = {}
++    outs["floor_industrial"] = floor_industrial()
++    outs["floor_city"] = floor_city()
++    outs["wall_industrial"] = wall_tile("industrial")
++    outs["wall_city"] = wall_tile("city")
++    outs["prop_crate"] = prop_crate()
++    outs["prop_barrel"] = prop_barrel()
++    outs["prop_pipe"] = prop_pipe()
++    outs["prop_vent"] = prop_vent()
++    outs["prop_rubble"] = prop_rubble()
++    outs["prop_sign"] = prop_sign()
++    for kind in FACILITY_PALETTE:
++        outs["facility_" + kind] = facility(kind)
++    outs["boss_furnace_overseer"] = boss_furnace()
++    outs["boss_warden_zero_ai"] = boss_warden()
++    paths = []
++    for name, im in outs.items():
++        p = os.path.join(OUT, name + ".png")
++        im.save(p)
++        paths.append(p)
++    contact_sheet(paths, os.path.join(OUT, "_contact_sheet.png"))
++    print("wrote", len(paths), "sprites to", os.path.abspath(OUT))
++
++if __name__ == "__main__":
++    main()

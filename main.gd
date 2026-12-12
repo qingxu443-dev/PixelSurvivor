@@ -145,7 +145,10 @@ var city_area_hint := ""
 var city_area_color := Color("cdd6e6")
 var city_area_banner_left := 0.0
 # 美术层：地面纹理与地表装饰全部程序化生成（同 seed 一致），不引入新素材文件。
-var map_floor_tex: ImageTexture = null
+## 1.2 手工像素美术（tools/art_1_2 生成，资源缺失时全部回退到程序化画法）。
+const Art12 = preload("res://systems/art_1_2.gd")
+var map_floor_tex: Texture2D = null
+var map_wall_tex: Texture2D = null
 var map_decals: Array = []
 var hero_move_dir := Vector2.ZERO
 var hero_anim_phase := 0.0
@@ -7964,11 +7967,17 @@ func game_over() -> void:
 
 # ================= HUD =================
 func panel_shape(rect: Rect2) -> void:
-	var cut = 10.0
-	var a = rect.position
-	var b = rect.end
-	hud.draw_colored_polygon(PackedVector2Array([a, Vector2(b.x - cut, a.y), Vector2(b.x, a.y + cut), b, Vector2(a.x + cut, b.y), Vector2(a.x, b.y - cut)]), Color(0.06, 0.08, 0.17, 0.85))
-	hud.draw_rect(Rect2(a, Vector2(3, rect.size.y - cut)), CHAR_COLOR())
+	# 面板改用和按钮同一套九宫格贴图：HUD 的框、按钮、弹窗共用一个"金属牌"语言，
+	# 不再出现"圆角按钮 + 尖角面板"两种风格并排。贴图缺失时退回切角多边形。
+	if ui_tex.has("btn_depth"):
+		var style := ui_button_style(Color(0.10, 0.13, 0.23, 0.92), true, 10.0)
+		hud.draw_style_box(style, rect)
+	else:
+		var cut = 10.0
+		var a = rect.position
+		var b = rect.end
+		hud.draw_colored_polygon(PackedVector2Array([a, Vector2(b.x - cut, a.y), Vector2(b.x, a.y + cut), b, Vector2(a.x + cut, b.y), Vector2(a.x, b.y - cut)]), Color(0.06, 0.08, 0.17, 0.85))
+	hud.draw_rect(Rect2(rect.position, Vector2(3, rect.size.y - 10.0)), CHAR_COLOR())
 
 func text_at(at: Vector2, text: String, font_size: int, color: Color = Color.WHITE, width: float = -1, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	hud.draw_string(ThemeDB.fallback_font, at, text, align, width, font_size, color)
@@ -8365,8 +8374,18 @@ func draw_space() -> void:
 ## 同一 seed 每次生成完全一致，且不改变任何碰撞/寻路/战斗判定。
 
 func _build_map_art() -> void:
-	map_floor_tex = _make_floor_texture()
+	map_floor_tex = _themed_tile_texture("floor")
+	map_wall_tex = _themed_tile_texture("wall")
 	map_decals = _build_map_decals()
+
+
+## 主题贴图：城区用 city 包、其余用 industrial 包；没有位图就退回程序化地面。
+func _themed_tile_texture(kind: String) -> Texture2D:
+	var theme_name := "city" if map_id == "city" else "industrial"
+	var tex: Texture2D = Art12.tex("%s_%s" % [kind, theme_name])
+	if tex != null:
+		return tex
+	return _make_floor_texture() if kind == "floor" else null
 
 
 ## 64×64 的地面颗粒纹理：细噪点 + 少量 2×2 补丁，平铺后不像棋盘。
@@ -8440,6 +8459,15 @@ func _build_map_decals() -> Array:
 			var offset := Vector2(0, rng.randf_range(-6.0, 6.0)) if horizontal else Vector2(rng.randf_range(-6.0, 6.0), 0)
 			points.append(at + (Vector2(length * t, 0) if horizontal else Vector2(0, length * t)) + offset)
 		out.append({"kind": "cable", "points": points})
+	# 工业道具：木箱/油桶/管道/通风口/碎石/警示牌贴着道具房的墙根摆，
+	# 让设施房从「空地上插一根柱子」变成有堆物的房间。只用空地锚点，不挡路。
+	var prop_keys := ["prop_crate", "prop_barrel", "prop_pipe", "prop_vent", "prop_rubble", "prop_sign"]
+	for i in range(10):
+		var spot := _decal_open_point(rng)
+		if spot == Vector2.ZERO:
+			continue
+		out.append({"kind": "prop", "key": prop_keys[i % prop_keys.size()], "pos": spot,
+			"scale": rng.randf_range(22.0, 30.0), "flip": rng.randf() < 0.5})
 	# 警示条只放在终端与撤离台旁边：不是为了好看，是告诉玩家「这里有交互」。
 	for anchor in [world_map.get("device", Vector2.ZERO), world_map.get("pad", Vector2.ZERO)]:
 		var at: Vector2 = anchor
@@ -8473,6 +8501,18 @@ func _draw_map_decals() -> void:
 				draw_polyline(decal["points"], Color(0.30, 0.62, 0.68, 0.14), 1.0)
 			"stripe":
 				draw_line(decal["from"], decal["to"], Color(0.92, 0.68, 0.22, 0.26), 3.0)
+			"prop":
+				var prop: Texture2D = Art12.tex(str(decal["key"]))
+				if prop == null:
+					continue
+				var span := float(decal.get("scale", 24.0))
+				var box := Vector2(span, span * float(prop.get_height()) / float(prop.get_width()))
+				var at: Vector2 = decal["pos"]
+				draw_rect(Rect2((at + Vector2(-span * 0.36, span * 0.20)).round(), Vector2(span * 0.72, span * 0.16)), Color(0, 0, 0, 0.22))
+				if bool(decal.get("flip", false)):
+					draw_texture_rect(prop, Rect2((at + Vector2(span * 0.5, 0)).round(), Vector2(-box.x, box.y)), false)
+				else:
+					draw_texture_rect(prop, Rect2((at - Vector2(span * 0.5, box.y * 0.62)).round(), box), false)
 
 
 ## 分区底色：同一张图里不同功能区的色调不同，玩家不用读文字也能感到「换了地方」。
@@ -8532,7 +8572,11 @@ func _draw_world_walls() -> void:
 		draw_rect(Rect2(wall_shadow.position + Vector2(0, 6), wall_shadow.size), Color(0, 0, 0, 0.16))
 	for rect in world_map.get("wall_rects", []):
 		var wall: Rect2 = rect
-		draw_rect(wall, wall_color)
+		if map_wall_tex != null:
+			# 墙体走贴图：面板接缝、铆钉、混凝土裂纹都在纹理里，比纯色块更像墙。
+			draw_texture_rect(map_wall_tex, wall, true)
+		else:
+			draw_rect(wall, wall_color)
 	# 顶面高光：只有上边缘受光，和投影一起构成「顶面 + 立面」的读法。
 	for rect in world_map.get("wall_rects", []):
 		var wall_top: Rect2 = rect
@@ -8626,6 +8670,17 @@ func draw_boss_silhouette(e: Dictionary) -> void:
 	var boss_id := str(e.get("boss_id", ""))
 	var spec: Dictionary = BossProfiles.get_boss(boss_id)
 	var base := Color(str(spec.get("color", "ff8b43")))
+	var boss_tex: Texture2D = Art12.tex("boss_" + boss_id)
+	if boss_tex != null:
+		# 手工像素立绘：96×96 一张，按 3.1 倍放大保持像素边。
+		# 假身半透明、暴露期叠一层核心光、重启期指示灯转蓝，状态差异仍然可读。
+		var span := size * 3.1
+		var rect := Rect2((at - Vector2(span, span) * 0.5).round(), Vector2(span, span))
+		draw_texture_rect(boss_tex, rect, false, Color(1, 1, 1, 0.42 if decoy else 1.0))
+		if exposed:
+			draw_circle(at + Vector2(0, size * 0.06), size * 0.34, Color(base.r, base.g, base.b, 0.18))
+		draw_circle(at + Vector2(0, -size * 0.70), 3.0, Color("7fd6ff") if reboot else Color("ffd05e"))
+		return
 	if boss_id == "furnace_overseer":
 		draw_rect(Rect2(at + Vector2(-size * 0.60, -size * 0.50), Vector2(size * 1.20, size * 1.06)), Color("1d1512"))
 		draw_rect(Rect2(at + Vector2(-size * 0.50, -size * 0.74), Vector2(size * 1.00, size * 0.22)), Color("3a2a24"))
@@ -8939,6 +8994,13 @@ func _draw() -> void:
 		else:
 			bob = sin(time * 2.2) * 0.8
 		draw_circle(pos + Vector2(0, 12), 11.0, Color(0, 0, 0, 0.22))
+		# 移动扬尘：脚下两粒渐隐的浅灰圆点，只在真的在走时出现。
+		# 站桩时不做任何描边，避免角色周围常年挂一圈脏点。
+		if hero_move_dir.length() > 0.5:
+			var step := fmod(hero_anim_phase, 3.14159)
+			var fade := 0.16 * (1.0 - absf(sin(step)))
+			draw_circle(pos + Vector2(-hero_move_dir.x * 8.0, 10.0), 3.0, Color(0.72, 0.74, 0.78, fade))
+			draw_circle(pos + Vector2(-hero_move_dir.x * 12.0, 12.0), 2.0, Color(0.72, 0.74, 0.78, fade * 0.7))
 		if invincible <= 0 or int(invincible * 12) % 2 == 0:
 			sprite(hero, pos + Vector2(lean, bob), 22)
 		if aim_stick.length() > 0.25:

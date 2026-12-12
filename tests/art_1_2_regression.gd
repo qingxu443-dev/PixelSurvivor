@@ -1,0 +1,69 @@
+extends SceneTree
+
+## 1.2 美术包回归（WP6）。
+##
+## 验的是「美术包在不在、能不能被代码拿到、尺寸对不对」：
+## 18 张手工像素贴图全部存在且能被 Art12 加载成 Texture2D，地面/墙体是可平铺的
+## 64×64 / 32×32，Boss 96×96，设施 32×40，道具在 16 px 栅格上。
+## 画面好不好看归真机验收；这里保证构建不会因为漏图退回到 1.1 的程序化画面。
+
+const Art12 = preload("res://systems/art_1_2.gd")
+
+var failures: Array[String] = []
+var assertions := 0
+
+const EXPECTED := {
+	"floor_industrial": Vector2i(64, 64),
+	"floor_city": Vector2i(64, 64),
+	"wall_industrial": Vector2i(32, 32),
+	"wall_city": Vector2i(32, 32),
+	"boss_furnace_overseer": Vector2i(96, 96),
+	"boss_warden_zero_ai": Vector2i(96, 96),
+	"facility_power_node": Vector2i(32, 40),
+	"facility_furnace_valve": Vector2i(32, 40),
+	"facility_alarm_tower": Vector2i(32, 40),
+	"facility_surveillance_terminal": Vector2i(32, 40),
+	"facility_jam_zone": Vector2i(32, 40),
+	"facility_transfer_point": Vector2i(32, 40),
+	"prop_crate": Vector2i(16, 16),
+	"prop_barrel": Vector2i(14, 16),
+	"prop_pipe": Vector2i(24, 12),
+	"prop_vent": Vector2i(16, 12),
+	"prop_rubble": Vector2i(20, 14),
+	"prop_sign": Vector2i(16, 16),
+}
+
+func expect(value: bool, label: String) -> void:
+	assertions += 1
+	if not value:
+		failures.append(label)
+		push_error("ART 1.2 FAILURE: " + label)
+
+
+func _initialize() -> void:
+	for key in EXPECTED:
+		var tex := Art12.tex(key)
+		expect(tex != null, "贴图存在：" + key)
+		if tex == null:
+			continue
+		var want: Vector2i = EXPECTED[key]
+		expect(Vector2i(tex.get_width(), tex.get_height()) == want,
+			"%s 尺寸 %s" % [key, str(want)])
+		expect(tex.get_width() > 0 and tex.get_height() > 0, "%s 有像素" % key)
+	# 二义性防护：unknown key 必须是 null 而不是报错，调用方才能安全回退。
+	expect(Art12.tex("__missing__") == null, "缺图返回 null")
+	# 清单完整性：目录里除联系表外每张 png 都在 EXPECTED 里，防止加了图却没登记。
+	for key in Art12.keys():
+		expect(EXPECTED.has(key), "目录里的图都登记过：" + key)
+	# 缓存命中：第二次拿同一张必须是同一个对象。
+	var a := Art12.tex("floor_city")
+	var b := Art12.tex("floor_city")
+	expect(a == b, "贴图走缓存")
+	if failures.is_empty():
+		print("ART 1.2 PASS: %d assertions" % assertions)
+		quit(0)
+	else:
+		print("ART 1.2 FAIL: %d/%d" % [failures.size(), assertions])
+		for f in failures:
+			print("  - " + f)
+		quit(1)

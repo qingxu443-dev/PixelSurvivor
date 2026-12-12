@@ -1,5 +1,8 @@
 extends RefCounted
 
+## 1.2 手工像素美术：设施贴图（缺失时退回矢量画法）。
+const ART12 = preload("res://systems/art_1_2.gd")
+
 ## 1.2 WP5 — 六类撤离设施的运行时实体（P1-02）。
 ##
 ## 与 `data/content_catalog.gd` 的分工：
@@ -385,27 +388,39 @@ static func draw_all(canvas: CanvasItem, sites: Array, time: float, reveal_left:
 			tint = Color(base.r * 0.42, base.g * 0.42, base.b * 0.42, 0.70)
 		var at: Vector2 = entry["pos"]
 		var grow: Vector2 = prof.get("grow", Vector2(18.0, 24.0))
+		# 六类设施各有独立像素外观：先画贴图，再用矢量画法叠状态（激活光环/波场半径）。
+		# 贴图缺失时整段跳过，下面的 match 分支仍然能画出可读的形状。
+		var tex: Texture2D = ART12.tex("facility_" + kind)
+		if tex != null and kind != "jam_zone":
+			var span := maxf(grow.x, 26.0) * 1.6
+			var box := Vector2(span, span * float(tex.get_height()) / float(tex.get_width()))
+			canvas.draw_rect(Rect2((at + Vector2(-box.x * 0.34, box.y * 0.20)).round(), Vector2(box.x * 0.68, 3.0)), Color(0, 0, 0, 0.20))
+			canvas.draw_texture_rect(tex, Rect2((at - Vector2(box.x * 0.5, box.y * 0.72)).round(), box), false, tint)
 		match kind:
 			"power_node":
-				canvas.draw_rect(Rect2(at - grow * 0.5, grow), tint)
+				if tex == null:
+					canvas.draw_rect(Rect2(at - grow * 0.5, grow), tint)
 				canvas.draw_line(at + Vector2(0, -grow.y * 0.5), at + Vector2(0, -grow.y * 0.5 - 8.0), tint, 2.0)
 				if active_state:
 					canvas.draw_arc(at, 14.0 + 2.0 * sin(time * 4.0), 0.0, TAU, 20, base, 1.5)
 			"furnace_valve":
-				canvas.draw_circle(at, grow.x * 0.5, tint)
-				canvas.draw_line(at + Vector2(-grow.x * 0.4, 0), at + Vector2(grow.x * 0.4, 0), Color(0.1, 0.08, 0.08, 0.9), 3.0)
-				canvas.draw_line(at + Vector2(0, -grow.x * 0.4), at + Vector2(0, grow.x * 0.4), Color(0.1, 0.08, 0.08, 0.9), 3.0)
+				if tex == null:
+					canvas.draw_circle(at, grow.x * 0.5, tint)
+					canvas.draw_line(at + Vector2(-grow.x * 0.4, 0), at + Vector2(grow.x * 0.4, 0), Color(0.1, 0.08, 0.08, 0.9), 3.0)
+					canvas.draw_line(at + Vector2(0, -grow.x * 0.4), at + Vector2(0, grow.x * 0.4), Color(0.1, 0.08, 0.08, 0.9), 3.0)
 			"alarm_tower":
 				var tip := at + Vector2(0, -grow.y)
-				canvas.draw_line(at + Vector2(0, grow.y * 0.4), tip, tint, 3.0)
-				canvas.draw_circle(tip, 6.0, tint)
+				if tex == null:
+					canvas.draw_line(at + Vector2(0, grow.y * 0.4), tip, tint, 3.0)
+					canvas.draw_circle(tip, 6.0, tint)
 				if active_state:
 					canvas.draw_arc(tip, 12.0 + 3.0 * sin(time * 6.0), 0.0, TAU, 18, Color(base.r, base.g, base.b, 0.7), 1.5)
 			"surveillance_terminal":
-				var rect := Rect2(at - grow * 0.5, grow)
-				canvas.draw_rect(rect, tint)
-				canvas.draw_rect(Rect2(rect.position + Vector2(3, 3), rect.size - Vector2(6, 6)), Color(0.05, 0.08, 0.1, 0.9))
-				canvas.draw_line(at + Vector2(-6, 2), at + Vector2(6, 2), base, 2.0)
+				if tex == null:
+					var rect := Rect2(at - grow * 0.5, grow)
+					canvas.draw_rect(rect, tint)
+					canvas.draw_rect(Rect2(rect.position + Vector2(3, 3), rect.size - Vector2(6, 6)), Color(0.05, 0.08, 0.1, 0.9))
+					canvas.draw_line(at + Vector2(-6, 2), at + Vector2(6, 2), base, 2.0)
 			"jam_zone":
 				var radius := float(prof.get("radius", 150.0))
 				var alpha := 0.10 if str(entry.get("state", "left")) == "entered" else 0.05
@@ -416,8 +431,9 @@ static func draw_all(canvas: CanvasItem, sites: Array, time: float, reveal_left:
 					canvas.draw_arc(at, r, time * 0.6 + float(ring), time * 0.6 + float(ring) + 2.2, 16, Color(base.r, base.g, base.b, 0.25), 1.0)
 			"transfer_point":
 				var radius2 := float(prof.get("radius", 62.0))
-				canvas.draw_arc(at, radius2, 0.0, TAU, 32, tint, 2.0)
-				canvas.draw_arc(at, radius2 * 0.55, 0.0, TAU, 24, tint, 2.0)
+				if tex == null:
+					canvas.draw_arc(at, radius2, 0.0, TAU, 32, tint, 2.0)
+					canvas.draw_arc(at, radius2 * 0.55, 0.0, TAU, 24, tint, 2.0)
 				if active_state:
 					canvas.draw_line(at + Vector2(-8, 0), at + Vector2(8, 0), base, 2.0)
 					canvas.draw_line(at + Vector2(0, -8), at + Vector2(0, 8), base, 2.0)
