@@ -15,10 +15,11 @@ func _initialize() -> void:
 	if sem_sheet == null:
 		errors.append("Semmelweis sprite atlas missing")
 	else:
-		if sem_sheet.get_width() != 96 or sem_sheet.get_height() != 20:
-			errors.append("Semmelweis atlas must contain six 16x20 frames")
+		if sem_sheet.get_width() != 128 or sem_sheet.get_height() != 20:
+			errors.append("Semmelweis atlas must contain eight 16x20 frames")
 		var sem_pixels: Image = sem_sheet.get_image()
-		for frame in range(6):
+		# 7 号是横躺的阵亡帧，像素天然比站立帧少，不参与"空帧"下限。
+		for frame in range(7):
 			var opaque := 0
 			for y in range(20):
 				for x in range(16):

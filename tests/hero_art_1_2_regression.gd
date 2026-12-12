@@ -48,10 +48,10 @@ func _initialize() -> void:
 		if not textures.has(hero_id + "_sheet"):
 			continue
 		var sheet: Texture2D = textures[hero_id + "_sheet"]
-		_expect(sheet.get_width() == 96 and sheet.get_height() == 20, "sheet is six 16x20 frames: " + str(hero_id))
+		_expect(sheet.get_width() == 128 and sheet.get_height() == 20, "sheet is eight 16x20 frames: " + str(hero_id))
 		var image := sheet.get_image()
 		var signatures: Array[String] = []
-		for frame_index in 6:
+		for frame_index in 8:
 			var opaque := 0
 			for y in 20:
 				for x in 16:

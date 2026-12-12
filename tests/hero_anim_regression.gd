@@ -77,21 +77,21 @@ func _bbox(image: Image) -> Rect2i:
 func _run() -> void:
 	var textures: Dictionary = Art.build()
 
-	# HERO-ANIM-001: 七个角色都有 sheet，且尺寸能整除成 6 帧 16×20。
+	# HERO-ANIM-001: 七个角色都有 sheet，且尺寸能整除成 8 帧 16×20。
 	for id in HEROES:
 		var key: String = id + "_sheet"
 		_expect(textures.has(key), "missing sheet for " + id)
 		if not textures.has(key):
 			continue
 		var tex: Texture2D = textures[key]
-		_expect(tex.get_width() == 96 and tex.get_height() == 20, "sheet size wrong for " + id)
+		_expect(tex.get_width() == 128 and tex.get_height() == 20, "sheet size wrong for " + id)
 
-	# HERO-ANIM-002: 六帧都有内容，没有空白帧。
+	# HERO-ANIM-002: 八帧都有内容，没有空白帧。
 	for id in HEROES:
 		if not textures.has(id + "_sheet"):
 			continue
 		var tex: Texture2D = textures[id + "_sheet"]
-		for frame in range(6):
+		for frame in range(8):
 			var img := _frame_image(tex, frame)
 			var n := _opaque_count(img)
 			_expect(n >= 60, "%s frame %d is nearly empty (%d px)" % [id, frame, n])
@@ -119,8 +119,13 @@ func _run() -> void:
 		if not textures.has(id + "_sheet"):
 			continue
 		var tex: Texture2D = textures[id + "_sheet"]
-		for frame in range(6):
+		for frame in range(8):
 			var box := _bbox(_frame_image(tex, frame))
+			if frame == 7:
+				# 7 号是阵亡：本来就该躺在下方，宽度够、位置够低就算过。
+				_expect(box.size.x >= 10 and box.position.y >= 8,
+					"%s down frame does not lie flat %s" % [id, box])
+				continue
 			_expect(box.size.x >= 8 and box.size.y >= 16,
 				"%s frame %d silhouette too small %s" % [id, frame, box])
 			# 角色高 20 px，允许武器探到边缘，但不允许整帧只有下半截。

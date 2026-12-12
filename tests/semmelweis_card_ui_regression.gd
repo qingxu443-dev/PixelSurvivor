@@ -43,6 +43,10 @@ func _new_game() -> Node2D:
 	game.set("difficulty_id", "normal")
 	game.set("hero", "semmelweis")
 	game.call("start_new_run")
+	# start_new_run 会按上一局/最近挑战回填模式，把模式重新钉死，避免
+	# 存档里的“上次挑战”把生存局变成挑战局（挑战池没有 spreading 分支）。
+	game.set("mode_id", "survival")
+	game.set("challenge_id", "")
 	return game
 
 func _settle(frames: int = 4) -> void:

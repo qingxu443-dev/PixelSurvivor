@@ -83,3 +83,37 @@ GitHub 不会为 token 推送再触发其他 workflow。主回归靠后续人工
 | 13.7 资源规范与登记 | 自动化通过 | 许可登记、唯一 ID、缺图回退均有测试覆盖 |
 
 状态用语按验收标准 §10：这里的「通过」仅到「自动化通过」层级，Android 真机未验。
+
+## 8. 2026-12-12 第三批：主回归转绿 + 塞梅尔维斯补齐 8 帧
+
+主回归在 `58e4fe5` 上是红的，本地按 CI 清单（61 个脚本）全跑定位到 3 个失败；
+修完后 61/61 全绿，以下是逐条原因。
+
+- **塞梅尔维斯仍是 6 帧**：`art.gd:_build_semmelweis_sheet()` 是手绘的 96 宽动作表，
+  没跟上第二批的 8 帧约定。`hero_anim_frame()` 阵亡返回 7，在 6 帧表上等于越界取图，
+  倒地的塞梅尔维斯会画成空白。本批把这张表扩到 128（8 帧）：
+  5/6 是左右腿互换的两拍行走，7 是新增的横躺帧（`_paint_semmelweis_down()`：
+  血泊、横放的大衣、头朝右、手杖脱手、靴子甩开）。
+- **`tests/hero_anim_regression.gd`**：写死 96 px / 6 帧。改为 128 px / 8 帧，
+  并把 004 条（贴边裁切）拆开：0~6 帧仍要求顶到上部且高度 ≥16，7 号阵亡帧改为
+  「宽度 ≥10 且整体落在下半区」，因为横躺本来就该低。
+- **`tests/hero_art_1_2_regression.gd`**：同样的 96 px / "six frames"，改为 128 / eight。
+- **`tests/semmelweis_art_regression.gd`**：96 → 128，帧循环 6 → 7，
+  新增「两拍行走不一致」与「阵亡帧像素 ≥60 且顶边 ≥8」两条。
+- **`tests/content_audit.gd`**：96 → 128，空帧下限只查 0~6 帧（阵亡帧像素天然少）。
+- **`tests/semmelweis_card_ui_regression.gd`**：与美术无关的既有脆弱点。
+  `start_new_run()` 会用存档里的「上次挑战」回填 `mode_id`，测试在 start 之前设的
+  `survival` 会被改写成 `challenge`，于是 `active_skill_data()` 返回深红循环挑战池
+  （`coagulation / cc_*`），没有 `spreading` 分支，进化对照卡自然出不来。
+  修法：start 之后把 `mode_id` / `challenge_id` 重新钉死，断言恢复到 42 条全过。
+
+本地验证（Godot 4.7.2 headless，`dev/1.2` = `58e4fe5` + 本补丁）：
+
+| 套件 | 结果 |
+|---|---|
+| `hero_anim_regression` | PASS 240 断言 / 7 角色 |
+| `hero_art_1_2_regression` | PASS 70 断言 |
+| `semmelweis_art_regression` | PASS |
+| `content_audit` | PASS |
+| `semmelweis_card_ui_regression` | PASS 42 断言 |
+| CI 清单 61 个脚本 | 61/61 全过，无 `SCRIPT ERROR` |

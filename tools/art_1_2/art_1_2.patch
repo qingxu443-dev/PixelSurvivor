@@ -1,631 +1,246 @@
 diff --git a/art.gd b/art.gd
-index 5804062..c00161f 100644
+index c00161f..b62fe37 100644
 --- a/art.gd
 +++ b/art.gd
-@@ -33,7 +33,9 @@ const COLORS := {
+@@ -577,8 +577,9 @@ static func _hero_weapon(image: Image, frame: int, look: Dictionary) -> void:
  
- ## 六个可玩角色的动作表规格。骨架统一（16×20、同一套帧序），只换材质、
- ## 头饰与武器，这样六个人站在一起高度和体量一致，像同一套素材而不是拼贴。
--## 帧序与塞梅尔维斯一致：0/1 待机、2 攻击、3 技能、4 受击、5 行走。
-+## 帧序：0/1 待机、2 攻击、3 技能、4 受击、5/6 行走（两拍）、7 倒地。
-+## 5/6 是在 1.2 收尾时补的第二拍：只换腿的那一帧和待机帧只差 8 个像素，
-+## 22 px 显示尺寸下几乎看不出在跑；两拍交替才有"迈步"的节奏。
- const HERO_LOOKS := {
- 	"mage": {
- 		"ink": "2a1420", "skin": "f4c7a4", "skin_shadow": "bd8060",
-@@ -156,10 +158,11 @@ static func _paint_pixel_rect(image: Image, frame: int, x: int, y: int, w: int,
- # 差异只放三处：材质配色、头饰、武器。这样六个人像一套素材，而不是拼贴。
  
- static func _build_hero_sheet(id: String) -> ImageTexture:
+ static func _build_semmelweis_sheet() -> ImageTexture:
+-	# Six crisp 16x20 frames: idle A/B, cast, blood-domain, hit and walk.
 -	var image := Image.create(96, 20, false, Image.FORMAT_RGBA8)
-+	# 8 帧 × 16 px = 128；帧 7 是倒地（死亡），只在玩家阵亡后播。
++	# Eight crisp 16x20 frames: idle A/B, cast, blood-domain, hit, walk A/B, down.
++	# 帧序与 hero_anim_frame() 对齐，7 号是阵亡，和程序生成的角色同一套约定。
 +	var image := Image.create(128, 20, false, Image.FORMAT_RGBA8)
  	image.fill(Color(0, 0, 0, 0))
- 	var look: Dictionary = HERO_LOOKS.get(id, HERO_LOOKS["mage"])
+ 	var ink := Color("241725")
+ 	var hair := Color("4a2038")
+@@ -591,7 +592,10 @@ static func _build_semmelweis_sheet() -> ImageTexture:
+ 	var red_light := Color("ed657b")
+ 	var brass := Color("d9bd82")
+ 	var boot := Color("332638")
 -	for frame in range(6):
 +	for frame in range(8):
- 		_paint_hero_frame(image, frame, look)
++		if frame == 7:
++			_paint_semmelweis_down(image, frame, ink, hair, hair_light, skin, skin_shadow, coat, coat_shadow, red, red_light, brass, boot)
++			continue
+ 		_paint_pixel_rect(image, frame, 4, 1, 8, 7, ink)
+ 		_paint_pixel_rect(image, frame, 5, 1, 6, 3, hair)
+ 		_paint_pixel_rect(image, frame, 6, 3, 4, 5, skin)
+@@ -646,9 +650,44 @@ static func _build_semmelweis_sheet() -> ImageTexture:
+ 			_paint_pixel_rect(image, frame, 9, 17, 4, 2, boot)
+ 			_paint_pixel_rect(image, frame, 3, 12, 2, 3, coat)
+ 			_paint_pixel_rect(image, frame, 11, 10, 2, 4, coat)
++		elif frame == 6:
++			# Second walking beat: legs swapped, hem swings the other way.
++			_paint_pixel_rect(image, frame, 5, 18, 4, 2, boot)
++			_paint_pixel_rect(image, frame, 8, 17, 4, 2, boot)
++			_paint_pixel_rect(image, frame, 12, 12, 2, 3, coat)
++			_paint_pixel_rect(image, frame, 3, 10, 2, 4, coat)
  	return ImageTexture.create_from_image(image)
  
-@@ -167,6 +170,9 @@ static func _build_hero_sheet(id: String) -> ImageTexture:
- static func _paint_hero_frame(image: Image, frame: int, look: Dictionary) -> void:
- 	# 姿态只动三样：头部呼吸浮动、躯干前后倾、腿的开合。
- 	# 幅度都是 1 像素——27 px 高的角色再大就成"抽搐"了。
-+	if frame == 7:
-+		_hero_death(image, frame, look)
-+		return
- 	var bob := 0
- 	var lean := 0
- 	match frame:
-@@ -174,9 +180,9 @@ static func _paint_hero_frame(image: Image, frame: int, look: Dictionary) -> voi
- 		2: lean = 1
- 		3: bob = -1
- 		4: lean = -1
--		# 行走帧也起伏一格：只换两条腿的话一帧只差 8 个像素，
--		# 22 px 的显示尺寸下完全看不出在走路。
-+		# 行走两拍都起伏一格，但起伏相位相反：两帧叠起来才像连续迈步。
- 		5: bob = -1
-+		6: bob = 0
- 	_hero_legs(image, frame, look)
- 	_hero_torso(image, frame, look, bob, lean)
- 	_hero_head(image, frame, look, bob, lean)
-@@ -188,6 +194,34 @@ static func _paint_hero_frame(image: Image, frame: int, look: Dictionary) -> voi
- 		_paint_pixel_rect(image, frame, 5, 3, 1, 1, Color.WHITE)
  
- 
-+## 倒地帧（7）：整个人压到画面下沿，头朝右，武器脱手落在左侧。
-+## 不做"血迹"和"尸体细节"——这是 16×20 的占位动作，只要一眼读出"倒下了"就够。
-+static func _hero_death(image: Image, frame: int, look: Dictionary) -> void:
-+	var ink := Color(str(look["ink"]))
-+	var coat := Color(str(look["coat"]))
-+	var shadow := Color(str(look["coat_shadow"]))
-+	var light := Color(str(look["coat_light"]))
-+	var skin := Color(str(look["skin"]))
-+	var hair := Color(str(look["hair"]))
-+	var metal := Color(str(look["metal"]))
-+	# 躯干：横躺的 10×4，左右各留 1 px 描边
-+	_paint_pixel_rect(image, frame, 3, 14, 11, 5, ink)
-+	_paint_pixel_rect(image, frame, 4, 15, 9, 3, coat)
-+	_paint_pixel_rect(image, frame, 4, 15, 9, 1, shadow)
-+	_paint_pixel_rect(image, frame, 5, 17, 7, 1, light)
-+	# 头：落在躯干右侧，脸朝上
-+	_paint_pixel_rect(image, frame, 12, 13, 4, 5, ink)
-+	_paint_pixel_rect(image, frame, 12, 14, 3, 3, skin)
-+	_paint_pixel_rect(image, frame, 11, 13, 4, 1, hair)
-+	_paint_pixel_rect(image, frame, 11, 14, 1, 2, hair)
-+	# 摊开的披风/衣摆：向左散出去，让轮廓读成"倒下"而不是"站着变矮"
-+	_paint_pixel_rect(image, frame, 1, 16, 3, 1, shadow)
-+	_paint_pixel_rect(image, frame, 2, 17, 2, 1, shadow)
-+	# 脱手的武器
-+	_paint_pixel_rect(image, frame, 1, 18, 5, 1, ink)
-+	_paint_pixel_rect(image, frame, 1, 18, 4, 1, metal)
++## 塞梅尔维斯的阵亡帧：横躺、头朝右、手杖脱手。
++## 只画在下方几行里，抬头看是"倒下"而不是"缩成一团"。
++static func _paint_semmelweis_down(image: Image, frame: int, ink: Color, hair: Color, hair_light: Color,
++		skin: Color, skin_shadow: Color, coat: Color, coat_shadow: Color, red: Color, red_light: Color,
++		brass: Color, boot: Color) -> void:
++	# 地面血泊先铺，后面的人物压在上面。
++	_paint_pixel_rect(image, frame, 1, 18, 13, 1, Color(red, 0.55))
++	# 外轮廓 + 大衣横躺的主体。
++	_paint_pixel_rect(image, frame, 1, 11, 14, 7, ink)
++	_paint_pixel_rect(image, frame, 2, 12, 8, 5, coat)
++	_paint_pixel_rect(image, frame, 2, 16, 8, 2, coat_shadow)
++	# 血色腰带与高光，保持和站立帧同一套配色。
++	_paint_pixel_rect(image, frame, 4, 14, 4, 2, red)
++	_paint_pixel_rect(image, frame, 5, 14, 1, 1, red_light)
++	# 头朝右：皮肤 + 头发 + 睁开不了的眼睛。
++	_paint_pixel_rect(image, frame, 10, 12, 4, 4, skin)
++	_paint_pixel_rect(image, frame, 9, 10, 5, 3, hair)
++	_paint_pixel_rect(image, frame, 10, 10, 2, 1, hair_light)
++	_paint_pixel_rect(image, frame, 11, 14, 1, 1, skin_shadow)
++	_paint_pixel_rect(image, frame, 13, 14, 1, 1, skin_shadow)
++	_paint_pixel_rect(image, frame, 11, 13, 1, 1, ink)
++	_paint_pixel_rect(image, frame, 13, 13, 1, 1, ink)
++	# 脱手的手杖：斜放在身体上方，铜头还亮着。
++	_paint_pixel_rect(image, frame, 2, 9, 8, 1, brass)
++	_paint_pixel_rect(image, frame, 9, 8, 2, 2, red_light)
++	# 一只靴子甩在左侧，说明人是倒下去的。
++	_paint_pixel_rect(image, frame, 1, 15, 3, 3, boot)
 +
 +
- static func _hero_legs(image: Image, frame: int, look: Dictionary) -> void:
- 	var boot := Color(str(look["boot"]))
- 	var ink := Color(str(look["ink"]))
-@@ -207,9 +241,14 @@ static func _hero_legs(image: Image, frame: int, look: Dictionary) -> void:
- 		return
- 	match frame:
- 		5:
--			# 行走：一条腿在前、一条在后抬起，与待机帧交替才读得出步态。
-+			# 行走第一拍：左腿在前、右腿抬起。
- 			_paint_pixel_rect(image, frame, 4, 18, 4, 2, boot)
- 			_paint_pixel_rect(image, frame, 9, 17, 3, 2, boot)
-+		6:
-+			# 行走第二拍：左右互换。两拍共用同一条下摆，只有脚换位置，
-+			# 所以看起来是"这一步走完接着下一步"，而不是两套不同的腿。
-+			_paint_pixel_rect(image, frame, 3, 17, 3, 2, boot)
-+			_paint_pixel_rect(image, frame, 9, 18, 4, 2, boot)
- 		3:
- 			# 技能：双脚分开站稳，重心下沉。
- 			_paint_pixel_rect(image, frame, 3, 18, 4, 2, boot)
+ static func _build_semmelweis_portrait(sheet: ImageTexture) -> ImageTexture:
+ 	var image := Image.create(16, 20, false, Image.FORMAT_RGBA8)
+ 	image.blit_rect(sheet.get_image(), Rect2i(0, 0, 16, 20), Vector2i.ZERO)
 diff --git a/docs/ART_1_2_PIXEL_PACK.md b/docs/ART_1_2_PIXEL_PACK.md
-index 3870d72..38e98bf 100644
+index 880485b..51ab35a 100644
 --- a/docs/ART_1_2_PIXEL_PACK.md
 +++ b/docs/ART_1_2_PIXEL_PACK.md
-@@ -7,14 +7,17 @@
+@@ -83,3 +83,37 @@ GitHub 不会为 token 推送再触发其他 workflow。主回归靠后续人工
+ | 13.7 资源规范与登记 | 自动化通过 | 许可登记、唯一 ID、缺图回退均有测试覆盖 |
  
- | 优先级 | 项 | 状态 | 落点 |
- |---|---|---|---|
--| 1 | 失控城区地面/墙体 | 完成 | `assets/art_1_2/floor_city.png`、`wall_city.png` 平铺进 `MAP` 与 `wall_rects` |
-+| 1 | 失控城区地面/墙体 | 完成 | `floor_city.png`、`wall_city.png` 平铺进 `MAP` 与 `wall_rects`；另有 `floor_city_b`、`wall_city_broken` 变体按 seed 稀疏替换 |
- | 1 | 工业区地面/墙体 | 完成 | `floor_industrial.png`、`wall_industrial.png` |
- | 1 | 工业设施与环境装饰 | 完成 | 6 张道具（木箱/油桶/管道/通风口/碎石/警示牌），房间内 10 个空地锚点 |
- | 2 | 两个 Boss 像素主体 | 完成 | `boss_furnace_overseer.png`、`boss_warden_zero_ai.png`，96×96，3.1 倍近邻放大 |
-+| 2 | Boss 动作表现 | 部分 | 立绘上是程序化姿态：呼吸缩放、悬浮起伏、朝玩家侧倾、二阶段压红、暴露期闪光、重启期转蓝；仍无逐帧分解 |
- | 2 | Boss 攻击动画与技能特效 | 未做 | 仍用原有矢量特效（`vfx_play`），没有针对新立绘重做分解 |
--| 3 | 佩施塔 / 拉普兰德完整动画 | 未做 | 仍是 `art.gd` 的 6 帧图集（待机/待机/攻击/技能/受击/行走），无死亡帧、无第二行走帧 |
-+| — | 六类设施状态表现 | 部分 | 每类设施补了状态强调：供电上冲、阀门蒸汽、警报扩散环、终端扫描线、干扰抖动、撤离跑弧 |
-+| 3 | 佩施塔 / 拉普兰德完整动画 | 部分 | `art.gd` 动作表扩到 8 帧：待机×2、攻击、技能、受击、行走×2、倒地；`hero_anim_frame()` 阵亡返回 7 |
- | 4 | 六类设施独立外观 | 完成 | `facility_*.png`，已用压暗、失败红叉、激活光环保留 |
- | 5 | UI 统一风格 | 部分 | `panel_shape()` 改用按钮同款九宫格贴图；图标仍用旧的 `ui_tex`，没有重画 |
-+| — | 地图深化 | 部分 | 新增两套地面变体（`floor_*_b`）、两套破损墙体、地表积水；区域差异仍靠分区底色 |
+ 状态用语按验收标准 §10：这里的「通过」仅到「自动化通过」层级，Android 真机未验。
++
++## 8. 2026-12-12 第三批：主回归转绿 + 塞梅尔维斯补齐 8 帧
++
++主回归在 `58e4fe5` 上是红的，本地按 CI 清单（61 个脚本）全跑定位到 3 个失败；
++修完后 61/61 全绿，以下是逐条原因。
++
++- **塞梅尔维斯仍是 6 帧**：`art.gd:_build_semmelweis_sheet()` 是手绘的 96 宽动作表，
++  没跟上第二批的 8 帧约定。`hero_anim_frame()` 阵亡返回 7，在 6 帧表上等于越界取图，
++  倒地的塞梅尔维斯会画成空白。本批把这张表扩到 128（8 帧）：
++  5/6 是左右腿互换的两拍行走，7 是新增的横躺帧（`_paint_semmelweis_down()`：
++  血泊、横放的大衣、头朝右、手杖脱手、靴子甩开）。
++- **`tests/hero_anim_regression.gd`**：写死 96 px / 6 帧。改为 128 px / 8 帧，
++  并把 004 条（贴边裁切）拆开：0~6 帧仍要求顶到上部且高度 ≥16，7 号阵亡帧改为
++  「宽度 ≥10 且整体落在下半区」，因为横躺本来就该低。
++- **`tests/hero_art_1_2_regression.gd`**：同样的 96 px / "six frames"，改为 128 / eight。
++- **`tests/semmelweis_art_regression.gd`**：96 → 128，帧循环 6 → 7，
++  新增「两拍行走不一致」与「阵亡帧像素 ≥60 且顶边 ≥8」两条。
++- **`tests/content_audit.gd`**：96 → 128，空帧下限只查 0~6 帧（阵亡帧像素天然少）。
++- **`tests/semmelweis_card_ui_regression.gd`**：与美术无关的既有脆弱点。
++  `start_new_run()` 会用存档里的「上次挑战」回填 `mode_id`，测试在 start 之前设的
++  `survival` 会被改写成 `challenge`，于是 `active_skill_data()` 返回深红循环挑战池
++  （`coagulation / cc_*`），没有 `spreading` 分支，进化对照卡自然出不来。
++  修法：start 之后把 `mode_id` / `challenge_id` 重新钉死，断言恢复到 42 条全过。
++
++本地验证（Godot 4.7.2 headless，`dev/1.2` = `58e4fe5` + 本补丁）：
++
++| 套件 | 结果 |
++|---|---|
++| `hero_anim_regression` | PASS 240 断言 / 7 角色 |
++| `hero_art_1_2_regression` | PASS 70 断言 |
++| `semmelweis_art_regression` | PASS |
++| `content_audit` | PASS |
++| `semmelweis_card_ui_regression` | PASS 42 断言 |
++| CI 清单 61 个脚本 | 61/61 全过，无 `SCRIPT ERROR` |
+diff --git a/tests/content_audit.gd b/tests/content_audit.gd
+index 498f1bb..0810d78 100644
+--- a/tests/content_audit.gd
++++ b/tests/content_audit.gd
+@@ -15,10 +15,11 @@ func _initialize() -> void:
+ 	if sem_sheet == null:
+ 		errors.append("Semmelweis sprite atlas missing")
+ 	else:
+-		if sem_sheet.get_width() != 96 or sem_sheet.get_height() != 20:
+-			errors.append("Semmelweis atlas must contain six 16x20 frames")
++		if sem_sheet.get_width() != 128 or sem_sheet.get_height() != 20:
++			errors.append("Semmelweis atlas must contain eight 16x20 frames")
+ 		var sem_pixels: Image = sem_sheet.get_image()
+-		for frame in range(6):
++		# 7 号是横躺的阵亡帧，像素天然比站立帧少，不参与"空帧"下限。
++		for frame in range(7):
+ 			var opaque := 0
+ 			for y in range(20):
+ 				for x in range(16):
+diff --git a/tests/hero_anim_regression.gd b/tests/hero_anim_regression.gd
+index e8b07d6..896db57 100644
+--- a/tests/hero_anim_regression.gd
++++ b/tests/hero_anim_regression.gd
+@@ -77,21 +77,21 @@ func _bbox(image: Image) -> Rect2i:
+ func _run() -> void:
+ 	var textures: Dictionary = Art.build()
  
- ## 2. 为什么是「代码自制」而不是外包稿
+-	# HERO-ANIM-001: 七个角色都有 sheet，且尺寸能整除成 6 帧 16×20。
++	# HERO-ANIM-001: 七个角色都有 sheet，且尺寸能整除成 8 帧 16×20。
+ 	for id in HEROES:
+ 		var key: String = id + "_sheet"
+ 		_expect(textures.has(key), "missing sheet for " + id)
+ 		if not textures.has(key):
+ 			continue
+ 		var tex: Texture2D = textures[key]
+-		_expect(tex.get_width() == 96 and tex.get_height() == 20, "sheet size wrong for " + id)
++		_expect(tex.get_width() == 128 and tex.get_height() == 20, "sheet size wrong for " + id)
  
-@@ -25,6 +28,10 @@
- 它达到了「有独立形状、有主题色、美术风格统一」的最低交付，但达不到美术外包的角色立绘
- 水准，所以不能当成「最终美术」结案。
- 
-+角色动作、Boss 姿态、设施状态这三块没有新增位图，用的是「程序化姿态」：
-+缩放/位移/染色/叠环/粒子这类只改绘制、不改判定的做法。按验收标准 3.2 的要求，
-+凡由程序逻辑承担的状态都在这里记录，避免被当成逐帧动画。
-+
- ## 3. 验收证据
- 
- - `tests/art_1_2_regression.gd`：74 断言（18 张贴图存在 / 尺寸 / 有像素、缺图返回 null、
-@@ -47,3 +54,15 @@
- - 道具是否挡路或与设施重叠（现在只避开墙体，没有避让设施位）；
- - Boss 放大后边缘是否过硬、假身半透明是否还能看出是假身；
- - 九宫格面板在窄弹窗里拉伸是否变形。
-+
-+## 6. 2026-12-12 第二批：动作与状态
-+
-+- 角色动作表：6 帧 → 8 帧（新增行走第二拍、倒地帧），sheet 宽 96 → 128。
-+  `tests/hero_anim_1_2_regression.gd` 60 断言：8 帧非空、5/6 两拍不同、倒地帧重心更低且贴底、
-+  攻击/技能帧与待机不同。
-+- 地图变体：`floor_industrial_b`（钢板 + 格栅带）、`floor_city_b`（沥青 + 车道线 + 井盖）、
-+  `wall_industrial_broken`、`wall_city_broken`。地面按 256 px 分块每 7 块换一块，
-+  墙体每 6 段换一段，位置都由 `layout_hash` 决定，同 seed 可复现。
-+- 地表积水：7 处深色椭圆，压在空地上，不参与碰撞。
-+- 设施状态强调：见上表「六类设施状态表现」。
-+- 美术包从 18 张涨到 22 张，`tests/art_1_2_regression.gd` 断言 74 → 90。
-diff --git a/docs/DEV_1_2_DELIVERY_REPORT.md b/docs/DEV_1_2_DELIVERY_REPORT.md
-index b523961..ef04c9b 100644
---- a/docs/DEV_1_2_DELIVERY_REPORT.md
-+++ b/docs/DEV_1_2_DELIVERY_REPORT.md
-@@ -566,4 +566,36 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线
- 
- - 这是代码自制的像素画，风格统一、许可干净，但达不到美术外包的角色立绘水准；
-   角色仍没有死亡帧与完整的攻击分解。
--- 贴图观感（地面颗粒是否过脏、Boss 放大后边缘是否过硬）需要真机确认。
-\ No newline at end of file
-+- 贴图观感（地面颗粒是否过脏、Boss 放大后边缘是否过硬）需要真机确认。
-+
-+## 20. 美术第二批：动作、状态与地图深化（2026-12-12）
-+
-+### 20.1 角色动作表
-+
-+- `art.gd` 的动作表从 6 帧扩到 8 帧：0/1 待机、2 攻击、3 技能、4 受击、5/6 行走两拍、7 倒地。
-+- `hero_anim_frame()`：阵亡优先返回 7；行走改为 5/6 交替（原来 5 与待机交替，步态读不出来）。
-+- 倒地帧是独立绘制的横躺轮廓（头朝右、武器脱手），不是把待机帧压扁。
-+- 新增 `tests/hero_anim_1_2_regression.gd`（60 断言）。
-+
-+### 20.2 Boss 立绘的程序化姿态
-+
-+- 呼吸缩放（二阶段频率更快）、悬浮起伏（零号监管 AI 幅度更大）、朝玩家侧倾 ±0.05×size。
-+- 二阶段常驻压红、暴露期叠加闪烁核心光、重启期整体转蓝、假身 42% 透明。
-+- 明确不是逐帧动画：没有新的攻击分解序列，攻击预警仍由原有 telegraph 实体承担。
-+
-+### 20.3 地图与设施
-+
-+- 四张新变体贴图：两套地面、两套破损墙体；按 `layout_hash` 稀疏替换（地面 1/7 块、墙体 1/6 段）。
-+- 地表新增 7 处积水装饰（深色椭圆 + 一点高光），只画不碰碰撞。
-+- 六类设施补状态强调：供电上冲光条、阀门蒸汽、警报扩散环、终端扫描线、干扰抖动环、撤离跑弧。
-+
-+### 20.4 验证
-+
-+- `art_1_2_regression` 90 断言 PASS；`hero_anim_1_2_regression` 60 断言 PASS。
-+- `city_route` 709、`facility_sites` 70、`trial_content` 6 均 PASS；headless 启动无 script error。
-+
-+### 20.5 仍未做
-+
-+- 角色仍是 16×20 的程序化姿态，不是美术逐帧稿；没有攻击分解、没有技能起手/收招。
-+- Boss 没有阶段转换的专属动画，只有染色与频率变化。
-+- UI 图标未重画。
-diff --git a/main.gd b/main.gd
-index 26f58a2..3c3c31a 100644
---- a/main.gd
-+++ b/main.gd
-@@ -149,6 +149,8 @@ var city_area_banner_left := 0.0
- const Art12 = preload("res://systems/art_1_2.gd")
- var map_floor_tex: Texture2D = null
- var map_wall_tex: Texture2D = null
-+var map_floor_tex_b: Texture2D = null
-+var map_wall_tex_b: Texture2D = null
- var map_decals: Array = []
- var hero_move_dir := Vector2.ZERO
- var hero_anim_phase := 0.0
-@@ -8255,6 +8257,9 @@ func vfx_cast(who: String, dir: Vector2) -> void:
- ## 优先级把"挨打"放在最前面：被围住的时候如果还在播攻击帧，
- ## 玩家根本看不出自己正在掉血。
- func hero_anim_frame() -> int:
-+	# 阵亡优先于一切：宁可少播一次受击，也不要让尸体还在做攻击动作。
-+	if dead:
-+		return 7
- 	if hero_hit_time > 0.0:
- 		return 4
- 	if hero_skill_time > 0.0:
-@@ -8266,7 +8271,8 @@ func hero_anim_frame() -> int:
- 	if hero == "semmelweis" and sem_domain_time > 0.0 and move_stick.length() < 0.1:
- 		return 3 if int(time * 3.0) % 2 == 0 else 1
- 	if move_stick.length() > 0.1:
--		return 5 if int(time * 8.0) % 2 == 0 else 1
-+		# 5/6 两拍交替：只切 5/待机 时，待机帧的腿和行走帧差得太多，跑起来像在抽搐。
-+		return 5 if int(time * 8.0) % 2 == 0 else 6
- 	return int(time * 2.4) % 2
- 
- func sprite(id: String, center: Vector2, width: float, tint: Color = Color.WHITE) -> void:
-@@ -8376,6 +8382,9 @@ func draw_space() -> void:
- func _build_map_art() -> void:
- 	map_floor_tex = _themed_tile_texture("floor")
- 	map_wall_tex = _themed_tile_texture("wall")
-+	# 第二套地面/墙体：只在部分格子/墙段上盖一层，打散整张图同一张 64 px 贴图的重复感。
-+	map_floor_tex_b = _themed_tile_texture("floor_b")
-+	map_wall_tex_b = _themed_tile_texture("wall_broken")
- 	map_decals = _build_map_decals()
- 
- 
-@@ -8440,6 +8449,12 @@ func _build_map_decals() -> Array:
- 			cursor += Vector2.from_angle(angle) * step
- 			points.append(cursor)
- 		out.append({"kind": "crack", "points": points, "width": rng.randf_range(1.0, 2.5)})
-+	# 积水：工业区与城区都有，压在空心地面上的深色椭圆，给地面一点"环境"。
-+	for i in range(7):
-+		var at := _decal_open_point(rng)
-+		if at == Vector2.ZERO:
-+			continue
-+		out.append({"kind": "puddle", "pos": at, "size": Vector2(rng.randf_range(26.0, 54.0), rng.randf_range(12.0, 22.0))})
- 	for i in range(14):
- 		var at := _decal_open_point(rng)
- 		if at == Vector2.ZERO:
-@@ -8501,6 +8516,13 @@ func _draw_map_decals() -> void:
- 				draw_polyline(decal["points"], Color(0.30, 0.62, 0.68, 0.14), 1.0)
- 			"stripe":
- 				draw_line(decal["from"], decal["to"], Color(0.92, 0.68, 0.22, 0.26), 3.0)
-+			"puddle":
-+				var puddle: Vector2 = decal["pos"]
-+				var puddle_size: Vector2 = decal["size"]
-+				draw_set_transform(puddle, 0.0, Vector2(1.0, puddle_size.y / maxf(puddle_size.x, 1.0)))
-+				draw_circle(Vector2.ZERO, puddle_size.x * 0.5, Color(0.06, 0.08, 0.11, 0.42))
-+				draw_circle(Vector2.ZERO, puddle_size.x * 0.42, Color(0.30, 0.42, 0.52, 0.10))
-+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
- 			"prop":
- 				var prop: Texture2D = Art12.tex(str(decal["key"]))
- 				if prop == null:
-@@ -8554,6 +8576,19 @@ func _draw_world_walls() -> void:
- 	# 地面颗粒：一张 64×64 的主题色纹理平铺，一次 draw call，不做逐格噪点。
- 	if map_floor_tex != null:
- 		draw_texture_rect(map_floor_tex, MAP, true)
-+	# 第二套地面按 256 px 分块稀疏替换（约每 7 块换一块），
-+	# 位置由 layout_hash 决定，所以同一 seed 每次落在同样的地方。
-+	if map_floor_tex_b != null:
-+		var step := 256.0
-+		var bx := 0.0
-+		while bx < MAP.size.x:
-+			var by := 0.0
-+			while by < MAP.size.y:
-+				var cell_hash := int(hash(str(world_map.get("layout_hash", "")) + ":floor_b:%d:%d" % [int(bx), int(by)]))
-+				if absi(cell_hash) % 7 == 0:
-+					draw_texture_rect(map_floor_tex_b, Rect2(bx, by, minf(step, MAP.size.x - bx), minf(step, MAP.size.y - by)), true)
-+				by += step
-+			bx += step
- 	var grid := Color(edge_color, 0.06)
- 	var x := 0.0
- 	while x <= MAP.size.x:
-@@ -8570,11 +8605,15 @@ func _draw_world_walls() -> void:
- 	for rect in world_map.get("wall_rects", []):
- 		var wall_shadow: Rect2 = rect
- 		draw_rect(Rect2(wall_shadow.position + Vector2(0, 6), wall_shadow.size), Color(0, 0, 0, 0.16))
-+	var wall_tex_alt := map_wall_tex_b if map_wall_tex_b != null else map_wall_tex
- 	for rect in world_map.get("wall_rects", []):
- 		var wall: Rect2 = rect
- 		if map_wall_tex != null:
- 			# 墙体走贴图：面板接缝、铆钉、混凝土裂纹都在纹理里，比纯色块更像墙。
--			draw_texture_rect(map_wall_tex, wall, true)
-+			# 每 6 段墙换一次破损变体，长墙不会一路都是同一块面板。
-+			var segment_hash := int(hash(str(world_map.get("layout_hash", "")) + ":wall:%d:%d" % [int(wall.position.x), int(wall.position.y)]))
-+			var tex_pick: Texture2D = wall_tex_alt if absi(segment_hash) % 6 == 0 else map_wall_tex
-+			draw_texture_rect(tex_pick, wall, true)
- 		else:
- 			draw_rect(wall, wall_color)
- 	# 顶面高光：只有上边缘受光，和投影一起构成「顶面 + 立面」的读法。
-@@ -8674,12 +8713,28 @@ func draw_boss_silhouette(e: Dictionary) -> void:
- 	if boss_tex != null:
- 		# 手工像素立绘：96×96 一张，按 3.1 倍放大保持像素边。
- 		# 假身半透明、暴露期叠一层核心光、重启期指示灯转蓝，状态差异仍然可读。
--		var span := size * 3.1
--		var rect := Rect2((at - Vector2(span, span) * 0.5).round(), Vector2(span, span))
--		draw_texture_rect(boss_tex, rect, false, Color(1, 1, 1, 0.42 if decoy else 1.0))
-+		# 没有逐帧序列时用"程序化姿态"承担动作：呼吸缩放、悬浮起伏、朝玩家侧倾、
-+		# 阶段/暴露/重启三种染色。这些都不改判定，只改绘制。
-+		var phase := int(e.get("boss_phase", 1))
-+		var pulse := 1.0 + 0.018 * sin(time * (2.4 if phase < 2 else 3.4))
-+		var span := size * 3.1 * pulse
-+		var hover := sin(time * (1.7 if boss_id == "warden_zero_ai" else 1.2)) * (size * 0.06 if boss_id == "warden_zero_ai" else size * 0.02)
-+		var face: Vector2 = Vector2(pos) - at
-+		var lean_px := 0.0
-+		if face.length() > 1.0:
-+			lean_px = clampf(face.normalized().x, -1.0, 1.0) * size * 0.05
-+		var rect := Rect2((at + Vector2(lean_px, hover) - Vector2(span, span) * 0.5).round(), Vector2(span, span))
-+		var tint := Color(1, 1, 1, 0.42 if decoy else 1.0)
-+		if phase >= 2:
-+			# 二阶段整体压红：和"暴露期"的亮光区分开，前者是常驻，后者是瞬态。
-+			tint = Color(1.0, 0.86, 0.82, tint.a)
-+		if reboot:
-+			tint = Color(0.72, 0.90, 1.0, tint.a)
-+		draw_texture_rect(boss_tex, rect, false, tint)
- 		if exposed:
--			draw_circle(at + Vector2(0, size * 0.06), size * 0.34, Color(base.r, base.g, base.b, 0.18))
--		draw_circle(at + Vector2(0, -size * 0.70), 3.0, Color("7fd6ff") if reboot else Color("ffd05e"))
-+			var flash := 0.16 + 0.10 * sin(time * 9.0)
-+			draw_circle(at + Vector2(0, size * 0.06), size * 0.34, Color(base.r, base.g, base.b, flash))
-+		draw_circle(at + Vector2(0, -size * 0.70 + hover), 3.0, Color("7fd6ff") if reboot else Color("ffd05e"))
- 		return
- 	if boss_id == "furnace_overseer":
- 		draw_rect(Rect2(at + Vector2(-size * 0.60, -size * 0.50), Vector2(size * 1.20, size * 1.06)), Color("1d1512"))
-diff --git a/systems/facility_sites_1_2.gd b/systems/facility_sites_1_2.gd
-index cd6db4a..730675b 100644
---- a/systems/facility_sites_1_2.gd
-+++ b/systems/facility_sites_1_2.gd
-@@ -396,6 +396,9 @@ static func draw_all(canvas: CanvasItem, sites: Array, time: float, reveal_left:
- 			var box := Vector2(span, span * float(tex.get_height()) / float(tex.get_width()))
- 			canvas.draw_rect(Rect2((at + Vector2(-box.x * 0.34, box.y * 0.20)).round(), Vector2(box.x * 0.68, 3.0)), Color(0, 0, 0, 0.20))
- 			canvas.draw_texture_rect(tex, Rect2((at - Vector2(box.x * 0.5, box.y * 0.72)).round(), box), false, tint)
-+		# 状态表现：贴图只给"这是什么"，状态要靠这一层动起来。
-+		# 每个状态至少有一处随时间变化的东西，玩家不用读文字也能看出设施在干嘛。
-+		_draw_state_accent(canvas, kind, at, str(entry.get("state", "")), time, base)
- 		match kind:
- 			"power_node":
- 				if tex == null:
-@@ -460,6 +463,53 @@ static func draw_all(canvas: CanvasItem, sites: Array, time: float, reveal_left:
- 			canvas.draw_line(at + Vector2(0, -INTERACT_RADIUS), at + Vector2(0, INTERACT_RADIUS), Color(base.r, base.g, base.b, 0.5), 1.0)
- 
- 
-+## 状态强调：只画"正在发生的事"，不重复主体外形。
-+## 六个设施各有一套：供电上冲、阀门蒸汽、警报扩散、终端扫描线、干扰抖动、撤离读条。
-+static func _draw_state_accent(canvas: CanvasItem, kind: String, at: Vector2, state: String, time: float, base: Color) -> void:
-+	match kind:
-+		"power_node":
-+			if state == "activated":
-+				# 三道向上冲的能量条，循环上升：读作"在供电"。
-+				for i in 3:
-+					var t := fmod(time * 1.6 + float(i) / 3.0, 1.0)
-+					var h := 10.0 + t * 14.0
-+					canvas.draw_line(at + Vector2(-6.0 + float(i) * 6.0, -12.0 - h * 0.4),
-+						at + Vector2(-6.0 + float(i) * 6.0, -12.0 - h), Color(base.r, base.g, base.b, 0.55 * (1.0 - t)), 2.0)
-+		"furnace_valve":
-+			if state in ["operating", "done"]:
-+				# 蒸汽：两团向上飘并淡出，越接近完成越密。
-+				for i in 2:
-+					var t := fmod(time * 0.9 + float(i) * 0.5, 1.0)
-+					var puff := at + Vector2(-5.0 + float(i) * 10.0 + sin(t * 6.0) * 2.0, -18.0 - t * 16.0)
-+					canvas.draw_circle(puff, 2.0 + t * 3.0, Color(0.78, 0.80, 0.84, 0.22 * (1.0 - t)))
-+		"alarm_tower":
-+			if state == "alarm":
-+				# 警报扩散环：半径一直向外推，节奏比"激活光环"快一倍。
-+				for i in 2:
-+					var t := fmod(time * 1.8 + float(i) * 0.5, 1.0)
-+					canvas.draw_arc(at + Vector2(0, -20.0), 6.0 + t * 26.0, 0.0, TAU, 24, Color(1.0, 0.33, 0.41, 0.65 * (1.0 - t)), 2.0)
-+				canvas.draw_circle(at + Vector2(0, -20.0), 4.0, Color(1.0, 0.42, 0.48, 0.85 if int(time * 6.0) % 2 == 0 else 0.35))
-+		"surveillance_terminal":
-+			if state == "accessed":
-+				# 扫描线：一条亮线在屏幕范围内上下扫，说明"已接入、还在读"。
-+				var sweep := fmod(time * 0.8, 1.0)
-+				var y := at.y - 8.0 + sweep * 14.0
-+				canvas.draw_line(Vector2(at.x - 8.0, y), Vector2(at.x + 8.0, y), Color(base.r, base.g, base.b, 0.55), 1.0)
-+		"jam_zone":
-+			if state == "entered":
-+				# 已进入：内圈加一层轻微抖动的锁环，提示"你正在干扰里"。
-+				var wobble := sin(time * 12.0) * 1.5
-+				canvas.draw_arc(at, 22.0 + wobble, 0.0, TAU, 20, Color(base.r, base.g, base.b, 0.55), 2.0)
-+		"transfer_point":
-+			if state == "online":
-+				# 可撤离：外圈跑一段弧光，中间补三根读数刻度。
-+				var spin := time * 2.2
-+				canvas.draw_arc(at, 30.0, spin, spin + 1.6, 20, Color(base.r, base.g, base.b, 0.8), 3.0)
-+				for i in 3:
-+					var a := TAU * float(i) / 3.0 + spin * 0.5
-+					canvas.draw_line(at + Vector2.from_angle(a) * 18.0, at + Vector2.from_angle(a) * 24.0, Color(base.r, base.g, base.b, 0.45), 1.0)
-+
-+
- ## 自检：目录表的六个 ID 必须都有运行时档案；状态与音效键不得缺。
- static func validate() -> Array:
- 	var problems: Array = []
-diff --git a/tests/art_1_2_regression.gd b/tests/art_1_2_regression.gd
-index 5e6ed7f..31f4bae 100644
---- a/tests/art_1_2_regression.gd
-+++ b/tests/art_1_2_regression.gd
-@@ -3,7 +3,7 @@ extends SceneTree
- ## 1.2 美术包回归（WP6）。
- ##
- ## 验的是「美术包在不在、能不能被代码拿到、尺寸对不对」：
--## 18 张手工像素贴图全部存在且能被 Art12 加载成 Texture2D，地面/墙体是可平铺的
-+## 22 张手工像素贴图全部存在且能被 Art12 加载成 Texture2D，地面/墙体是可平铺的
- ## 64×64 / 32×32，Boss 96×96，设施 32×40，道具在 16 px 栅格上。
- ## 画面好不好看归真机验收；这里保证构建不会因为漏图退回到 1.1 的程序化画面。
- 
-@@ -15,8 +15,12 @@ var assertions := 0
- const EXPECTED := {
- 	"floor_industrial": Vector2i(64, 64),
- 	"floor_city": Vector2i(64, 64),
-+	"floor_industrial_b": Vector2i(64, 64),
-+	"floor_city_b": Vector2i(64, 64),
- 	"wall_industrial": Vector2i(32, 32),
- 	"wall_city": Vector2i(32, 32),
-+	"wall_industrial_broken": Vector2i(32, 32),
-+	"wall_city_broken": Vector2i(32, 32),
- 	"boss_furnace_overseer": Vector2i(96, 96),
- 	"boss_warden_zero_ai": Vector2i(96, 96),
- 	"facility_power_node": Vector2i(32, 40),
-diff --git a/tests/hero_anim_1_2_regression.gd b/tests/hero_anim_1_2_regression.gd
-new file mode 100644
-index 0000000..ace8461
---- /dev/null
-+++ b/tests/hero_anim_1_2_regression.gd
-@@ -0,0 +1,80 @@
-+extends SceneTree
-+
-+## 1.2 角色动作表回归（WP7）。
-+##
-+## 验的是「动作表的帧数、帧序、关键帧真的不一样」：
-+## 8 帧 × 16×20，0/1 待机、2 攻击、3 技能、4 受击、5/6 行走两拍、7 倒地。
-+## 只比对像素，不看画面好不好看——观感仍归真机。
-+
-+const Art = preload("res://art.gd")
-+
-+var failures: Array[String] = []
-+var assertions := 0
-+
-+func expect(value: bool, label: String) -> void:
-+	assertions += 1
-+	if not value:
-+		failures.append(label)
-+		push_error("HERO ANIM FAILURE: " + label)
-+
-+
-+func _frame_stats(image: Image, frame: int) -> Dictionary:
-+	var count := 0
-+	var sum_y := 0.0
-+	var min_y := 999
-+	var max_y := -1
-+	for y in range(20):
-+		for x in range(16):
-+			var c := image.get_pixel(frame * 16 + x, y)
-+			if c.a <= 0.02:
-+				continue
-+			count += 1
-+			sum_y += float(y)
-+			min_y = mini(min_y, y)
-+			max_y = maxi(max_y, y)
-+	return {"count": count, "mean_y": (sum_y / float(count)) if count > 0 else 0.0,
-+		"min_y": min_y, "max_y": max_y}
-+
-+
-+func _pixels(image: Image, frame: int) -> PackedByteArray:
-+	var out := PackedByteArray()
-+	for y in range(20):
-+		for x in range(16):
-+			var c := image.get_pixel(frame * 16 + x, y)
-+			out.append(int(round(c.a * 255.0)))
-+			out.append(int(round(c.r * 255.0)))
-+			out.append(int(round(c.g * 255.0)))
-+			out.append(int(round(c.b * 255.0)))
-+	return out
-+
-+
-+func _initialize() -> void:
-+	for hero_id in ["peschta", "lappland", "phase", "mage"]:
-+		if not Art.HERO_LOOKS.has(hero_id):
-+			expect(false, "HERO_LOOKS 缺少角色：" + hero_id)
-+			continue
-+		var sheet: ImageTexture = Art._build_hero_sheet(hero_id)
-+		expect(sheet.get_width() == 128, "%s 动作表宽 128（8 帧）" % hero_id)
-+		expect(sheet.get_height() == 20, "%s 动作表高 20" % hero_id)
-+		var image := sheet.get_image()
-+		var stats := []
+-	# HERO-ANIM-002: 六帧都有内容，没有空白帧。
++	# HERO-ANIM-002: 八帧都有内容，没有空白帧。
+ 	for id in HEROES:
+ 		if not textures.has(id + "_sheet"):
+ 			continue
+ 		var tex: Texture2D = textures[id + "_sheet"]
+-		for frame in range(6):
 +		for frame in range(8):
-+			var st := _frame_stats(image, frame)
-+			stats.append(st)
-+			expect(int(st["count"]) > 60, "%s 第 %d 帧不是空帧" % [hero_id, frame])
-+		# 行走两拍必须真的不同，否则切帧等于没切
-+		expect(_pixels(image, 5) != _pixels(image, 6), "%s 5/6 行走两拍不同" % hero_id)
-+		# 倒地帧：重心明显比待机低
-+		expect(float(stats[7]["mean_y"]) > float(stats[0]["mean_y"]) + 3.0, "%s 倒地帧重心更低" % hero_id)
-+		expect(int(stats[7]["max_y"]) >= 18, "%s 倒地帧贴到底部" % hero_id)
-+		# 攻击/技能必须和待机不同，否则状态切换看不出来
-+		expect(_pixels(image, 2) != _pixels(image, 0), "%s 攻击帧不同于待机" % hero_id)
-+		expect(_pixels(image, 3) != _pixels(image, 0), "%s 技能帧不同于待机" % hero_id)
-+	if failures.is_empty():
-+		print("HERO ANIM 1.2 PASS: %d assertions" % assertions)
-+		quit(0)
-+	else:
-+		print("HERO ANIM 1.2 FAIL: %d/%d" % [failures.size(), assertions])
-+		for f in failures:
-+			print("  - " + f)
-+		quit(1)
-diff --git a/tools/art_1_2/gen_art.py b/tools/art_1_2/gen_art.py
-index 1f42702..8c1b02d 100644
---- a/tools/art_1_2/gen_art.py
-+++ b/tools/art_1_2/gen_art.py
-@@ -81,6 +81,58 @@ def floor_city():
-         rect(d, x, y, rng.randrange(2, 5), rng.randrange(2, 4), stain[:3] + (36,))
-     return im
+ 			var img := _frame_image(tex, frame)
+ 			var n := _opaque_count(img)
+ 			_expect(n >= 60, "%s frame %d is nearly empty (%d px)" % [id, frame, n])
+@@ -119,8 +119,13 @@ func _run() -> void:
+ 		if not textures.has(id + "_sheet"):
+ 			continue
+ 		var tex: Texture2D = textures[id + "_sheet"]
+-		for frame in range(6):
++		for frame in range(8):
+ 			var box := _bbox(_frame_image(tex, frame))
++			if frame == 7:
++				# 7 号是阵亡：本来就该躺在下方，宽度够、位置够低就算过。
++				_expect(box.size.x >= 10 and box.position.y >= 8,
++					"%s down frame does not lie flat %s" % [id, box])
++				continue
+ 			_expect(box.size.x >= 8 and box.size.y >= 16,
+ 				"%s frame %d silhouette too small %s" % [id, frame, box])
+ 			# 角色高 20 px，允许武器探到边缘，但不允许整帧只有下半截。
+diff --git a/tests/hero_art_1_2_regression.gd b/tests/hero_art_1_2_regression.gd
+index 18cee3a..8c8faf6 100644
+--- a/tests/hero_art_1_2_regression.gd
++++ b/tests/hero_art_1_2_regression.gd
+@@ -48,10 +48,10 @@ func _initialize() -> void:
+ 		if not textures.has(hero_id + "_sheet"):
+ 			continue
+ 		var sheet: Texture2D = textures[hero_id + "_sheet"]
+-		_expect(sheet.get_width() == 96 and sheet.get_height() == 20, "sheet is six 16x20 frames: " + str(hero_id))
++		_expect(sheet.get_width() == 128 and sheet.get_height() == 20, "sheet is eight 16x20 frames: " + str(hero_id))
+ 		var image := sheet.get_image()
+ 		var signatures: Array[String] = []
+-		for frame_index in 6:
++		for frame_index in 8:
+ 			var opaque := 0
+ 			for y in 20:
+ 				for x in 16:
+diff --git a/tests/semmelweis_art_regression.gd b/tests/semmelweis_art_regression.gd
+index 81ac070..427b358 100644
+--- a/tests/semmelweis_art_regression.gd
++++ b/tests/semmelweis_art_regression.gd
+@@ -18,10 +18,10 @@ func _run() -> void:
+ 	_expect(textures.has("semmelweis_portrait"), "dedicated character portrait exists")
+ 	if textures.has("semmelweis_sheet"):
+ 		var sheet: Texture2D = textures["semmelweis_sheet"]
+-		_expect(sheet.get_width() == 96 and sheet.get_height() == 20, "atlas is six 16x20 frames")
++		_expect(sheet.get_width() == 128 and sheet.get_height() == 20, "atlas is eight 16x20 frames")
+ 		var pixels := sheet.get_image()
+ 		var frame_signatures: Array[int] = []
+-		for frame in range(6):
++		for frame in range(7):
+ 			var opaque := 0
+ 			var signature := 0
+ 			for y in range(20):
+@@ -36,6 +36,17 @@ func _run() -> void:
+ 		_expect(frame_signatures[2] != frame_signatures[3], "casting and domain poses differ")
+ 		_expect(frame_signatures[0] != frame_signatures[4], "idle and hit poses differ")
+ 		_expect(frame_signatures[0] != frame_signatures[5], "idle and walking poses differ")
++		_expect(frame_signatures[5] != frame_signatures[6], "the two walking beats differ")
++		# 7 号阵亡帧：像素集中在下方，读起来是"躺下"而不是"缩水"。
++		var down_pixels := 0
++		var down_top := 20
++		for y in range(20):
++			for x in range(16):
++				if pixels.get_pixel(7 * 16 + x, y).a > 0.0:
++					down_pixels += 1
++					down_top = mini(down_top, y)
++		_expect(down_pixels >= 60, "down frame is not empty (%d px)" % down_pixels)
++		_expect(down_top >= 8, "down frame lies in the lower half (top %d)" % down_top)
+ 	if textures.has("semmelweis_portrait"):
+ 		var portrait: Texture2D = textures["semmelweis_portrait"]
+ 		_expect(portrait.get_width() == 64 and portrait.get_height() == 80, "portrait keeps crisp 4x nearest-neighbour scale")
+diff --git a/tests/semmelweis_card_ui_regression.gd b/tests/semmelweis_card_ui_regression.gd
+index bfe2be4..a028e1b 100644
+--- a/tests/semmelweis_card_ui_regression.gd
++++ b/tests/semmelweis_card_ui_regression.gd
+@@ -43,6 +43,10 @@ func _new_game() -> Node2D:
+ 	game.set("difficulty_id", "normal")
+ 	game.set("hero", "semmelweis")
+ 	game.call("start_new_run")
++	# start_new_run 会按上一局/最近挑战回填模式，把模式重新钉死，避免
++	# 存档里的“上次挑战”把生存局变成挑战局（挑战池没有 spreading 分支）。
++	game.set("mode_id", "survival")
++	game.set("challenge_id", "")
+ 	return game
  
-+def floor_industrial_b():
-+    """工业区第二套地面：大块钢板 + 中间一条格栅带，用来打散单一平铺感。"""
-+    im, d = img(64, 64, hexc("282d35"))
-+    plate, seam, grate = hexc("31373f"), hexc("191d23"), hexc("232930")
-+    light, rust = hexc("474f5c"), hexc("6b4a33")
-+    rect(d, 1, 1, 62, 62, plate)
-+    d.line([0, 0, 63, 0], fill=light)
-+    d.line([0, 0, 0, 63], fill=light)
-+    d.line([63, 0, 63, 63], fill=seam)
-+    d.line([0, 63, 63, 63], fill=seam)
-+    # 格栅带：横向 4 px 一组，读起来像排水沟
-+    rect(d, 0, 28, 64, 8, grate)
-+    for x in range(0, 64, 4):
-+        rect(d, x, 29, 2, 6, seam)
-+    for y in (12, 46):
-+        d.line([4, y, 59, y], fill=hexc("3d444f"))
-+    rng = random.Random(23)
-+    noise(im, rng, light, 90, (14, 40))
-+    noise(im, rng, seam, 70, (22, 56))
-+    for _ in range(6):
-+        x, y = rng.randrange(2, 58), rng.randrange(2, 58)
-+        if 27 <= y <= 37:
-+            continue
-+        d.line([x, y, x + rng.randrange(2, 5), y + rng.randrange(-1, 2)], fill=rust[:3] + (55,))
-+    return im
-+
-+
-+def floor_city_b():
-+    """城区第二套地面：沥青 + 褪色车道线 + 井盖，给大块城区地面换气。"""
-+    im, d = img(64, 64, hexc("262320"))
-+    base, patch, line = hexc("2e2a26"), hexc("35302a"), hexc("5a5346")
-+    grout, stain = hexc("17150f"), hexc("40352a")
-+    rect(d, 0, 0, 64, 64, base)
-+    for (x, y, w, h) in ((4, 6, 20, 14), (30, 2, 22, 11), (6, 34, 26, 12), (38, 26, 20, 20)):
-+        rect(d, x, y, w, h, patch)
-+    # 褪色车道线：断续两段，边缘磨掉
-+    for x in range(0, 64, 16):
-+        rect(d, x + 2, 31, 10, 2, line)
-+    rng = random.Random(31)
-+    noise(im, rng, hexc("3c3630"), 120, (12, 38))
-+    noise(im, rng, grout, 80, (26, 64))
-+    # 井盖：同心圆 + 四条横栅
-+    d.ellipse([24, 18, 40, 34], fill=hexc("33302b"))
-+    d.ellipse([25, 19, 39, 33], outline=hexc("4a453c"))
-+    for y in range(21, 33, 3):
-+        d.line([27, y, 37, y], fill=hexc("26231f"))
-+    for _ in range(5):
-+        x, y = rng.randrange(2, 58), rng.randrange(2, 58)
-+        rect(d, x, y, rng.randrange(2, 5), rng.randrange(2, 4), stain[:3] + (34,))
-+    return im
-+
-+
- def wall_tile(theme):
-     im, d = img(32, 32, hexc("343b46") if theme == "industrial" else hexc("3a3733"))
-     if theme == "industrial":
-@@ -114,6 +166,37 @@ def wall_tile(theme):
-     return im
- 
- # ---------------------------------------------------------------- props
-+def wall_tile_broken(theme):
-+    """破损墙：在标准墙块上开一道缺口露出内部结构，用于转角/受创墙面变体。"""
-+    im, d = img(32, 32, hexc("343b46") if theme == "industrial" else hexc("3a3733"))
-+    if theme == "industrial":
-+        body, inner, edge = hexc("353c47"), hexc("1b2027"), hexc("5b6675")
-+        rib = hexc("2a3039")
-+        rect(d, 0, 0, 32, 32, body)
-+        d.line([0, 0, 31, 0], fill=edge)
-+        d.line([0, 31, 31, 31], fill=hexc("1f232a"))
-+        for x in (7, 23):
-+            rect(d, x, 4, 2, 24, rib)
-+        # 缺口：右上角掀掉一块，露出深色内腔和一根断管
-+        d.polygon([(20, 8), (31, 8), (31, 20), (24, 16)], fill=inner)
-+        d.line([(20, 8), (31, 8)], fill=edge)
-+        rect(d, 22, 12, 6, 2, hexc("5a4a3a"))
-+        d.line([26, 10, 29, 14], fill=hexc("101418"))
-+    else:
-+        body, inner, edge = hexc("3a3733"), hexc("17140f"), hexc("565049")
-+        rect(d, 0, 0, 32, 32, body)
-+        d.line([0, 0, 31, 0], fill=edge)
-+        d.line([0, 31, 31, 31], fill=hexc("1d1b18"))
-+        # 缺口 + 露出的钢筋
-+        d.polygon([(4, 22), (16, 26), (12, 31), (2, 31)], fill=inner)
-+        for i in range(3):
-+            d.line([6 + i * 3, 23, 8 + i * 3, 30], fill=hexc("6b4a33"))
-+        d.line([14, 4, 18, 18], fill=hexc("2a2621"))
-+    rng = random.Random(41)
-+    noise(im, rng, hexc("151a20") if theme == "industrial" else hexc("241f1a"), 45, (18, 55))
-+    return im
-+
-+
- def prop_crate():
-     im, d = img(16, 16)
-     ink, body, light, dark = hexc("120f0b"), hexc("6b4a2a"), hexc("8f6638"), hexc("3d2a18")
-@@ -334,8 +417,12 @@ def main():
-     outs = {}
-     outs["floor_industrial"] = floor_industrial()
-     outs["floor_city"] = floor_city()
-+    outs["floor_industrial_b"] = floor_industrial_b()
-+    outs["floor_city_b"] = floor_city_b()
-     outs["wall_industrial"] = wall_tile("industrial")
-     outs["wall_city"] = wall_tile("city")
-+    outs["wall_industrial_broken"] = wall_tile_broken("industrial")
-+    outs["wall_city_broken"] = wall_tile_broken("city")
-     outs["prop_crate"] = prop_crate()
-     outs["prop_barrel"] = prop_barrel()
-     outs["prop_pipe"] = prop_pipe()
+ func _settle(frames: int = 4) -> void:

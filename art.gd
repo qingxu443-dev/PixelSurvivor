@@ -577,8 +577,9 @@ static func _hero_weapon(image: Image, frame: int, look: Dictionary) -> void:
 
 
 static func _build_semmelweis_sheet() -> ImageTexture:
-	# Six crisp 16x20 frames: idle A/B, cast, blood-domain, hit and walk.
-	var image := Image.create(96, 20, false, Image.FORMAT_RGBA8)
+	# Eight crisp 16x20 frames: idle A/B, cast, blood-domain, hit, walk A/B, down.
+	# 帧序与 hero_anim_frame() 对齐，7 号是阵亡，和程序生成的角色同一套约定。
+	var image := Image.create(128, 20, false, Image.FORMAT_RGBA8)
 	image.fill(Color(0, 0, 0, 0))
 	var ink := Color("241725")
 	var hair := Color("4a2038")
@@ -591,7 +592,10 @@ static func _build_semmelweis_sheet() -> ImageTexture:
 	var red_light := Color("ed657b")
 	var brass := Color("d9bd82")
 	var boot := Color("332638")
-	for frame in range(6):
+	for frame in range(8):
+		if frame == 7:
+			_paint_semmelweis_down(image, frame, ink, hair, hair_light, skin, skin_shadow, coat, coat_shadow, red, red_light, brass, boot)
+			continue
 		_paint_pixel_rect(image, frame, 4, 1, 8, 7, ink)
 		_paint_pixel_rect(image, frame, 5, 1, 6, 3, hair)
 		_paint_pixel_rect(image, frame, 6, 3, 4, 5, skin)
@@ -646,7 +650,42 @@ static func _build_semmelweis_sheet() -> ImageTexture:
 			_paint_pixel_rect(image, frame, 9, 17, 4, 2, boot)
 			_paint_pixel_rect(image, frame, 3, 12, 2, 3, coat)
 			_paint_pixel_rect(image, frame, 11, 10, 2, 4, coat)
+		elif frame == 6:
+			# Second walking beat: legs swapped, hem swings the other way.
+			_paint_pixel_rect(image, frame, 5, 18, 4, 2, boot)
+			_paint_pixel_rect(image, frame, 8, 17, 4, 2, boot)
+			_paint_pixel_rect(image, frame, 12, 12, 2, 3, coat)
+			_paint_pixel_rect(image, frame, 3, 10, 2, 4, coat)
 	return ImageTexture.create_from_image(image)
+
+
+## 塞梅尔维斯的阵亡帧：横躺、头朝右、手杖脱手。
+## 只画在下方几行里，抬头看是"倒下"而不是"缩成一团"。
+static func _paint_semmelweis_down(image: Image, frame: int, ink: Color, hair: Color, hair_light: Color,
+		skin: Color, skin_shadow: Color, coat: Color, coat_shadow: Color, red: Color, red_light: Color,
+		brass: Color, boot: Color) -> void:
+	# 地面血泊先铺，后面的人物压在上面。
+	_paint_pixel_rect(image, frame, 1, 18, 13, 1, Color(red, 0.55))
+	# 外轮廓 + 大衣横躺的主体。
+	_paint_pixel_rect(image, frame, 1, 11, 14, 7, ink)
+	_paint_pixel_rect(image, frame, 2, 12, 8, 5, coat)
+	_paint_pixel_rect(image, frame, 2, 16, 8, 2, coat_shadow)
+	# 血色腰带与高光，保持和站立帧同一套配色。
+	_paint_pixel_rect(image, frame, 4, 14, 4, 2, red)
+	_paint_pixel_rect(image, frame, 5, 14, 1, 1, red_light)
+	# 头朝右：皮肤 + 头发 + 睁开不了的眼睛。
+	_paint_pixel_rect(image, frame, 10, 12, 4, 4, skin)
+	_paint_pixel_rect(image, frame, 9, 10, 5, 3, hair)
+	_paint_pixel_rect(image, frame, 10, 10, 2, 1, hair_light)
+	_paint_pixel_rect(image, frame, 11, 14, 1, 1, skin_shadow)
+	_paint_pixel_rect(image, frame, 13, 14, 1, 1, skin_shadow)
+	_paint_pixel_rect(image, frame, 11, 13, 1, 1, ink)
+	_paint_pixel_rect(image, frame, 13, 13, 1, 1, ink)
+	# 脱手的手杖：斜放在身体上方，铜头还亮着。
+	_paint_pixel_rect(image, frame, 2, 9, 8, 1, brass)
+	_paint_pixel_rect(image, frame, 9, 8, 2, 2, red_light)
+	# 一只靴子甩在左侧，说明人是倒下去的。
+	_paint_pixel_rect(image, frame, 1, 15, 3, 3, boot)
 
 
 static func _build_semmelweis_portrait(sheet: ImageTexture) -> ImageTexture:
