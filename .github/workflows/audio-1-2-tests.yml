@@ -1,0 +1,49 @@
+name: Audio 1.2 regression
+
+on:
+  push:
+    branches:
+      - dev/1.2
+    paths:
+      - 'systems/run_audio_1_2.gd'
+      - 'systems/run_audio_director.gd'
+      - 'tests/audio_1_2_regression.gd'
+      - 'project.godot'
+      - '.github/workflows/audio-1-2-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+      - name: Import project
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/warm.log || true
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/import.log
+          bash tests/ci_strict_grep.sh /tmp/import.log
+      - name: Run audio 1.2 regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/audio_1_2_regression.gd 2>&1 | tee /tmp/audio.log
+          grep -q "AUDIO 1.2 REGRESSION PASS" /tmp/audio.log
+          bash tests/ci_strict_grep.sh /tmp/audio.log 'AUDIO 1.2 FAILURE:'
+      - name: Run audio manager regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/audio_manager_regression.gd 2>&1 | tee /tmp/audio_manager.log
+          grep -q "AUDIO MANAGER REGRESSION PASS" /tmp/audio_manager.log
