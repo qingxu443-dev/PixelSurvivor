@@ -1,18 +1,80 @@
 status=failure
-sha=89a6a875fe629be50f6ca25abdd131b5ed350e61
-date=2026-12-12T07:24:19Z
+sha=6f891e8de25cf385ad3254e48ef24e8757f89f9e
+date=2026-12-12T07:42:32Z
 --- tracked files ---
- M tools/art_1_2/art_1_2.patch
-?? ART_LANDING_LOG.txt
 --- art dir ---
-ls: cannot access 'assets/art_1_2': No such file or directory
+total 92
+-rw-r--r-- 1 runner runner 16901 Dec 12 07:42 _contact_sheet.png
+-rw-r--r-- 1 runner runner   803 Dec 12 07:42 boss_furnace_overseer.png
+-rw-r--r-- 1 runner runner  1507 Dec 12 07:42 boss_warden_zero_ai.png
+-rw-r--r-- 1 runner runner   261 Dec 12 07:42 facility_alarm_tower.png
+-rw-r--r-- 1 runner runner   325 Dec 12 07:42 facility_furnace_valve.png
+-rw-r--r-- 1 runner runner   388 Dec 12 07:42 facility_jam_zone.png
+-rw-r--r-- 1 runner runner   246 Dec 12 07:42 facility_power_node.png
+-rw-r--r-- 1 runner runner   261 Dec 12 07:42 facility_surveillance_terminal.png
+-rw-r--r-- 1 runner runner   371 Dec 12 07:42 facility_transfer_point.png
+-rw-r--r-- 1 runner runner  2084 Dec 12 07:42 floor_city.png
+-rw-r--r-- 1 runner runner  2075 Dec 12 07:42 floor_industrial.png
+-rw-r--r-- 1 runner runner   181 Dec 12 07:42 prop_barrel.png
+-rw-r--r-- 1 runner runner   216 Dec 12 07:42 prop_crate.png
+-rw-r--r-- 1 runner runner   186 Dec 12 07:42 prop_pipe.png
+-rw-r--r-- 1 runner runner   168 Dec 12 07:42 prop_rubble.png
+-rw-r--r-- 1 runner runner   189 Dec 12 07:42 prop_sign.png
+-rw-r--r-- 1 runner runner   131 Dec 12 07:42 prop_vent.png
+-rw-r--r-- 1 runner runner   615 Dec 12 07:42 wall_city.png
+-rw-r--r-- 1 runner runner   639 Dec 12 07:42 wall_industrial.png
 --- step log ---
 782 tools/art_1_2/art_1_2.patch
 Python 3.14.4
 Traceback (most recent call last):
   File "<string>", line 1, in <module>
-    import PIL; print("pillow preinstalled", PIL.__version__)
-    ^^^^^^^^^^
+    import PIL
 ModuleNotFoundError: No module named 'PIL'
-pillow 13.0.0
-python3: can't open file '/home/runner/work/PixelSurvivor/PixelSurvivor/tools/art_1_2/gen_art.py': [Errno 2] No such file or directory
+wrote 18 sprites to /home/runner/work/PixelSurvivor/PixelSurvivor/assets/art_1_2
+total 92
+-rw-r--r-- 1 runner runner 16901 Dec 12 07:42 _contact_sheet.png
+-rw-r--r-- 1 runner runner   803 Dec 12 07:42 boss_furnace_overseer.png
+-rw-r--r-- 1 runner runner  1507 Dec 12 07:42 boss_warden_zero_ai.png
+-rw-r--r-- 1 runner runner   261 Dec 12 07:42 facility_alarm_tower.png
+-rw-r--r-- 1 runner runner   325 Dec 12 07:42 facility_furnace_valve.png
+-rw-r--r-- 1 runner runner   388 Dec 12 07:42 facility_jam_zone.png
+-rw-r--r-- 1 runner runner   246 Dec 12 07:42 facility_power_node.png
+-rw-r--r-- 1 runner runner   261 Dec 12 07:42 facility_surveillance_terminal.png
+-rw-r--r-- 1 runner runner   371 Dec 12 07:42 facility_transfer_point.png
+-rw-r--r-- 1 runner runner  2084 Dec 12 07:42 floor_city.png
+-rw-r--r-- 1 runner runner  2075 Dec 12 07:42 floor_industrial.png
+-rw-r--r-- 1 runner runner   181 Dec 12 07:42 prop_barrel.png
+-rw-r--r-- 1 runner runner   216 Dec 12 07:42 prop_crate.png
+-rw-r--r-- 1 runner runner   186 Dec 12 07:42 prop_pipe.png
+-rw-r--r-- 1 runner runner   168 Dec 12 07:42 prop_rubble.png
+-rw-r--r-- 1 runner runner   189 Dec 12 07:42 prop_sign.png
+-rw-r--r-- 1 runner runner   131 Dec 12 07:42 prop_vent.png
+-rw-r--r-- 1 runner runner   615 Dec 12 07:42 wall_city.png
+-rw-r--r-- 1 runner runner   639 Dec 12 07:42 wall_industrial.png
+[dev/1.2 6f891e8] art(1.2): authored pixel pack + integration
+ 28 files changed, 1397 insertions(+), 27 deletions(-)
+ create mode 100644 assets/art_1_2/_contact_sheet.png
+ create mode 100644 assets/art_1_2/boss_furnace_overseer.png
+ create mode 100644 assets/art_1_2/boss_warden_zero_ai.png
+ create mode 100644 assets/art_1_2/facility_alarm_tower.png
+ create mode 100644 assets/art_1_2/facility_furnace_valve.png
+ create mode 100644 assets/art_1_2/facility_jam_zone.png
+ create mode 100644 assets/art_1_2/facility_power_node.png
+ create mode 100644 assets/art_1_2/facility_surveillance_terminal.png
+ create mode 100644 assets/art_1_2/facility_transfer_point.png
+ create mode 100644 assets/art_1_2/floor_city.png
+ create mode 100644 assets/art_1_2/floor_industrial.png
+ create mode 100644 assets/art_1_2/prop_barrel.png
+ create mode 100644 assets/art_1_2/prop_crate.png
+ create mode 100644 assets/art_1_2/prop_pipe.png
+ create mode 100644 assets/art_1_2/prop_rubble.png
+ create mode 100644 assets/art_1_2/prop_sign.png
+ create mode 100644 assets/art_1_2/prop_vent.png
+ create mode 100644 assets/art_1_2/wall_city.png
+ create mode 100644 assets/art_1_2/wall_industrial.png
+ create mode 100644 systems/art_1_2.gd
+ create mode 100644 tests/art_1_2_regression.gd
+ create mode 100644 tools/art_1_2/gen_art.py
+To https://github.com/qingxu443-dev/PixelSurvivor
+ ! [remote rejected] dev/1.2 -> dev/1.2 (refusing to allow a GitHub App to create or update workflow `.github/workflows/godot-validation.yml` without `workflows` permission)
+error: failed to push some refs to 'https://github.com/qingxu443-dev/PixelSurvivor'
