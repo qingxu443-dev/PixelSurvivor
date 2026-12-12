@@ -4,12 +4,14 @@ name: PixelSurvivor 1.2 art landing
 #
 # 为什么不是直接 push：云主机侧没有 git 凭据，而贴图是二进制，文本接口写不了；
 # 所以让 runner 在仓库里用 tools/art_1_2/gen_art.py（固定 seed，纯 PIL 手写像素）
-# 生成 assets/art_1_2/*.png，再把 art_1_2.patch 应用到 main.gd / 设施模块 / 文档 /
-# CI 步骤上，一个提交入库。产物可复现：改图先改生成器，重跑本流程即可。
+# 生成 assets/art_1_2/*.png，再把 art_1_2.patch 应用到 main.gd / 设施模块 / 测试 / 文档，
+# 一个提交入库。产物可复现：改图先改生成器，重跑本流程即可。
+#
+# 注意：patch 不碰 .github/workflows/**。GITHUB_TOKEN 没有 workflows 写权限，
+# 带 workflow 改动的推送会被 GitHub 直接拒绝；CI 步骤另外用有 workflow 权限的身份改。
 #
 # 顺序：patch 先落地（它包含 gen_art.py 本体），再跑生成器，最后提交。
-# 触发：改动 tools/art_1_2/trigger，或手动 workflow_dispatch。
-# 日志：无论成败都落到 art-status 分支的 ART_LANDING_LOG.txt，方便在不看 Actions 页面的情况下排查。
+# 日志：无论成败都落到 art-status 分支的 ART_LANDING_LOG.txt。
 
 on:
   push:
@@ -37,7 +39,7 @@ jobs:
           set -euo pipefail
           exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
           if ! grep -q '^diff --git a/main.gd' tools/art_1_2/art_1_2.patch; then
-            curl -fsSL "https://aka.doubaocdn.com/s/BbVhUS0d4U" -o tools/art_1_2/art_1_2.patch
+            curl -fsSL "https://aka.doubaocdn.com/s/kKcn2GZZ62" -o tools/art_1_2/art_1_2.patch
           fi
           wc -l tools/art_1_2/art_1_2.patch
 
@@ -66,7 +68,6 @@ jobs:
           python3 tools/art_1_2/gen_art.py
           test -s assets/art_1_2/boss_furnace_overseer.png
           test -s assets/art_1_2/floor_industrial.png
-          ls -l assets/art_1_2 | head -25
 
       - name: Commit and push
         run: |
