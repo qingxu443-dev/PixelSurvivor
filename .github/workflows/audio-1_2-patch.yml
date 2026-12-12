@@ -33,6 +33,17 @@ jobs:
       - name: Apply anchored patch
         run: python3 tools/apply_audio_1_2_patch.py
 
+      - name: Publish patch diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "### Audio patch diagnostics"
+            echo '```'
+            cat audio_patch_report.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Import and parse patched project
         shell: bash
         run: |
