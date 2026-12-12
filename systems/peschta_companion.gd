@@ -30,6 +30,10 @@ const ATTACK_BASE_COEFFICIENT := 0.55
 const VOW_STACK_MAX := 3
 const VOW_STACK_REDUCTION := 0.04
 const CYCLE_BONUS_RESOURCE := 6.0
+const HUNT_STACK_MAX := 5
+const HUNT_STACK_STEP := 0.04
+const HUNT_SPEED_BONUS := 1.2
+const CYCLE_SECONDS := 6.0
 
 
 static func create(hero_max_hp: float, levels: Dictionary = {}, evolutions: Dictionary = {}) -> Dictionary:
@@ -67,6 +71,8 @@ static func create(hero_max_hp: float, levels: Dictionary = {}, evolutions: Dict
 		"dormant": false,
 		"recall_lock": false,
 		"vow_stacks": 0,
+		"guard_credit": 0.0,
+		"hunt_stacks": 0,
 		"cycle_progress": 0,
 		"completed_cycles": 0,
 		"attack_timer": 0.0,
@@ -129,6 +135,55 @@ static func cycle_form(c: Dictionary) -> String:
 		(c["events"] as Array).append("full_cycle_complete")
 	(c["events"] as Array).append("form_changed")
 	return str(c["form"])
+
+
+## 守誓承伤：主伤害路径唯一入口（R1）。
+##
+## 玩家生命是整数点数，伙伴生命是浮点；直接 floor(amount × ratio) 会让
+## 1 点伤害的杂兵攻击永远转移 0。这里用「承伤额度」做整数转移：
+##   - 每次受击先把 amount × ratio 记入 guard_credit，按上限截断；
+##   - 只有攒满 1 点才从玩家身上扣，差额留在 credit 里，下一击继续；
+##   - 伙伴的减伤从 credit 里消耗（dealt 小于移走的点数），因此不会出现
+##     「伙伴少扣、玩家照扣、伤害凭空消失」；
+##   - 雪恨按伙伴实际承受的 dealt 结算，同一事件只结算一次。
+static func absorb_player_damage(c: Dictionary, amount: int, player_hp_ratio: float) -> Dictionary:
+	var result := {"to_player": maxi(amount, 0), "to_companion": 0.0, "moved": 0}
+	if amount <= 0 or bool(c.get("dormant", false)) or int(c.get("entity_count", 0)) != 1:
+		return result
+	if str(c.get("form", FORM_GUARD)) != FORM_GUARD:
+		return result
+	var cap: float = float(c["max_hp"]) * TRANSFER_CAP_RATIO
+	var credit: float = minf(float(c.get("guard_credit", 0.0)) + float(amount) * transfer_ratio(c, player_hp_ratio), cap)
+	var moved := clampi(int(floor(credit)), 0, amount)
+	if moved <= 0 or float(c["hp"]) <= 0.0:
+		c["guard_credit"] = maxf(credit, 0.0)
+		return result
+	var dealt: float = minf(float(moved) * (1.0 - vow_reduction(c)), float(c["hp"]))
+	# 未消耗的额度留到下一次受击，保证长期比例正确。
+	c["guard_credit"] = maxf(credit - dealt, 0.0)
+	c["hp"] = maxf(float(c["hp"]) - dealt, 0.0)
+	result["moved"] = moved
+	result["to_companion"] = dealt
+	result["to_player"] = amount - moved
+	add_resource(c, dealt * float(RESOURCE_PER_100_DAMAGE) / 100.0)
+	if bool((c.get("evolutions", {}) as Dictionary).get("unbroken_vow", false)) and dealt > 0.0:
+		c["vow_stacks"] = mini(int(c.get("vow_stacks", 0)) + 1, VOW_STACK_MAX)
+	if float(c["hp"]) <= 0.0:
+		c["dormant"] = true
+		c["entity_count"] = 0
+		c["vow_stacks"] = 0
+		c["guard_credit"] = 0.0
+		(c["events"] as Array).append("companion_dormant")
+	return result
+
+
+## 形态轮转：守誓 → 引猎 → 猎杀。返回是否完成一整圈（用于共鸣）。
+static func auto_cycle(c: Dictionary) -> bool:
+	if bool(c.get("dormant", false)) or int(c.get("entity_count", 0)) != 1:
+		return false
+	var before := int(c.get("completed_cycles", 0))
+	cycle_form(c)
+	return int(c.get("completed_cycles", 0)) > before
 
 
 ## 守誓承伤比例：基础 50%，白枝守誓每级 +5 个百分点；
@@ -232,15 +287,41 @@ static func recall(c: Dictionary) -> bool:
 	return true
 
 
-## 伙伴攻击：伤害与间隔都吃荆棘猎手等级。
+## 伙伴攻击：伤害与间隔都吃荆棘猎手等级；猎杀形态再加攻速与追猎层。
 static func attack_damage(c: Dictionary, base_power: float) -> float:
 	var levels: Dictionary = c.get("levels", {})
-	return base_power * ATTACK_BASE_COEFFICIENT * (1.0 + 0.15 * float(int(levels.get("thorn_hunt", 0))))
+	var damage := base_power * ATTACK_BASE_COEFFICIENT * (1.0 + 0.15 * float(int(levels.get("thorn_hunt", 0))))
+	if str(c.get("form", "")) == FORM_HUNT:
+		damage *= 1.0 + HUNT_STACK_STEP * float(int(c.get("hunt_stacks", 0)))
+	return damage
 
 
 static func attack_interval(c: Dictionary) -> float:
 	var levels: Dictionary = c.get("levels", {})
-	return maxf(0.5, ATTACK_BASE_INTERVAL - 0.10 * float(int(levels.get("thorn_hunt", 0))))
+	var interval := maxf(0.5, ATTACK_BASE_INTERVAL - 0.10 * float(int(levels.get("thorn_hunt", 0))))
+	if str(c.get("form", "")) == FORM_HUNT:
+		interval /= HUNT_SPEED_BONUS
+	return interval
+
+
+## 猎杀形态连续命中同一目标累计追猎层；击杀后保留 50%。
+static func register_hunt_hit(c: Dictionary) -> int:
+	if str(c.get("form", "")) != FORM_HUNT or bool(c.get("dormant", false)):
+		return int(c.get("hunt_stacks", 0))
+	c["hunt_stacks"] = mini(int(c.get("hunt_stacks", 0)) + 1, HUNT_STACK_MAX)
+	return int(c["hunt_stacks"])
+
+
+static func on_kill(c: Dictionary) -> void:
+	c["hunt_stacks"] = int(int(c.get("hunt_stacks", 0)) * 0.5)
+
+
+static func heal(c: Dictionary, amount: float) -> float:
+	if bool(c.get("dormant", false)) or amount <= 0.0:
+		return 0.0
+	var before := float(c["hp"])
+	c["hp"] = minf(float(c["hp"]) + amount, float(c["max_hp"]))
+	return float(c["hp"]) - before
 
 
 static func lure_radius(c: Dictionary) -> float:

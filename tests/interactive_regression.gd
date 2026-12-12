@@ -97,7 +97,7 @@ func _run() -> void:
 			exclusive_count += 1
 		elif str(upgrade_offer.get("tag", "")) == "通用强化":
 			common_count += 1
-	_expect(exclusive_count == 2 and common_count == 3, "upgrade pool preserves two exclusive plus three common choices")
+	_expect(exclusive_count == 3 and common_count == 2, "upgrade pool offers three exclusive plus two common choices")
 	game.set("choose_delay", 0.0)
 	var before_skills: Dictionary = game.get("skills").duplicate(true)
 	var upgrade_cards: Array = game.get("cards")

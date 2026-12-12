@@ -15,9 +15,10 @@ const BURST_COEFFICIENT := 0.62
 const BASE_ATTACK_INTERVAL := 1.35
 const BURST_ATTACK_INTERVAL := 1.05
 const HIT_STREAK_STEP := 0.05
-const HIT_STREAK_CAP_BASE := 3
-const MARK_BASE_CHANCE := 0.10
-const MARK_BASE_SECONDS := 3.0
+const HIT_STREAK_CAP_BASE := 8
+const DEEP_FRACTURE_EXTRA := 2
+const MARK_HITS := 4
+const MARK_BASE_SECONDS := 4.0
 const MOON_TRACE_BASE_CAP := 100.0
 const MOON_TRACE_PER_KILL := 6.0
 const MOON_TRACE_PER_HIT := 1.0
@@ -53,6 +54,8 @@ static func create(levels: Dictionary = {}, evolutions: Dictionary = {}) -> Dict
 			"blade_id": i,
 			"target_id": "",
 			"hit_streak": 0,
+			"last_target": "",
+			"pending_streak": 0,
 			"timer": 0.0,
 			"phantom": false,
 		})
@@ -61,6 +64,7 @@ static func create(levels: Dictionary = {}, evolutions: Dictionary = {}) -> Dict
 		"blades": blades,
 		"focus_id": "",
 		"marks": {},
+		"mark_hits": {},
 		"moon_trace": 0.0,
 		"moon_trace_cap": MOON_TRACE_BASE_CAP + 10.0 * float(lv["moon_trace"]),
 		"burst_time": 0.0,
@@ -132,65 +136,111 @@ static func attack_interval(state: Dictionary) -> float:
 	return maxf(0.4, base * speed)
 
 
-## 单刃伤害：BP × 系数，刃痕满层再加成，爆发期间换成爆发系数。
-static func blade_damage(state: Dictionary, base_power: float) -> float:
+## 刃痕上限：基础 8 层，深层裂痕 +2。
+static func hit_streak_cap(state: Dictionary) -> int:
+	var cap := HIT_STREAK_CAP_BASE
+	if bool((state.get("evolutions", {}) as Dictionary).get("deep_fracture", false)):
+		cap += DEEP_FRACTURE_EXTRA
+	return cap
+
+
+## 单刃伤害：BP × 系数 × 该刃自己的刃痕（不再拿四刃最高层数加成全队）。
+## blade_id < 0 时取四刃最高层数，只用于旧口径对照。
+static func blade_damage(state: Dictionary, base_power: float, blade_id: int = -1) -> float:
 	var levels: Dictionary = state.get("levels", {})
 	var burst := float(state.get("burst_time", 0.0)) > 0.0
 	var coefficient := BURST_COEFFICIENT if burst else BLADE_COEFFICIENT
 	var damage := base_power * coefficient * (1.0 + 0.12 * float(int(levels.get("blades", 0))))
-	var streak_cap := HIT_STREAK_CAP_BASE + int(int(levels.get("fracture", 0)))
+	var streak := 0
 	for blade in state.get("blades", []):
 		if bool(blade.get("phantom", false)):
 			continue
-		streak_cap = maxi(streak_cap, int(blade.get("hit_streak", 0)))
-	if bool((state.get("evolutions", {}) as Dictionary).get("deep_fracture", false)):
-		damage *= 1.0 + 0.08 * float(maxi(streak_cap - HIT_STREAK_CAP_BASE, 0))
-	return damage * (1.0 + HIT_STREAK_STEP * float(streak_cap))
+		if blade_id >= 0 and int(blade.get("blade_id", -1)) != blade_id:
+			continue
+		streak = maxi(streak, int(blade.get("hit_streak", 0)))
+	return damage * (1.0 + HIT_STREAK_STEP * float(streak))
 
 
-## 命中结算：叠刃痕、判定猎印、累积月痕。
+## 命中结算：叠该刃的刃痕、按 4 次命中建立猎印、累积月痕。
 static func on_hit(state: Dictionary, blade_id: int, target_id: String, is_boss: bool = false) -> Dictionary:
-	var result := {"streak": 0, "marked": false, "moon_trace": 0.0, "breaking_point": false, "moonlit_combo": false}
+	var result := {"streak": 0, "marked": false, "refreshed": false, "moon_trace": 0.0, "breaking_point": false, "moonlit_combo": false}
 	var levels: Dictionary = state.get("levels", {})
 	var evo: Dictionary = state.get("evolutions", {})
-	var blades: Array = state.get("blades", [])
-	for blade in blades:
-		if int(blade.get("blade_id", -1)) != blade_id:
-			continue
-		if bool(blade.get("phantom", false)):
-			# 幻刃不产生月痕、刃痕与猎印。
-			return result
-		blade["hit_streak"] = int(blade.get("hit_streak", 0)) + 1
-		result["streak"] = int(blade["hit_streak"])
-		break
-	var trace_gain := MOON_TRACE_PER_HIT * (1.0 + 0.1 * float(int(levels.get("moon_trace", 0))))
-	if bool(evo.get("moonlit_combo", false)) and int(result["streak"]) >= HIT_STREAK_CAP_BASE + int(int(levels.get("fracture", 0))):
-		result["moonlit_combo"] = true
-	if bool(evo.get("breaking_point", false)) and int(result["streak"]) >= HIT_STREAK_CAP_BASE + int(int(levels.get("fracture", 0))):
-		result["breaking_point"] = true
-		for blade in blades:
-			if int(blade.get("blade_id", -1)) == blade_id:
-				blade["hit_streak"] = 0
-	# 猎印：Boss 可以被标记，但不改变它的阶段脚本。
-	var chance := MARK_BASE_CHANCE + 0.03 * float(int(levels.get("hunt_mark", 0)))
-	if float(state.get("burst_time", 0.0)) > 0.0:
-		chance += 0.05
-	if randf() < chance:
-		state["marks"] = state.get("marks", {})
-		(state["marks"] as Dictionary)[target_id] = mark_seconds(state)
+	var blade: Dictionary = {}
+	for b in state.get("blades", []):
+		if int(b.get("blade_id", -1)) == blade_id:
+			blade = b
+			break
+	if blade.is_empty() or bool(blade.get("phantom", false)):
+		# 幻刃不产生月痕、刃痕与猎印。
+		return result
+	var key := str(target_id)
+	# 普通换目标清零；击杀转移的 50% 由 pending_streak 带入。
+	if str(blade.get("last_target", "")) != key:
+		blade["hit_streak"] = int(blade.get("pending_streak", 0))
+		blade["pending_streak"] = 0
+		blade["last_target"] = key
+	var cap := hit_streak_cap(state)
+	blade["hit_streak"] = mini(int(blade.get("hit_streak", 0)) + 1, cap)
+	result["streak"] = int(blade["hit_streak"])
+	# 猎印：同一敌人累计 4 次有效命中建立，之后命中只刷新时间，不叠层。
+	var hits: Dictionary = state.get("mark_hits", {})
+	state["mark_hits"] = hits
+	hits[key] = int(hits.get(key, 0)) + 1
+	if int(hits[key]) >= MARK_HITS:
+		hits[key] = 0
+		var marks: Dictionary = state.get("marks", {})
+		state["marks"] = marks
+		marks[key] = mark_seconds(state)
 		result["marked"] = true
-	state["moon_trace"] = minf(float(state.get("moon_trace", 0.0)) + trace_gain, moon_trace_cap(state))
+	elif is_marked(state, key):
+		var marks2: Dictionary = state.get("marks", {})
+		marks2[key] = maxf(float(marks2.get(key, 0.0)), mark_seconds(state))
+		result["refreshed"] = true
+		result["marked"] = true
+	var full := int(blade["hit_streak"]) >= cap
+	if bool(evo.get("moonlit_combo", false)) and full:
+		result["moonlit_combo"] = true
+	if bool(evo.get("breaking_point", false)) and full:
+		result["breaking_point"] = true
+		blade["hit_streak"] = 0
+		blade["last_target"] = ""
+	# 月痕：命中 +1；群刃解放期间暂停获取，避免自循环。
+	if float(state.get("burst_time", 0.0)) <= 0.0:
+		var gain := MOON_TRACE_PER_HIT * (1.0 + 0.03 * float(int(levels.get("moon_trace", 0))))
+		state["moon_trace"] = minf(float(state.get("moon_trace", 0.0)) + gain, moon_trace_cap(state))
 	result["moon_trace"] = float(state["moon_trace"])
 	return result
 
 
-static func on_kill(state: Dictionary) -> float:
+## 击杀：该刃下一目标继承 50% 层数；月痕按猎印击杀 +3 / 精英击杀 +5 结算。
+static func on_kill(state: Dictionary, blade_id: int = -1, marked: bool = false, elite: bool = false) -> float:
 	var levels: Dictionary = state.get("levels", {})
-	var gain := MOON_TRACE_PER_KILL * (1.0 + 0.1 * float(int(levels.get("moon_trace", 0))))
-	state["moon_trace"] = minf(float(state.get("moon_trace", 0.0)) + gain, moon_trace_cap(state))
+	if blade_id >= 0:
+		for blade in state.get("blades", []):
+			if int(blade.get("blade_id", -1)) != blade_id:
+				continue
+			blade["pending_streak"] = int(int(blade.get("hit_streak", 0)) * 0.5)
+			blade["hit_streak"] = 0
+			blade["last_target"] = ""
+			blade["target_id"] = ""
+			break
+	var gain := 0.0
+	if marked:
+		gain += 3.0
+	if elite:
+		gain += 5.0
+	if gain > 0.0 and float(state.get("burst_time", 0.0)) <= 0.0:
+		gain *= 1.0 + 0.03 * float(int(levels.get("moon_trace", 0)))
+		state["moon_trace"] = minf(float(state.get("moon_trace", 0.0)) + gain, moon_trace_cap(state))
 	if bool((state.get("evolutions", {}) as Dictionary).get("endless_chase", false)):
 		state["chase_bonus"] = 1
 	return float(state["moon_trace"])
+
+
+## 猎印增伤：固定 +10%，不随等级变化。
+static func mark_bonus(_state: Dictionary) -> float:
+	return 0.10
 
 
 static func mark_duration(state: Dictionary, target_id: String) -> float:
@@ -271,6 +321,7 @@ static func tick(state: Dictionary, delta: float) -> Array:
 		marks[target_id] = maxf(0.0, float(marks[target_id]) - delta)
 		if float(marks[target_id]) == 0.0:
 			marks.erase(target_id)
+			(state.get("mark_hits", {}) as Dictionary).erase(target_id)
 	return emitted
 
 

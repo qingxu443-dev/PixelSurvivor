@@ -156,8 +156,11 @@ func _test_lappland() -> void:
 	enemies.clear()
 	enemies.append(_enemy(6001, Vector2(game.get("pos").x + 140.0, game.get("pos").y)))
 	enemies.append(_enemy(6002, Vector2(game.get("pos").x + 180.0, game.get("pos").y + 60.0)))
+	# R3：四刃按各自计时器出手，玩家普攻不再一次性齐射。
+	for blade in state["blades"]:
+		blade["timer"] = 0.0
 	game.set("shots", [])
-	game.call("main_attack", Vector2.RIGHT)
+	game.call("lappland_skills", 0.05)
 	var shots: Array = game.get("shots")
 	var blades := 0
 	for s in shots:

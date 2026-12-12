@@ -206,6 +206,7 @@ var peschta_thorn_cooldown := {}
 # 佩施塔：休眠累计时间与形态切换输入节流。
 var peschta_dormant_time := 0.0
 var peschta_form_cooldown := 0.0
+var peschta_form_timer := 0.0
 var lappland_state := {}
 var lappland_focus_id := ""
 var lappland_focus_manual := false
@@ -1611,20 +1612,14 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
 	run_damage_taken += amount
 	# 1.2 佩施塔：守誓形态替玩家承接部分伤害，受损的伤害点从玩家身上扣除。
 	if hero == "peschta" and not peschta_companion.is_empty() and amount > 0:
+		# R1：承伤走单一原子入口（看形态、看上限、看伙伴实际扣血、差额回流玩家）。
 		var hp_ratio := float(hp) / maxf(1.0, float(max_hp))
-		var ratio := PeschtaCompanion.transfer_ratio(peschta_companion, hp_ratio)
-		var cap_points := int(floor(float(peschta_companion["max_hp"]) * PeschtaCompanion.TRANSFER_CAP_RATIO))
-		var moved := mini(int(floor(float(amount) * ratio)), cap_points)
-		if moved > 0:
-			PeschtaCompanion.damage_companion(peschta_companion, float(moved))
-			# 承伤雪恨：每实际承接 100 点伤害获得 3 点。
-			PeschtaCompanion.add_resource(peschta_companion, float(moved) * 3.0 / 100.0)
-			amount = maxi(0, amount - moved)
+		var absorbed := PeschtaCompanion.absorb_player_damage(peschta_companion, amount, hp_ratio)
+		amount = int(absorbed["to_player"])
+		if float(absorbed["to_companion"]) > 0.0:
+			sfx("extraction_beacon_interrupt")
 			if bool(peschta_companion.get("dormant", false)):
 				say("旅伴倒下了，雪恨可用于召回。")
-				sfx("extraction_beacon_interrupt")
-			else:
-				sfx("extraction_beacon_interrupt")
 	if lv("guard") > 0:
 		for e in enemies:
 			if e.pos.distance_to(pos) < 50.0 + 20.0 * lv("guard"):
@@ -2262,6 +2257,10 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 			arc_origin = arc_target.pos
 		e.electro_cd = 3.5
 		_record_combo_trigger("electro_fire_net")
+	if hero == "lappland" and source_id == "lappland_blade" and not lappland_state.is_empty():
+		# 猎印：浮游刃对猎印目标 +10%，此前这条规则没有消费者。
+		if LapplandBlades.is_marked(lappland_state, str(int(e.get("uid", -1)))):
+			amount *= 1.10
 	if hero == "warden" and skills.has("evo_crush") and e.hp >= e.max_life * 0.95: amount *= 1.6
 	if hero == "phase" and int(e.get("uid", -2)) == phase_mark_uid and phase_mark_timer > 0.0 and float(e.get("hunt_echo_cd", 0.0)) <= 0.0 and skills.has("dimension_hunt_rift_mark"):
 		amount += bp("dimension_hunt") * 0.65
@@ -2490,9 +2489,11 @@ func _shot_collide(s: Dictionary) -> void:
 				hit(e, s.amount, source_id, anchor_bonus, allow_combo)
 				# 1.2 浮游刃：命中结算刃痕、猎印与月痕。
 				if source_id == "lappland_blade" and not lappland_state.is_empty():
-					lappland_on_hit(int(s.get("blade_id", 0)), int(e.get("uid", -1)), bool(e.get("boss", false)))
+					var blade_hit := lappland_on_hit(int(s.get("blade_id", 0)), int(e.get("uid", -1)), bool(e.get("boss", false)))
+					if bool(blade_hit.get("marked", false)) and not bool(e.get("boss", false)):
+						slow(e, 0.05 if bool(e.get("elite", false)) else 0.10, 2.0, "lappland_mark")
 					if float(e.get("hp", 0.0)) <= 0.0:
-						lappland_on_kill()
+						lappland_on_kill(int(s.get("blade_id", 0)), LapplandBlades.is_marked(lappland_state, str(int(e.get("uid", -1)))), bool(e.get("elite", false)))
 				if hero == "semmelweis" and bool(s.get("sem_bolt", false)):
 					_sem_bolt_landed(e, s.amount)
 				if hero == "phase" and skills.has("evo_voidpierce"):
@@ -2716,6 +2717,7 @@ func _init_hero_1_2_state() -> void:
 	peschta_companion = PeschtaCompanion.create(float(max_hp), peschta_levels(), peschta_evolutions())
 	peschta_lure_time = 0.0
 	peschta_marked = {}
+	peschta_form_timer = 0.0
 	lappland_state = LapplandBlades.create(lappland_levels(), lappland_evolutions())
 	lappland_focus_id = ""
 
@@ -2848,12 +2850,20 @@ func peschta_skills(delta: float) -> void:
 	if float(companion["attack_timer"]) <= 0.0:
 		companion["attack_timer"] = PeschtaCompanion.attack_interval(companion)
 		var companion_pos: Vector2 = companion["pos"]
-		var target = nearest(companion_pos, 260.0)
-		if target != null:
+		var target := _peschta_companion_target(companion_pos)
+		if not target.is_empty():
 			var companion_damage := PeschtaCompanion.attack_damage(companion, power())
 			if PeschtaCompanion.consume_rotation_bonus(companion):
 				companion_damage *= 2.0
 			hit(target, companion_damage, "peschta_companion", false, false)
+			PeschtaCompanion.register_hunt_hit(companion)
+			if float(target.get("hp", 0.0)) <= 0.0:
+				# 雪恨：伙伴击杀 +2，击杀猎印目标再 +3。
+				PeschtaCompanion.on_kill(companion)
+				var kill_gain := 2.0
+				if peschta_marked.has(int(target.get("uid", -1))):
+					kill_gain += 3.0
+				PeschtaCompanion.add_resource(companion, kill_gain)
 			# 群猎：命中猎印目标时向 120 px 内第二名敌人弹射一次。
 			if skills.has("pack_hunt") and peschta_marked.has(int(target.get("uid", -1))):
 				for e in enemies:
@@ -2866,7 +2876,15 @@ func peschta_skills(delta: float) -> void:
 	# 引猎形态：释放诱饵并给普通敌人挂猎印。
 	if str(companion.get("form", "")) == PeschtaCompanion.FORM_LURE and ready_timer("peschta_lure", 6.0, delta):
 		_peschta_apply_lure()
-	# 形态由玩家主动切换（HUD 三按钮）；这里不再定时轮换，避免抢走操作权。
+	# R2：形态轮转。玩家手动切换优先；连续 6 秒没有指令时按 守誓→引猎→猎杀
+	# 自动推进，完整一圈触发「七友人共鸣」。手动操作会把计时归零。
+	peschta_form_timer += delta
+	if peschta_form_timer >= PeschtaCompanion.CYCLE_SECONDS:
+		peschta_form_timer = 0.0
+		var cycles_before := int(companion.get("completed_cycles", 0))
+		PeschtaCompanion.auto_cycle(companion)
+		if int(companion.get("completed_cycles", 0)) > cycles_before:
+			_peschta_resonance()
 	# 冬日狩猎：雪恨足够时由「终曲」按钮主动释放，不再自动触发。
 	peschta_lure_time = maxf(0.0, peschta_lure_time - delta)
 	if peschta_lure_time <= 0.0:
@@ -2885,6 +2903,7 @@ func peschta_set_form(form: String) -> void:
 		return
 	if PeschtaCompanion.set_form(peschta_companion, form):
 		peschta_form_cooldown = 0.35
+		peschta_form_timer = 0.0
 		skill_fx("thorn", Vector2(peschta_companion.get("pos", pos)), 50.0, 0.30)
 		say("旅伴切换形态：" + _peschta_form_label(form))
 		sfx("form_changed")
@@ -2903,6 +2922,41 @@ func _trial_form_echo() -> void:
 	# 伤害由 hurt_area 结算，这里只补一圈会淡出的视觉环（amount 为 0，不二次结算）。
 	add_zone(at, radius, 0.0, 0.6, 0.0, 0.0, Color("bfe4ff"), "trial_form_echo")
 	say("守誓回响：旧形态的余势横扫一圈。")
+
+## 伙伴索敌：引猎/猎杀优先猎印与精英/首领，其余按距离。
+func _peschta_companion_target(at: Vector2) -> Dictionary:
+	var best: Dictionary = {}
+	var best_score := -1.0e9
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		var distance := (e.pos as Vector2).distance_to(at)
+		if distance > 260.0:
+			continue
+		var score := -distance
+		if bool(e.get("boss", false)):
+			score += 260.0
+		elif bool(e.get("elite", false)):
+			score += 160.0
+		if peschta_marked.has(int(e.get("uid", -1))):
+			score += 120.0
+		if score > best_score:
+			best_score = score
+			best = e
+	return best
+
+
+## 七友人共鸣：完整一圈后回血 8% 并打出一次范围伤害。
+func _peschta_resonance() -> void:
+	if peschta_companion.is_empty() or bool(peschta_companion.get("dormant", false)):
+		return
+	var at := Vector2(peschta_companion.get("pos", pos))
+	PeschtaCompanion.heal(peschta_companion, float(peschta_companion["max_hp"]) * 0.08)
+	hurt_area(at, 110.0, power() * 0.60, 0.0, 0.0, "peschta_resonance")
+	add_zone(at, 110.0, 0.0, 0.5, 0.0, 0.0, Color("bfe4ff"), "peschta_resonance")
+	say("七友人共鸣！")
+	sfx("companion_recalled")
+
 
 func _peschta_form_label(form: String) -> String:
 	match form:
@@ -3106,6 +3160,94 @@ func lappland_skills(delta: float) -> void:
 	# 星群扩散：生成一枚短暂幻刃。
 	if LapplandBlades.spawn_phantom(lappland_state):
 		say("幻刃现身。")
+	_lappland_blade_clock(delta)
+
+
+## R3：每枚刃按自己的计时器出手，玩家停手也继续追猎。
+func _lappland_blade_clock(delta: float) -> void:
+	var blades: Array = lappland_state.get("blades", [])
+	if blades.is_empty():
+		return
+	var burst := float(lappland_state.get("burst_time", 0.0)) > 0.0
+	var interval := LapplandBlades.attack_interval(lappland_state)
+	for blade in blades:
+		var blade_id := int(blade.get("blade_id", 0))
+		if bool(blade.get("phantom", false)) and float(lappland_state.get("phantom_time", 0.0)) <= 0.0:
+			continue
+		blade["timer"] = float(blade.get("timer", 0.0)) - delta
+		if float(blade["timer"]) > 0.0:
+			continue
+		var target := _lappland_blade_target(blade_id, blade, burst)
+		if target.is_empty():
+			blade["timer"] = 0.2
+			continue
+		blade["timer"] = interval
+		_lappland_fire_blade(blade, target, burst)
+
+
+## 单刃索敌：集火 > 保留当前目标 > 猎印 > 首领/精英 > 覆盖最少。
+func _lappland_blade_target(blade_id: int, blade: Dictionary, burst: bool) -> Dictionary:
+	if lappland_focus_manual and _lappland_focus_valid():
+		var focused := _enemy_by_uid(int(lappland_focus_id))
+		if not focused.is_empty():
+			return focused
+	var current := _enemy_by_uid(int(blade.get("target_id", "-1")))
+	if not current.is_empty() and not burst:
+		return current
+	var candidates := _lappland_focus_candidates()
+	if candidates.is_empty():
+		return {}
+	for candidate in candidates:
+		if LapplandBlades.is_marked(lappland_state, str(candidate["uid"])):
+			var marked_target := _enemy_by_uid(int(candidate["uid"]))
+			if not marked_target.is_empty():
+				return marked_target
+	var best: Dictionary = {}
+	var best_cover := 1 << 30
+	for candidate in candidates:
+		var cover := 0
+		for other in lappland_state.get("blades", []):
+			if int(other.get("blade_id", -1)) == blade_id:
+				continue
+			if str(other.get("target_id", "")) == str(candidate["uid"]):
+				cover += 1
+		if burst and cover > 0:
+			continue
+		if cover < best_cover:
+			best_cover = cover
+			best = candidate
+	if best.is_empty():
+		best = candidates[blade_id % candidates.size()]
+	var enemy := _enemy_by_uid(int(best["uid"]))
+	if enemy.is_empty():
+		enemy = _enemy_by_uid(int(candidates[0]["uid"]))
+	return enemy
+
+
+func _enemy_by_uid(uid: int) -> Dictionary:
+	if uid < 0:
+		return {}
+	for e in enemies:
+		if int(e.get("uid", -2)) == uid and float(e.get("hp", 0.0)) > 0.0:
+			return e
+	return {}
+
+
+func _lappland_fire_blade(blade: Dictionary, target: Dictionary, burst: bool) -> void:
+	var uid := int(target.get("uid", -1))
+	var aim: Vector2 = target.pos
+	if bool(target.get("boss", false)) and int(target.get("weak_nodes", 0)) > 0:
+		aim = _weak_node_aim(target, pos)
+	var dir := pos.direction_to(aim)
+	if dir == Vector2.ZERO:
+		dir = Vector2.RIGHT
+	blade["target_id"] = str(uid)
+	var damage := LapplandBlades.blade_damage(lappland_state, bp("blades"), int(blade.get("blade_id", 0)))
+	add_shot(pos, dir, damage, {"pierce": 1, "vel": dir * 320.0, "color": Color("bfe4ff"), "blade_id": int(blade.get("blade_id", 0)), "target_uid": uid}, "lappland_blade")
+	if burst:
+		# 群刃解放：落点 70 px 内持续伤害与减速，同一敌人不叠四层。
+		hurt_area(aim, 70.0, bp("blades") * 0.35, 0.15, 0.0, "lappland_burst_zone")
+		add_zone(aim, 70.0, 0.0, 0.35, 0.15, 0.0, Color("9fd0ff"), "lappland_burst_zone")
 
 ## 拉普兰德：玩家点「群刃」按钮释放。未满或正在爆发时拒绝，状态提示由 HUD 给出。
 func lappland_release_burst() -> void:
@@ -3122,7 +3264,7 @@ func lappland_release_burst() -> void:
 		sfx("extraction_elite")
 
 
-## 浮游刃命中结算：叠刃痕、判猎印、累积月痕。
+## 浮游刃命中结算：叠刃痕、判猎印、累积月痕（返回结果供调用方处理减速/击杀）。
 func lappland_on_hit(blade_id: int, target_id: int, is_boss: bool) -> Dictionary:
 	var result := LapplandBlades.on_hit(lappland_state, blade_id, str(target_id), is_boss)
 	if bool(result.get("moonlit_combo", false)):
@@ -3159,9 +3301,9 @@ func target_pos_for(target_id: int) -> Vector2:
 			return e.pos
 	return pos
 
-## 拉普兰德击杀：月痕累积与逐星追猎的攻速储存。
-func lappland_on_kill() -> void:
-	LapplandBlades.on_kill(lappland_state)
+## 拉普兰德击杀：该刃继承 50% 层数，月痕按猎印/精英来源结算。
+func lappland_on_kill(blade_id: int = -1, marked: bool = false, elite: bool = false) -> void:
+	LapplandBlades.on_kill(lappland_state, blade_id, marked, elite)
 
 func main_attack(dir: Vector2) -> void:
 	if mode_id == "challenge" and challenge_id == "machine": return
@@ -3260,33 +3402,9 @@ func main_attack(dir: Vector2) -> void:
 				{"pierce": PeschtaCompanion.thorn_pierce(peschta_companion), "vel": blade_dir * 500.0, "color": Color("c25a5a")},
 				"peschta_thorn")
 		"lappland":
-			# 四枚浮游刃：半自动索敌，玩家指定集火目标时四刃打同一个目标。
-			var candidates: Array = []
-			for e in enemies:
-				if float(e.get("hp", 0.0)) > 0.0 and (e.pos as Vector2).distance_to(pos) <= 280.0:
-					candidates.append(int(e.get("uid", -1)))
-			var assignments := LapplandBlades.assign_targets(lappland_state, candidates, lappland_focus_id)
-			if assignments.is_empty(): return
-			var blade_damage := LapplandBlades.blade_damage(lappland_state, bp("blades"))
-			for assignment in assignments:
-				var target_id := int(assignment["target_id"])
-				var target_pos := Vector2.ZERO
-				var found := false
-				for e in enemies:
-					if int(e.get("uid", -1)) == target_id:
-						# 集火优先斩断 Boss 弱点：刃直接瞄准最近的存活弱点节点，
-						# 弹体命中判定会自动把这一击结算到该弱点上，先解除装甲再打本体。
-						if bool(e.get("boss", false)) and int(e.get("weak_nodes", 0)) > 0:
-							target_pos = _weak_node_aim(e, pos)
-						else:
-							target_pos = e.pos
-						found = true
-						break
-				if not found: continue
-				var blade_dir := pos.direction_to(target_pos)
-				add_shot(pos, blade_dir, blade_damage,
-					{"pierce": 1, "vel": blade_dir * 320.0, "color": Color("bfe4ff"), "blade_id": int(assignment["blade_id"]), "target_uid": target_id},
-					"lappland_blade")
+			# R3：四刃各自计时，出手已在 lappland_skills 的独立时钟里结算。
+			# 这里只保留角色本体的攻击动作，不再一次性齐射四发。
+			pass
 	if hero == "phase" and skills.has("rift_slash") and phase_charge >= 280.0:
 		hurt_area(pos,62.0,bp("riftblade")*0.8,0.0,18.0,"phase_charge_burst")
 	anchor_damage_active = false
@@ -7573,7 +7691,7 @@ func level_up() -> void:
 	xp_need = 3 + level * 2 + int(level * level / 12.0)
 	choosing = true; choose_delay = 0.4; release_sticks()
 	title.text = "// 战术升级  Lv.%d" % level
-	info.text = "专属候选 2 项 + 通用候选 3 项；进化占用专属槽位。"
+	info.text = "专属候选 3 项 + 通用候选 2 项；进化占用专属槽位。"
 	var skill_data := active_skill_data()
 	var exclusive = skill_data.get("exclusive", Data.CHARACTERS[hero].exclusive)
 	var evolutions = skill_data.get("evolutions", Data.CHARACTERS[hero].evolutions)
@@ -7594,8 +7712,8 @@ func level_up() -> void:
 				offers.append(card)
 		if hero == "semmelweis" and SemRules.BRANCHES.has(branch):
 			info.text = "两方案对照　" + SemRules.evolution_compare(branch)
-	if offers.size() < 2:
-		var branches = exclusive.keys().filter(func(k): return lv(k) < 10)
+	if offers.size() < 3:
+		var branches = exclusive.keys().filter(func(k): return lv(k) < _branch_level_cap())
 		var focus := str(skill_data.get("focus", ""))
 		if focus != "" and branches.has(focus):
 			# A challenge pool may name its damage branch. Keeping it in the
@@ -7607,16 +7725,16 @@ func level_up() -> void:
 		else:
 			branches.shuffle()
 		for branch in branches:
-			if offers.size() >= 2: break
+			if offers.size() >= 3: break
 			if not offers.any(func(o): return o.id == branch):
 				var upcoming = lv(branch)+1
-				offers.append({"id":branch,"tag":"专属·觉醒" if upcoming in [5,10] else "角色专属","name":"%s %d" % [exclusive[branch][0],upcoming],"desc":exclusive[branch][1],"delta":SkillText.delta(branch, lv(branch)),"rows":SemRules.preview(branch, lv(branch)),"color":CHAR_COLOR()})
+				offers.append({"id":branch,"tag":"专属·觉醒" if upcoming % 5 == 0 else "角色专属","name":"%s %d" % [exclusive[branch][0],upcoming],"desc":exclusive[branch][1],"delta":SkillText.delta(branch, lv(branch)),"rows":SemRules.preview(branch, lv(branch)),"color":CHAR_COLOR()})
 	for combo_id in Catalog.COMBO_EVOLUTIONS:
 		var combo = Catalog.COMBO_EVOLUTIONS[combo_id]
 		if skills.has(combo_id): continue
 		if combo.requires.all(func(req): return exclusive.has(req) and lv(req) >= 3 and evos_owned(req)):
 			var combo_offer = {"id":combo_id,"tag":"组合进化","name":combo.name,"desc":combo.desc,"color":Color("ffca5c")}
-			if offers.size() >= 2: offers[1] = combo_offer
+			if offers.size() >= 3: offers[2] = combo_offer
 			else: offers.append(combo_offer)
 			break
 	var pool = Data.COMMON.keys().filter(func(k): return lv(k) < Data.COMMON[k].max)
@@ -7628,6 +7746,11 @@ func level_up() -> void:
 		var fallback_id = "resource_supply_" + str(offers.size())
 		offers.append({"id":fallback_id,"tag":"资源补给","name":"战地补给","desc":"回复 2 生命并获得 1 点限时生命","color":Color("65d6a6")})
 	show_cards(offers)
+
+## 分支等级上限：拉普兰德按规格无上限；佩施塔待 18 节点重做，暂时仍按 10 级。
+func _branch_level_cap() -> int:
+	return 999 if hero == "lappland" else 10
+
 
 func evos_owned(branch: String) -> bool:
 	var choices = active_skill_data().get("evolutions", Data.CHARACTERS[hero].evolutions).get(branch,{})

@@ -65,6 +65,13 @@ func _boot() -> void:
 	enemies.clear()
 
 
+## 把四刃的独立计时器清零，模拟「冷却刚好就绪」。
+func _ready_blades() -> void:
+	var state: Dictionary = game.get("lappland_state")
+	for blade in state.get("blades", []):
+		blade["timer"] = 0.0
+
+
 func _test_candidate_order() -> void:
 	var enemies: Array = game.get("enemies")
 	var player_pos: Vector2 = game.get("pos")
@@ -127,9 +134,10 @@ func _test_manual_priority() -> void:
 	# 自动集火本会挑首领，但手动指定必须优先生效。
 	game.call("lappland_skills", 0.016)
 	expect(str(game.get("lappland_focus_id")) == "101", "a manual focus survives the automatic pass")
-	# 四刃确实飞向手动指定的目标。
+	# 四刃确实飞向手动指定的目标（R3 后由各刃自己的计时器出手）。
 	game.set("shots", [])
-	game.call("main_attack", Vector2.RIGHT)
+	_ready_blades()
+	game.call("lappland_skills", 0.05)
 	var shots: Array = game.get("shots")
 	var blade_targets: Array = []
 	for s in shots:
@@ -188,7 +196,8 @@ func _test_weakpoint_priority() -> void:
 	expect(bare_aim.distance_to(bare_boss["pos"]) < 0.001, "no weak nodes falls back to the boss body")
 	# 刃实际飞向弱点节点：四刃的飞行方向不应再是「直指 boss 中心」。
 	game.set("shots", [])
-	game.call("main_attack", Vector2.RIGHT)
+	_ready_blades()
+	game.call("lappland_skills", 0.05)
 	var shots: Array = game.get("shots")
 	var weakpoint_shot := false
 	for s in shots:
