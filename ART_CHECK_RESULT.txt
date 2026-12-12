@@ -1,7 +1,11 @@
 status=success
-sha=6267d80a2f5db1a7d5491854f7af2c8345c9c625
-date=2026-12-12T08:24:01Z
+sha=e825003bdfbc759ca01bd907b191d30650157ed5
+date=2026-12-12T08:26:49Z
 --- art test ---
 Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
-ART 1.2 PASS: 74 assertions
+ART 1.2 PASS: 90 assertions
+--- hero anim test ---
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+HERO ANIM 1.2 PASS: 60 assertions
