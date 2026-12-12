@@ -8,7 +8,7 @@
 | 工作流提交 | `fb3794d` `ci(1.2): point art-land to batch 15 bgm patch and bump trigger` |
 | 代码提交 | `72f4583` `fix(1.2): restore pack chiptune bgm from cc0 source (batch 15)` |
 | art-land-1-2 | run #31 **SUCCESS**（补丁 16 个 diff 头，含 4 条 OGG 二进制） |
-| 主门禁 godot-validation | 由本记录提交触发（见下方结论） |
+| 主门禁 godot-validation | run #403 **SUCCESS**（`33c3c0d`，本记录提交触发） |
 
 补丁 CDN：`https://aka.doubaocdn.com/s/MwA8mzGu3c`（8.8 MB，16 个文件）。
 补丁不含 `.github/workflows/**`；workflow 只由有 workflow 权限的身份改 curl 地址与
