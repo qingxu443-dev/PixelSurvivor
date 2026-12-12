@@ -1,9 +1,22 @@
 # 版本说明
 
-Last updated: 2026-12-11
+Last updated: 2026-12-12
 
 本文是当前版本的**唯一权威版本信息源**：版本号、引擎版本、分支/commit、CI 门禁与验收结论都以这里为准。
 其他文档引用版本信息时应指向本文，避免各处数字不一致。
+
+## 当前开发版本（1.2）
+
+| 项 | 值 | 依据 |
+|---|---|---|
+| 版本号 / 代码 | **1.2 / 3** | `export_presets.cfg`（`version/name="1.2"`、`version/code=3`）；`tests/*` 有版本断言 |
+| 开发分支 | `dev/1.2`（从 `dev/1.0` @ `1eee928` 拉出） | **已在远端**；HEAD 以 `git rev-parse dev/1.2` 为准 |
+| CI 门禁 | `.github/workflows/godot-validation.yml` | Godot job **66 个测试脚本** + 5 项 Python 静态审计；表现层另有 `presentation-1-2-check.yml`，美术落地 `art-land-1-2.yml` |
+| 状态 | **候选版本 待验收** | 自动化全绿；Android 真机验收、实机平衡（`BALANCE_VERIFIED=false`）、Release 签名未做 |
+| 发布 | 未发布、未合 `main` | `android-release.yml` 缺 keystore Secrets 会直接失败（设计如此） |
+
+> 1.2 未完成项与证据见 `docs/CHECKLIST_1_2_STATUS.md`、`docs/DEV_1_2_DELIVERY_REPORT.md`；
+> 本文下面的「当前版本」一节描述的是**已发布的 1.1 基线**，不要拿它当 1.2 的口径。
 
 ## 当前版本
 
@@ -24,7 +37,7 @@ Last updated: 2026-12-11
 | 分支 | 最新 commit | 说明 |
 |---|---|---|
 | `dev/1.0` | 当前 HEAD 以 `git rev-parse` 为准；测试源码 commit `b6f5240` | 开发主线，1.1 全部改动、27 套件 CI 与 Android debug 构建；未合并 `main` |
-| `dev/1.2` | 1.2 开发分支，从 `dev/1.0` @ `1eee928` 拉出 | 1.2 全部改动（WP0–WP11）；尚未推送远端，详见 `docs/DEV_1_2_DELIVERY_REPORT.md` |
+| `dev/1.2` | 以 `git rev-parse dev/1.2` 为准 | 1.2 全部改动（WP0–WP11 + 表现层批次）；**已在远端**，门禁为 66 个 Godot 脚本 + 5 项静态审计；未合 `main`，详见 `docs/DEV_1_2_DELIVERY_REPORT.md` |
 | `main` | `57776f1` | 默认分支，停在 1.0 发布状态；**尚未同步 1.1**，与 `dev/1.0` 内容不同 |
 | `ci-1.1-workflow` | `45a4a4e` | 原本地 CI 分支，2 个门禁提交已 cherry-pick 进 `dev/1.0` |
 
