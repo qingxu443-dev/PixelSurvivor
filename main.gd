@@ -43,6 +43,9 @@ const VfxLibrary = preload("res://systems/vfx_library.gd")
 const SkillText = preload("res://data/skill_text.gd")
 const AudioMgr = preload("res://systems/audio_manager.gd")
 const Relics1_2 = preload("res://systems/relics_1_2.gd")
+## 红果幻象：2 秒牵引窗口，半径取诱饵基础半径的 3/4 再叠节点加成。
+const RED_FRUIT_SECONDS := 2.0
+const RED_FRUIT_RADIUS := 150.0
 const Achievements1_2 = preload("res://systems/achievements_1_2.gd")
 const WarArchive = preload("res://systems/war_archive.gd")
 const MapLayout = preload("res://systems/map_layout_1_2.gd")
@@ -202,6 +205,9 @@ const NAV_FRAME_BUDGET := 4
 var peschta_companion := {}
 var peschta_lure_pos := Vector2.ZERO
 var peschta_lure_time := 0.0
+## 红果幻象（red_fruit_lure）：在诱饵点留一个 2 秒的牵引锚点。
+var peschta_red_fruit_pos := Vector2.ZERO
+var peschta_red_fruit_time := 0.0
 var peschta_marked := {}
 var peschta_thorn_cooldown := {}
 # 佩施塔：休眠累计时间与形态切换输入节流。
@@ -2720,6 +2726,7 @@ func lappland_evolutions() -> Dictionary:
 func _init_hero_1_2_state() -> void:
 	peschta_companion = PeschtaCompanion.create(float(max_hp), peschta_levels(), peschta_evolutions())
 	peschta_lure_time = 0.0
+	peschta_red_fruit_time = 0.0
 	peschta_marked = {}
 	peschta_form_timer = 0.0
 	lappland_state = LapplandBlades.create(lappland_levels(), lappland_evolutions())
@@ -2861,6 +2868,9 @@ func peschta_skills(delta: float) -> void:
 				companion_damage *= 2.0
 			hit(target, companion_damage, "peschta_companion", false, false)
 			PeschtaCompanion.register_hunt_hit(companion)
+			# 雪恨来源：伙伴每 100 点有效伤害 +2（追加伤害不重复计入）。
+			PeschtaCompanion.add_resource(companion, PeschtaCompanion.resource_from_companion_damage(companion_damage))
+
 			if float(target.get("hp", 0.0)) <= 0.0:
 				# 雪恨：伙伴击杀 +2，击杀猎印目标再 +3。
 				PeschtaCompanion.on_kill(companion)
@@ -2893,6 +2903,10 @@ func peschta_skills(delta: float) -> void:
 	peschta_lure_time = maxf(0.0, peschta_lure_time - delta)
 	if peschta_lure_time <= 0.0:
 		peschta_marked = {}
+	_peschta_update_red_fruit(delta)
+	# 百怨归林：雪恨到 100 点自动消耗 30 点爆发一次（规格文案即「自动」）。
+	if int(companion.get("entity_count", 0)) == 1 and PeschtaCompanion.grudge_ready(companion):
+		peschta_release_grudge()
 
 ## 佩施塔：玩家点形态按钮。休眠/同形态/过快连点都会被明确拒绝，不静默吞输入。
 func peschta_set_form(form: String) -> void:
@@ -3046,8 +3060,27 @@ func _peschta_apply_lure() -> void:
 			e["slow_time"] = maxf(float(e.get("slow_time", 0.0)), 2.0)
 			e["slow"] = 0.35
 	if skills.has("red_fruit_lure"):
-		# 红果幻象：额外一次诱饵，牵引范围更大。
-		peschta_lure_time = maxf(1.0, peschta_lure_time)
+		# 红果幻象：在诱饵点生成 2 秒幻象，持续把普通敌人牵过去。
+		peschta_red_fruit_pos = peschta_lure_pos
+		peschta_red_fruit_time = RED_FRUIT_SECONDS
+		fx.append({"type": "ring", "pos": peschta_red_fruit_pos, "radius": RED_FRUIT_RADIUS,
+			"life": RED_FRUIT_SECONDS, "color": Color("e0503c", 0.55)})
+
+
+## 红果幻象的逐帧牵引：只拉普通敌人，首领和精英不吃幻象。
+func _peschta_update_red_fruit(delta: float) -> void:
+	if peschta_red_fruit_time <= 0.0:
+		return
+	peschta_red_fruit_time = maxf(0.0, peschta_red_fruit_time - delta)
+	if peschta_red_fruit_time <= 0.0:
+		return
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0 or bool(e.get("boss", false)) or bool(e.get("elite", false)):
+			continue
+		if (e.pos as Vector2).distance_to(peschta_red_fruit_pos) > RED_FRUIT_RADIUS:
+			continue
+		e["taunt_pos"] = peschta_red_fruit_pos
+		e["taunt_time"] = maxf(float(e.get("taunt_time", 0.0)), 0.3)
 
 ## 1.2 拉普兰德手动集火：候选目标排序（首领 > 精英 > 距离近）。
 func _lappland_focus_candidates() -> Array:

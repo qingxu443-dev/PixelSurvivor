@@ -35,6 +35,12 @@ const ATTACK_BASE_COEFFICIENT := _PESCHTA["companion_attack_coefficient"]
 const VOW_STACK_MAX := 3
 const VOW_STACK_REDUCTION := 0.04
 const CYCLE_BONUS_RESOURCE := 6.0
+## 完整形态循环的基础雪恨（规格 2.6：+8），冬林终曲在此之上再加 6/12/18。
+const CYCLE_BASE_RESOURCE := 8.0
+## 雪恨来源：伙伴每造成 100 点有效伤害 +2（规格 2.6）。
+const COMPANION_DAMAGE_RESOURCE := 2.0
+## 替我受难：伙伴承伤 +20%。
+const SUFFER_DAMAGE_TAKEN := 1.2
 const HUNT_STACK_MAX := 5
 const HUNT_STACK_STEP := 0.04
 const HUNT_SPEED_BONUS := 1.2
@@ -136,7 +142,7 @@ static func cycle_form(c: Dictionary) -> String:
 		# 冬林终曲：完整循环回血恨。
 		var cycle_levels: Dictionary = c.get("levels", {})
 		var winter_level := int(cycle_levels.get("winter_finale", 0))
-		add_resource(c, CYCLE_BONUS_RESOURCE * float(winter_level))
+		add_resource(c, CYCLE_BASE_RESOURCE + CYCLE_BONUS_RESOURCE * float(winter_level))
 		# 三相轮转：完整一圈后，伙伴下一次猎杀 200%（由 consume_rotation_bonus 消耗）。
 		# 这里必须置位，否则该进化永远不生效。
 		if bool((c.get("evolutions", {}) as Dictionary).get("threefold_rotation", false)):
@@ -167,7 +173,7 @@ static func absorb_player_damage(c: Dictionary, amount: int, player_hp_ratio: fl
 	if moved <= 0 or float(c["hp"]) <= 0.0:
 		c["guard_credit"] = maxf(credit, 0.0)
 		return result
-	var dealt: float = minf(float(moved) * (1.0 - vow_reduction(c)), float(c["hp"]))
+	var dealt: float = minf(float(moved) * (1.0 - vow_reduction(c)) * damage_taken_multiplier(c), float(c["hp"]))
 	# 未消耗的额度留到下一次受击，保证长期比例正确。
 	c["guard_credit"] = maxf(credit - dealt, 0.0)
 	c["hp"] = maxf(float(c["hp"]) - dealt, 0.0)
@@ -239,12 +245,24 @@ static func vow_reduction(c: Dictionary) -> float:
 	return VOW_STACK_REDUCTION * float(int(c.get("vow_stacks", 0)))
 
 
+## 替我受难：伙伴受到的伤害放大 20%。只放大伙伴自身承伤，不改玩家承担部分。
+static func damage_taken_multiplier(c: Dictionary) -> float:
+	if bool((c.get("evolutions", {}) as Dictionary).get("suffer_for_me", false)):
+		return SUFFER_DAMAGE_TAKEN
+	return 1.0
+
+
+## 雪恨来源：伙伴每 100 点有效伤害 +2（追加伤害不重复计入，由调用点保证）。
+static func resource_from_companion_damage(dealt: float) -> float:
+	return maxf(dealt, 0.0) * COMPANION_DAMAGE_RESOURCE / 100.0
+
+
 ## 敌人直接指定伙伴为目标的伤害：不经过承伤转移，也不二次作用于玩家。
 static func damage_companion(c: Dictionary, amount: float) -> Dictionary:
 	var result := {"applied": 0.0, "dormant": bool(c.get("dormant", false))}
 	if bool(c.get("dormant", false)) or amount <= 0.0:
 		return result
-	var reduced := amount * (1.0 - vow_reduction(c))
+	var reduced := amount * (1.0 - vow_reduction(c)) * damage_taken_multiplier(c)
 	var dealt: float = minf(reduced, float(c["hp"]))
 	c["hp"] = maxf(float(c["hp"]) - dealt, 0.0)
 	result["applied"] = dealt

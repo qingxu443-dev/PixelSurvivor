@@ -836,3 +836,25 @@ swing 0.10–0.30），占位静音或误挂整段原曲都会红。
 - 仍缺：`red_fruit_lure` 修复、`hundred_grudges` 自动触发、`suffer_for_me` 受伤加成、
   雪恨两条来源、节点 HP 百分比口径、动态权重、守护冲击/血色反击/猎杀强化；这些列入 1.3。
 - 本地 75/75 套件 PASS；CI `godot-validation` #411 SUCCESS。
+
+## 33. 追加 T：R9 最小缺口修复（batch 22）
+
+批次目标是把结转的「R9 五条最小缺口」真正修完，代码 + 测试 + 文档一起入库；
+其余规格差距（18 节点独立效果、进化语义重写、动态权重、守护冲击、血色反击、猎杀强化、觉醒表现）
+按原计划推 1.3，不在本批动。
+
+| # | 缺口 | 修法 | 落点 |
+| --- | --- | --- | --- |
+| 1 | `red_fruit_lure` 恒等表达式、无效果 | 诱饵点生成 2 秒红果幻象（150 px），逐帧给普通敌人 `taunt_pos/taunt_time` 牵引；首领/精英免疫；施放时红色 ring 提示 | `main.gd`：`RED_FRUIT_SECONDS/RADIUS`、`_peschta_apply_lure`、`_peschta_update_red_fruit` |
+| 2 | `hundred_grudges` 需手动按钮 | `peschta_skills()` 每帧判 `grudge_ready()`，满 100 自动消耗 30 打出 250% 范围爆发；按钮保留兜底 | `main.gd`：`peschta_skills` |
+| 3 | `suffer_for_me` 缺「伙伴受伤 +20%」 | 新增 `damage_taken_multiplier()`＝1.2，在 `absorb_player_damage` 与 `damage_companion` 两条路径统一乘；玩家承担份额不变 | `systems/peschta_companion.gd` |
+| 4 | 雪恨缺两条来源 | ① 伙伴命中按伤害 ×2/100 加雪恨（`resource_from_companion_damage`，追加伤害不重复）；② 完整循环基础 +8（`CYCLE_BASE_RESOURCE`），冬林再叠加 +6/12/18 | `main.gd` 伙伴命中点、`systems/peschta_companion.gd` |
+| 5 | 节点 HP 文案与实际公式不符 | 文案改真实口径：白枝 +0.15/0.30/0.45×玩家生命（伙伴生命约 +8%/+17%/+25%），无名替身 +0.20/0.40/0.60×；冬林改「完整循环 +8，节点额外 +6/12/18」；公式不动，避免收尾期改数值 | `core/hero_spec_1_2.gd` |
+
+验证：
+
+- 新增 `tests/peschta_r9_gaps_regression.gd`：30 条断言，覆盖幻象生效/过期/Boss 免疫、
+  百怨自动消耗与阈值保留、替我受难 ×1.2 与玩家份额不变、两条雪恨来源、节点文案与公式一致性。
+- 本地全量套件 76/76 PASS（含新套件）；5 项 Python 审计全部 rc=0
+  （source_audit / regression_audit 153/153 / gdscript_sanity 161 文件 / upgrade_audit / asset_integrity_audit 15 项）。
+- `BALANCE_VERIFIED` 维持 `false`；本批未改任何数值系数，只补缺失的效果与口径。

@@ -70,9 +70,9 @@ const PESCHTA_BRANCHES := {
 ## 佩施塔 18 个普通节点：每分支 3 阶，第 3 阶正好是进化开放线。
 ## 文本里的数字必须与 systems/peschta_companion.gd 的公式一致，改公式要同步改这里。
 const PESCHTA_NODE_TABLE := {
-	"vow_guard_01": {"branch": "vow_guard", "tier": 1, "name": "白枝守誓·初誓", "desc": "伙伴最大生命 +15%；守誓承伤比例 50%→55%"},
-	"vow_guard_02": {"branch": "vow_guard", "tier": 2, "name": "白枝守誓·坚誓", "desc": "伙伴最大生命 +30%；守誓承伤比例 →60%"},
-	"vow_guard_03": {"branch": "vow_guard", "tier": 3, "name": "白枝守誓·终誓", "desc": "伙伴最大生命 +45%；守誓承伤比例 →65%，开放该分支进化"},
+	"vow_guard_01": {"branch": "vow_guard", "tier": 1, "name": "白枝守誓·初誓", "desc": "伙伴最大生命 +0.15×玩家生命（伙伴生命约 +8%）；守誓承伤比例 50%→55%"},
+	"vow_guard_02": {"branch": "vow_guard", "tier": 2, "name": "白枝守誓·坚誓", "desc": "伙伴最大生命 +0.30×玩家生命（伙伴生命约 +17%）；守誓承伤比例 →60%"},
+	"vow_guard_03": {"branch": "vow_guard", "tier": 3, "name": "白枝守誓·终誓", "desc": "伙伴最大生命 +0.45×玩家生命（伙伴生命约 +25%）；守誓承伤比例 →65%，开放该分支进化"},
 	"lure_path_01": {"branch": "lure_path", "tier": 1, "name": "迷途引路·引灯", "desc": "诱饵半径 +15 px；猎印持续 4→5 秒"},
 	"lure_path_02": {"branch": "lure_path", "tier": 2, "name": "迷途引路·照径", "desc": "诱饵半径 +30 px；猎印持续 6 秒"},
 	"lure_path_03": {"branch": "lure_path", "tier": 3, "name": "迷途引路·归途", "desc": "诱饵半径 +45 px；猎印持续 7 秒，开放该分支进化"},
@@ -82,12 +82,12 @@ const PESCHTA_NODE_TABLE := {
 	"blood_echo_01": {"branch": "blood_echo", "tier": 1, "name": "血色回响·余响", "desc": "雪恨上限 100→115"},
 	"blood_echo_02": {"branch": "blood_echo", "tier": 2, "name": "血色回响·回声", "desc": "雪恨上限 →130"},
 	"blood_echo_03": {"branch": "blood_echo", "tier": 3, "name": "血色回响·长鸣", "desc": "雪恨上限 →145，开放该分支进化"},
-	"nameless_vessel_01": {"branch": "nameless_vessel", "tier": 1, "name": "无名替身·代形", "desc": "伙伴最大生命 +20%；召回花费 45→40，召回初始生命 65%→75%"},
-	"nameless_vessel_02": {"branch": "nameless_vessel", "tier": 2, "name": "无名替身·代命", "desc": "伙伴最大生命 +40%；召回花费 35，召回初始生命 85%"},
-	"nameless_vessel_03": {"branch": "nameless_vessel", "tier": 3, "name": "无名替身·代终", "desc": "伙伴最大生命 +60%；召回花费 30（召回生命已封顶 85%），开放该分支进化"},
-	"winter_finale_01": {"branch": "winter_finale", "tier": 1, "name": "冬林终曲·初雪", "desc": "完整循环额外 +6 雪恨"},
-	"winter_finale_02": {"branch": "winter_finale", "tier": 2, "name": "冬林终曲·深雪", "desc": "完整循环额外 +12 雪恨"},
-	"winter_finale_03": {"branch": "winter_finale", "tier": 3, "name": "冬林终曲·永冬", "desc": "完整循环额外 +18 雪恨，开放该分支进化"},
+	"nameless_vessel_01": {"branch": "nameless_vessel", "tier": 1, "name": "无名替身·代形", "desc": "伙伴最大生命 +0.20×玩家生命（伙伴生命约 +11%）；召回花费 45→40，召回初始生命 65%→75%"},
+	"nameless_vessel_02": {"branch": "nameless_vessel", "tier": 2, "name": "无名替身·代命", "desc": "伙伴最大生命 +0.40×玩家生命（伙伴生命约 +22%）；召回花费 35，召回初始生命 85%"},
+	"nameless_vessel_03": {"branch": "nameless_vessel", "tier": 3, "name": "无名替身·代终", "desc": "伙伴最大生命 +0.60×玩家生命（伙伴生命约 +33%）；召回花费 30（召回生命已封顶 85%），开放该分支进化"},
+	"winter_finale_01": {"branch": "winter_finale", "tier": 1, "name": "冬林终曲·初雪", "desc": "完整循环 +8 雪恨，节点额外 +6"},
+	"winter_finale_02": {"branch": "winter_finale", "tier": 2, "name": "冬林终曲·深雪", "desc": "完整循环 +8 雪恨，节点额外 +12"},
+	"winter_finale_03": {"branch": "winter_finale", "tier": 3, "name": "冬林终曲·永冬", "desc": "完整循环 +8 雪恨，节点额外 +18，开放该分支进化"},
 }
 
 const PESCHTA_NODE_CAP := 3
