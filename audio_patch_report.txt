@@ -1,0 +1,16 @@
+main.gd bytes=405749 workflow bytes=35787
+already patched=False
+audio preload: 1
+ambient member: 1
+play_bgm start=30258 end=30956
+play_bgm replaced
+sfx merge: 1
+sfx policy: 1
+audio tick: 1
+lappland blade sfx: 0
+ERROR: RuntimeError('lappland blade sfx: expected 1, got 0')
+Traceback (most recent call last):
+  File "/home/runner/work/PixelSurvivor/PixelSurvivor/tools/apply_audio_1_2_patch.py", line 149, in <module>
+    raise RuntimeError(f"lappland blade sfx: expected 1, got {count}")
+RuntimeError: lappland blade sfx: expected 1, got 0
+
