@@ -7,7 +7,7 @@ name: PixelSurvivor 1.2 art landing
 # 生成 assets/art_1_2/*.png，再把 art_1_2.patch 应用到 main.gd / 设施模块 / 文档 /
 # CI 步骤上，一个提交入库。产物可复现：改图先改生成器，重跑本流程即可。
 #
-# 顺序很重要：patch 先落地（它包含 gen_art.py 本体），再跑生成器，最后提交。
+# 顺序：patch 先落地（它包含 gen_art.py 本体），再跑生成器，最后提交。
 # 触发：改动 tools/art_1_2/trigger，或手动 workflow_dispatch。
 # 日志：无论成败都落到 art-status 分支的 ART_LANDING_LOG.txt，方便在不看 Actions 页面的情况下排查。
 
@@ -52,6 +52,7 @@ jobs:
             echo "patch already applied"
           else
             echo "patch does not apply cleanly" >&2
+            git apply --check --verbose "$patch_file" || true
             exit 1
           fi
           test -f tools/art_1_2/gen_art.py
@@ -85,7 +86,6 @@ jobs:
         if: always()
         run: |
           status="${{ job.status }}"
-          log="$RUNNER_TEMP/land.log"
           {
             echo "status=$status"
             echo "sha=$(git rev-parse HEAD)"
@@ -95,12 +95,12 @@ jobs:
             echo "--- art dir ---"
             ls -l assets/art_1_2 2>&1 | head -30
             echo "--- step log ---"
-            cat "$log" 2>&1 | tail -200
-          } > ART_LANDING_LOG.txt
-          cp ART_LANDING_LOG.txt /tmp/ART_LANDING_LOG.txt
-          git checkout -B art-status || exit 0
-          git checkout -- . || true
-          cp /tmp/ART_LANDING_LOG.txt ART_LANDING_LOG.txt
-          git add ART_LANDING_LOG.txt
+            cat "$RUNNER_TEMP/land.log" 2>&1 | tail -300
+          } > "$RUNNER_TEMP/ART_LANDING_LOG.txt"
+          rm -f ART_LANDING_LOG.txt
+          git fetch origin art-status || true
+          git checkout -f -B art-status origin/art-status || git checkout -f -B art-status || true
+          cp "$RUNNER_TEMP/ART_LANDING_LOG.txt" ART_LANDING_LOG.txt
+          git add -f ART_LANDING_LOG.txt
           git -c user.name=art-bot -c user.email=art-bot@users.noreply.github.com commit -m "ci: art landing log ($status)" || true
           git push -f origin art-status || true
