@@ -2,6 +2,7 @@ name: PixelSurvivor 1.2 art pack check
 
 # 1.2 美术包专用检查：只验「贴图在不在、尺寸对不对、加载器能不能拿到」。
 # 与 godot-validation（62 步游玩回归）分开跑，美术包单独坏了一眼能看出来。
+# 结果写到 art-status 分支的 ART_CHECK_RESULT.txt，不用登录也能看到。
 
 on:
   push:
@@ -15,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   art:
@@ -31,12 +32,30 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          godot --headless --editor --path . --quit 2>&1 | tee "$(mktemp)" || true
+          godot --headless --editor --path . --quit 2>&1 | tee "$RUNNER_TEMP/import.log" || true
           godot --headless --editor --path . --quit
       - name: Art pack regression
         shell: bash
         run: |
           set -euo pipefail
-          log="$(mktemp)"
-          godot --headless --path . --script res://tests/art_1_2_regression.gd 2>&1 | tee "$log"
-          grep -q "ART 1.2 PASS" "$log"
+          godot --headless --path . --script res://tests/art_1_2_regression.gd 2>&1 | tee "$RUNNER_TEMP/art.log"
+          grep -q "ART 1.2 PASS" "$RUNNER_TEMP/art.log"
+      - name: Publish result
+        if: always()
+        shell: bash
+        run: |
+          status="${{ job.status }}"
+          {
+            echo "status=$status"
+            echo "sha=${{ github.sha }}"
+            echo "date=$(date -u +%FT%TZ)"
+            echo "--- art test ---"
+            tail -40 "$RUNNER_TEMP/art.log" 2>&1 || true
+          } > "$RUNNER_TEMP/ART_CHECK_RESULT.txt"
+          rm -f ART_CHECK_RESULT.txt
+          git fetch origin art-status || true
+          git checkout -f -B art-status origin/art-status || git checkout -f -B art-status || true
+          cp "$RUNNER_TEMP/ART_CHECK_RESULT.txt" ART_CHECK_RESULT.txt
+          git add -f ART_CHECK_RESULT.txt
+          git -c user.name=art-bot -c user.email=art-bot@users.noreply.github.com commit -m "ci: art check result ($status)" || true
+          git push -f origin art-status || true
