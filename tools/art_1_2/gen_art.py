@@ -4,7 +4,7 @@ Everything here is hand-coded pixel data (no AI, no external assets): tiles that
 tile seamlessly, props on a 16px grid, six facility sprites, two boss sprites.
 Run: python3 tools/art_1_2/gen_art.py
 """
-import os, random
+import math, os, random
 from PIL import Image, ImageDraw
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "art_1_2")
@@ -508,6 +508,11 @@ ICON_PALETTE = {
     "back": "9fb4cf", "pause": "9fb4cf", "settings": "9fb4cf", "volume": "9fb4cf",
     "close": "d1687a", "star": "ffd166", "skull": "c9b6e4", "bolt": "7fd6ff",
     "map": "8fe3b0", "bag": "e0a96d",
+    # 第三批：把 HUD 与卡片上的文字按钮全部补上图，文字退成陪衬。
+    "play": "8fe3b0", "restart": "9fb4cf", "retreat": "e0a96d",
+    "focus": "7fd6ff", "burst": "f2a0b5", "recall": "8fe3b0",
+    "decoy": "ffd166", "interact": "ffc98a", "heart": "ff6b81",
+    "coin": "ffd166", "lock": "c9b6e4", "book": "8fb3e0",
 }
 
 def icon(name):
@@ -562,6 +567,72 @@ def icon(name):
         d.line([(3, 7), (13, 6)], fill=c)
         d.line([(6, 4), (6, 12)], fill=c)
         rect(d, 9, 8, 2, 2, hexc("ffffff"))
+    elif name == "play":
+        d.polygon([(4, 2), (4, 14), (13, 8)], fill=ink)
+        d.polygon([(5, 4), (5, 12), (11, 8)], fill=c)
+        d.point((6, 7), fill=hexc("ffffff"))
+    elif name == "restart":
+        d.arc([2, 2, 14, 14], 40, 300, fill=ink, width=3)
+        d.arc([2, 2, 14, 14], 40, 300, fill=c, width=2)
+        d.polygon([(11, 1), (15, 5), (10, 6)], fill=c)
+    elif name == "retreat":
+        rect(d, 3, 2, 4, 12, c)
+        rect(d, 4, 4, 2, 8, ink)
+        d.line([(8, 8), (14, 8)], fill=c, width=2)
+        d.polygon([(12, 4), (15, 8), (12, 12)], fill=c)
+    elif name == "focus":
+        d.arc([3, 3, 13, 13], 0, 360, fill=ink, width=2)
+        d.arc([3, 3, 13, 13], 0, 360, fill=c, width=1)
+        rect(d, 7, 7, 2, 2, c)
+        for x, y, w, h in ((6, 0, 3, 1), (6, 15, 3, 1), (0, 6, 1, 3), (15, 6, 1, 3)):
+            rect(d, x, y, w, h, c)
+    elif name == "burst":
+        # 三刃扇形：从下方一点张开，读到"一群刀同时挥出"。
+        d.line([(8, 13), (2, 3)], fill=c, width=2)
+        d.line([(8, 13), (8, 1)], fill=c, width=2)
+        d.line([(8, 13), (14, 3)], fill=c, width=2)
+        rect(d, 7, 12, 2, 2, hexc("ffffff"))
+        d.point((2, 2), fill=hexc("ffffff"))
+        d.point((13, 2), fill=hexc("ffffff"))
+    elif name == "recall":
+        d.arc([3, 2, 13, 12], 180, 20, fill=c, width=2)
+        d.polygon([(2, 3), (7, 4), (3, 8)], fill=c)
+        d.line([(10, 9), (10, 14)], fill=c, width=2)
+    elif name == "decoy":
+        rect(d, 7, 8, 2, 6, c)
+        rect(d, 5, 13, 6, 2, c)
+        rect(d, 6, 4, 4, 4, c)
+        d.arc([2, 1, 14, 11], 200, 340, fill=hexc("ffd166", 140))
+        d.point((8, 6), fill=hexc("ffffff"))
+    elif name == "interact":
+        # 操作杆：底座 + 斜杆 + 圆头，读"拉一下"。
+        rect(d, 3, 13, 10, 2, c)
+        d.line([(6, 13), (10, 4)], fill=c, width=2)
+        d.ellipse([8, 1, 13, 6], fill=c)
+        rect(d, 10, 2, 1, 1, hexc("ffffff"))
+    elif name == "heart":
+        d.ellipse([2, 3, 8, 9], fill=c)
+        d.ellipse([8, 3, 14, 9], fill=c)
+        d.polygon([(2, 7), (14, 7), (8, 14)], fill=c)
+        rect(d, 5, 5, 2, 2, hexc("ffffff"))
+    elif name == "coin":
+        d.ellipse([2, 2, 14, 14], fill=ink)
+        d.ellipse([3, 3, 13, 13], fill=c)
+        d.ellipse([5, 5, 11, 11], fill=hexc("8a6a1f"))
+        rect(d, 7, 6, 2, 5, c)
+    elif name == "lock":
+        d.arc([4, 1, 12, 9], 180, 360, fill=c, width=2)
+        rect(d, 3, 7, 10, 8, ink)
+        rect(d, 4, 8, 8, 6, c)
+        rect(d, 7, 10, 2, 3, ink)
+    elif name == "book":
+        rect(d, 2, 3, 12, 10, ink)
+        rect(d, 3, 4, 5, 8, c)
+        rect(d, 8, 4, 5, 8, c)
+        rect(d, 7, 4, 1, 8, hexc("0b0e12"))
+        for y in (6, 8, 10):
+            rect(d, 4, y, 3, 1, hexc("0b0e12"))
+            rect(d, 9, y, 3, 1, hexc("0b0e12"))
     else:  # bag
         rect(d, 3, 6, 10, 8, ink)
         rect(d, 4, 7, 8, 6, c)

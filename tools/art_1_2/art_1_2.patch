@@ -1,946 +1,473 @@
-diff --git a/docs/ART_1_2_PIXEL_PACK.md b/docs/ART_1_2_PIXEL_PACK.md
-index 51ab35a..db07022 100644
---- a/docs/ART_1_2_PIXEL_PACK.md
-+++ b/docs/ART_1_2_PIXEL_PACK.md
-@@ -74,12 +74,12 @@ GitHub 不会为 token 推送再触发其他 workflow。主回归靠后续人工
- | 13.2 角色 待机/移动/攻击/技能/受击 | 自动化通过 | 8 帧动作表 + `hero_anim_frame()` 优先级 |
- | 13.2 角色死亡 | 自动化通过（占位） | 帧 7 倒地 pose，`dead` 为真即优先播 |
- | 13.2 Boss 待机/阶段/受击 | 部分 | 呼吸/悬浮/侧倾/阶段染色/暴露闪光/重启转蓝 |
--| 13.2 Boss 普攻/预警/释放分解 | 未做 | 仍靠旧 telegraph |
--| 13.2 胜利/结算展示动作 | 未做 | 结算页仍用待机帧 |
--| 13.3 六类设施状态 | 部分 | 每类有状态强调；未做独立状态图 |
--| 13.4 地图深化 | 部分 | 地面/墙体变体 + 积水；缺建筑与大型残骸 |
--| 13.5 战斗/交互特效 | 未做 | 本批不动特效 |
--| 13.6 UI 美术 | 部分 | 面板已统一；图标未重画 |
-+| 13.2 Boss 普攻/预警/释放分解 | 自动化通过 | `systems/boss_anim_1_2.gd`：后仰蓄力 → 压缩闪光 → 前扑释放 → 回收，冲击环 0.24 秒 |
-+| 13.2 胜利/结算展示动作 | 自动化通过 | 通关后 2 秒胜利姿态（帧 3）+ 上飘火星，阵亡优先 |
-+| 13.3 六类设施状态 | 自动化通过 | 六类各配 `_active` / `_idle` 两张状态图 + 原有的动态强调 |
-+| 13.4 地图深化 | 自动化通过 | 地面/墙体变体 + 积水 + 城区 4 张建筑断墙 + 2 处机械残骸（只在城区铺） |
-+| 13.5 战斗/交互特效 | 部分 | 新增 sparks / blood / shock 三种程序化特效；技能特效仍是原矢量层 |
-+| 13.6 UI 美术 | 部分 | 面板统一 + 10 个自制 16×16 图标（暂停、返回已接上）；未全量替换旧图标 |
- | 13.7 资源规范与登记 | 自动化通过 | 许可登记、唯一 ID、缺图回退均有测试覆盖 |
- 
- 状态用语按验收标准 §10：这里的「通过」仅到「自动化通过」层级，Android 真机未验。
-@@ -117,3 +117,21 @@ GitHub 不会为 token 推送再触发其他 workflow。主回归靠后续人工
- | `content_audit` | PASS |
- | `semmelweis_card_ui_regression` | PASS 42 断言 |
- | CI 清单 61 个脚本 | 61/61 全过，无 `SCRIPT ERROR` |
-+
-+
-+## 9. 2026-12-12 第四批：把 §13 剩下的表现项补上
-+
-+这一批只做表现，不动数值与判定。所有新贴图仍由 `tools/art_1_2/gen_art.py`
-+逐像素生成（固定 seed、无第三方素材），美术包 22 → 47 张。
-+
-+| 项 | 落了什么 | 自动化 |
-+|---|---|---|
-+| Boss 攻击分解 | 新模块 `systems/boss_anim_1_2.gd`：`windup → brace → release → idle` 四段姿态，`main.gd` 按姿态算位移/缩放/核心亮度，并在释放瞬间画扩散冲击环 | `tests/boss_anim_1_2_regression.gd` 26 断言 |
-+| 胜利演示 | 通关后 2 秒把英雄切到帧 3（举武器），世界层补 7 颗上飘火星；阵亡优先于胜利 | `tests/presentation_1_2_regression.gd` |
-+| 六类设施状态图 | 每类两张 `facility_<kind>_active/_idle`：通电补亮边与核心高光，断电整体压暗、指示灯转灰 | `tests/art_1_2_regression.gd` 190 断言 |
-+| 城区体量 | `building_ruin_1/2`（56×56，带窗格与破口）、`machine_wreck`（56×36，吊臂 + 齿轮）；只在 `map_id == "city"` 铺 4 张楼 + 2 处残骸 | `tests/city_backdrop_1_2_regression.gd` 11 断言 |
-+| 战斗特效 | 新增 `sparks`（命中火花）、`blood`（受击血点）、`shock`（双圈冲击波）三种程序化 fx，命中/受击/通关各接一处 | `tests/presentation_1_2_regression.gd` |
-+| UI 图标 | 10 个 16×16 图标（返回/暂停/设置/音量/关闭/星/骷髅/闪电/地图/背包），注册进 `UI_TEXTURE_PATHS`，暂停与返回按钮已改用自制图标 | 同上 |
-+
-+口径仍然是「自动化通过」：真机（Android）视角下的可读性、帧率与触控热区没有验过，
-+这一层要等真机。UI 图标也只接了 2 个按钮，剩下旧图标没全量替换。
 diff --git a/main.gd b/main.gd
-index 3c3c31a..f9da311 100644
+index f9da311..9bd722b 100644
 --- a/main.gd
 +++ b/main.gd
-@@ -16,6 +16,7 @@ const EliteAffixes = preload("res://systems/elite_affixes.gd")
- const BossProfiles = preload("res://systems/boss_profiles_1_2.gd")
- const FacilitySites = preload("res://systems/facility_sites_1_2.gd")
- const CityRoute = preload("res://systems/city_route_1_2.gd")
-+const BossAnim12 = preload("res://systems/boss_anim_1_2.gd")
- const RewardLedger = preload("res://systems/reward_ledger.gd")
- const ChallengeBriefing = preload("res://core/challenge_briefing.gd")
- const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
-@@ -322,6 +323,8 @@ var parry_cooldown = 0.0
- var sem_blood := 0.0
- var hero_cast_time := 0.0
- var hero_hit_time := 0.0
-+## 结算展示：通关后两秒内角色摆胜利姿态（举武器 + 上飘火星），不进判定。
-+var victory_time := 0.0
- ## 技能演出计时：每个角色有自己的招牌动作（埋雷、布炮台、斩击突进……），
- ## 触发时置 0.3 秒，sprite() 据此切到技能帧。和 cast 分开是因为
- ## "举杖放火球"和"张开双臂开领域"在动作上差得很远。
-@@ -467,7 +470,9 @@ func _ready() -> void:
- 	layer.add_child(hud)
+@@ -484,6 +484,9 @@ func _ready() -> void:
+ 	layer.add_child(pause_button)
+ 	facility_button = Button.new()
+ 	facility_button.text = "交互"
++	facility_button.icon = ui_tex.get("icon_interact")
++	facility_button.add_theme_constant_override("icon_max_width", 11)
++	facility_button.add_theme_font_size_override("font_size", 12)
+ 	facility_button.focus_mode = Control.FOCUS_NONE
+ 	facility_button.visible = false
+ 	facility_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+@@ -491,6 +494,9 @@ func _ready() -> void:
+ 	facility_button.pressed.connect(open_facility)
+ 	focus_button = Button.new()
+ 	focus_button.text = "集火"
++	focus_button.icon = ui_tex.get("icon_focus")
++	focus_button.add_theme_constant_override("icon_max_width", 11)
++	focus_button.add_theme_font_size_override("font_size", 12)
+ 	focus_button.focus_mode = Control.FOCUS_NONE
+ 	focus_button.visible = false
+ 	focus_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+@@ -498,6 +504,9 @@ func _ready() -> void:
+ 	focus_button.pressed.connect(lappland_cycle_focus)
+ 	decoy_button = Button.new()
+ 	decoy_button.text = "诱饵"
++	decoy_button.icon = ui_tex.get("icon_decoy")
++	decoy_button.add_theme_constant_override("icon_max_width", 11)
++	decoy_button.add_theme_font_size_override("font_size", 12)
+ 	decoy_button.focus_mode = Control.FOCUS_NONE
+ 	decoy_button.visible = false
+ 	decoy_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+@@ -518,6 +527,8 @@ func _ready() -> void:
+ 		layer.add_child(form_button)
+ 	companion_button = Button.new()
+ 	companion_button.text = "召回"
++	companion_button.icon = ui_tex.get("icon_recall")
++	companion_button.add_theme_constant_override("icon_max_width", 11)
+ 	companion_button.focus_mode = Control.FOCUS_NONE
+ 	companion_button.visible = false
+ 	companion_button.add_theme_font_size_override("font_size", 12)
+@@ -526,6 +537,8 @@ func _ready() -> void:
+ 	# 拉普兰德「群刃」主动爆发按钮。
+ 	burst_button = Button.new()
+ 	burst_button.text = "群刃"
++	burst_button.icon = ui_tex.get("icon_burst")
++	burst_button.add_theme_constant_override("icon_max_width", 11)
+ 	burst_button.focus_mode = Control.FOCUS_NONE
+ 	burst_button.visible = false
+ 	burst_button.add_theme_font_size_override("font_size", 12)
+@@ -1195,14 +1208,14 @@ func _crimson_interact_rect() -> Rect2:
  
- 	pause_button = Button.new()
--	pause_button.text = "II 暂停"
-+	pause_button.text = "暂停"
-+	pause_button.icon = ui_tex.get("icon_pause")
-+	pause_button.add_theme_constant_override("icon_max_width", 12)
- 	pause_button.focus_mode = Control.FOCUS_NONE
- 	pause_button.add_theme_font_size_override("font_size", 12)
- 	pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-@@ -568,7 +573,9 @@ func _ready() -> void:
- 	column.add_child(title_rule)
- 	pinned_back_button = Button.new()
- 	pinned_back_button.text = "返回上一级"
--	pinned_back_button.icon = ui_tex.get("arrow_back")
-+	pinned_back_button.icon = ui_tex.get("icon_back")
-+	if pinned_back_button.icon == null:
-+		pinned_back_button.icon = ui_tex.get("arrow_back")
- 	pinned_back_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
- 	pinned_back_button.expand_icon = false
- 	pinned_back_button.add_theme_constant_override("icon_max_width", 11)
-@@ -1460,6 +1467,7 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
- 	# 受击动作对所有角色生效；0.28 秒刚好盖住 0.8 秒无敌帧的三分之一，
- 	# 既不糊住整段无敌时间，也足够看清"被打了一下"。
- 	hero_hit_time = 0.28
-+	fx.append({"type": "blood", "pos": pos + Vector2(0, -4), "life": 0.30, "color": Color("c2414f")})
- 	if settings_vibration and OS.has_feature("mobile"):
- 		Input.vibrate_handheld(45)
- 	invincible = 0.8 + 0.1 * mini(lv("guard"),3)
-@@ -2158,8 +2166,12 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
- 		var gone := hp_before > 0.0 and float(e.get("hp", 0.0)) <= 0.0
- 		if crit_landed and not gone:
- 			vfx_impact("crit_hit", Vector2(e.pos), actual_damage * 1.4)
-+			fx.append({"type": "sparks", "pos": Vector2(e.pos), "radius": 30.0, "life": 0.18,
-+				"color": Color(1.0, 0.76, 0.36, 0.95), "angle": randf() * TAU})
- 		elif not gone:
- 			vfx_impact("hit_spark", Vector2(e.pos), actual_damage)
-+			fx.append({"type": "sparks", "pos": Vector2(e.pos), "radius": 18.0 + minf(actual_damage, 20.0) * 0.4,
-+				"life": 0.14, "color": Color(1.0, 0.87, 0.62, 0.85), "angle": randf() * TAU})
- 		if gone and not bool(e.get("boss", false)):
- 			vfx_play("death_poof", Vector2(e.pos), clampf(float(e.get("size", 10.0)) / 12.0, 0.7, 1.2), 1.6)
- 	if amount > 0.0 and randf() < 0.08: sfx("hit")
-@@ -2460,6 +2472,8 @@ func aim_dir(reach: float) -> Vector2:
- func attack(delta: float) -> void:
- 	hero_cast_time = maxf(0.0, hero_cast_time - delta)
- 	hero_hit_time = maxf(0.0, hero_hit_time - delta)
-+	if victory_time > 0.0:
-+		victory_time = maxf(0.0, victory_time - delta)
- 	hero_skill_time = maxf(0.0, hero_skill_time - delta)
- 	var intervals = {"mage": 0.65, "sniper": 1.5, "engineer": 0.28, "warden": 0.9, "knight": 0.82, "phase": 0.85, "semmelweis": 0.9, "peschta": 0.80, "lappland": 1.35}
- 	var overclock_factor = 0.9 if int(relic_upgrades.get("overclock",0)) == 0 else 0.85
-@@ -4331,6 +4345,8 @@ func update_enemies(delta: float) -> void:
- 					e.boss_attack_spec = _build_boss_attack_spec(map_id, phase, toward, e.boss_attack_weak_nodes)
- 			if e.boss_timer <= 0.0:
- 				e.boss_warning = false
-+				# 给绘制层一个「刚打出去」的时刻：A 帧前扑、冲击环都从这一刻开始计。
-+				e.boss_release_at = time
- 				for shot_spec in e.get("boss_attack_spec", []):
- 					var spec_kind := str(shot_spec.get("kind", "shot"))
- 					if spec_kind == "zone":
-@@ -7191,6 +7207,11 @@ func finish_run(success: bool, reason: String) -> void:
- 	if dead:
- 		return
- 	play_bgm("ending")
-+	# 通关演出：先让角色摆一下再走结算，输了不演。
-+	if success and victory_time <= 0.0:
-+		victory_time = 2.0
-+		vfx_play("level_up", pos + Vector2(0, 6), 1.0, 1.1)
-+		fx.append({"type": "shock", "pos": pos, "radius": 96.0, "life": 0.34, "color": Color(CHAR_COLOR(), 0.75)})
- 	if hp <= 0:
- 		success = false
- 		reason = "玩家阵亡"
-@@ -7454,6 +7475,18 @@ const UI_TEXTURE_PATHS := {
- 	"arrow_next": "res://assets/ui/arrow_next.png",
- 	"star": "res://assets/ui/star.png",
- 	"bar": "res://assets/ui/bar.png",
-+	# 1.2 自制图标（assets/art_1_2/icon_*.png）：界面里缺箭头/暂停/设置这类小图，
-+	# Kenney 包里没有对应的，就自己画一套 16×16 的，风格和场景像素一致。
-+	"icon_back": "res://assets/art_1_2/icon_back.png",
-+	"icon_pause": "res://assets/art_1_2/icon_pause.png",
-+	"icon_settings": "res://assets/art_1_2/icon_settings.png",
-+	"icon_volume": "res://assets/art_1_2/icon_volume.png",
-+	"icon_close": "res://assets/art_1_2/icon_close.png",
-+	"icon_star": "res://assets/art_1_2/icon_star.png",
-+	"icon_skull": "res://assets/art_1_2/icon_skull.png",
-+	"icon_bolt": "res://assets/art_1_2/icon_bolt.png",
-+	"icon_map": "res://assets/art_1_2/icon_map.png",
-+	"icon_bag": "res://assets/art_1_2/icon_bag.png",
+ func show_pause_cards() -> void:
+ 	var cards: Array = [
+-		{"id": "resume", "tag": "RESUME", "name": "继续作战", "desc": "按 P 或 Esc 也可以", "color": Color("ff7a2f")},
+-		{"id": "restart", "tag": "RETREAT", "name": "结束本局", "desc": "放弃本局（需要二次确认）", "color": Color("3d4652")},
++		{"id": "resume", "tag": "RESUME", "name": "继续作战", "desc": "按 P 或 Esc 也可以", "color": Color("ff7a2f"), "icon": "icon_play"},
++		{"id": "restart", "tag": "RETREAT", "name": "结束本局", "desc": "放弃本局（需要二次确认）", "color": Color("3d4652"), "icon": "icon_retreat"},
+ 	]
+ 	if mode_id == "challenge" and challenge_id == "crimson_circulation":
+-		cards.append({"id":"crimson_rules","tag":"TRIAL RULES","name":"猩红循环规则","desc":"重新查看节点、污染和 Boss 机制","color":Color("a84a5c")})
++		cards.append({"id":"crimson_rules","tag":"TRIAL RULES","name":"猩红循环规则","desc":"重新查看节点、污染和 Boss 机制","color":Color("a84a5c"),"icon":"icon_skull"})
+ 	elif not ChallengeBriefing.briefing_for(mode_id, challenge_id).is_empty():
+ 		# 1.2：所有模式与挑战在暂停界面都能查到「目标 / 机制 / 引导」。
+-		cards.append({"id":"mission_brief","tag":"BRIEFING","name":"关卡简报","desc":"查看本关目标、机制详解与操作引导","color":Color("69b9a2")})
++		cards.append({"id":"mission_brief","tag":"BRIEFING","name":"关卡简报","desc":"查看本关目标、机制详解与操作引导","color":Color("69b9a2"),"icon":"icon_book"})
+ 	show_cards(cards)
+ 
+ func toggle_pause() -> void:
+@@ -7487,6 +7500,19 @@ const UI_TEXTURE_PATHS := {
+ 	"icon_bolt": "res://assets/art_1_2/icon_bolt.png",
+ 	"icon_map": "res://assets/art_1_2/icon_map.png",
+ 	"icon_bag": "res://assets/art_1_2/icon_bag.png",
++	# 第三批：HUD 与卡片上的动作按钮全部配图，文字退成陪衬。
++	"icon_play": "res://assets/art_1_2/icon_play.png",
++	"icon_restart": "res://assets/art_1_2/icon_restart.png",
++	"icon_retreat": "res://assets/art_1_2/icon_retreat.png",
++	"icon_focus": "res://assets/art_1_2/icon_focus.png",
++	"icon_burst": "res://assets/art_1_2/icon_burst.png",
++	"icon_recall": "res://assets/art_1_2/icon_recall.png",
++	"icon_decoy": "res://assets/art_1_2/icon_decoy.png",
++	"icon_interact": "res://assets/art_1_2/icon_interact.png",
++	"icon_heart": "res://assets/art_1_2/icon_heart.png",
++	"icon_coin": "res://assets/art_1_2/icon_coin.png",
++	"icon_lock": "res://assets/art_1_2/icon_lock.png",
++	"icon_book": "res://assets/art_1_2/icon_book.png",
  }
  
  var ui_tex := {}
-@@ -8257,6 +8290,9 @@ func vfx_cast(who: String, dir: Vector2) -> void:
- ## 优先级把"挨打"放在最前面：被围住的时候如果还在播攻击帧，
- ## 玩家根本看不出自己正在掉血。
- func hero_anim_frame() -> int:
-+	# 结算胜利姿态排在阵亡之后：死了不会摆姿势。
-+	if victory_time > 0.0:
-+		return 3
- 	# 阵亡优先于一切：宁可少播一次受击，也不要让尸体还在做攻击动作。
- 	if dead:
- 		return 7
-@@ -8483,6 +8519,22 @@ func _build_map_decals() -> Array:
- 			continue
- 		out.append({"kind": "prop", "key": prop_keys[i % prop_keys.size()], "pos": spot,
- 			"scale": rng.randf_range(22.0, 30.0), "flip": rng.randf() < 0.5})
-+	# 城区的建筑断墙与大型机械残骸：只做背景压在地面上（不挡路、不参与碰撞），
-+	# 让"失控城区"有街区体量，而不是一片只有裂缝的空地。
-+	if map_id == "city":
-+		var facades := ["building_ruin_1", "building_ruin_2", "building_ruin_1", "building_ruin_2"]
-+		for i in range(4):
-+			var at := _decal_open_point(rng)
-+			if at == Vector2.ZERO:
-+				continue
-+			out.append({"kind": "building", "key": facades[i % facades.size()], "pos": at,
-+				"scale": rng.randf_range(58.0, 86.0), "flip": i % 2 == 1})
-+		for i in range(2):
-+			var at := _decal_open_point(rng)
-+			if at == Vector2.ZERO:
-+				continue
-+			out.append({"kind": "wreck", "key": "machine_wreck", "pos": at,
-+				"scale": rng.randf_range(46.0, 62.0), "flip": i == 1})
- 	# 警示条只放在终端与撤离台旁边：不是为了好看，是告诉玩家「这里有交互」。
- 	for anchor in [world_map.get("device", Vector2.ZERO), world_map.get("pad", Vector2.ZERO)]:
- 		var at: Vector2 = anchor
-@@ -8523,6 +8575,29 @@ func _draw_map_decals() -> void:
- 				draw_circle(Vector2.ZERO, puddle_size.x * 0.5, Color(0.06, 0.08, 0.11, 0.42))
- 				draw_circle(Vector2.ZERO, puddle_size.x * 0.42, Color(0.30, 0.42, 0.52, 0.10))
- 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-+			"building":
-+				var facade: Texture2D = Art12.tex(str(decal["key"]))
-+				if facade == null:
-+					continue
-+				var fspan := float(decal.get("scale", 64.0))
-+				var fbox := Vector2(fspan, fspan * float(facade.get_height()) / float(facade.get_width()))
-+				var fat: Vector2 = decal["pos"]
-+				draw_rect(Rect2((fat + Vector2(-fspan * 0.42, fspan * 0.16)).round(), Vector2(fspan * 0.84, fspan * 0.20)), Color(0, 0, 0, 0.26))
-+				if bool(decal.get("flip", false)):
-+					draw_texture_rect(facade, Rect2((fat + Vector2(fspan * 0.5, -fbox.y * 0.62)).round(), Vector2(-fbox.x, fbox.y)), false, Color(1, 1, 1, 0.92))
-+				else:
-+					draw_texture_rect(facade, Rect2((fat - Vector2(fbox.x * 0.5, fbox.y * 0.62)).round(), fbox), false, Color(1, 1, 1, 0.92))
-+			"wreck":
-+				var wreck: Texture2D = Art12.tex(str(decal["key"]))
-+				if wreck == null:
-+					continue
-+				var wspan := float(decal.get("scale", 52.0))
-+				var wbox := Vector2(wspan, wspan * float(wreck.get_height()) / float(wreck.get_width()))
-+				var wat: Vector2 = decal["pos"]
-+				if bool(decal.get("flip", false)):
-+					draw_texture_rect(wreck, Rect2((wat + Vector2(wspan * 0.5, -wbox.y * 0.30)).round(), Vector2(-wbox.x, wbox.y)), false, Color(1, 1, 1, 0.95))
-+				else:
-+					draw_texture_rect(wreck, Rect2((wat - Vector2(wbox.x * 0.5, wbox.y * 0.30)).round(), wbox), false, Color(1, 1, 1, 0.95))
- 			"prop":
- 				var prop: Texture2D = Art12.tex(str(decal["key"]))
- 				if prop == null:
-@@ -8716,12 +8791,13 @@ func draw_boss_silhouette(e: Dictionary) -> void:
- 		# 没有逐帧序列时用"程序化姿态"承担动作：呼吸缩放、悬浮起伏、朝玩家侧倾、
- 		# 阶段/暴露/重启三种染色。这些都不改判定，只改绘制。
- 		var phase := int(e.get("boss_phase", 1))
--		var pulse := 1.0 + 0.018 * sin(time * (2.4 if phase < 2 else 3.4))
--		var span := size * 3.1 * pulse
-+		# 攻击动作逐帧分解：蓄力后仰 → 压缩闪光 → 前扑释放 → 回收。
-+		var anim: Dictionary = BossAnim12.pose(e, time, Vector2(pos))
-+		var span := size * 3.1 * float(anim["scale"])
- 		var hover := sin(time * (1.7 if boss_id == "warden_zero_ai" else 1.2)) * (size * 0.06 if boss_id == "warden_zero_ai" else size * 0.02)
- 		var face: Vector2 = Vector2(pos) - at
--		var lean_px := 0.0
--		if face.length() > 1.0:
-+		var lean_px := float(anim["lean"]) * size
-+		if face.length() > 1.0 and str(anim["stage"]) == "idle":
- 			lean_px = clampf(face.normalized().x, -1.0, 1.0) * size * 0.05
- 		var rect := Rect2((at + Vector2(lean_px, hover) - Vector2(span, span) * 0.5).round(), Vector2(span, span))
- 		var tint := Color(1, 1, 1, 0.42 if decoy else 1.0)
-@@ -8731,6 +8807,15 @@ func draw_boss_silhouette(e: Dictionary) -> void:
- 		if reboot:
- 			tint = Color(0.72, 0.90, 1.0, tint.a)
- 		draw_texture_rect(boss_tex, rect, false, tint)
-+		var anim_glow := float(anim["glow"])
-+		if anim_glow > 0.01:
-+			# 蓄力/释放的核心亮度：叠在立绘中心，颜色跟 Boss 主题色走。
-+			draw_circle(at + Vector2(0, size * 0.02), size * (0.30 + 0.16 * anim_glow), Color(base.r, base.g, base.b, 0.30 * anim_glow))
-+		if float(anim["ring"]) > 0.0:
-+			# 释放冲击环：只画 0.24 秒，读到「打出去了」而不是常驻光效。
-+			var ring_p := float(anim["ring"])
-+			var ring_r := size * (0.45 + 1.55 * ring_p)
-+			draw_arc(at + Vector2(0, size * 0.10), ring_r, 0.0, TAU, 28, Color(base.r, base.g, base.b, 0.55 * (1.0 - ring_p)), 2.0, true)
- 		if exposed:
- 			var flash := 0.16 + 0.10 * sin(time * 9.0)
- 			draw_circle(at + Vector2(0, size * 0.06), size * 0.34, Color(base.r, base.g, base.b, flash))
-@@ -9092,6 +9177,13 @@ func _draw() -> void:
- 		draw_circle(pos + Vector2.from_angle(time * 2.0) * 30.0, 5.0, Color("ffd23f"))
- 		if skills.has("evo_swarm"):
- 			draw_circle(pos + Vector2.from_angle(time * 2.0 + PI) * 30.0, 5.0, Color("ffd23f"))
-+	if victory_time > 0.0:
-+		# 结算演出：七颗火星从脚下往上飘，读作"这局结束了，赢了"。
-+		var fade := clampf(victory_time / 2.0, 0.0, 1.0)
-+		for i in range(7):
-+			var ph := fmod(time * 1.4 + float(i) * 0.37, 1.0)
-+			var spark_at: Vector2 = pos + Vector2(sin(float(i) * 2.1 + time * 2.0) * 22.0, -16.0 - ph * 56.0)
-+			draw_circle(spark_at, 1.6 + 1.2 * (1.0 - ph), Color(1.0, 0.86, 0.45, 0.8 * fade * (1.0 - ph)))
- 	for f in fx:
- 		match f.type:
- 			"ring":
-@@ -9107,6 +9199,12 @@ func _draw() -> void:
- 				draw_arc(f.pos, f.radius * 0.8, f.angle - f.half, f.angle + f.half, 24, Color(0.5, 1.0, 0.75, 0.8), 8)
- 			"rune":
- 				_draw_fx_rune(f)
-+			"sparks":
-+				_draw_fx_sparks(f)
-+			"blood":
-+				_draw_fx_blood(f)
-+			"shock":
-+				_draw_fx_shock(f)
- 			"sprite":
- 				_draw_vfx_sprite(f)
- 	# 暗角最后画：压在场景最外层，只收边缘视线，不影响中心战斗区与 HUD（HUD 是独立 CanvasLayer）。
-@@ -9137,6 +9235,54 @@ func _draw_fx_rune(f: Dictionary) -> void:
- 
- 
- 
-+## 命中火花：六条向外的短线 + 中心亮点，0.16 秒内收干净。
-+## 命中反馈原来只有一个环，打在盾兵和 Boss 上几乎看不出来；短线比圆更"尖锐"，
-+## 一眼能分出这是挨了一下，而不是范围技能。
-+func _draw_fx_sparks(f: Dictionary) -> void:
-+	var total := maxf(float(f.get("total", 0.16)), 0.001)
-+	var k := clampf(float(f.get("life", 0.0)) / total, 0.0, 1.0)
-+	if k <= 0.0:
-+		return
-+	var center := Vector2(f.get("pos", Vector2.ZERO))
-+	var col: Color = f.get("color", Color("ffd98a"))
-+	var reach := float(f.get("radius", 22.0)) * (0.5 + 0.9 * (1.0 - k))
-+	for i in range(6):
-+		var angle := float(i) * TAU / 6.0 + float(f.get("angle", 0.0))
-+		var from := center + Vector2.from_angle(angle) * reach * 0.30
-+		var to := center + Vector2.from_angle(angle) * reach
-+		draw_line(from, to, Color(col, col.a * k), 1.5)
-+	draw_circle(center, 2.2 * k + 0.8, Color(1, 1, 1, 0.85 * k))
-+
-+
-+## 玩家受击：四颗血点往下坠，比屏幕闪红更不打扰操作。
-+func _draw_fx_blood(f: Dictionary) -> void:
-+	var total := maxf(float(f.get("total", 0.3)), 0.001)
-+	var k := clampf(float(f.get("life", 0.0)) / total, 0.0, 1.0)
-+	if k <= 0.0:
-+		return
-+	var center := Vector2(f.get("pos", Vector2.ZERO))
-+	var col: Color = f.get("color", Color("c2414f"))
-+	var spread := 20.0 * (1.0 - k)
-+	for i in range(4):
-+		var side := -1.0 if i % 2 == 0 else 1.0
-+		var drop := center + Vector2(side * (4.0 + float(i) * 3.0) * (1.0 + spread * 0.06), -6.0 + (1.0 - k) * 26.0 + float(i) * 2.0)
-+		draw_circle(drop, 1.4 + 1.0 * k, Color(col, 0.85 * k))
-+
-+
-+## 大事件冲击波：两圈不同速度的扩散弧，用于护盾破裂、设施点亮、通关瞬间。
-+func _draw_fx_shock(f: Dictionary) -> void:
-+	var total := maxf(float(f.get("total", 0.34)), 0.001)
-+	var k := clampf(float(f.get("life", 0.0)) / total, 0.0, 1.0)
-+	if k <= 0.0:
-+		return
-+	var center := Vector2(f.get("pos", Vector2.ZERO))
-+	var col: Color = f.get("color", Color.WHITE)
-+	var grow := 1.0 - k
-+	var base := float(f.get("radius", 64.0))
-+	draw_arc(center, base * (0.35 + 0.65 * grow), 0.0, TAU, 36, Color(col, col.a * k), 2.0)
-+	if grow > 0.25:
-+		draw_arc(center, base * (0.20 + 0.42 * grow), 0.0, TAU, 28, Color(col, col.a * k * 0.55), 1.2)
-+
- ## 以前这里画的是实心圆，还是完全不透明的队伍色；血红之域每次脉冲都甩出
- ## 一张 145–200 px 的纯红大盘，法师爆炸是一张 100 px 的橙盘 —— 屏幕被糊住
- ## 就是这么来的。环的伤害判定仍按声明的 radius，视觉上不会骗人。
+@@ -7720,11 +7746,14 @@ func show_cards(offers: Array) -> void:
+ 				picture.texture = relic_textures[icon_id]
+ 			elif textures.has(icon_id):
+ 				picture.texture = textures[icon_id]
++			elif ui_tex.has(icon_id):
++				# 界面动作卡（继续/结束/简报/音量…）不挂立绘，走 1.2 自制图标。
++				picture.texture = ui_tex[icon_id]
+ 			else:
+ 				picture.visible = false
+ 			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+ 			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+-			picture.custom_minimum_size = Vector2(0, 40)
++			picture.custom_minimum_size = Vector2(0, 40 if not ui_tex.has(str(offer.icon)) else 18)
+ 			picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ 			layout.add_child(picture)
+ 		layout.add_child(make_label(offer.name, 14, Color.WHITE))
+@@ -8811,6 +8840,43 @@ func draw_boss_silhouette(e: Dictionary) -> void:
+ 		if anim_glow > 0.01:
+ 			# 蓄力/释放的核心亮度：叠在立绘中心，颜色跟 Boss 主题色走。
+ 			draw_circle(at + Vector2(0, size * 0.02), size * (0.30 + 0.16 * anim_glow), Color(base.r, base.g, base.b, 0.30 * anim_glow))
++			# 逐帧挥击：肩膀 → 手 → 武器，角度按帧跳变（4 格抬手 / 1 格压缩 / 3 格挥击）。
++			var arm_reach := float(anim["arm_reach"])
++			var arm_vec: Vector2 = anim["arm_dir"]
++			if arm_reach > 0.01:
++				var shoulder := at + Vector2(lean_px * 0.6, -size * 0.16 + hover)
++				# 两段式前臂：肩→肘→手，挥击时手肘先抬起来再甩出去，单段直线读不出"关节"。
++				var elbow := shoulder + arm_vec * size * arm_reach * 0.55 + Vector2(-arm_vec.y, arm_vec.x) * size * 0.06
++				var hand := shoulder + arm_vec * size * arm_reach
++				var limb := Color(base.r * 0.92, base.g * 0.92, base.b * 0.92, tint.a)
++				var bone := Color(0.04, 0.05, 0.07, tint.a)
++				var limb_w := maxf(3.0, size * 0.155)
++				draw_line(shoulder, elbow, bone, limb_w + 2.0)
++				draw_line(elbow, hand, bone, limb_w)
++				draw_line(shoulder, elbow, limb, limb_w - 1.0)
++				draw_line(elbow, hand, limb, limb_w - 2.0)
++				draw_circle(elbow, maxf(1.5, size * 0.075), base)
++				draw_circle(hand, maxf(2.0, size * 0.10), Color(base.r, base.g, base.b, tint.a))
++				# 武器：短而宽的刃 + 十字护手，避免细长白线看起来像一道划痕。
++				var blade_tip := hand + arm_vec * size * 0.30
++				var guard := Vector2(-arm_vec.y, arm_vec.x) * size * 0.12
++				draw_line(hand - guard, hand + guard, bone, maxf(2.0, size * 0.065))
++				draw_line(hand - guard, hand + guard, Color(0.82, 0.86, 0.90, tint.a), maxf(1.0, size * 0.035))
++				draw_line(hand, blade_tip, bone, maxf(3.0, size * 0.10))
++				draw_line(hand, blade_tip, Color(0.88, 0.92, 0.97, tint.a), maxf(1.5, size * 0.055))
++				draw_circle(blade_tip, maxf(1.0, size * 0.035), Color(1.0, 1.0, 1.0, tint.a))
++			var slash := float(anim["slash"])
++			if slash > 0.01:
++				# 斩击弧：跟着手臂走的窄扇面，只在挥击三格里出现，亮度和手臂同帧。
++				var sweep := deg_to_rad(68.0)
++				var mid_angle := arm_vec.angle()
++				var arc_center := at + Vector2(lean_px * 0.5, size * 0.02)
++				draw_arc(arc_center, size * (0.70 + 0.34 * slash),
++					mid_angle - sweep * 0.5, mid_angle + sweep * 0.5, 18,
++					Color(base.r, base.g, base.b, 0.55 * slash), maxf(2.0, size * 0.075), true)
++				draw_arc(arc_center, size * (0.60 + 0.30 * slash),
++					mid_angle - sweep * 0.38, mid_angle + sweep * 0.38, 14,
++					Color(1.0, 0.97, 0.90, 0.50 * slash), maxf(1.0, size * 0.035), true)
+ 		if float(anim["ring"]) > 0.0:
+ 			# 释放冲击环：只画 0.24 秒，读到「打出去了」而不是常驻光效。
+ 			var ring_p := float(anim["ring"])
 diff --git a/systems/boss_anim_1_2.gd b/systems/boss_anim_1_2.gd
-new file mode 100644
-index 0000000..f906330
---- /dev/null
+index f906330..f46b587 100644
+--- a/systems/boss_anim_1_2.gd
 +++ b/systems/boss_anim_1_2.gd
-@@ -0,0 +1,54 @@
-+extends RefCounted
+@@ -2,7 +2,10 @@ extends RefCounted
+ 
+ ## Boss 攻击动作的逐帧分解（1.2 §13.2）。
+ ##
+-## 立绘只有一张，所以「动作」靠姿态量承担：后仰蓄力 → 压缩闪光 → 前扑释放 → 回收。
++## 立绘只有一张，所以「动作」分两层承担：
++##   1) 姿态量：后仰蓄力 → 压缩闪光 → 前扑释放 → 回收；
++##   2) 逐帧表：每个阶段切成固定张数，手臂角度/伸展/斩击弧按帧跳变，
++##      读起来是一格一格的挥击，而不是一条平滑插值曲线。
+ ## 全部只影响绘制，不改判定；命中窗口仍然由 boss_timer / delayed_zones 决定。
+ ## 放在独立模块里是为了能在 headless 下直接断言，不必起整局。
+ 
+@@ -11,41 +14,99 @@ const TELEGRAPH := 1.15
+ ## 释放后的前扑时长；超过这个时间就该回到待机，避免动作粘在身上。
+ const RELEASE := 0.24
+ 
++## 逐帧张数：蓄力 4 格（抬手→抬高→过肩→举到极限）、压缩 1 格、挥击 3 格（起手/挥出/收势）。
++const WINDUP_FRAMES := 4
++const BRACE_FRAMES := 1
++const RELEASE_FRAMES := 3
 +
-+## Boss 攻击动作的逐帧分解（1.2 §13.2）。
-+##
-+## 立绘只有一张，所以「动作」靠姿态量承担：后仰蓄力 → 压缩闪光 → 前扑释放 → 回收。
-+## 全部只影响绘制，不改判定；命中窗口仍然由 boss_timer / delayed_zones 决定。
-+## 放在独立模块里是为了能在 headless 下直接断言，不必起整局。
++## 每格的手臂角度（度，0 朝右，正数为屏幕下方）与伸展长度（相对 size）。
++## 朝左目标时 x 分量取反，角度自然镜像，不用另写一套表。
++const WINDUP_ARMS := [[35.0, 0.62], [5.0, 0.78], [-30.0, 0.92], [-62.0, 1.02]]
++const BRACE_ARM := [-70.0, 1.04]
++const RELEASE_ARMS := [[8.0, 1.20], [58.0, 1.30], [34.0, 1.02]]
++## 挥击三格的斩击弧亮度：起手淡、挥出最亮、收势淡出。
++const RELEASE_SLASH := [0.55, 1.0, 0.32]
++## 蓄力四格的躯干后仰量，逐格加深，不做插值。
++const WINDUP_LEAN := [-0.03, -0.07, -0.10, -0.115]
++## 挥击三格的躯干前扑量。
++const RELEASE_LEAN := [0.20, 0.26, 0.20]
 +
-+## 预警（蓄力）总时长，与 main.gd 里 `boss_timer <= 1.15` 的阈值保持一致。
-+const TELEGRAPH := 1.15
-+## 释放后的前扑时长；超过这个时间就该回到待机，避免动作粘在身上。
-+const RELEASE := 0.24
++## 一次攻击总格数，给界面/回归用。
++static func total_frames() -> int:
++	return WINDUP_FRAMES + BRACE_FRAMES + RELEASE_FRAMES
 +
-+## 返回一个姿态字典：
-+## stage  idle / windup / brace / release
-+## lean   -1..1，负数是后仰、正数是朝玩家前扑（乘 size 得到像素位移）
-+## scale  立绘缩放倍率
-+## glow   核心发光强度 0..1
-+## ring   释放冲击环进度 0..1，0 表示不画
-+static func pose(entry: Dictionary, time: float, target: Vector2) -> Dictionary:
-+	var out := {"stage": "idle", "lean": 0.0, "scale": 1.0, "glow": 0.0, "ring": 0.0}
-+	var at: Vector2 = entry.get("pos", target)
-+	var toward := at.direction_to(target)
-+	# 朝玩家的横向分量：立绘是正面像，只能靠左右偏移读出「往哪边打」。
-+	var lateral := clampf(toward.x, -1.0, 1.0)
-+	if bool(entry.get("boss_warning", false)):
-+		var t := clampf(time - float(entry.get("boss_attack_started_at", time)), 0.0, TELEGRAPH)
-+		var progress := t / TELEGRAPH
-+		if progress < 0.85:
-+			out.stage = "windup"
-+			out.lean = -0.11 * progress * lateral
-+			out.scale = 1.0 - 0.05 * progress
-+			out.glow = 0.18 + 0.42 * progress * progress
-+		else:
-+			# 最后 0.17 秒是「压缩蓄满」：缩到最小、抖一下、亮到接近过曝。
-+			out.stage = "brace"
-+			out.lean = -0.11 * lateral
-+			out.scale = 0.93 + 0.015 * sin(time * 46.0)
-+			out.glow = 0.88
-+		return out
-+	var since := time - float(entry.get("boss_release_at", -999.0))
-+	if since >= 0.0 and since < RELEASE:
-+		var p := since / RELEASE
-+		out.stage = "release"
-+		out.lean = 0.24 * (1.0 - p) * lateral
-+		out.scale = 1.07 - 0.07 * p
-+		out.glow = 0.85 * (1.0 - p)
-+		out.ring = p
-+		return out
-+	# 待机：二阶段以后呼吸更快，但幅度不变，免得看起来像在抽搐。
-+	var phase := int(entry.get("boss_phase", 1))
-+	out.scale = 1.0 + 0.018 * sin(time * (2.4 if phase < 2 else 3.4))
-+	out.glow = 0.0
-+	return out
-diff --git a/systems/facility_sites_1_2.gd b/systems/facility_sites_1_2.gd
-index 730675b..9177514 100644
---- a/systems/facility_sites_1_2.gd
-+++ b/systems/facility_sites_1_2.gd
-@@ -390,7 +390,10 @@ static func draw_all(canvas: CanvasItem, sites: Array, time: float, reveal_left:
- 		var grow: Vector2 = prof.get("grow", Vector2(18.0, 24.0))
- 		# 六类设施各有独立像素外观：先画贴图，再用矢量画法叠状态（激活光环/波场半径）。
- 		# 贴图缺失时整段跳过，下面的 match 分支仍然能画出可读的形状。
--		var tex: Texture2D = ART12.tex("facility_" + kind)
-+		# 状态图优先：同一设施有「通电 / 断电」两张贴图时直接用，缺图再退回单张。
-+		var tex: Texture2D = ART12.tex("facility_" + kind + ("_active" if active_state else "_idle"))
-+		if tex == null:
-+			tex = ART12.tex("facility_" + kind)
- 		if tex != null and kind != "jam_zone":
- 			var span := maxf(grow.x, 26.0) * 1.6
- 			var box := Vector2(span, span * float(tex.get_height()) / float(tex.get_width()))
++## 阶段内进度 → 帧号。progress 传 0..1；越界自动夹住。
++static func frame_of(stage: String, progress: float) -> int:
++	var p := clampf(progress, 0.0, 0.999)
++	match stage:
++		"windup":
++			return clampi(int(p * float(WINDUP_FRAMES)), 0, WINDUP_FRAMES - 1)
++		"release":
++			return clampi(int(p * float(RELEASE_FRAMES)), 0, RELEASE_FRAMES - 1)
++	return 0
++
++static func _arm(deg: float, reach: float, lateral: float) -> Array:
++	# 屏幕坐标 y 向下，sin 就是"往下"的方向；横向按目标位置镜像。
++	var s := -1.0 if lateral < 0.0 else 1.0
++	var rad := deg_to_rad(deg)
++	return [Vector2(s * cos(rad), sin(rad)).normalized(), reach]
++
+ ## 返回一个姿态字典：
+ ## stage  idle / windup / brace / release
++## frame  该阶段内的第几格（0 起）
+ ## lean   -1..1，负数是后仰、正数是朝玩家前扑（乘 size 得到像素位移）
+ ## scale  立绘缩放倍率
+ ## glow   核心发光强度 0..1
+ ## ring   释放冲击环进度 0..1，0 表示不画
++## arm_dir / arm_reach  挥击手臂方向与长度（size 的倍数）；arm_reach 为 0 表示不画
++## slash  斩击弧亮度 0..1，0 表示不画
+ static func pose(entry: Dictionary, time: float, target: Vector2) -> Dictionary:
+-	var out := {"stage": "idle", "lean": 0.0, "scale": 1.0, "glow": 0.0, "ring": 0.0}
++	var out := {"stage": "idle", "frame": 0, "lean": 0.0, "scale": 1.0, "glow": 0.0, "ring": 0.0,
++		"arm_dir": Vector2.ZERO, "arm_reach": 0.0, "slash": 0.0}
+ 	var at: Vector2 = entry.get("pos", target)
+ 	var toward := at.direction_to(target)
+ 	# 朝玩家的横向分量：立绘是正面像，只能靠左右偏移读出「往哪边打」。
+ 	var lateral := clampf(toward.x, -1.0, 1.0)
++	var facing := 1.0 if lateral >= 0.0 else -1.0
+ 	if bool(entry.get("boss_warning", false)):
+ 		var t := clampf(time - float(entry.get("boss_attack_started_at", time)), 0.0, TELEGRAPH)
+ 		var progress := t / TELEGRAPH
+ 		if progress < 0.85:
++			# 抬手四格：后仰一格比一格深，手臂一格一格举过肩。
++			var f := frame_of("windup", progress / 0.85)
++			var arm := _arm(float(WINDUP_ARMS[f][0]), float(WINDUP_ARMS[f][1]), lateral)
+ 			out.stage = "windup"
+-			out.lean = -0.11 * progress * lateral
++			out.frame = f
++			out.lean = float(WINDUP_LEAN[f]) * facing
+ 			out.scale = 1.0 - 0.05 * progress
+ 			out.glow = 0.18 + 0.42 * progress * progress
++			out.arm_dir = arm[0]
++			out.arm_reach = float(arm[1])
+ 		else:
+ 			# 最后 0.17 秒是「压缩蓄满」：缩到最小、抖一下、亮到接近过曝。
++			var arm := _arm(float(BRACE_ARM[0]), float(BRACE_ARM[1]), lateral)
+ 			out.stage = "brace"
+-			out.lean = -0.11 * lateral
++			out.frame = 0
++			out.lean = -0.11 * facing
+ 			out.scale = 0.93 + 0.015 * sin(time * 46.0)
+ 			out.glow = 0.88
++			out.arm_dir = arm[0]
++			out.arm_reach = float(arm[1])
+ 		return out
+ 	var since := time - float(entry.get("boss_release_at", -999.0))
+ 	if since >= 0.0 and since < RELEASE:
+ 		var p := since / RELEASE
++		var f := frame_of("release", p)
++		var arm := _arm(float(RELEASE_ARMS[f][0]), float(RELEASE_ARMS[f][1]), lateral)
+ 		out.stage = "release"
+-		out.lean = 0.24 * (1.0 - p) * lateral
++		out.frame = f
++		out.lean = float(RELEASE_LEAN[f]) * facing
+ 		out.scale = 1.07 - 0.07 * p
+ 		out.glow = 0.85 * (1.0 - p)
+ 		out.ring = p
++		out.arm_dir = arm[0]
++		out.arm_reach = float(arm[1])
++		out.slash = float(RELEASE_SLASH[f])
+ 		return out
+ 	# 待机：二阶段以后呼吸更快，但幅度不变，免得看起来像在抽搐。
+ 	var phase := int(entry.get("boss_phase", 1))
 diff --git a/tests/art_1_2_regression.gd b/tests/art_1_2_regression.gd
-index 31f4bae..e4a4cae 100644
+index e4a4cae..27478b8 100644
 --- a/tests/art_1_2_regression.gd
 +++ b/tests/art_1_2_regression.gd
-@@ -29,6 +29,31 @@ const EXPECTED := {
- 	"facility_surveillance_terminal": Vector2i(32, 40),
- 	"facility_jam_zone": Vector2i(32, 40),
- 	"facility_transfer_point": Vector2i(32, 40),
-+	"facility_power_node_active": Vector2i(32, 40),
-+	"facility_power_node_idle": Vector2i(32, 40),
-+	"facility_furnace_valve_active": Vector2i(32, 40),
-+	"facility_furnace_valve_idle": Vector2i(32, 40),
-+	"facility_alarm_tower_active": Vector2i(32, 40),
-+	"facility_alarm_tower_idle": Vector2i(32, 40),
-+	"facility_surveillance_terminal_active": Vector2i(32, 40),
-+	"facility_surveillance_terminal_idle": Vector2i(32, 40),
-+	"facility_jam_zone_active": Vector2i(32, 40),
-+	"facility_jam_zone_idle": Vector2i(32, 40),
-+	"facility_transfer_point_active": Vector2i(32, 40),
-+	"facility_transfer_point_idle": Vector2i(32, 40),
-+	"building_ruin_1": Vector2i(56, 56),
-+	"building_ruin_2": Vector2i(56, 56),
-+	"machine_wreck": Vector2i(56, 36),
-+	"icon_back": Vector2i(16, 16),
-+	"icon_pause": Vector2i(16, 16),
-+	"icon_settings": Vector2i(16, 16),
-+	"icon_volume": Vector2i(16, 16),
-+	"icon_close": Vector2i(16, 16),
-+	"icon_star": Vector2i(16, 16),
-+	"icon_skull": Vector2i(16, 16),
-+	"icon_bolt": Vector2i(16, 16),
-+	"icon_map": Vector2i(16, 16),
-+	"icon_bag": Vector2i(16, 16),
+@@ -54,6 +54,18 @@ const EXPECTED := {
+ 	"icon_bolt": Vector2i(16, 16),
+ 	"icon_map": Vector2i(16, 16),
+ 	"icon_bag": Vector2i(16, 16),
++	"icon_play": Vector2i(16, 16),
++	"icon_restart": Vector2i(16, 16),
++	"icon_retreat": Vector2i(16, 16),
++	"icon_focus": Vector2i(16, 16),
++	"icon_burst": Vector2i(16, 16),
++	"icon_recall": Vector2i(16, 16),
++	"icon_decoy": Vector2i(16, 16),
++	"icon_interact": Vector2i(16, 16),
++	"icon_heart": Vector2i(16, 16),
++	"icon_coin": Vector2i(16, 16),
++	"icon_lock": Vector2i(16, 16),
++	"icon_book": Vector2i(16, 16),
  	"prop_crate": Vector2i(16, 16),
  	"prop_barrel": Vector2i(14, 16),
  	"prop_pipe": Vector2i(24, 12),
 diff --git a/tests/boss_anim_1_2_regression.gd b/tests/boss_anim_1_2_regression.gd
-new file mode 100644
-index 0000000..b1d381a
---- /dev/null
+index b1d381a..1c834b3 100644
+--- a/tests/boss_anim_1_2_regression.gd
 +++ b/tests/boss_anim_1_2_regression.gd
-@@ -0,0 +1,83 @@
-+extends SceneTree
+@@ -72,6 +72,39 @@ func _initialize() -> void:
+ 	expect(float(zero["ring"]) >= 0.0 and float(zero["ring"]) <= 1.0, "冲击环取值在 0..1")
+ 	expect(str(zero["stage"]) == "release", "t = release_at 也算 release 的第 0 帧")
+ 
++	# 5) 逐帧：抬手 4 格 / 压缩 1 格 / 挥击 3 格，角度按帧跳变而不是连续插值。
++	expect(BossAnim.total_frames() == 8, "一次攻击共 8 格")
++	expect(BossAnim.frame_of("windup", 0.0) == 0, "抬手第 0 格")
++	expect(BossAnim.frame_of("windup", 0.30) == 1, "抬手第 1 格")
++	expect(BossAnim.frame_of("windup", 0.60) == 2, "抬手第 2 格")
++	expect(BossAnim.frame_of("windup", 0.99) == 3, "抬手第 3 格")
++	expect(BossAnim.frame_of("release", 0.0) == 0, "挥击第 0 格")
++	expect(BossAnim.frame_of("release", 0.50) == 1, "挥击第 1 格")
++	expect(BossAnim.frame_of("release", 0.92) == 2, "挥击第 2 格")
++	var a0 := BossAnim.pose(_entry(true, 10.0), 10.05, Vector2(100, 0))
++	var a1 := BossAnim.pose(_entry(true, 10.0), 10.30, Vector2(100, 0))
++	var a3 := BossAnim.pose(_entry(true, 10.0), 10.90, Vector2(100, 0))
++	expect(int(a0["frame"]) == 0 and int(a1["frame"]) == 1 and int(a3["frame"]) == 3, "抬手逐格推进")
++	# 同一格内小幅推进，角度不变：说明是离散帧，不是插值。
++	var a1_late := BossAnim.pose(_entry(true, 10.0), 10.36, Vector2(100, 0))
++	expect(int(a1_late["frame"]) == 1, "同格内不跳帧")
++	expect((a1_late["arm_dir"] as Vector2).is_equal_approx(a1["arm_dir"] as Vector2), "同格内手臂角度不动")
++	expect(not (a0["arm_dir"] as Vector2).is_equal_approx((a1["arm_dir"] as Vector2)), "跨格手臂角度跳变")
++	expect(float(a3["arm_reach"]) > float(a0["arm_reach"]), "抬手越举越展")
++	expect(float(a0["lean"]) > float(a3["lean"]), "抬手越举越后仰")
++	# 手臂朝目标镜像：朝左目标时 x 分量取反、y 不变。
++	var a1_left := BossAnim.pose(_entry(true, 10.0), 10.30, Vector2(-100, 0))
++	expect(is_equal_approx((a1_left["arm_dir"] as Vector2).x, -(a1["arm_dir"] as Vector2).x), "手臂随目标镜像")
++	expect(is_equal_approx((a1_left["arm_dir"] as Vector2).y, (a1["arm_dir"] as Vector2).y), "镜像只翻横向")
++	# 挥击：斩击弧只在这三格出现，第 1 格最亮。
++	var s0 := BossAnim.pose({"pos": Vector2.ZERO, "boss_release_at": 20.0}, 20.02, Vector2(100, 0))
++	var s1 := BossAnim.pose({"pos": Vector2.ZERO, "boss_release_at": 20.0}, 20.12, Vector2(100, 0))
++	var s2 := BossAnim.pose({"pos": Vector2.ZERO, "boss_release_at": 20.0}, 20.22, Vector2(100, 0))
++	expect(float(s0["slash"]) > 0.0 and float(s2["slash"]) > 0.0, "挥击起手与收势都带弧光")
++	expect(float(s1["slash"]) > float(s0["slash"]) and float(s1["slash"]) >= float(s2["slash"]), "挥出那格最亮")
++	expect(float(BossAnim.pose({"pos": Vector2.ZERO}, 1.0, Vector2(100, 0))["slash"]) == 0.0, "待机不画弧光")
++	expect(float(idle["arm_reach"]) == 0.0, "待机不画独立手臂")
 +
-+## Boss 攻击动作分解回归（验收标准 §13.2）。
-+##
-+## 立绘只有一张，动作靠姿态量承担：后仰蓄力 → 压缩闪光 → 前扑释放 → 回收。
-+## 这里只验姿态曲线本身，不验像素：headless 下就能跑，不必起整局。
-+
-+const BossAnim = preload("res://systems/boss_anim_1_2.gd")
-+
-+var failures: Array[String] = []
-+var assertions := 0
-+
-+func expect(value: bool, label: String) -> void:
-+	assertions += 1
-+	if not value:
-+		failures.append(label)
-+		push_error("BOSS ANIM 1.2 FAILURE: " + label)
-+
-+
-+func _entry(warning: bool, started: float) -> Dictionary:
-+	return {"pos": Vector2(0, 0), "boss_warning": warning, "boss_attack_started_at": started, "boss_phase": 1}
-+
-+
-+func _initialize() -> void:
-+	# 1) 待机：只有呼吸，没有位移，没有冲击环。
-+	var idle := BossAnim.pose({"pos": Vector2(0, 0), "boss_phase": 1}, 1.0, Vector2(100, 0))
-+	expect(str(idle["stage"]) == "idle", "待机阶段是 idle")
-+	expect(absf(float(idle["lean"])) < 0.001, "待机不位移")
-+	expect(float(idle["ring"]) == 0.0, "待机没有冲击环")
-+	expect(float(idle["glow"]) == 0.0, "待机核心不发光")
-+	var idle_t2: Dictionary = BossAnim.pose({"pos": Vector2.ZERO, "boss_phase": 2}, 1.0, Vector2(100, 0))
-+	expect(float(idle_t2["scale"]) > 0.95 and float(idle_t2["scale"]) < 1.05, "二阶段呼吸幅度仍在 5% 内")
-+
-+	# 2) 蓄力：朝右目标时后仰（lean 为负），随时间单调变亮、变矮。
-+	var w0 := BossAnim.pose(_entry(true, 10.0), 10.02, Vector2(100, 0))
-+	var w_mid := BossAnim.pose(_entry(true, 10.0), 10.45, Vector2(100, 0))
-+	var w_end := BossAnim.pose(_entry(true, 10.0), 10.0 + BossAnim.TELEGRAPH * 0.93, Vector2(100, 0))
-+	expect(str(w0["stage"]) == "windup", "预警开头是 windup")
-+	expect(str(w_mid["stage"]) == "windup", "预警中段是 windup")
-+	expect(str(w_end["stage"]) == "brace", "预警末尾进入 brace")
-+	expect(float(w0["lean"]) < 0.0, "朝右目标时后仰（lean 为负）")
-+	expect(float(w_mid["glow"]) > float(w0["glow"]), "蓄力过程中核心变亮")
-+	expect(float(w_mid["scale"]) < float(w0["scale"]), "蓄力过程中立绘压低")
-+	expect(float(w_end["glow"]) > 0.8, "压缩蓄满时接近过曝")
-+	expect(float(w_end["scale"]) < 0.96, "压缩蓄满时立绘更矮")
-+	# 朝左目标时符号相反：动作要"对着人"，不能只朝右后仰。
-+	var left := BossAnim.pose(_entry(true, 10.0), 10.45, Vector2(-100, 0))
-+	expect(float(left["lean"]) > 0.0, "朝左目标时后仰方向翻转")
-+	# 蓄力不能超过 TELEGRAPH：给一个远大于窗口的时间，仍应停在 brace。
-+	var late := BossAnim.pose(_entry(true, 10.0), 30.0, Vector2(100, 0))
-+	expect(str(late["stage"]) == "brace", "超出窗口仍停在 brace（不闪到别处）")
-+
-+	# 3) 释放：前扑，冲击环从 0 走到 1，0.24 秒后收干净。
-+	var r0 := BossAnim.pose({"pos": Vector2.ZERO, "boss_release_at": 20.0, "boss_warning": false}, 20.02, Vector2(100, 0))
-+	var r_mid := BossAnim.pose({"pos": Vector2.ZERO, "boss_release_at": 20.0, "boss_warning": false}, 20.12, Vector2(100, 0))
-+	var r_end := BossAnim.pose({"pos": Vector2.ZERO, "boss_release_at": 20.0, "boss_warning": false}, 20.30, Vector2(100, 0))
-+	expect(str(r0["stage"]) == "release", "释放开头是 release")
-+	expect(float(r0["lean"]) > 0.0 and float(r0["lean"]) <= 0.25, "释放时朝目标前扑且幅度受限")
-+	expect(float(r0["ring"]) > 0.0 and float(r0["ring"]) < 0.2, "冲击环从很小开始")
-+	expect(float(r_mid["ring"]) > float(r0["ring"]), "冲击环随时间扩张")
-+	expect(float(r_end["glow"]) < 0.01, "释放结束核心熄灭")
-+	expect(str(r_end["stage"]) == "idle", "释放结束后回到待机")
-+	expect(float(r_end["ring"]) == 0.0, "释放结束后不再画冲击环")
-+	# 释放阶段朝左目标时，前扑方向同样翻转。
-+	var r_left := BossAnim.pose({"pos": Vector2.ZERO, "boss_release_at": 20.0, "boss_warning": false}, 20.02, Vector2(-100, 0))
-+	expect(float(r_left["lean"]) < 0.0, "释放阶段朝左目标时前扑方向翻转")
-+
-+	# 4) 边界：刚好落在窗口端点上不能出现"双阶段"或负数。
-+	var edge := BossAnim.pose(_entry(true, 10.0), 10.0 + BossAnim.TELEGRAPH, Vector2(100, 0))
-+	expect(str(edge["stage"]) == "brace", "t = TELEGRAPH 落在 brace")
-+	var zero := BossAnim.pose({"pos": Vector2.ZERO, "boss_release_at": 0.0, "boss_warning": false}, 0.0, Vector2(100, 0))
-+	expect(float(zero["ring"]) >= 0.0 and float(zero["ring"]) <= 1.0, "冲击环取值在 0..1")
-+	expect(str(zero["stage"]) == "release", "t = release_at 也算 release 的第 0 帧")
-+
-+	_report()
-+
-+func _report() -> void:
-+	if failures.is_empty():
-+		print("BOSS ANIM 1.2 PASS: %d assertions" % assertions)
-+		quit(0)
-+	else:
-+		print("BOSS ANIM 1.2 FAILED: %d/%d" % [failures.size(), assertions])
-+		quit(1)
-diff --git a/tests/city_backdrop_1_2_regression.gd b/tests/city_backdrop_1_2_regression.gd
-new file mode 100644
-index 0000000..4c19d0d
---- /dev/null
-+++ b/tests/city_backdrop_1_2_regression.gd
-@@ -0,0 +1,103 @@
-+extends SceneTree
-+
-+## 失控城区背景体量回归（验收标准 §13.4）。
-+##
-+## 验两件事：
-+## 1. city 图会铺建筑断墙与机械残骸，而且只压在空地上（不进墙里、数量受控）；
-+## 2. industrial 图不会被塞进城区背景，避免"换图就多出一堆楼"。
-+
-+var failures: Array[String] = []
-+var assertions := 0
-+
-+func expect(value: bool, label: String) -> void:
-+	assertions += 1
-+	if not value:
-+		failures.append(label)
-+		push_error("CITY BACKDROP 1.2 FAILURE: " + label)
-+
-+
-+func _new_game(map: String) -> Node2D:
-+	var game: Node2D = load("res://main.tscn").instantiate() as Node2D
-+	root.add_child(game)
-+	# 城区属于撤离线；生存模式会把 map 拉回工业区，这里必须走撤离。
-+	game.set("mode_id", "extraction")
-+	game.set("map_id", map)
-+	game.set("difficulty_id", "normal")
-+	game.set("hero", "mage")
-+	game.call("start_new_run")
-+	return game
-+
-+
-+func _settle(frames: int = 3) -> void:
-+	for i in range(frames):
-+		await process_frame
-+
-+
-+func _count(decal_list: Array, kind: String) -> int:
-+	var total := 0
-+	for entry in decal_list:
-+		if str((entry as Dictionary).get("kind", "")) == kind:
-+			total += 1
-+	return total
-+
-+
-+func _initialize() -> void:
-+	call_deferred("_run")
-+
-+
-+func _run() -> void:
-+	var city := _new_game("city")
-+	await _settle()
-+	var city_decals: Array = city.get("map_decals")
-+	var buildings := _count(city_decals, "building")
-+	var wrecks := _count(city_decals, "wreck")
-+	var city_world: Dictionary = city.get("world_map")
-+	var city_walls: Array = city_world.get("wall_rects", [])
-+	expect(buildings >= 2, "城区至少铺 2 张建筑断墙（实际 %d）" % buildings)
-+	expect(wrecks >= 1, "城区至少铺 1 处机械残骸（实际 %d）" % wrecks)
-+	# 背景不能压在墙上：墙体矩形内出现建筑中心，说明摆位逻辑漏了过滤。
-+	var inside := 0
-+	for entry in city_decals:
-+		var decal: Dictionary = entry
-+		var kind := str(decal.get("kind", ""))
-+		if kind != "building" and kind != "wreck":
-+			continue
-+		var at: Vector2 = decal.get("pos", Vector2.ZERO)
-+		for wall in city_walls:
-+			# wall_rects 在不同地图生成器里既可能是 Rect2，也可能是 {rect: Rect2}，两种都接。
-+			var rect := Rect2()
-+			if wall is Rect2:
-+				rect = wall
-+			elif wall is Dictionary:
-+				rect = (wall as Dictionary).get("rect", Rect2())
-+			if rect.has_point(at):
-+				inside += 1
-+				break
-+	expect(inside == 0, "背景没有压进墙体（%d 处越界）" % inside)
-+	# 尺寸受控：太大就变成遮挡战斗的大色块，太小又看不出是楼。
-+	for entry in city_decals:
-+		var decal: Dictionary = entry
-+		var kind := str(decal.get("kind", ""))
-+		if kind != "building" and kind != "wreck":
-+			continue
-+		var span := float(decal.get("scale", 0.0))
-+		expect(span >= 40.0 and span <= 90.0, "%s 尺寸在 40~90（%0.1f）" % [kind, span])
-+	city.free()
-+
-+	var industrial := _new_game("industrial")
-+	await _settle()
-+	var ind_decals: Array = industrial.get("map_decals")
-+	expect(_count(ind_decals, "building") == 0, "工业区不铺城区建筑")
-+	expect(_count(ind_decals, "wreck") == 0, "工业区不铺城区残骸")
-+	industrial.free()
-+
-+	_report()
-+
-+
-+func _report() -> void:
-+	if failures.is_empty():
-+		print("CITY BACKDROP 1.2 PASS: %d assertions" % assertions)
-+		quit(0)
-+	else:
-+		print("CITY BACKDROP 1.2 FAILED: %d/%d" % [failures.size(), assertions])
-+		quit(1)
+ 	_report()
+ 
+ func _report() -> void:
 diff --git a/tests/presentation_1_2_regression.gd b/tests/presentation_1_2_regression.gd
-new file mode 100644
-index 0000000..8ecf51b
---- /dev/null
+index 8ecf51b..d963fab 100644
+--- a/tests/presentation_1_2_regression.gd
 +++ b/tests/presentation_1_2_regression.gd
-@@ -0,0 +1,98 @@
-+extends SceneTree
-+
-+## 表现层收尾回归（验收标准 §13.2 / §13.5 / §13.6）。
-+##
-+## 覆盖三件本轮新增的东西：
-+## 1. 通关演示：finish_run(success) 之后英雄切到胜利姿态（帧 3），输了不演；
-+## 2. 战斗特效：sparks / blood / shock 三种新 fx 有各自的绘制入口；
-+## 3. 界面图标：10 个自制 16×16 图标都进了 UI_TEXTURE_PATHS 并被加载。
-+
-+const ICONS := ["icon_back", "icon_pause", "icon_settings", "icon_volume", "icon_close",
-+	"icon_star", "icon_skull", "icon_bolt", "icon_map", "icon_bag"]
-+
-+var failures: Array[String] = []
-+var assertions := 0
-+
-+func expect(value: bool, label: String) -> void:
-+	assertions += 1
-+	if not value:
-+		failures.append(label)
-+		push_error("PRESENTATION 1.2 FAILURE: " + label)
-+
-+
-+func _new_game() -> Node2D:
-+	var game: Node2D = load("res://main.tscn").instantiate() as Node2D
-+	root.add_child(game)
-+	game.set("mode_id", "survival")
-+	game.set("map_id", "industrial")
-+	game.set("difficulty_id", "normal")
-+	game.set("hero", "mage")
-+	game.call("start_new_run")
-+	return game
-+
-+
-+func _settle(frames: int = 3) -> void:
-+	for i in range(frames):
-+		await process_frame
-+
-+
-+func _initialize() -> void:
-+	call_deferred("_run")
-+
-+
-+func _run() -> void:
-+	var game := _new_game()
-+	await _settle()
-+
-+	# ---- 1. 通关演示 ----
-+	expect(float(game.get("victory_time")) == 0.0, "开局没有胜利演示")
-+	expect(int(game.call("hero_anim_frame")) != 3, "开局不播胜利帧")
-+	game.call("finish_run", true, "主动撤离")
-+	expect(float(game.get("victory_time")) > 0.0, "通关后开始胜利演示")
-+	expect(int(game.call("hero_anim_frame")) == 3, "胜利演示用技能/举武器帧（3）")
-+	# 演示会自然结束：把计时推过 2 秒，应当回到常规帧选择。
-+	game.set("victory_time", 0.2)
-+	await _settle()
-+	expect(float(game.get("victory_time")) <= 0.2, "胜利演示计时会递减")
-+	game.set("victory_time", 0.0)
-+	game.set("dead", true)
-+	expect(int(game.call("hero_anim_frame")) == 7, "阵亡优先于胜利帧")
-+	game.set("dead", false)
-+	game.free()
-+
-+	# ---- 2. 新特效 ----
-+	var game2 := _new_game()
-+	await _settle()
-+	for method in ["_draw_fx_sparks", "_draw_fx_blood", "_draw_fx_shock"]:
-+		expect(game2.has_method(method), "存在绘制入口：" + method)
-+	# 往队列里塞三种新特效，验证结构不会被拒绝（类型与字段齐全）。
-+	var fx: Array = game2.get("fx")
-+	fx.append({"type": "sparks", "pos": Vector2(10, 10), "radius": 20.0, "life": 0.14, "total": 0.14, "color": Color("ffd98a"), "angle": 0.0})
-+	fx.append({"type": "blood", "pos": Vector2(10, 10), "life": 0.3, "total": 0.3, "color": Color("c2414f")})
-+	fx.append({"type": "shock", "pos": Vector2(10, 10), "radius": 96.0, "life": 0.34, "total": 0.34, "color": Color.WHITE})
-+	expect(fx.size() >= 3, "特效队列接受新类型")
-+	var kinds := {}
-+	for entry in fx:
-+		kinds[str((entry as Dictionary).get("type", ""))] = true
-+	expect(kinds.has("sparks") and kinds.has("blood") and kinds.has("shock"), "三种新特效都在队列里")
-+
-+	# ---- 3. 界面图标 ----
-+	var ui_tex: Dictionary = game2.get("ui_tex")
-+	for icon_name in ICONS:
-+		expect(ui_tex.has(icon_name), "界面图标已加载：" + icon_name)
-+		if ui_tex.has(icon_name):
-+			var tex = ui_tex[icon_name]
-+			expect(tex != null and int(tex.get_width()) == 16 and int(tex.get_height()) == 16,
-+				"图标是 16×16：" + icon_name)
-+	game2.free()
-+
-+	_report()
-+
-+
-+func _report() -> void:
-+	if failures.is_empty():
-+		print("PRESENTATION 1.2 PASS: %d assertions" % assertions)
-+		quit(0)
-+	else:
-+		print("PRESENTATION 1.2 FAILED: %d/%d" % [failures.size(), assertions])
-+		quit(1)
+@@ -8,7 +8,10 @@ extends SceneTree
+ ## 3. 界面图标：10 个自制 16×16 图标都进了 UI_TEXTURE_PATHS 并被加载。
+ 
+ const ICONS := ["icon_back", "icon_pause", "icon_settings", "icon_volume", "icon_close",
+-	"icon_star", "icon_skull", "icon_bolt", "icon_map", "icon_bag"]
++	"icon_star", "icon_skull", "icon_bolt", "icon_map", "icon_bag",
++	"icon_play", "icon_restart", "icon_retreat", "icon_focus", "icon_burst",
++	"icon_recall", "icon_decoy", "icon_interact", "icon_heart", "icon_coin",
++	"icon_lock", "icon_book"]
+ 
+ var failures: Array[String] = []
+ var assertions := 0
+@@ -84,6 +87,20 @@ func _run() -> void:
+ 			var tex = ui_tex[icon_name]
+ 			expect(tex != null and int(tex.get_width()) == 16 and int(tex.get_height()) == 16,
+ 				"图标是 16×16：" + icon_name)
++	# 只画贴图不接线等于没做：HUD 六个按钮都要真的挂上图标。
++	var hud_map := {"pause_button": "icon_pause", "facility_button": "icon_interact",
++		"focus_button": "icon_focus", "decoy_button": "icon_decoy",
++		"companion_button": "icon_recall", "burst_button": "icon_burst"}
++	for prop in hud_map:
++		var btn = game2.get(prop)
++		expect(btn != null and btn.icon != null, "按钮挂了图标：" + prop)
++	# 暂停卡走卡片图标回退：卡片没有立绘时用 1.2 自制界面图标。
++	game2.call("show_pause_cards")
++	var card_icons := {}
++	for item in (game2.get("cards") as Array):
++		card_icons[str((item as Dictionary).get("id", ""))] = str((item as Dictionary).get("icon", ""))
++	expect(str(card_icons.get("resume", "")) == "icon_play", "继续作战卡用播放图标")
++	expect(str(card_icons.get("restart", "")) == "icon_retreat", "结束本局卡用撤离图标")
+ 	game2.free()
+ 
+ 	_report()
 diff --git a/tools/art_1_2/gen_art.py b/tools/art_1_2/gen_art.py
-index 8c1b02d..edcfcd5 100644
+index edcfcd5..89bea58 100644
 --- a/tools/art_1_2/gen_art.py
 +++ b/tools/art_1_2/gen_art.py
-@@ -399,6 +399,176 @@ def boss_warden():
-         rect(d, x + 2, 85, 4, 3, core)
-     return im
+@@ -4,7 +4,7 @@ Everything here is hand-coded pixel data (no AI, no external assets): tiles that
+ tile seamlessly, props on a 16px grid, six facility sprites, two boss sprites.
+ Run: python3 tools/art_1_2/gen_art.py
+ """
+-import os, random
++import math, os, random
+ from PIL import Image, ImageDraw
  
-+
-+# ---------------------------------------------------- facility state variants
-+def facility_state(kind, active):
-+    """同一设施的「开/关」两张图：外形一致，只靠灯带、蒸汽、报警光区分状态。
-+
-+    状态变化交给绘制层的动态光效（facility_sites_1_2._draw_state_accent），
-+    这里只做「一眼能看出通电/断电」的静态差异，避免玩家远看认不出设施状态。
-+    """
-+    base = facility(kind)
-+    main_c, dark_c = FACILITY_PALETTE[kind]
-+    c, dk = hexc(main_c), hexc(dark_c)
-+    ink = hexc("0b0e12")
-+    im = base.copy()
-+    d = ImageDraw.Draw(im)
-+    if active:
-+        # 通电：沿轮廓补一圈亮边，核心补两处高光。
-+        glow = c[:3] + (150,)
-+        for x in range(im.width):
-+            for y in range(im.height):
-+                if im.getpixel((x, y))[3] > 0:
-+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-+                        nx, ny = x + dx, y + dy
-+                        if 0 <= nx < im.width and 0 <= ny < im.height and im.getpixel((nx, ny))[3] == 0:
-+                            im.putpixel((nx, ny), glow)
-+        d.point((16, 12), fill=hexc("ffffff"))
-+        d.point((16, 20), fill=c[:3] + (235,))
-+        d.line([(10, 36), (22, 36)], fill=c[:3] + (210,))
-+    else:
-+        # 断电：整体压暗一档，指示灯变灰，底座加一圈冷色阴影。
-+        for x in range(im.width):
-+            for y in range(im.height):
-+                r, g, b, a = im.getpixel((x, y))
-+                if a > 0:
-+                    im.putpixel((x, y), (int(r * 0.62), int(g * 0.62), int(b * 0.66), a))
-+        d.point((16, 12), fill=(120, 128, 138, 220))
-+        d.line([(8, 37), (23, 37)], fill=(10, 12, 16, 190))
-+    return im
-+
-+# ---------------------------------------------- city blocks and heavy wreckage
-+def building_ruin(variant):
-+    """城区的高楼断墙：56×56，带窗格、破口和钢筋，贴在建筑区地面之上。"""
-+    im, d = img(56, 56)
-+    ink = hexc("0d1015")
-+    body = hexc("333a45") if variant == 0 else hexc("2c333d")
-+    body2 = hexc("3d4652") if variant == 0 else hexc("363f4b")
-+    win = hexc("20262e")
-+    lit = hexc("7fb7c9")
-+    rust = hexc("6b4a33")
-+    rect(d, 4, 6, 48, 50, ink)
-+    rect(d, 6, 8, 44, 46, body)
-+    for row in range(4):
-+        for col in range(3):
-+            x = 9 + col * 13
-+            y = 12 + row * 10
-+            rect(d, x, y, 9, 7, win)
-+            if (row + col + variant) % 3 == 0:
-+                rect(d, x + 1, y + 1, 4, 3, lit[:3] + (150,))
-+    # 顶沿与阴影，给立面一点厚度
-+    rect(d, 6, 8, 44, 3, body2)
-+    rect(d, 6, 45, 44, 9, hexc("171b21"))
-+    if variant == 0:
-+        # 右上被炸开的缺口，露出内部横梁
-+        rect(d, 34, 30, 16, 16, (10, 12, 16, 255))
-+        for beam in range(3):
-+            rect(d, 35, 32 + beam * 5, 13, 2, rust)
-+        rect(d, 33, 29, 18, 2, ink)
-+    else:
-+        # 左侧塌了半面墙，钢筋从缺口里戳出来
-+        rect(d, 6, 24, 15, 22, (10, 12, 16, 255))
-+        for bar in range(4):
-+            d.line([(8, 26 + bar * 5), (14, 23 + bar * 5)], fill=rust)
-+        rect(d, 5, 23, 17, 2, ink)
-+    rect(d, 4, 53, 48, 3, hexc("0a0c10"))
-+    return im
-+
-+def machine_wreck():
-+    """大型机械残骸：报废的吊臂与齿轮，56×36，横躺在街面上。"""
-+    im, d = img(56, 36)
-+    ink = hexc("0d1015")
-+    steel = hexc("4a525f")
-+    steel2 = hexc("353c47")
-+    rust = hexc("7a5236")
-+    spark = hexc("ffb347")
-+    rect(d, 3, 20, 50, 13, ink)
-+    rect(d, 5, 21, 46, 10, steel2)
-+    for i in range(6):
-+        rect(d, 8 + i * 7, 23, 3, 6, steel)
-+    # 折断的吊臂斜插进地面
-+    d.line([(12, 22), (30, 4)], fill=ink, width=5)
-+    d.line([(13, 22), (29, 5)], fill=steel, width=3)
-+    d.line([(28, 6), (36, 12)], fill=rust, width=2)
-+    # 半埋的齿轮
-+    d.ellipse([30, 18, 48, 34], outline=ink)
-+    d.ellipse([32, 20, 46, 32], outline=steel)
-+    for tooth in range(6):
-+        import math as _m
-+        ang = tooth * (_m.tau / 6.0)
-+        cx = 39 + int(_m.cos(ang) * 8)
-+        cy = 26 + int(_m.sin(ang) * 6)
-+        rect(d, cx - 1, cy - 1, 3, 3, steel)
-+    d.point((39, 26), fill=hexc("0b0e12"))
-+    d.point((22, 14), fill=spark)
-+    return im
-+
-+# ---------------------------------------------------------------- UI icons
-+ICON_PALETTE = {
-+    "back": "9fb4cf", "pause": "9fb4cf", "settings": "9fb4cf", "volume": "9fb4cf",
-+    "close": "d1687a", "star": "ffd166", "skull": "c9b6e4", "bolt": "7fd6ff",
-+    "map": "8fe3b0", "bag": "e0a96d",
-+}
-+
-+def icon(name):
-+    """16×16 的界面图标：只用 1px 画笔和实心块，保证放大后仍是像素感。"""
-+    im, d = img(16, 16)
-+    c = hexc(ICON_PALETTE.get(name, "9fb4cf"))
-+    ink = hexc("0b0e12")
-+    if name == "back":
-+        d.line([(11, 3), (6, 8), (11, 13)], fill=ink, width=3)
-+        d.line([(11, 3), (6, 8), (11, 13)], fill=c, width=1)
-+        rect(d, 7, 7, 7, 2, c)
-+    elif name == "pause":
-+        rect(d, 4, 3, 3, 10, ink)
-+        rect(d, 9, 3, 3, 10, ink)
-+        rect(d, 4, 3, 3, 10, c)
-+        rect(d, 9, 3, 3, 10, c)
-+        rect(d, 5, 4, 1, 8, hexc("ffffff"))
-+        rect(d, 10, 4, 1, 8, hexc("ffffff"))
-+    elif name == "settings":
-+        rect(d, 6, 6, 4, 4, c)
-+        rect(d, 7, 7, 2, 2, ink)
-+        for x, y, w, h in ((7, 1, 2, 3), (7, 12, 2, 3), (1, 7, 3, 2), (12, 7, 3, 2),
-+                           (3, 3, 2, 2), (11, 3, 2, 2), (3, 11, 2, 2), (11, 11, 2, 2)):
+ OUT = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "art_1_2")
+@@ -508,6 +508,11 @@ ICON_PALETTE = {
+     "back": "9fb4cf", "pause": "9fb4cf", "settings": "9fb4cf", "volume": "9fb4cf",
+     "close": "d1687a", "star": "ffd166", "skull": "c9b6e4", "bolt": "7fd6ff",
+     "map": "8fe3b0", "bag": "e0a96d",
++    # 第三批：把 HUD 与卡片上的文字按钮全部补上图，文字退成陪衬。
++    "play": "8fe3b0", "restart": "9fb4cf", "retreat": "e0a96d",
++    "focus": "7fd6ff", "burst": "f2a0b5", "recall": "8fe3b0",
++    "decoy": "ffd166", "interact": "ffc98a", "heart": "ff6b81",
++    "coin": "ffd166", "lock": "c9b6e4", "book": "8fb3e0",
+ }
+ 
+ def icon(name):
+@@ -562,6 +567,72 @@ def icon(name):
+         d.line([(3, 7), (13, 6)], fill=c)
+         d.line([(6, 4), (6, 12)], fill=c)
+         rect(d, 9, 8, 2, 2, hexc("ffffff"))
++    elif name == "play":
++        d.polygon([(4, 2), (4, 14), (13, 8)], fill=ink)
++        d.polygon([(5, 4), (5, 12), (11, 8)], fill=c)
++        d.point((6, 7), fill=hexc("ffffff"))
++    elif name == "restart":
++        d.arc([2, 2, 14, 14], 40, 300, fill=ink, width=3)
++        d.arc([2, 2, 14, 14], 40, 300, fill=c, width=2)
++        d.polygon([(11, 1), (15, 5), (10, 6)], fill=c)
++    elif name == "retreat":
++        rect(d, 3, 2, 4, 12, c)
++        rect(d, 4, 4, 2, 8, ink)
++        d.line([(8, 8), (14, 8)], fill=c, width=2)
++        d.polygon([(12, 4), (15, 8), (12, 12)], fill=c)
++    elif name == "focus":
++        d.arc([3, 3, 13, 13], 0, 360, fill=ink, width=2)
++        d.arc([3, 3, 13, 13], 0, 360, fill=c, width=1)
++        rect(d, 7, 7, 2, 2, c)
++        for x, y, w, h in ((6, 0, 3, 1), (6, 15, 3, 1), (0, 6, 1, 3), (15, 6, 1, 3)):
 +            rect(d, x, y, w, h, c)
-+    elif name == "volume":
-+        rect(d, 3, 6, 3, 4, c)
-+        d.polygon([(6, 6), (9, 3), (9, 13), (6, 10)], fill=c)
-+        d.arc([9, 4, 15, 12], -70, 70, fill=c)
-+    elif name == "close":
-+        d.line([(4, 4), (12, 12)], fill=ink, width=3)
-+        d.line([(12, 4), (4, 12)], fill=ink, width=3)
-+        d.line([(4, 4), (12, 12)], fill=c, width=1)
-+        d.line([(12, 4), (4, 12)], fill=c, width=1)
-+    elif name == "star":
-+        d.polygon([(8, 1), (10, 6), (15, 6), (11, 9), (13, 14), (8, 11), (3, 14), (5, 9), (1, 6), (6, 6)], fill=c)
-+        d.point((8, 7), fill=hexc("ffffff"))
-+    elif name == "skull":
-+        d.ellipse([3, 2, 12, 11], fill=c)
-+        rect(d, 5, 11, 6, 3, c)
-+        rect(d, 5, 5, 2, 2, ink)
-+        rect(d, 9, 5, 2, 2, ink)
-+        rect(d, 7, 8, 2, 2, ink)
-+        rect(d, 5, 12, 1, 2, ink)
-+        rect(d, 8, 12, 1, 2, ink)
-+        rect(d, 11, 12, 1, 2, ink)
-+    elif name == "bolt":
-+        d.polygon([(9, 1), (4, 9), (7, 9), (6, 15), (12, 6), (8, 6)], fill=c)
-+        d.point((8, 5), fill=hexc("ffffff"))
-+    elif name == "map":
++    elif name == "burst":
++        # 三刃扇形：从下方一点张开，读到"一群刀同时挥出"。
++        d.line([(8, 13), (2, 3)], fill=c, width=2)
++        d.line([(8, 13), (8, 1)], fill=c, width=2)
++        d.line([(8, 13), (14, 3)], fill=c, width=2)
++        rect(d, 7, 12, 2, 2, hexc("ffffff"))
++        d.point((2, 2), fill=hexc("ffffff"))
++        d.point((13, 2), fill=hexc("ffffff"))
++    elif name == "recall":
++        d.arc([3, 2, 13, 12], 180, 20, fill=c, width=2)
++        d.polygon([(2, 3), (7, 4), (3, 8)], fill=c)
++        d.line([(10, 9), (10, 14)], fill=c, width=2)
++    elif name == "decoy":
++        rect(d, 7, 8, 2, 6, c)
++        rect(d, 5, 13, 6, 2, c)
++        rect(d, 6, 4, 4, 4, c)
++        d.arc([2, 1, 14, 11], 200, 340, fill=hexc("ffd166", 140))
++        d.point((8, 6), fill=hexc("ffffff"))
++    elif name == "interact":
++        # 操作杆：底座 + 斜杆 + 圆头，读"拉一下"。
++        rect(d, 3, 13, 10, 2, c)
++        d.line([(6, 13), (10, 4)], fill=c, width=2)
++        d.ellipse([8, 1, 13, 6], fill=c)
++        rect(d, 10, 2, 1, 1, hexc("ffffff"))
++    elif name == "heart":
++        d.ellipse([2, 3, 8, 9], fill=c)
++        d.ellipse([8, 3, 14, 9], fill=c)
++        d.polygon([(2, 7), (14, 7), (8, 14)], fill=c)
++        rect(d, 5, 5, 2, 2, hexc("ffffff"))
++    elif name == "coin":
++        d.ellipse([2, 2, 14, 14], fill=ink)
++        d.ellipse([3, 3, 13, 13], fill=c)
++        d.ellipse([5, 5, 11, 11], fill=hexc("8a6a1f"))
++        rect(d, 7, 6, 2, 5, c)
++    elif name == "lock":
++        d.arc([4, 1, 12, 9], 180, 360, fill=c, width=2)
++        rect(d, 3, 7, 10, 8, ink)
++        rect(d, 4, 8, 8, 6, c)
++        rect(d, 7, 10, 2, 3, ink)
++    elif name == "book":
 +        rect(d, 2, 3, 12, 10, ink)
-+        rect(d, 3, 4, 10, 8, c[:3] + (90,))
-+        d.line([(3, 7), (13, 6)], fill=c)
-+        d.line([(6, 4), (6, 12)], fill=c)
-+        rect(d, 9, 8, 2, 2, hexc("ffffff"))
-+    else:  # bag
-+        rect(d, 3, 6, 10, 8, ink)
-+        rect(d, 4, 7, 8, 6, c)
-+        d.arc([5, 2, 11, 8], 180, 360, fill=c)
-+        rect(d, 6, 8, 4, 2, hexc("0b0e12"))
-+    return im
-+
- def contact_sheet(paths, out):
-     ims = [Image.open(p) for p in paths]
-     scale = 3
-@@ -431,6 +601,13 @@ def main():
-     outs["prop_sign"] = prop_sign()
-     for kind in FACILITY_PALETTE:
-         outs["facility_" + kind] = facility(kind)
-+        outs["facility_" + kind + "_active"] = facility_state(kind, True)
-+        outs["facility_" + kind + "_idle"] = facility_state(kind, False)
-+    outs["building_ruin_1"] = building_ruin(0)
-+    outs["building_ruin_2"] = building_ruin(1)
-+    outs["machine_wreck"] = machine_wreck()
-+    for icon_name in ICON_PALETTE:
-+        outs["icon_" + icon_name] = icon(icon_name)
-     outs["boss_furnace_overseer"] = boss_furnace()
-     outs["boss_warden_zero_ai"] = boss_warden()
-     paths = []
++        rect(d, 3, 4, 5, 8, c)
++        rect(d, 8, 4, 5, 8, c)
++        rect(d, 7, 4, 1, 8, hexc("0b0e12"))
++        for y in (6, 8, 10):
++            rect(d, 4, y, 3, 1, hexc("0b0e12"))
++            rect(d, 9, y, 3, 1, hexc("0b0e12"))
+     else:  # bag
+         rect(d, 3, 6, 10, 8, ink)
+         rect(d, 4, 7, 8, 6, c)

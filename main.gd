@@ -484,6 +484,9 @@ func _ready() -> void:
 	layer.add_child(pause_button)
 	facility_button = Button.new()
 	facility_button.text = "交互"
+	facility_button.icon = ui_tex.get("icon_interact")
+	facility_button.add_theme_constant_override("icon_max_width", 11)
+	facility_button.add_theme_font_size_override("font_size", 12)
 	facility_button.focus_mode = Control.FOCUS_NONE
 	facility_button.visible = false
 	facility_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -491,6 +494,9 @@ func _ready() -> void:
 	facility_button.pressed.connect(open_facility)
 	focus_button = Button.new()
 	focus_button.text = "集火"
+	focus_button.icon = ui_tex.get("icon_focus")
+	focus_button.add_theme_constant_override("icon_max_width", 11)
+	focus_button.add_theme_font_size_override("font_size", 12)
 	focus_button.focus_mode = Control.FOCUS_NONE
 	focus_button.visible = false
 	focus_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -498,6 +504,9 @@ func _ready() -> void:
 	focus_button.pressed.connect(lappland_cycle_focus)
 	decoy_button = Button.new()
 	decoy_button.text = "诱饵"
+	decoy_button.icon = ui_tex.get("icon_decoy")
+	decoy_button.add_theme_constant_override("icon_max_width", 11)
+	decoy_button.add_theme_font_size_override("font_size", 12)
 	decoy_button.focus_mode = Control.FOCUS_NONE
 	decoy_button.visible = false
 	decoy_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -518,6 +527,8 @@ func _ready() -> void:
 		layer.add_child(form_button)
 	companion_button = Button.new()
 	companion_button.text = "召回"
+	companion_button.icon = ui_tex.get("icon_recall")
+	companion_button.add_theme_constant_override("icon_max_width", 11)
 	companion_button.focus_mode = Control.FOCUS_NONE
 	companion_button.visible = false
 	companion_button.add_theme_font_size_override("font_size", 12)
@@ -526,6 +537,8 @@ func _ready() -> void:
 	# 拉普兰德「群刃」主动爆发按钮。
 	burst_button = Button.new()
 	burst_button.text = "群刃"
+	burst_button.icon = ui_tex.get("icon_burst")
+	burst_button.add_theme_constant_override("icon_max_width", 11)
 	burst_button.focus_mode = Control.FOCUS_NONE
 	burst_button.visible = false
 	burst_button.add_theme_font_size_override("font_size", 12)
@@ -1195,14 +1208,14 @@ func _crimson_interact_rect() -> Rect2:
 
 func show_pause_cards() -> void:
 	var cards: Array = [
-		{"id": "resume", "tag": "RESUME", "name": "继续作战", "desc": "按 P 或 Esc 也可以", "color": Color("ff7a2f")},
-		{"id": "restart", "tag": "RETREAT", "name": "结束本局", "desc": "放弃本局（需要二次确认）", "color": Color("3d4652")},
+		{"id": "resume", "tag": "RESUME", "name": "继续作战", "desc": "按 P 或 Esc 也可以", "color": Color("ff7a2f"), "icon": "icon_play"},
+		{"id": "restart", "tag": "RETREAT", "name": "结束本局", "desc": "放弃本局（需要二次确认）", "color": Color("3d4652"), "icon": "icon_retreat"},
 	]
 	if mode_id == "challenge" and challenge_id == "crimson_circulation":
-		cards.append({"id":"crimson_rules","tag":"TRIAL RULES","name":"猩红循环规则","desc":"重新查看节点、污染和 Boss 机制","color":Color("a84a5c")})
+		cards.append({"id":"crimson_rules","tag":"TRIAL RULES","name":"猩红循环规则","desc":"重新查看节点、污染和 Boss 机制","color":Color("a84a5c"),"icon":"icon_skull"})
 	elif not ChallengeBriefing.briefing_for(mode_id, challenge_id).is_empty():
 		# 1.2：所有模式与挑战在暂停界面都能查到「目标 / 机制 / 引导」。
-		cards.append({"id":"mission_brief","tag":"BRIEFING","name":"关卡简报","desc":"查看本关目标、机制详解与操作引导","color":Color("69b9a2")})
+		cards.append({"id":"mission_brief","tag":"BRIEFING","name":"关卡简报","desc":"查看本关目标、机制详解与操作引导","color":Color("69b9a2"),"icon":"icon_book"})
 	show_cards(cards)
 
 func toggle_pause() -> void:
@@ -7487,6 +7500,19 @@ const UI_TEXTURE_PATHS := {
 	"icon_bolt": "res://assets/art_1_2/icon_bolt.png",
 	"icon_map": "res://assets/art_1_2/icon_map.png",
 	"icon_bag": "res://assets/art_1_2/icon_bag.png",
+	# 第三批：HUD 与卡片上的动作按钮全部配图，文字退成陪衬。
+	"icon_play": "res://assets/art_1_2/icon_play.png",
+	"icon_restart": "res://assets/art_1_2/icon_restart.png",
+	"icon_retreat": "res://assets/art_1_2/icon_retreat.png",
+	"icon_focus": "res://assets/art_1_2/icon_focus.png",
+	"icon_burst": "res://assets/art_1_2/icon_burst.png",
+	"icon_recall": "res://assets/art_1_2/icon_recall.png",
+	"icon_decoy": "res://assets/art_1_2/icon_decoy.png",
+	"icon_interact": "res://assets/art_1_2/icon_interact.png",
+	"icon_heart": "res://assets/art_1_2/icon_heart.png",
+	"icon_coin": "res://assets/art_1_2/icon_coin.png",
+	"icon_lock": "res://assets/art_1_2/icon_lock.png",
+	"icon_book": "res://assets/art_1_2/icon_book.png",
 }
 
 var ui_tex := {}
@@ -7720,11 +7746,14 @@ func show_cards(offers: Array) -> void:
 				picture.texture = relic_textures[icon_id]
 			elif textures.has(icon_id):
 				picture.texture = textures[icon_id]
+			elif ui_tex.has(icon_id):
+				# 界面动作卡（继续/结束/简报/音量…）不挂立绘，走 1.2 自制图标。
+				picture.texture = ui_tex[icon_id]
 			else:
 				picture.visible = false
 			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			picture.custom_minimum_size = Vector2(0, 40)
+			picture.custom_minimum_size = Vector2(0, 40 if not ui_tex.has(str(offer.icon)) else 18)
 			picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			layout.add_child(picture)
 		layout.add_child(make_label(offer.name, 14, Color.WHITE))
@@ -8811,6 +8840,43 @@ func draw_boss_silhouette(e: Dictionary) -> void:
 		if anim_glow > 0.01:
 			# 蓄力/释放的核心亮度：叠在立绘中心，颜色跟 Boss 主题色走。
 			draw_circle(at + Vector2(0, size * 0.02), size * (0.30 + 0.16 * anim_glow), Color(base.r, base.g, base.b, 0.30 * anim_glow))
+			# 逐帧挥击：肩膀 → 手 → 武器，角度按帧跳变（4 格抬手 / 1 格压缩 / 3 格挥击）。
+			var arm_reach := float(anim["arm_reach"])
+			var arm_vec: Vector2 = anim["arm_dir"]
+			if arm_reach > 0.01:
+				var shoulder := at + Vector2(lean_px * 0.6, -size * 0.16 + hover)
+				# 两段式前臂：肩→肘→手，挥击时手肘先抬起来再甩出去，单段直线读不出"关节"。
+				var elbow := shoulder + arm_vec * size * arm_reach * 0.55 + Vector2(-arm_vec.y, arm_vec.x) * size * 0.06
+				var hand := shoulder + arm_vec * size * arm_reach
+				var limb := Color(base.r * 0.92, base.g * 0.92, base.b * 0.92, tint.a)
+				var bone := Color(0.04, 0.05, 0.07, tint.a)
+				var limb_w := maxf(3.0, size * 0.155)
+				draw_line(shoulder, elbow, bone, limb_w + 2.0)
+				draw_line(elbow, hand, bone, limb_w)
+				draw_line(shoulder, elbow, limb, limb_w - 1.0)
+				draw_line(elbow, hand, limb, limb_w - 2.0)
+				draw_circle(elbow, maxf(1.5, size * 0.075), base)
+				draw_circle(hand, maxf(2.0, size * 0.10), Color(base.r, base.g, base.b, tint.a))
+				# 武器：短而宽的刃 + 十字护手，避免细长白线看起来像一道划痕。
+				var blade_tip := hand + arm_vec * size * 0.30
+				var guard := Vector2(-arm_vec.y, arm_vec.x) * size * 0.12
+				draw_line(hand - guard, hand + guard, bone, maxf(2.0, size * 0.065))
+				draw_line(hand - guard, hand + guard, Color(0.82, 0.86, 0.90, tint.a), maxf(1.0, size * 0.035))
+				draw_line(hand, blade_tip, bone, maxf(3.0, size * 0.10))
+				draw_line(hand, blade_tip, Color(0.88, 0.92, 0.97, tint.a), maxf(1.5, size * 0.055))
+				draw_circle(blade_tip, maxf(1.0, size * 0.035), Color(1.0, 1.0, 1.0, tint.a))
+			var slash := float(anim["slash"])
+			if slash > 0.01:
+				# 斩击弧：跟着手臂走的窄扇面，只在挥击三格里出现，亮度和手臂同帧。
+				var sweep := deg_to_rad(68.0)
+				var mid_angle := arm_vec.angle()
+				var arc_center := at + Vector2(lean_px * 0.5, size * 0.02)
+				draw_arc(arc_center, size * (0.70 + 0.34 * slash),
+					mid_angle - sweep * 0.5, mid_angle + sweep * 0.5, 18,
+					Color(base.r, base.g, base.b, 0.55 * slash), maxf(2.0, size * 0.075), true)
+				draw_arc(arc_center, size * (0.60 + 0.30 * slash),
+					mid_angle - sweep * 0.38, mid_angle + sweep * 0.38, 14,
+					Color(1.0, 0.97, 0.90, 0.50 * slash), maxf(1.0, size * 0.035), true)
 		if float(anim["ring"]) > 0.0:
 			# 释放冲击环：只画 0.24 秒，读到「打出去了」而不是常驻光效。
 			var ring_p := float(anim["ring"])

@@ -8,7 +8,10 @@ extends SceneTree
 ## 3. 界面图标：10 个自制 16×16 图标都进了 UI_TEXTURE_PATHS 并被加载。
 
 const ICONS := ["icon_back", "icon_pause", "icon_settings", "icon_volume", "icon_close",
-	"icon_star", "icon_skull", "icon_bolt", "icon_map", "icon_bag"]
+	"icon_star", "icon_skull", "icon_bolt", "icon_map", "icon_bag",
+	"icon_play", "icon_restart", "icon_retreat", "icon_focus", "icon_burst",
+	"icon_recall", "icon_decoy", "icon_interact", "icon_heart", "icon_coin",
+	"icon_lock", "icon_book"]
 
 var failures: Array[String] = []
 var assertions := 0
@@ -84,6 +87,20 @@ func _run() -> void:
 			var tex = ui_tex[icon_name]
 			expect(tex != null and int(tex.get_width()) == 16 and int(tex.get_height()) == 16,
 				"图标是 16×16：" + icon_name)
+	# 只画贴图不接线等于没做：HUD 六个按钮都要真的挂上图标。
+	var hud_map := {"pause_button": "icon_pause", "facility_button": "icon_interact",
+		"focus_button": "icon_focus", "decoy_button": "icon_decoy",
+		"companion_button": "icon_recall", "burst_button": "icon_burst"}
+	for prop in hud_map:
+		var btn = game2.get(prop)
+		expect(btn != null and btn.icon != null, "按钮挂了图标：" + prop)
+	# 暂停卡走卡片图标回退：卡片没有立绘时用 1.2 自制界面图标。
+	game2.call("show_pause_cards")
+	var card_icons := {}
+	for item in (game2.get("cards") as Array):
+		card_icons[str((item as Dictionary).get("id", ""))] = str((item as Dictionary).get("icon", ""))
+	expect(str(card_icons.get("resume", "")) == "icon_play", "继续作战卡用播放图标")
+	expect(str(card_icons.get("restart", "")) == "icon_retreat", "结束本局卡用撤离图标")
 	game2.free()
 
 	_report()
