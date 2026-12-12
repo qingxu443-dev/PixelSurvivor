@@ -1,50 +1,50 @@
 status=success
-sha=0772923178823af6265b030e4bdec3512345d8bf
-date=2026-12-12T11:59:19Z
+sha=2a26163bc4479d1ba99b2532189bf649508b21ff
+date=2026-12-12T12:02:28Z
 --- tracked files ---
 --- art dir ---
 total 280
--rw-r--r-- 1 runner runner 41401 Dec 12 11:59 _contact_sheet.png
--rw-r--r-- 1 runner runner   803 Dec 12 11:59 boss_furnace_overseer.png
--rw-r--r-- 1 runner runner  1507 Dec 12 11:59 boss_warden_zero_ai.png
--rw-r--r-- 1 runner runner   421 Dec 12 11:59 building_ruin_1.png
--rw-r--r-- 1 runner runner   429 Dec 12 11:59 building_ruin_2.png
--rw-r--r-- 1 runner runner   261 Dec 12 11:59 facility_alarm_tower.png
--rw-r--r-- 1 runner runner   325 Dec 12 11:59 facility_alarm_tower_active.png
--rw-r--r-- 1 runner runner   276 Dec 12 11:59 facility_alarm_tower_idle.png
--rw-r--r-- 1 runner runner   325 Dec 12 11:59 facility_furnace_valve.png
--rw-r--r-- 1 runner runner   396 Dec 12 11:59 facility_furnace_valve_active.png
--rw-r--r-- 1 runner runner   350 Dec 12 11:59 facility_furnace_valve_idle.png
--rw-r--r-- 1 runner runner   388 Dec 12 11:59 facility_jam_zone.png
--rw-r--r-- 1 runner runner   456 Dec 12 11:59 facility_jam_zone_active.png
--rw-r--r-- 1 runner runner   421 Dec 12 11:59 facility_jam_zone_idle.png
--rw-r--r-- 1 runner runner   246 Dec 12 11:59 facility_power_node.png
--rw-r--r-- 1 runner runner   336 Dec 12 11:59 facility_power_node_active.png
--rw-r--r-- 1 runner runner   295 Dec 12 11:59 facility_power_node_idle.png
--rw-r--r-- 1 runner runner   261 Dec 12 11:59 facility_surveillance_terminal.png
--rw-r--r-- 1 runner runner   336 Dec 12 11:59 facility_surveillance_terminal_active.png
--rw-r--r-- 1 runner runner   286 Dec 12 11:59 facility_surveillance_terminal_idle.png
--rw-r--r-- 1 runner runner   371 Dec 12 11:59 facility_transfer_point.png
--rw-r--r-- 1 runner runner   427 Dec 12 11:59 facility_transfer_point_active.png
--rw-r--r-- 1 runner runner   398 Dec 12 11:59 facility_transfer_point_idle.png
--rw-r--r-- 1 runner runner  2084 Dec 12 11:59 floor_city.png
--rw-r--r-- 1 runner runner  1883 Dec 12 11:59 floor_city_b.png
--rw-r--r-- 1 runner runner  2075 Dec 12 11:59 floor_industrial.png
--rw-r--r-- 1 runner runner  1645 Dec 12 11:59 floor_industrial_b.png
--rw-r--r-- 1 runner runner   148 Dec 12 11:59 icon_back.png
--rw-r--r-- 1 runner runner   147 Dec 12 11:59 icon_bag.png
--rw-r--r-- 1 runner runner   150 Dec 12 11:59 icon_bolt.png
--rw-r--r-- 1 runner runner   136 Dec 12 11:59 icon_book.png
--rw-r--r-- 1 runner runner   182 Dec 12 11:59 icon_burst.png
--rw-r--r-- 1 runner runner   137 Dec 12 11:59 icon_close.png
--rw-r--r-- 1 runner runner   194 Dec 12 11:59 icon_coin.png
--rw-r--r-- 1 runner runner   158 Dec 12 11:59 icon_decoy.png
--rw-r--r-- 1 runner runner   173 Dec 12 11:59 icon_focus.png
--rw-r--r-- 1 runner runner   163 Dec 12 11:59 icon_heart.png
--rw-r--r-- 1 runner runner   151 Dec 12 11:59 icon_interact.png
--rw-r--r-- 1 runner runner   167 Dec 12 11:59 icon_lock.png
+-rw-r--r-- 1 runner runner 41401 Dec 12 12:02 _contact_sheet.png
+-rw-r--r-- 1 runner runner   803 Dec 12 12:02 boss_furnace_overseer.png
+-rw-r--r-- 1 runner runner  1507 Dec 12 12:02 boss_warden_zero_ai.png
+-rw-r--r-- 1 runner runner   421 Dec 12 12:02 building_ruin_1.png
+-rw-r--r-- 1 runner runner   429 Dec 12 12:02 building_ruin_2.png
+-rw-r--r-- 1 runner runner   261 Dec 12 12:02 facility_alarm_tower.png
+-rw-r--r-- 1 runner runner   325 Dec 12 12:02 facility_alarm_tower_active.png
+-rw-r--r-- 1 runner runner   276 Dec 12 12:02 facility_alarm_tower_idle.png
+-rw-r--r-- 1 runner runner   325 Dec 12 12:02 facility_furnace_valve.png
+-rw-r--r-- 1 runner runner   396 Dec 12 12:02 facility_furnace_valve_active.png
+-rw-r--r-- 1 runner runner   350 Dec 12 12:02 facility_furnace_valve_idle.png
+-rw-r--r-- 1 runner runner   388 Dec 12 12:02 facility_jam_zone.png
+-rw-r--r-- 1 runner runner   456 Dec 12 12:02 facility_jam_zone_active.png
+-rw-r--r-- 1 runner runner   421 Dec 12 12:02 facility_jam_zone_idle.png
+-rw-r--r-- 1 runner runner   246 Dec 12 12:02 facility_power_node.png
+-rw-r--r-- 1 runner runner   336 Dec 12 12:02 facility_power_node_active.png
+-rw-r--r-- 1 runner runner   295 Dec 12 12:02 facility_power_node_idle.png
+-rw-r--r-- 1 runner runner   261 Dec 12 12:02 facility_surveillance_terminal.png
+-rw-r--r-- 1 runner runner   336 Dec 12 12:02 facility_surveillance_terminal_active.png
+-rw-r--r-- 1 runner runner   286 Dec 12 12:02 facility_surveillance_terminal_idle.png
+-rw-r--r-- 1 runner runner   371 Dec 12 12:02 facility_transfer_point.png
+-rw-r--r-- 1 runner runner   427 Dec 12 12:02 facility_transfer_point_active.png
+-rw-r--r-- 1 runner runner   398 Dec 12 12:02 facility_transfer_point_idle.png
+-rw-r--r-- 1 runner runner  2084 Dec 12 12:02 floor_city.png
+-rw-r--r-- 1 runner runner  1883 Dec 12 12:02 floor_city_b.png
+-rw-r--r-- 1 runner runner  2075 Dec 12 12:02 floor_industrial.png
+-rw-r--r-- 1 runner runner  1645 Dec 12 12:02 floor_industrial_b.png
+-rw-r--r-- 1 runner runner   148 Dec 12 12:02 icon_back.png
+-rw-r--r-- 1 runner runner   147 Dec 12 12:02 icon_bag.png
+-rw-r--r-- 1 runner runner   150 Dec 12 12:02 icon_bolt.png
+-rw-r--r-- 1 runner runner   136 Dec 12 12:02 icon_book.png
+-rw-r--r-- 1 runner runner   182 Dec 12 12:02 icon_burst.png
+-rw-r--r-- 1 runner runner   137 Dec 12 12:02 icon_close.png
+-rw-r--r-- 1 runner runner   194 Dec 12 12:02 icon_coin.png
+-rw-r--r-- 1 runner runner   158 Dec 12 12:02 icon_decoy.png
+-rw-r--r-- 1 runner runner   173 Dec 12 12:02 icon_focus.png
+-rw-r--r-- 1 runner runner   163 Dec 12 12:02 icon_heart.png
+-rw-r--r-- 1 runner runner   151 Dec 12 12:02 icon_interact.png
+-rw-r--r-- 1 runner runner   167 Dec 12 12:02 icon_lock.png
 --- step log ---
-20
+1
 Python 3.14.4
 Traceback (most recent call last):
   File "<string>", line 1, in <module>
@@ -52,22 +52,7 @@ Traceback (most recent call last):
 ModuleNotFoundError: No module named 'PIL'
 wrote 59 sprites to /home/runner/work/PixelSurvivor/PixelSurvivor/assets/art_1_2
 60
-[dev/1.2 0772923] feat(1.2): wire six music jingles into run-end, boss, unlock, levelup and chest cues
- 21 files changed, 3048 insertions(+), 28 deletions(-)
- create mode 100644 assets/audio/sfx/jingle_boss_intro.ogg
- create mode 100644 assets/audio/sfx/jingle_boss_intro.ogg.import
- create mode 100644 assets/audio/sfx/jingle_chest.ogg
- create mode 100644 assets/audio/sfx/jingle_chest.ogg.import
- create mode 100644 assets/audio/sfx/jingle_defeat.ogg
- create mode 100644 assets/audio/sfx/jingle_defeat.ogg.import
- create mode 100644 assets/audio/sfx/jingle_levelup.ogg
- create mode 100644 assets/audio/sfx/jingle_levelup.ogg.import
- create mode 100644 assets/audio/sfx/jingle_unlock.ogg
- create mode 100644 assets/audio/sfx/jingle_unlock.ogg.import
- create mode 100644 assets/audio/sfx/jingle_victory.ogg
- create mode 100644 assets/audio/sfx/jingle_victory.ogg.import
- create mode 100644 docs/AUDIO_1_2_JINGLES.md
- create mode 100644 systems/jingle_1_2.gd
- create mode 100644 tests/jingles_1_2_regression.gd
+[dev/1.2 2a26163] docs(1.2): restore delivery report overwritten by single-line push
+ 2 files changed, 1210 insertions(+), 2465 deletions(-)
 To https://github.com/qingxu443-dev/PixelSurvivor
-   3ae6e1f..0772923  dev/1.2 -> dev/1.2
+   bfe63c7..2a26163  dev/1.2 -> dev/1.2
