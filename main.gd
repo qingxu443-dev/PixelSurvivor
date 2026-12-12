@@ -15,6 +15,7 @@ const ThreatBudget = preload("res://systems/threat_budget.gd")
 const EliteAffixes = preload("res://systems/elite_affixes.gd")
 const BossProfiles = preload("res://systems/boss_profiles_1_2.gd")
 const FacilitySites = preload("res://systems/facility_sites_1_2.gd")
+const CityRoute = preload("res://systems/city_route_1_2.gd")
 const RewardLedger = preload("res://systems/reward_ledger.gd")
 const ChallengeBriefing = preload("res://core/challenge_briefing.gd")
 const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
@@ -136,6 +137,18 @@ var facility_channel_index := -1
 var facility_spawn_block := 0.0
 var facility_reveal_left := 0.0
 var facility_scan_left := 0.0
+# 1.2 城区空间结构（P1-03）：分区/风险/竞技场/路线，逻辑在 systems/city_route_1_2.gd。
+var city_route: Dictionary = {}
+var city_area_id := -1
+var city_area_role := ""
+var city_area_hint := ""
+var city_area_color := Color("cdd6e6")
+var city_area_banner_left := 0.0
+# 美术层：地面纹理与地表装饰全部程序化生成（同 seed 一致），不引入新素材文件。
+var map_floor_tex: ImageTexture = null
+var map_decals: Array = []
+var hero_move_dir := Vector2.ZERO
+var hero_anim_phase := 0.0
 # ===== 1.2 限时撤离模式 =====
 # 撤离模式的世界状态。数值全部来自 core/extraction_rules.gd 的占位配置，
 # DEC 冻结前不得当作最终平衡值。
@@ -1320,6 +1333,12 @@ func move_player(delta: float) -> void:
 	var trial_move := 1.0 + float(trial_buff_mods.get("move_speed", 0.0)) if not trial_state.is_empty() else 1.0
 	var movement = dir.limit_length(1.0) * 110.0 * (1.0 + 0.08 * mini(lv("speed"),5)) * wall_walk * trial_move * delta
 	pos += movement
+	# 表现层：移动时走步伐起伏，站桩时走呼吸；只影响绘制偏移，不影响判定。
+	if movement.length() > 0.05:
+		hero_move_dir = dir.limit_length(1.0)
+		hero_anim_phase += delta * 9.0
+	else:
+		hero_move_dir = Vector2.ZERO
 	# 墙体分离：夹取只保证不出场，这里再保证不站在墙里（MAP-005）。
 	pos = MapLayout.resolve(world_map, pos, PLAYER_RADIUS)
 	if hero == "phase" and movement.length() > 0.1:
@@ -5042,7 +5061,7 @@ func start_new_run() -> void:
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0; _vfx_cd.clear()
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
 	if audio_mgr != null: audio_mgr.on_new_run()
-	event_timer = 180.0; active_event = ""; event_time = 0.0; event_pos = Vector2.ZERO; event_state = ""; event_wave_timer = 0.0; event_waves_spawned = 0; event_target_uid = -1; event_seen.clear(); storm_active = false; energy_fragments = 0; facility_guard_uid = -1; facility_guard_pos = Vector2.ZERO; facility_seal_active = false; facility_seal_timer = 0.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = Vector2.ZERO; pending_chest_relic_bonus = false; map_hazard_timer = 24.0; map_hazards.clear(); facility_nodes.clear(); nearby_facility = -1; active_facility = ""; facility_sites.clear(); facility_site_near = -1; facility_channel_index = -1; facility_spawn_block = 0.0; facility_reveal_left = 0.0; facility_scan_left = 0.0; temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0; temporary_bonus_time = 0.0
+	event_timer = 180.0; active_event = ""; event_time = 0.0; event_pos = Vector2.ZERO; event_state = ""; event_wave_timer = 0.0; event_waves_spawned = 0; event_target_uid = -1; event_seen.clear(); storm_active = false; energy_fragments = 0; facility_guard_uid = -1; facility_guard_pos = Vector2.ZERO; facility_seal_active = false; facility_seal_timer = 0.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = Vector2.ZERO; pending_chest_relic_bonus = false; map_hazard_timer = 24.0; map_hazards.clear(); facility_nodes.clear(); nearby_facility = -1; active_facility = ""; facility_sites.clear(); facility_site_near = -1; facility_channel_index = -1; facility_spawn_block = 0.0; facility_reveal_left = 0.0; facility_scan_left = 0.0; city_route.clear(); city_area_id = -1; city_area_role = ""; city_area_hint = ""; city_area_banner_left = 0.0; map_floor_tex = null; map_decals.clear(); hero_move_dir = Vector2.ZERO; hero_anim_phase = 0.0; temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0; temporary_bonus_time = 0.0
 	for facility_id in Catalog.FACILITIES:
 		if facility_nodes.size() >= 3: break
 		var facility_pos = (pos + Vector2.from_angle(randf()*TAU)*randf_range(260.0,480.0)).clamp(Vector2(60,60),MAP.size-Vector2(60,60))
@@ -5179,6 +5198,13 @@ func _start_extraction_run() -> void:
 	facility_spawn_block = 0.0
 	facility_reveal_left = 0.0
 	facility_scan_left = 0.0
+	# 城区空间结构：分区名/风险/竞技场/三跳路线，全部由布局层推导，不改几何。
+	city_route = CityRoute.build(world_map)
+	city_area_id = -1
+	city_area_role = ""
+	city_area_hint = ""
+	city_area_banner_left = 0.0
+	_build_map_art()
 	# 终端与撤离台来自 1.2 的布局层：终端在离出生点最远的交互房间，
 	# 撤离台在右下模块，两者之间由生成器保证真实可走的路线（MAP-012/013）。
 	if not world_map.is_empty():
@@ -5196,6 +5222,27 @@ func _start_extraction_run() -> void:
 		say("信号静默：自动扫描与远距离标记已关闭，仅保留主任务与危险预警。")
 	else:
 		say("限时撤离：抵达信标终端完成任务，然后在撤离台启动信标。")
+
+## 城区分区播报：进入新分区时更新 HUD 行，高风险区额外给一次警告文案。
+## 只在 id 变化时触发，走廊之间来回穿不会刷屏。
+func _update_city_area() -> void:
+	if city_route.is_empty():
+		return
+	var zone := CityRoute.area_at(city_route, pos)
+	if zone.is_empty():
+		return
+	var zone_id := int(zone["id"])
+	if zone_id == city_area_id:
+		return
+	city_area_id = zone_id
+	city_area_role = str(zone.get("role", ""))
+	city_area_hint = str(zone.get("hint", ""))
+	city_area_color = Color(str(zone.get("color", "cdd6e6")))
+	city_area_banner_left = 3.2
+	if int(zone.get("risk", 1)) >= CityRoute.RISK_HIGH and time > 2.0:
+		say("警告：进入「%s」· %s" % [city_area_role, city_area_hint])
+
+
 
 ## 撤离模式的调度覆盖：城区是密集街区，波次与并发上限比工业区高一档（预案 89.6）。
 ## 其余地图沿用 EncounterDirector.DEFAULT_CONFIG 的占位值，不做每图特调。
@@ -6640,6 +6687,9 @@ func update_facilities(delta: float) -> void:
 	if mode_id == "extraction" and not facility_sites.is_empty():
 		facility_site_near = FacilitySites.nearest_interactive(facility_sites, pos)
 		_apply_facility_site_events(FacilitySites.tick(facility_sites, pos, delta))
+	city_area_banner_left = maxf(0.0, city_area_banner_left - delta)
+	if mode_id == "extraction":
+		_update_city_area()
 	nearby_trial_node = -1
 	nearby_trial_repair = -1
 	if not trial_state.is_empty():
@@ -6912,6 +6962,9 @@ func spawn_elite(at: Vector2 = Vector2(-1.0, -1.0)) -> int:
 func spawn_boss() -> void:
 	sfx("boss")
 	var at = pos + Vector2(0,-340)
+	# 撤离模式：首领落在城区最深的竞技场里；竞技场不可用或离玩家过近时才退回旧逻辑。
+	if mode_id == "extraction" and not city_route.is_empty():
+		at = CityRoute.boss_spawn_point(city_route, world_map, pos)
 	var before_count = enemies.size()
 	spawn_enemy("tank",at)
 	if enemies.size() <= before_count: return
@@ -7962,6 +8015,13 @@ func draw_hud() -> void:
 			ex_detail = "撤离倒计时 " + format_time(float(ex_hud.get("countdown_remaining", 0.0)))
 		text_at(Vector2(width - 220, 56), ex_detail, 9, Color("cdd6e6"))
 		text_at(Vector2(width - 220, 70), "主任务：%s · 干扰 %d 次" % ["已完成" if MissionGraph.main_done(extraction_mission) else "未完成", int(ex_hud.get("interrupt_count", 0))], 9, Color("cdd6e6"))
+		# 城区分区：当前区域名 + 颜色，换区时顶部再给一句「为什么危险」的提示。
+		if city_area_role != "":
+			text_at(Vector2(width - 220, 84), "区域：%s" % city_area_role, 9, city_area_color)
+		if city_area_banner_left > 0.0 and city_area_hint != "":
+			var banner_alpha := clampf(city_area_banner_left / 0.8, 0.0, 1.0)
+			text_at(Vector2(width / 2 - 160, 54), city_area_role + " · " + city_area_hint, 10,
+				Color(city_area_color, banner_alpha), 320, HORIZONTAL_ALIGNMENT_CENTER)
 	var time_text := format_time(time)
 	if hud_kind == "waves":
 		time_text = "第 %d / %d 波" % [maxi(1, challenge_wave), int(ModeRegistry.CHALLENGES[challenge_id].get("waves", 5))]
@@ -8262,6 +8322,149 @@ func draw_space() -> void:
 	draw_rect(MAP, Color("4de1ff"), false, 4)
 
 
+## ===== 美术层（1.2 收尾）=====
+## 目标：让地图从「纯色地板 + 一格格墙」变成有颗粒、有层次、有区域差异的空间。
+## 约束：只复用项目已有素材，不新增贴图文件；纹理与装饰全部程序化生成，
+## 同一 seed 每次生成完全一致，且不改变任何碰撞/寻路/战斗判定。
+
+func _build_map_art() -> void:
+	map_floor_tex = _make_floor_texture()
+	map_decals = _build_map_decals()
+
+
+## 64×64 的地面颗粒纹理：细噪点 + 少量 2×2 补丁，平铺后不像棋盘。
+## 颜色从主题地板色派生，所以工业区偏暖、城区偏灰、诊疗所偏紫，风格不会打架。
+func _make_floor_texture() -> ImageTexture:
+	var tile := 64
+	var img := Image.create(tile, tile, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var theme: Dictionary = world_map.get("theme", {}) if not world_map.is_empty() else {}
+	var floor_color := Color(str(theme.get("floor", "101522")))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(hash(str(world_map.get("layout_hash", "plain")) + ":floor"))
+	var light := floor_color.lightened(0.12)
+	var dark := floor_color.darkened(0.26)
+	for y in range(tile):
+		for x in range(tile):
+			var roll := rng.randf()
+			if roll < 0.09:
+				img.set_pixel(x, y, Color(light.r, light.g, light.b, 0.55))
+			elif roll < 0.17:
+				img.set_pixel(x, y, Color(dark.r, dark.g, dark.b, 0.55))
+	for patch in range(22):
+		var px := rng.randi_range(0, tile - 2)
+		var py := rng.randi_range(0, tile - 2)
+		var tone := light if rng.randf() < 0.5 else dark
+		for dy in 2:
+			for dx in 2:
+				img.set_pixel(px + dx, py + dy, Color(tone.r, tone.g, tone.b, 0.5))
+	return ImageTexture.create_from_image(img)
+
+
+## 地表装饰：裂缝、碎屑、电缆、撤离台/终端旁的警示条。
+## 位置全部用 seed 生成并过滤到空地上，不会画进墙里，也不参与碰撞。
+func _build_map_decals() -> Array:
+	var out: Array = []
+	if world_map.is_empty():
+		return out
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(hash(str(world_map.get("layout_hash", "plain")) + ":decals"))
+	var theme: Dictionary = world_map.get("theme", {})
+	var edge := Color(str(theme.get("edge", "5b6a80")))
+	for i in range(16):
+		var origin := _decal_open_point(rng)
+		if origin == Vector2.ZERO:
+			continue
+		var angle := rng.randf() * TAU
+		var step := rng.randf_range(9.0, 20.0)
+		var points := PackedVector2Array([origin])
+		var cursor := origin
+		for seg in 3:
+			angle += rng.randf_range(-0.7, 0.7)
+			cursor += Vector2.from_angle(angle) * step
+			points.append(cursor)
+		out.append({"kind": "crack", "points": points, "width": rng.randf_range(1.0, 2.5)})
+	for i in range(14):
+		var at := _decal_open_point(rng)
+		if at == Vector2.ZERO:
+			continue
+		var side := rng.randf_range(5.0, 11.0)
+		out.append({"kind": "debris", "rect": Rect2(at - Vector2(side, side) * 0.5, Vector2(side, side)),
+			"color": Color(edge.r, edge.g, edge.b, 0.22)})
+	for i in range(5):
+		var at := _decal_open_point(rng)
+		if at == Vector2.ZERO:
+			continue
+		var horizontal := rng.randf() < 0.5
+		var length := rng.randf_range(160.0, 320.0)
+		var points := PackedVector2Array()
+		for seg in range(5):
+			var t := float(seg) / 4.0
+			var offset := Vector2(0, rng.randf_range(-6.0, 6.0)) if horizontal else Vector2(rng.randf_range(-6.0, 6.0), 0)
+			points.append(at + (Vector2(length * t, 0) if horizontal else Vector2(0, length * t)) + offset)
+		out.append({"kind": "cable", "points": points})
+	# 警示条只放在终端与撤离台旁边：不是为了好看，是告诉玩家「这里有交互」。
+	for anchor in [world_map.get("device", Vector2.ZERO), world_map.get("pad", Vector2.ZERO)]:
+		var at: Vector2 = anchor
+		if at == Vector2.ZERO:
+			continue
+		for i in range(4):
+			var from := at + Vector2(-34.0 + float(i) * 18.0, 40.0)
+			out.append({"kind": "stripe", "from": from, "to": from + Vector2(9.0, -9.0)})
+	return out
+
+
+func _decal_open_point(rng: RandomNumberGenerator) -> Vector2:
+	for attempt in range(12):
+		var point := Vector2(rng.randf_range(40.0, MAP.size.x - 40.0), rng.randf_range(40.0, MAP.size.y - 40.0))
+		if MapLayout.blocks_point(world_map, point):
+			continue
+		return point
+	return Vector2.ZERO
+
+
+func _draw_map_decals() -> void:
+	for entry in map_decals:
+		var decal: Dictionary = entry
+		match str(decal.get("kind", "")):
+			"crack":
+				draw_polyline(decal["points"], Color(0.02, 0.03, 0.05, 0.55), float(decal.get("width", 2.0)))
+			"debris":
+				draw_rect(decal["rect"], decal["color"])
+			"cable":
+				draw_polyline(decal["points"], Color(0.03, 0.05, 0.08, 0.45), 3.0)
+				draw_polyline(decal["points"], Color(0.30, 0.62, 0.68, 0.14), 1.0)
+			"stripe":
+				draw_line(decal["from"], decal["to"], Color(0.92, 0.68, 0.22, 0.26), 3.0)
+
+
+## 分区底色：同一张图里不同功能区的色调不同，玩家不用读文字也能感到「换了地方」。
+## 首领/精英竞技场额外描一圈边，作为进区预警。
+func _draw_zone_tints() -> void:
+	if city_route.is_empty():
+		return
+	for entry in city_route.get("zones", []):
+		var zone: Dictionary = entry
+		var tint := Color(str(zone.get("color", "6f7f9a")))
+		var rect: Rect2 = zone["rect"]
+		draw_rect(rect, Color(tint.r, tint.g, tint.b, 0.045))
+		if str(zone.get("tag", "")) in ["首领", "精英"]:
+			draw_rect(rect, Color(tint.r, tint.g, tint.b, 0.16), false, 2.0)
+
+
+## 暗角：四边各 5 条 10 px 的渐变带，把视线收到中间；只压边缘，不压战斗区域。
+func _draw_vignette() -> void:
+	var band := 10.0
+	for i in range(5):
+		var alpha := 0.10 - float(i) * 0.019
+		var inset := float(i) * band
+		var color := Color(0.01, 0.01, 0.03, alpha)
+		draw_rect(Rect2(0, inset, MAP.size.x, band), color)
+		draw_rect(Rect2(0, MAP.size.y - inset - band, MAP.size.x, band), color)
+		draw_rect(Rect2(inset, 0, band, MAP.size.y), color)
+		draw_rect(Rect2(MAP.size.x - inset - band, 0, band, MAP.size.y), color)
+
+
 func _draw_world_walls() -> void:
 	# 墙块的填充与描边在一次生成里算好（见 map_layout_1_2._pack），
 	# 这一帧只负责把预计算的矩形和线段画出去，不做逐格邻居判断。
@@ -8271,6 +8474,9 @@ func _draw_world_walls() -> void:
 	var edge_color := Color(str(theme.get("edge", "5b6a80")))
 	var cell := float(world_map.get("cell", 50.0))
 	draw_rect(MAP, floor_color)
+	# 地面颗粒：一张 64×64 的主题色纹理平铺，一次 draw call，不做逐格噪点。
+	if map_floor_tex != null:
+		draw_texture_rect(map_floor_tex, MAP, true)
 	var grid := Color(edge_color, 0.06)
 	var x := 0.0
 	while x <= MAP.size.x:
@@ -8280,9 +8486,21 @@ func _draw_world_walls() -> void:
 	while y <= MAP.size.y:
 		draw_line(Vector2(0, y), Vector2(MAP.size.x, y), grid, 1.0)
 		y += cell
+	# 区域底色与地表装饰都在墙体之下：只影响「地面看上去是哪种地方」。
+	_draw_zone_tints()
+	_draw_map_decals()
+	# 墙体投影：每块墙向下偏移一层暗影，墙看起来是立起来的，而不是贴在地上的色块。
+	for rect in world_map.get("wall_rects", []):
+		var wall_shadow: Rect2 = rect
+		draw_rect(Rect2(wall_shadow.position + Vector2(0, 6), wall_shadow.size), Color(0, 0, 0, 0.16))
 	for rect in world_map.get("wall_rects", []):
 		var wall: Rect2 = rect
 		draw_rect(wall, wall_color)
+	# 顶面高光：只有上边缘受光，和投影一起构成「顶面 + 立面」的读法。
+	for rect in world_map.get("wall_rects", []):
+		var wall_top: Rect2 = rect
+		draw_line(Vector2(wall_top.position.x + 2.0, wall_top.position.y + 1.0),
+			Vector2(wall_top.end.x - 2.0, wall_top.position.y + 1.0), Color(edge_color, 0.32), 2.0)
 	for segment in world_map.get("wall_edges", []):
 		var pair: Array = segment
 		draw_line(pair[0], pair[1], Color(edge_color, 0.62), 2.0)
@@ -8653,6 +8871,9 @@ func _draw() -> void:
 				# 1.2 主题 Boss：用矩形/多边形拼独立轮廓与部件，不新增美术资源。
 				draw_boss_silhouette(e)
 			else:
+				# 接触阴影：个体位置在整体上「落」到地面，不再是漂浮的方块。
+				var enemy_size := float(e.get("size", 12.0))
+				draw_circle(Vector2(e.pos) + Vector2(0, enemy_size * 0.62), enemy_size * 0.70, Color(0, 0, 0, 0.18))
 				sprite(e.kind, e.pos, e.size * 1.5, tint)
 		if str(e.get("boss_name", "")) == "无脉之核":
 			# Hand-authored chunky pixel silhouette; no smooth vector dependency.
@@ -8671,8 +8892,18 @@ func _draw() -> void:
 
 	if hero != "":
 		draw_arc(pos, 14, 0, TAU, 24, Color(CHAR_COLOR(), 0.7), 1)
+		# 接触阴影 + 步伐起伏/侧倾：站桩时呼吸，移动时上下起伏，横向移动带一点倾斜。
+		# 偏移只作用在贴图上，判定仍用 pos，所以不会因为动画改变受击范围。
+		var bob := 0.0
+		var lean := 0.0
+		if hero_move_dir.length() > 0.5:
+			bob = -absf(sin(hero_anim_phase)) * 2.0
+			lean = hero_move_dir.x * 1.6
+		else:
+			bob = sin(time * 2.2) * 0.8
+		draw_circle(pos + Vector2(0, 12), 11.0, Color(0, 0, 0, 0.22))
 		if invincible <= 0 or int(invincible * 12) % 2 == 0:
-			sprite(hero, pos, 22)
+			sprite(hero, pos + Vector2(lean, bob), 22)
 		if aim_stick.length() > 0.25:
 			draw_line(pos + aim_stick.normalized() * 18, pos + aim_stick.normalized() * 60, Color(1, 1, 1, 0.6), 2)
 	for s in shots:
@@ -8724,6 +8955,8 @@ func _draw() -> void:
 				_draw_fx_rune(f)
 			"sprite":
 				_draw_vfx_sprite(f)
+	# 暗角最后画：压在场景最外层，只收边缘视线，不影响中心战斗区与 HUD（HUD 是独立 CanvasLayer）。
+	_draw_vignette()
 
 
 ## 血术阵符文：六边形外框 + 三条内刻线 + 中心血点，随寿命缓慢旋转并淡出。

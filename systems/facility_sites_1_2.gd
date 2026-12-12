@@ -380,6 +380,9 @@ static func draw_all(canvas: CanvasItem, sites: Array, time: float, reveal_left:
 		var active_state := str(entry.get("state", "")) in ["activated", "operating", "muted", "accessed", "online", "alarm"]
 		var tint := base
 		tint.a = 0.95 if active_state else 0.55
+		# 已用设施整体压暗：先让「还能不能用」一眼看出来，再看形状细节。
+		if done:
+			tint = Color(base.r * 0.42, base.g * 0.42, base.b * 0.42, 0.70)
 		var at: Vector2 = entry["pos"]
 		var grow: Vector2 = prof.get("grow", Vector2(18.0, 24.0))
 		match kind:
@@ -425,6 +428,13 @@ static func draw_all(canvas: CanvasItem, sites: Array, time: float, reveal_left:
 			var total := maxf(float(entry.get("channel_total", 1.0)), 0.01)
 			var ratio := clampf(float(entry.get("channel", 0.0)) / total, 0.0, 1.0)
 			canvas.draw_arc(at, INTERACT_RADIUS, -PI * 0.5, -PI * 0.5 + TAU * ratio, 32, base, 3.0)
+		# 失败/破坏状态：拉响过的警报塔有红叉和火花，和「安静地用完了」区分开。
+		if bool(entry.get("failed", false)):
+			canvas.draw_line(at + Vector2(-7, -7), at + Vector2(7, 7), Color(1.0, 0.33, 0.41, 0.9), 2.0)
+			canvas.draw_line(at + Vector2(-7, 7), at + Vector2(7, -7), Color(1.0, 0.33, 0.41, 0.9), 2.0)
+			for spark in 2:
+				var spark_angle := time * 3.0 + PI * float(spark)
+				canvas.draw_rect(Rect2(at + Vector2.from_angle(spark_angle) * 13.0 - Vector2(1.5, 1.5), Vector2(3, 3)), Color(1.0, 0.69, 0.29, 0.9))
 		# 已用设施给一个压暗的封闭框，玩家一眼能分辨"这处已经用过了"。
 		if done and kind != "jam_zone":
 			canvas.draw_arc(at, INTERACT_RADIUS * 0.8, 0.0, TAU, 20, Color(0.35, 0.38, 0.42, 0.55), 1.0)
