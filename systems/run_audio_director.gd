@@ -18,6 +18,8 @@ var _ambient_path := ""
 var _applied_key := ""
 var _registered_main := -1
 var _main: Node = null
+var _last_streak := 0
+var _last_marks := 0
 
 
 func _ready() -> void:
@@ -44,6 +46,8 @@ func _process(delta: float) -> void:
 	_inject_streams(scene)
 	_apply_run_bgm(scene, bgm)
 	RunAudio.tick(scene, delta)
+	_watch_blade_hits(scene)
+	_watch_marks(scene)
 	_sync_pause(scene)
 
 
@@ -84,6 +88,8 @@ func _apply_run_bgm(scene: Node, bgm) -> void:
 	var current := str(scene.get("bgm_id"))
 	if current != "combat" and current != "extraction":
 		_applied_key = ""
+		_last_streak = 0
+		_last_marks = 0
 		_stop_ambient()
 		return
 	var cfg = scene.get("run_config")
@@ -97,6 +103,8 @@ func _apply_run_bgm(scene: Node, bgm) -> void:
 		var profile: Dictionary = RunAudio.resolve_bgm("combat", mode, challenge, map_id)
 		if _play_profile(bgm, profile):
 			_applied_key = key
+			_last_streak = 0
+			_last_marks = 0
 			_start_ambient(profile)
 		return
 	# 常规生存/无限/普通撤离：只补环境底噪，不改变 1.1 的曲目。
@@ -151,6 +159,33 @@ func _start_ambient(profile: Dictionary) -> void:
 func _stop_ambient() -> void:
 	if _ambient != null and _ambient.playing:
 		_ambient.stop()
+
+
+## 四刃刃痕增长即命中；只在总值上升时触发，节流交给 SFX_POLICY。
+func _watch_blade_hits(scene: Node) -> void:
+	var blades = scene.get("lappland_state")
+	if not (blades is Dictionary):
+		return
+	if (blades as Dictionary).is_empty():
+		_last_streak = 0
+		return
+	var total := 0
+	for blade in blades.get("blades", []):
+		total += int(blade.get("hit_streak", 0))
+	if total > _last_streak:
+		scene.sfx("lappland_blade_hit")
+	_last_streak = total
+
+
+## 猎印数量增长即“引猎”挂上标记。
+func _watch_marks(scene: Node) -> void:
+	var marks = scene.get("peschta_marked")
+	if not (marks is Dictionary):
+		return
+	var size := (marks as Dictionary).size()
+	if size > _last_marks:
+		scene.sfx("peschta_mark")
+	_last_marks = size
 
 
 func _sync_pause(scene: Node) -> void:
