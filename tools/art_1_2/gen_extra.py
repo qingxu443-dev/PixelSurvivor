@@ -71,11 +71,11 @@ def limb(d, ox, oy, deg, reach, thick, outer, inner, facing=1.0):
     """
     rad = math.radians(deg)
     dx, dy = facing * math.cos(rad), math.sin(rad)
-    steps = max(6, int(reach * 15))
+    steps = max(6, int(reach * 13))
     pts = []
     for i in range(steps):
         t = i / float(steps - 1)
-        pts.append((ox + dx * reach * 15.0 * t, oy + dy * reach * 15.0 * t))
+        pts.append((ox + dx * reach * 13.0 * t, oy + dy * reach * 13.0 * t))
     # 两遍铺：先把所有外轮廓铺满，再压内芯。
     # 一遍铺完再一遍内芯会在相邻方块之间留下梳齿状的缝，放大后像梯子。
     # 轮廓比内芯粗 2px，两遍都用同一个步长，边缘才不会变成锯齿梳。
@@ -163,13 +163,17 @@ def furnace_frame(idx):
         # 只取反 x 分量（facing=-1）会把"朝右前伸"变成"伸进自己胸腔"。
         if side == 0:
             deg = 180.0 - deg
+        # 手不能伸到格子外面：超了会被图集边界切掉，游戏里看到的是断臂。
+        _dx = math.cos(math.radians(deg))
+        _limit = ((80.0 - ax) / _dx) if _dx > 0.0 else ((ax - 16.0) / max(0.01, -_dx))
+        reach = min(reach, _limit / 13.0)
         shoulder_y = 32 if stage != "release" else 30
         rect(d, ax - 5, shoulder_y - 5, 10, 10, ink)
         rect(d, ax - 4, shoulder_y - 4, 8, 8, iron_l)
         rect(d, ax - 4, shoulder_y - 4, 8, 3, iron)
         limb(d, ax, shoulder_y, deg, reach, 7, ink, iron, facing)
-        tipx = ax + facing * math.cos(math.radians(deg)) * reach * 15.0
-        tipy = shoulder_y + math.sin(math.radians(deg)) * reach * 15.0
+        tipx = ax + facing * math.cos(math.radians(deg)) * reach * 13.0
+        tipy = shoulder_y + math.sin(math.radians(deg)) * reach * 13.0
         weapon(d, tipx, tipy, deg, facing, ink, iron_l)
     # 阶段/暴露：胸腔裂缝与指示灯
     if stage == "phase":
