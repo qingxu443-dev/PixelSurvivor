@@ -1,55 +1,50 @@
 status=success
-sha=afe1732fde8ddb0aa7e5e99fc998de1eb33c5280
-date=2026-12-12T15:10:40Z
+sha=72f4583c9fb56f30e3ee886b5cc23d79b8205bb9
+date=2026-12-12T15:37:18Z
 --- tracked files ---
 --- art dir ---
 total 324
--rw-r--r-- 1 runner runner  4502 Dec 12 15:10 _batch11_contact.png
--rw-r--r-- 1 runner runner 41401 Dec 12 15:10 _contact_sheet.png
--rw-r--r-- 1 runner runner   803 Dec 12 15:10 boss_furnace_overseer.png
--rw-r--r-- 1 runner runner  7210 Dec 12 15:10 boss_furnace_overseer_sheet.png
--rw-r--r-- 1 runner runner  1507 Dec 12 15:10 boss_warden_zero_ai.png
--rw-r--r-- 1 runner runner 15385 Dec 12 15:10 boss_warden_zero_ai_sheet.png
--rw-r--r-- 1 runner runner   421 Dec 12 15:10 building_ruin_1.png
--rw-r--r-- 1 runner runner   429 Dec 12 15:10 building_ruin_2.png
--rw-r--r-- 1 runner runner  1730 Dec 12 15:10 evac_pad.png
--rw-r--r-- 1 runner runner   261 Dec 12 15:10 facility_alarm_tower.png
--rw-r--r-- 1 runner runner   325 Dec 12 15:10 facility_alarm_tower_active.png
--rw-r--r-- 1 runner runner   276 Dec 12 15:10 facility_alarm_tower_idle.png
--rw-r--r-- 1 runner runner   325 Dec 12 15:10 facility_furnace_valve.png
--rw-r--r-- 1 runner runner   396 Dec 12 15:10 facility_furnace_valve_active.png
--rw-r--r-- 1 runner runner   350 Dec 12 15:10 facility_furnace_valve_idle.png
--rw-r--r-- 1 runner runner   388 Dec 12 15:10 facility_jam_zone.png
--rw-r--r-- 1 runner runner   456 Dec 12 15:10 facility_jam_zone_active.png
--rw-r--r-- 1 runner runner   421 Dec 12 15:10 facility_jam_zone_idle.png
--rw-r--r-- 1 runner runner   246 Dec 12 15:10 facility_power_node.png
--rw-r--r-- 1 runner runner   336 Dec 12 15:10 facility_power_node_active.png
--rw-r--r-- 1 runner runner   295 Dec 12 15:10 facility_power_node_idle.png
--rw-r--r-- 1 runner runner   261 Dec 12 15:10 facility_surveillance_terminal.png
--rw-r--r-- 1 runner runner   336 Dec 12 15:10 facility_surveillance_terminal_active.png
--rw-r--r-- 1 runner runner   286 Dec 12 15:10 facility_surveillance_terminal_idle.png
--rw-r--r-- 1 runner runner   371 Dec 12 15:10 facility_transfer_point.png
--rw-r--r-- 1 runner runner   427 Dec 12 15:10 facility_transfer_point_active.png
--rw-r--r-- 1 runner runner   398 Dec 12 15:10 facility_transfer_point_idle.png
--rw-r--r-- 1 runner runner  2084 Dec 12 15:10 floor_city.png
--rw-r--r-- 1 runner runner  1883 Dec 12 15:10 floor_city_b.png
--rw-r--r-- 1 runner runner  2075 Dec 12 15:10 floor_industrial.png
--rw-r--r-- 1 runner runner  1645 Dec 12 15:10 floor_industrial_b.png
--rw-r--r-- 1 runner runner   148 Dec 12 15:10 icon_back.png
--rw-r--r-- 1 runner runner   147 Dec 12 15:10 icon_bag.png
--rw-r--r-- 1 runner runner   150 Dec 12 15:10 icon_bolt.png
--rw-r--r-- 1 runner runner   136 Dec 12 15:10 icon_book.png
--rw-r--r-- 1 runner runner   182 Dec 12 15:10 icon_burst.png
--rw-r--r-- 1 runner runner   137 Dec 12 15:10 icon_close.png
--rw-r--r-- 1 runner runner   194 Dec 12 15:10 icon_coin.png
--rw-r--r-- 1 runner runner   158 Dec 12 15:10 icon_decoy.png
+-rw-r--r-- 1 runner runner  4502 Dec 12 15:37 _batch11_contact.png
+-rw-r--r-- 1 runner runner 41401 Dec 12 15:37 _contact_sheet.png
+-rw-r--r-- 1 runner runner   803 Dec 12 15:37 boss_furnace_overseer.png
+-rw-r--r-- 1 runner runner  7210 Dec 12 15:37 boss_furnace_overseer_sheet.png
+-rw-r--r-- 1 runner runner  1507 Dec 12 15:37 boss_warden_zero_ai.png
+-rw-r--r-- 1 runner runner 15385 Dec 12 15:37 boss_warden_zero_ai_sheet.png
+-rw-r--r-- 1 runner runner   421 Dec 12 15:37 building_ruin_1.png
+-rw-r--r-- 1 runner runner   429 Dec 12 15:37 building_ruin_2.png
+-rw-r--r-- 1 runner runner  1730 Dec 12 15:37 evac_pad.png
+-rw-r--r-- 1 runner runner   261 Dec 12 15:37 facility_alarm_tower.png
+-rw-r--r-- 1 runner runner   325 Dec 12 15:37 facility_alarm_tower_active.png
+-rw-r--r-- 1 runner runner   276 Dec 12 15:37 facility_alarm_tower_idle.png
+-rw-r--r-- 1 runner runner   325 Dec 12 15:37 facility_furnace_valve.png
+-rw-r--r-- 1 runner runner   396 Dec 12 15:37 facility_furnace_valve_active.png
+-rw-r--r-- 1 runner runner   350 Dec 12 15:37 facility_furnace_valve_idle.png
+-rw-r--r-- 1 runner runner   388 Dec 12 15:37 facility_jam_zone.png
+-rw-r--r-- 1 runner runner   456 Dec 12 15:37 facility_jam_zone_active.png
+-rw-r--r-- 1 runner runner   421 Dec 12 15:37 facility_jam_zone_idle.png
+-rw-r--r-- 1 runner runner   246 Dec 12 15:37 facility_power_node.png
+-rw-r--r-- 1 runner runner   336 Dec 12 15:37 facility_power_node_active.png
+-rw-r--r-- 1 runner runner   295 Dec 12 15:37 facility_power_node_idle.png
+-rw-r--r-- 1 runner runner   261 Dec 12 15:37 facility_surveillance_terminal.png
+-rw-r--r-- 1 runner runner   336 Dec 12 15:37 facility_surveillance_terminal_active.png
+-rw-r--r-- 1 runner runner   286 Dec 12 15:37 facility_surveillance_terminal_idle.png
+-rw-r--r-- 1 runner runner   371 Dec 12 15:37 facility_transfer_point.png
+-rw-r--r-- 1 runner runner   427 Dec 12 15:37 facility_transfer_point_active.png
+-rw-r--r-- 1 runner runner   398 Dec 12 15:37 facility_transfer_point_idle.png
+-rw-r--r-- 1 runner runner  2084 Dec 12 15:37 floor_city.png
+-rw-r--r-- 1 runner runner  1883 Dec 12 15:37 floor_city_b.png
+-rw-r--r-- 1 runner runner  2075 Dec 12 15:37 floor_industrial.png
+-rw-r--r-- 1 runner runner  1645 Dec 12 15:37 floor_industrial_b.png
+-rw-r--r-- 1 runner runner   148 Dec 12 15:37 icon_back.png
+-rw-r--r-- 1 runner runner   147 Dec 12 15:37 icon_bag.png
+-rw-r--r-- 1 runner runner   150 Dec 12 15:37 icon_bolt.png
+-rw-r--r-- 1 runner runner   136 Dec 12 15:37 icon_book.png
+-rw-r--r-- 1 runner runner   182 Dec 12 15:37 icon_burst.png
+-rw-r--r-- 1 runner runner   137 Dec 12 15:37 icon_close.png
+-rw-r--r-- 1 runner runner   194 Dec 12 15:37 icon_coin.png
+-rw-r--r-- 1 runner runner   158 Dec 12 15:37 icon_decoy.png
 --- step log ---
-23
-tools/art_1_2/art_1_2.patch:4234: new blank line at EOF.
-+
-tools/art_1_2/art_1_2.patch:4344: new blank line at EOF.
-+
-warning: 2 lines add whitespace errors.
+16
 Python 3.14.4
 Traceback (most recent call last):
   File "<string>", line 1, in <module>
@@ -58,18 +53,9 @@ ModuleNotFoundError: No module named 'PIL'
 wrote 59 sprites to /home/runner/work/PixelSurvivor/PixelSurvivor/assets/art_1_2
 batch 11: wrote 5 sprites
 66
-[dev/1.2 afe1732] fix(1.2): render peschta companion and tame combat sfx (batch 14)
- 24 files changed, 5087 insertions(+), 139189 deletions(-)
- create mode 100644 assets/audio/_source/pre_tame/explode.ogg
- create mode 100644 assets/audio/_source/pre_tame/level.ogg
- create mode 100644 assets/audio/_source/pre_tame/pickup.ogg
- create mode 100644 assets/audio/_source/pre_tame/shot_mage.ogg
- create mode 100644 assets/audio/_source/pre_tame/shot_rail.ogg
- create mode 100644 assets/audio/_source/pre_tame/shot_smg.ogg
- create mode 100644 assets/audio/_source/pre_tame/swing.ogg
- create mode 100644 docs/AUDIO_1_2_SFX_TAME.md
- create mode 100644 docs/PESCHTA_COMPANION_RENDER.md
- create mode 100644 tests/companion_render_1_2_regression.gd
- create mode 100644 tools/audio_1_2/tame_sfx.py
+[dev/1.2 72f4583] fix(1.2): restore pack chiptune bgm from cc0 source (batch 15)
+ 17 files changed, 137867 insertions(+), 4884 deletions(-)
+ create mode 100644 docs/AUDIO_1_2_BGM_PACK.md
+ create mode 100644 tools/audio_1_2/import_bgm.py
 To https://github.com/qingxu443-dev/PixelSurvivor
-   56db1db..afe1732  dev/1.2 -> dev/1.2
+   fb3794d..72f4583  dev/1.2 -> dev/1.2
