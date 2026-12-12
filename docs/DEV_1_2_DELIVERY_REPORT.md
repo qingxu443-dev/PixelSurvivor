@@ -49,7 +49,7 @@
 | 追加 6 | 音频第二批 | `0d75b25` | 撤离 BGM 分层（Level 2 探索 / Level 3 守点，`BGM_PATHS` 3→5）+ 30 条设施/敌人/Boss/门禁音效入仓注册（`core/entity_feedback.gd`，`SFX_PATHS` 25→55）；**实体触发待 WP3/WP4** |
 | 追加 7 | 设施目录 | `43bc89e` | 六类撤离设施 ID/状态/音效/美术映射（`Catalog.EXTRACTION_FACILITIES`）+ 213 断言的双向一致性回归；**只建目录，无实体无数值** |
 | 追加 8 | 六个具名敌人 | `c75136d` | 追踪无人机 / 物资掠夺者 / 干扰者 / 信号召唤者 / 装甲守卫 / 自爆机械体打通「数据 → 造型 → 调度 → 渲染 → 行为」五层：`Data.KINDS` +6（`modes=["extraction"]` 门槛，不进常规刷怪池）、`Art.SHAPES`/`COLORS` +6、`EncounterDirector.ROSTER` + 波次条目新增 `variant`/`elite` 字段、`_extraction_kind_for` 去掉「精英塌缩成 shooter/tank/runner」改直通、`update_enemies` 六条最小机制并接上 7 条 `foe_*` 音效；`enemy_roster_regression` 188 断言（三向键集对齐 + 行为层实推） |
-| 追加 10 | 短乐句 jingle（音频收口） | `0772923` | Kenney《Music Jingles》(CC0) 取 6 条转 44.1 kHz 单声道 OGG：升级 / 开箱 / 解锁 / 首领登场 / 通关 / 失败；独立播放器走 Music 总线并压 BGM 9 dB，优先级抢占规则见 `systems/jingle_1_2.gd`；`tests/jingles_1_2_regression.gd` 74 断言。**音频侧已无素材缺口**，剩真机混音与听感 |
+| 追加 J | 短乐句 jingle（音频收口） | `0772923` | Kenney《Music Jingles》(CC0) 取 6 条转 44.1 kHz 单声道 OGG：升级 / 开箱 / 解锁 / 首领登场 / 通关 / 失败；独立播放器走 Music 总线并压 BGM 9 dB，优先级抢占规则见 `systems/jingle_1_2.gd`；`tests/jingles_1_2_regression.gd` 74 断言。**音频侧已无素材缺口**，剩真机混音与听感 |
 
 WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗留问题与回滚方式。
 
@@ -127,7 +127,7 @@ WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗
 | 高 | 1.2 新美术部分落地 | **六个具名敌人已落地**（数值/造型/调度/行为/音效全链路，见追加 8）；两个 Boss、六类撤离设施实体、失控城区地块、四张大图**仍未开始**；现状 Boss 仍是「坦克放大 + 红环」，六类设施共用同一个 16×16 青方块。缺口清单、制作路径分档与 ID 映射见项目目录《PixelSurvivor_1.2_美术资源盘点与ID映射》 |
 | 高 | 失控城区地块与设施实体 | **WP3→WP4 已接线**（`systems/map_layout_1_2.gd` + `main.gd`，见追加 9）：撤离模式现在跑生成布局、有真实墙体与寻路；仍是**工业区/荒原/裂隙三张既有地图共用同一套几何规则**，「失控城区」这张图本身（主题地块、10 类设施分布、路线角色）未开始；六类设施共用同一个 16×16 青方块 |
 | 高 | 角色计数与美术审计扩展 | 并入 `data.gd:CHARACTERS` 时需同步 `content_audit.gd` 计数与 `upgrade_audit.py` 分支覆盖 |
-| 中 | 音频包覆盖缺口 | **已收口**：`music-jingles` 取 6 条接入（追加 10），`foe_drone_approach` 由循环底噪播放器（batch 9）接上，`foe_guard_plate` 触发点在 `systems/run_audio_1_2.gd:208`，设施 12 条 `fac_*` 随六类设施实体接入；剩余只有真机混音与 jingle 情绪确认 |
+| 中 | 音频包覆盖缺口 | **已收口**：`music-jingles` 取 6 条接入（追加 J），`foe_drone_approach` 由循环底噪播放器（batch 9）接上，`foe_guard_plate` 触发点在 `systems/run_audio_1_2.gd:208`，设施 12 条 `fac_*` 随六类设施实体接入；剩余只有真机混音与 jingle 情绪确认 |
 | 中 | jingle 听感确认 | 6 条短乐句按「组别语义 + 时长」挑选，无法离线试听；若某条情绪不贴，改 `systems/jingle_1_2.gd` 的 `TABLE` 一项即可，不动其它代码 |
 | 中 | 循环音播放器 | `foe_drone_approach` / `world_facility_hum` 是 5 s 循环素材，现有 8 个播放器是一次性池位，需补独立循环 player + 距离衰减；本机无 `ffmpeg`，转码走云主机 |
 | 中 | 游戏内 credits 页面 | Pixel UI Sci-Fi 的 CC BY 4.0 署名需在发布版有可见入口 |
@@ -601,3 +601,15 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 - 角色仍是 16×20 的程序化姿态，不是美术逐帧稿；没有攻击分解、没有技能起手/收招。
 - Boss 没有阶段转换的专属动画，只有染色与频率变化。
 - UI 图标未重画。
+
+## 23. 追加 J：短乐句 jingle（音频收口，batch 10）
+
+- 素材：Kenney《Music Jingles》（CC0 1.0），经 open-game-sfx-index 索引取 6 条，
+  转 44.1 kHz 单声道 OGG（`libvorbis -q:a 4`）。逐条来源与哈希见 `ASSET_LICENSES.md`「1.2 第三批素材」。
+- 选曲与触发点：`jingle_victory`（通关）/ `jingle_defeat`（阵亡）/ `jingle_boss_intro`（首领登场）/
+  `jingle_unlock`（解锁，两处）/ `jingle_levelup`（升级）/ `jingle_chest`（开箱）。
+- 实现：`systems/jingle_1_2.gd`（表 + 优先级 + 打断规则，纯计算）+ `main.gd` 的独立
+  `jingle_player`（走 Music 总线、播放时 BGM 压低 9 dB、不占一次性 SFX 池位）。
+- 验证：`tests/jingles_1_2_regression.gd` 74 断言 PASS；全量 67 个 Godot 脚本 + 5 项 Python 审计 PASS；
+  `audio-1-2-tests.yml` 增加该套件步骤。
+- 仍未做：真机混音与六条 jingle 的情绪确认（离线无法试听，改一条只需改表里对应项的 `file`）。
