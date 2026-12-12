@@ -2739,6 +2739,21 @@ func peschta_set_form(form: String) -> void:
 		peschta_form_cooldown = 0.35
 		say("旅伴切换形态：" + _peschta_form_label(form))
 		sfx("form_changed")
+		# 冬林归途的「猎手刻印」不是纯数值：切形态时旧形态的余势真的会横扫一圈。
+		if float(trial_buff_mods.get("form_echo", 0.0)) > 0.0:
+			_trial_form_echo()
+
+
+## 守誓回响：以伙伴为圆心的一次性冲击。只在持有猎手刻印时触发，不改切形态的冷却。
+func _trial_form_echo() -> void:
+	var at: Vector2 = pos
+	if not peschta_companion.is_empty():
+		at = Vector2(peschta_companion.get("pos", pos))
+	var radius := 130.0
+	hurt_area(at, radius, power() * 0.9, 0.15, 0.0, "trial_form_echo")
+	# 伤害由 hurt_area 结算，这里只补一圈会淡出的视觉环（amount 为 0，不二次结算）。
+	add_zone(at, radius, 0.0, 0.6, 0.0, 0.0, Color("bfe4ff"), "trial_form_echo")
+	say("守誓回响：旧形态的余势横扫一圈。")
 
 func _peschta_form_label(form: String) -> String:
 	match form:
@@ -2964,7 +2979,29 @@ func lappland_on_hit(blade_id: int, target_id: int, is_boss: bool) -> Dictionary
 		hurt_area(pos, 90.0, power() * 0.6, 0.0, 0.0, "lappland_moonlit_combo")
 	if bool(result.get("breaking_point", false)):
 		hurt_area(target_pos_for(target_id), 70.0, power() * 1.1, 0.0, 0.0, "lappland_breaking_point")
+	# 月下狩场的「猎迹直觉」：刃痕命中后向最近另一名敌人弹射一次，属于机制而非加成。
+	if float(trial_buff_mods.get("blade_ricochet", 0.0)) > 0.0 and not is_boss:
+		_trial_blade_ricochet(target_id)
 	return result
+
+
+## 刃痕弹射：从命中点找 190 px 内最近的其他敌人，打 40% 伤害并连一条短光线。
+## 只在试炼增益生效时走这条路径，普通模式的群刃伤害口径完全不变。
+func _trial_blade_ricochet(target_id: int) -> void:
+	var origin := target_pos_for(target_id)
+	var best: Dictionary = {}
+	var best_distance := 190.0
+	for enemy in enemies:
+		if float(enemy.get("hp", 0.0)) <= 0.0 or int(enemy.get("uid", -1)) == target_id:
+			continue
+		var distance := Vector2(enemy.pos).distance_to(origin)
+		if distance < best_distance:
+			best_distance = distance
+			best = enemy
+	if best.is_empty():
+		return
+	fx.append({"type": "beam", "pos": origin, "to": Vector2(best.pos), "width": 2.0, "life": 0.14, "total": 0.14})
+	hit(best, power() * 0.4, "trial_blade_ricochet")
 
 func target_pos_for(target_id: int) -> Vector2:
 	for e in enemies:

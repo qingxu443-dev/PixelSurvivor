@@ -114,6 +114,19 @@ func _test_buffs() -> void:
 	expect((TrialRunner.buff_library("moonhunt") as Array).size() == 3, "moonhunt has its own three buffs")
 	expect((TrialRunner.buff_library("moonhunt") as Array)[0]["id"] != (TrialRunner.buff_library("winter_return") as Array)[0]["id"], "buff libraries do not share ids")
 	expect(TrialRunner.validate(moon).is_empty(), "fresh moonhunt state validates")
+	# 专属强化不能只是属性换皮：两条试炼各有一个「改机制」的强化，必须能被数据层查出来。
+	var winter_mech := {}
+	for buff in TrialRunner.buff_library("winter_return"):
+		if float((buff as Dictionary).get("form_echo", 0.0)) > 0.0:
+			winter_mech = buff
+	expect(not winter_mech.is_empty(), "winter trial has a form-echo mechanic buff")
+	expect(str(winter_mech.get("desc", "")).find("形态") >= 0, "form-echo buff explains the mechanic in its text")
+	var moon_mech := {}
+	for buff in TrialRunner.buff_library("moonhunt"):
+		if float((buff as Dictionary).get("blade_ricochet", 0.0)) > 0.0:
+			moon_mech = buff
+	expect(not moon_mech.is_empty(), "moonhunt trial has a blade-ricochet mechanic buff")
+	expect(str(moon_mech.get("desc", "")).find("弹射") >= 0, "ricochet buff explains the mechanic in its text")
 
 func _test_boss_phases_and_isolation() -> void:
 	expect(TrialRunner.boss_phase(0.0) == 1, "boss starts in phase 1")

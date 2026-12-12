@@ -59,11 +59,11 @@ const BUFF_LIBRARY := {
 	"winter_return": [
 		{"id": "frost_step", "name": "霜步", "desc": "移动 +12%，节点失稳速度 -30%", "move_speed": 0.12, "decay": -0.30},
 		{"id": "bark_ward", "name": "树皮护符", "desc": "受到伤害 -12%，腐化流失 -40%", "damage_taken": -0.12, "corruption": -0.40},
-		{"id": "hunter_mark", "name": "猎手刻印", "desc": "对枯冠猎主伤害 +15%", "boss_damage": 0.15},
+		{"id": "hunter_mark", "name": "猎手刻印", "desc": "对枯冠猎主伤害 +15%；佩施塔切换形态时，旧形态的余势横扫一圈", "boss_damage": 0.15, "form_echo": 1.0},
 	],
 	"moonhunt": [
 		{"id": "moon_veil", "name": "月纱", "desc": "移动 +10%，节点失稳速度 -25%", "move_speed": 0.10, "decay": -0.25},
-		{"id": "tracker_sense", "name": "猎迹直觉", "desc": "对狩场主宰伤害 +12%", "boss_damage": 0.12},
+		{"id": "tracker_sense", "name": "猎迹直觉", "desc": "对狩场主宰伤害 +12%；群刃命中后对最近另一名敌人弹射 40% 伤害", "boss_damage": 0.12, "blade_ricochet": 1.0},
 		{"id": "moon_ward", "name": "月痕护体", "desc": "受到伤害 -12%，腐化流失 -35%", "damage_taken": -0.12, "corruption": -0.35},
 	],
 }
