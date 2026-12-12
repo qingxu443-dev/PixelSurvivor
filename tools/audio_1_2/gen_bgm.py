@@ -273,6 +273,30 @@ def make_burst_end():
     return np.stack([x, x], axis=1)
 
 
+def make_swing():
+    """近战挥砍：低通软噪声扫频（batch 14）。
+
+    原 `swing.ogg` 是 0.10 秒、谱质心 5190 Hz 的宽频噪声，骑士/守卫每次普攻都响，
+    是所有模式里最刺的一条。这里换成 1.2k→600 Hz 的暗扫频，听感是"刃风"而不是"电鸣"。
+    """
+    dur = 0.16
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    rng = np.random.default_rng(31)
+    nz = rng.standard_normal(n)
+    out = np.zeros(n)
+    seg = 4
+    step = n // seg
+    for i in range(seg):
+        c = 1400.0 * (0.45 ** (i / seg))
+        a, b = i * step, min(n, (i + 1) * step)
+        out[a:b] = ff_lowpass(nz, c)[a:b]
+    out *= (1 - np.exp(-t / 0.004)) * np.exp(-t / 0.05)
+    out = ff_lowpass(out, 2200.0)
+    out *= 0.42 / max(1e-6, np.abs(out).max())
+    return np.stack([out, out], axis=1)
+
+
 TRACKS = {
     "combat": dict(bpm=100, bars=32, root=57, seed=11, lead=0.30, bass=0.52, pad=0.46,
                    hat=0.05, lead_cut=2900.0, pad_cut=2000.0, rms_db=-17.0),
@@ -299,7 +323,8 @@ def main():
         write_ogg(os.path.join(SFX_DIR, "world_facility_hum.ogg"), make_hum(), quality=3)
         write_ogg(os.path.join(SFX_DIR, "lappland_burst.ogg"), make_burst(), quality=5)
         write_ogg(os.path.join(SFX_DIR, "lappland_burst_end.ogg"), make_burst_end(), quality=5)
-        print("sfx  world_facility_hum / lappland_burst / lappland_burst_end")
+        write_ogg(os.path.join(SFX_DIR, "swing.ogg"), make_swing(), quality=5)
+        print("sfx  world_facility_hum / lappland_burst / lappland_burst_end / swing")
 
 
 if __name__ == "__main__":

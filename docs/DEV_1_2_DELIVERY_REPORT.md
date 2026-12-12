@@ -690,3 +690,29 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 - 口径：听感无法离线判定，频谱与响度是代理指标；真机混音、循环点听感仍需实机确认。
 - 详见 [AUDIO_1_2_REMASTER.md](AUDIO_1_2_REMASTER.md)。
 
+## 27. 追加 N：旅伴世界里"看不见" + 全模式高频电子音（batch 14）
+
+两条实机反馈同批处理。
+
+**A. 佩施塔旅伴没有独立显示**：数据层（形态/承伤/雪恨/召回）一直正常，`companion["pos"]`
+每帧也在更新，但 `main.gd` 的 `_draw()` 里从未引用 `peschta_companion`——世界里
+一个像素都没有，只有 HUD 一行数字。修法：新增 `_draw_peschta_companion()`，
+守誓（盾卫）/引猎（悬浮灯芯）/狩猎（弓手）三套剪影，含脚下阴影、头顶生命弧、
+远距虚线牵引、休眠态灰化 + 虚线圈；在玩家之前绘制，不遮挡本体。同屏还修了
+三形态按钮压在左栏「旅伴/试炼」状态文字上的碰撞（按钮行上移 42 px）。
+测试：新增 `tests/companion_render_1_2_regression.gd`（16 断言），
+实拍四张三形态 + 休眠截图核对。
+
+**B. 所有模式的高频电子音**：定位到普攻音效而非 BGM——`shot_mage`（RMS -7.8 dB、
+谱质心 3436 Hz）与 `shot_smg`（-8.0 dB、4451 Hz）以 0.05 s 节流几乎连续播放，
+`swing` 5190 Hz。修法：新增 `tools/audio_1_2/tame_sfx.py`（原始文件归档到
+`assets/audio/_source/pre_tame/`，可重复执行不叠加），把 6 条高频音效做
+「低通 + 削 3.2k/5.2k + 定值 RMS」；`swing` 改由 `gen_bgm.py` 合成暗扫频刃风。
+结果：`shot_mage` -16.9 dB / 2278 Hz、`shot_smg` -21.0 / 2780、`shot_rail` -20.0 / 2165、
+`explode` -20.9 / 1299、`level` -20.1 / 2265、`pickup` -17.9 / 1711，
+`tame_sfx.py --check` PASS。
+
+- 详见 [PESCHTA_COMPANION_RENDER.md](PESCHTA_COMPANION_RENDER.md)、
+  [AUDIO_1_2_SFX_TAME.md](AUDIO_1_2_SFX_TAME.md)。
+- 仍需实机：各模式各跑一局听普攻与爆炸的层次是否还够"有手感"。
+

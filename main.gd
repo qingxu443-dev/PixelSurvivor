@@ -1135,14 +1135,15 @@ func apply_touch_layout() -> void:
 			var fb: Button = form_buttons[i]
 			if not is_instance_valid(fb):
 				continue
-			var slot := Vector2(-(form_size.x + 4.0) + float(i) * (form_size.x + 4.0), -(STICK_RADIUS * 1.2 + 34.0))
+			# 上移一档：原来这一行正好压在左栏「旅伴/试炼」状态文字上，读不清。
+			var slot := Vector2(-(form_size.x + 4.0) + float(i) * (form_size.x + 4.0), -(STICK_RADIUS * 1.2 + 76.0))
 			fb.set_anchors_preset(Control.PRESET_TOP_LEFT)
 			fb.position = move_center + slot
 			fb.size = form_size
 		if is_instance_valid(companion_button):
 			var action_size := Vector2(64, 44)
 			companion_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
-			companion_button.position = move_center + Vector2(-(form_size.x + 4.0), -(STICK_RADIUS * 1.2 + 34.0) - action_size.y - 4.0)
+			companion_button.position = move_center + Vector2(-(form_size.x + 4.0), -(STICK_RADIUS * 1.2 + 76.0) - action_size.y - 4.0)
 			companion_button.size = action_size
 	# 群刃按钮：集火按钮正上方一档，月痕满时右手拇指可直接按到。
 	if is_instance_valid(burst_button):
@@ -9186,6 +9187,62 @@ func draw_boss_silhouette(e: Dictionary) -> void:
 	draw_rect(Rect2(at + Vector2(-size * 0.30, size * 0.56 + hover), Vector2(size * 0.14, size * 0.10)), Color("28414c"))
 	draw_rect(Rect2(at + Vector2(size * 0.16, size * 0.56 - hover), Vector2(size * 0.14, size * 0.10)), Color("28414c"))
 
+## 佩施塔旅伴：世界里的独立实体绘制（batch 14）。
+## 之前只有 HUD 的「旅伴 xx%」文字，世界里没有图形，实机表现就是"召唤物看不见"。
+## 三形态各自的剪影不同，便于一眼分辨当前形态；休眠态灰化并画虚线圈。
+func _draw_peschta_companion() -> void:
+	if hero != "peschta" or peschta_companion.is_empty():
+		return
+	var comp := peschta_companion
+	var form := str(comp.get("form", "guard"))
+	var dormant := bool(comp.get("dormant", false))
+	var p := Vector2(comp.get("pos", pos))
+	if p.distance_squared_to(Vector2.ZERO) < 1.0:
+		return
+	var alpha := 0.55 if dormant else 1.0
+	var at := p + Vector2(0.0, sin(time * 2.4 + 1.3) * 1.1)
+	# 牵引提示：离玩家较远时用三点虚线连回去，说明"这是我的旅伴"。
+	if not dormant and p.distance_to(pos) > 96.0:
+		var link := (p - pos).normalized()
+		for i in 3:
+			draw_circle(pos + link * (32.0 + 20.0 * float(i)), 1.0, Color(0.78, 0.92, 1.0, 0.22 * alpha))
+	draw_circle(p + Vector2(0, 11), 8.0, Color(0, 0, 0, 0.22 * alpha))
+	match form:
+		"lure":
+			# 引猎：悬浮灯芯，菱形本体 + 两粒绕行火星。
+			draw_circle(at, 9.0, Color(1.0, 0.72, 0.42, 0.16 * alpha))
+			draw_colored_polygon(PackedVector2Array([
+				at + Vector2(0, -8), at + Vector2(6, 0), at + Vector2(0, 8), at + Vector2(-6, 0),
+			]), Color(0.95, 0.60, 0.42, alpha))
+			box(at, 5, Color(1.0, 0.86, 0.62, alpha))
+			for i in 2:
+				var orbit := at + Vector2.from_angle(time * 2.2 + PI * float(i)) * 13.0
+				draw_circle(orbit, 1.8, Color(1.0, 0.74, 0.45, 0.85 * alpha))
+		"hunt":
+			# 狩猎：瘦长斗篷 + 弓，弓侧有一根弦，和守誓的方形剪影区分。
+			box(at + Vector2(0, 2), 12, Color(0.52, 0.66, 0.84, alpha))
+			box(at + Vector2(0, -8), 8, Color(0.80, 0.90, 1.0, alpha))
+			box(at + Vector2(-4, -13), 4, Color(0.62, 0.50, 0.78, alpha))
+			draw_arc(at + Vector2(6, 0), 8.0, -PI * 0.45, PI * 0.45, 10, Color(0.85, 0.92, 1.0, 0.9 * alpha), 1.5)
+			draw_line(at + Vector2(6, -6), at + Vector2(6, 6), Color(0.90, 0.95, 1.0, 0.5 * alpha), 1.0)
+		_:
+			# 守誓：盾卫，宽肩 + 正面盾牌（盾心一块暖色徽记）。
+			box(at + Vector2(0, 1), 15, Color(0.42, 0.55, 0.72, alpha))
+			box(at + Vector2(0, -8), 9, Color(0.78, 0.88, 0.98, alpha))
+			box(at + Vector2(0, 8), 11, Color(0.32, 0.42, 0.58, alpha))
+			draw_rect(Rect2((at + Vector2(-11, -6)).round(), Vector2(7, 14)), Color(0.62, 0.82, 0.96, alpha))
+			draw_rect(Rect2((at + Vector2(-9, -2)).round(), Vector2(3, 6)), Color(1.0, 0.92, 0.55, alpha))
+	var ratio := clampf(float(comp.get("hp", 0.0)) / maxf(float(comp.get("max_hp", 1.0)), 1.0), 0.0, 1.0)
+	var ring := Color(0.55, 0.90, 0.72, 0.9 * alpha) if not dormant else Color(0.70, 0.70, 0.74, 0.7)
+	draw_arc(at + Vector2(0, -18), 9.0, -PI * 0.5, -PI * 0.5 + TAU * ratio, 20, ring, 2.0)
+	if dormant:
+		for i in 6:
+			var a0 := TAU * float(i) / 6.0
+			draw_arc(at + Vector2(0, -18), 13.0, a0, a0 + 0.5, 6, Color(0.78, 0.78, 0.84, 0.55), 1.0)
+		for i in 3:
+			var ph := fmod(time * 0.7 + float(i) * 0.33, 1.0)
+			draw_circle(at + Vector2(0, -14.0 - ph * 14.0), 1.4, Color(0.80, 0.86, 0.95, 0.55 * (1.0 - ph)))
+
 func _draw() -> void:
 	draw_space()
 	if hero == "lappland" and lappland_focus_id != "":
@@ -9446,6 +9503,7 @@ func _draw() -> void:
 			draw_rect(Rect2(e.pos + Vector2(-32, 24), Vector2(8, 8)), Color("c34c66"))
 			draw_rect(Rect2(e.pos + Vector2(24, 24), Vector2(8, 8)), Color("c34c66"))
 
+	_draw_peschta_companion()
 	if hero != "":
 		draw_arc(pos, 14, 0, TAU, 24, Color(CHAR_COLOR(), 0.7), 1)
 		# 接触阴影 + 步伐起伏/侧倾：站桩时呼吸，移动时上下起伏，横向移动带一点倾斜。

@@ -295,3 +295,22 @@ Crisp 均为 CC BY 4.0，需署名**，不可笼统写作「全部 CC0」。
 `title.ogg`（Juhani Junkala 包，频谱平坦度 0.45+，实为嗡噪）、`world_facility_hum.ogg`
 （Kenney `engineCircular_003.ogg` 派生，谱心 3499 Hz）。复现与判定依据见
 [AUDIO_1_2_REMASTER.md](AUDIO_1_2_REMASTER.md)。
+
+## 自制音频补充（batch 14：交战音效降噪 / 挥砍重制）
+
+原始文件已归档到 `assets/audio/_source/pre_tame/`（只读留存），发行包里换成降噪版本；
+`swing.ogg` 直接换成合成波形。全部为自制处理，不新增第三方素材与署名义务。
+
+| 仓库文件 | 处理 | 仓库 SHA-256（前 12） |
+| --- | --- | --- |
+| `assets/audio/sfx/shot_mage.ogg` | 低通 6k + 削 3.2k/5.2k + RMS -16 dB | `d673fd15e09d` |
+| `assets/audio/sfx/shot_smg.ogg` | 低通 4.5k + 削 3.2k/5.2k + RMS -16 dB | `f8698137a89f` |
+| `assets/audio/sfx/shot_rail.ogg` | 低通 5k + 削 3.4k/5.6k + RMS -17 dB | `f5dca2845f6b` |
+| `assets/audio/sfx/explode.ogg` | 低通 6k + 削 3k/5.2k + RMS -17 dB | `b954df4c711b` |
+| `assets/audio/sfx/level.ogg` | 低通 6k + 削 3.2k/5.2k + RMS -18 dB | `529e4b7fbf03` |
+| `assets/audio/sfx/pickup.ogg` | 低通 7k + 削 3.2k + RMS -17 dB | `a30b23d9fd85` |
+| `assets/audio/sfx/swing.ogg` | 合成（1.4k→0.6k 暗扫频，0.16 s） | `83d2abb8975e` |
+
+复现：`python3 tools/audio_1_2/tame_sfx.py`（含 `--check` 阈值断言）。判定依据见
+[AUDIO_1_2_SFX_TAME.md](AUDIO_1_2_SFX_TAME.md)。
+
