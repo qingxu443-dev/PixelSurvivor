@@ -1,6 +1,6 @@
 name: Audio 1.2 patch
 
-# retry 3
+# retry 4
 # 一次性维护工作流：把逐挑战 BGM 与新角色音效接到 main.gd，
 # 跑新回归后再提交，并手动触发完整验证。
 
@@ -34,35 +34,21 @@ jobs:
       - name: Apply anchored patch
         run: python3 tools/apply_audio_1_2_patch.py
 
-      - name: Publish patch diagnostics
-        if: failure()
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name qingxu443-dev
-          git config user.email qingxu443-dev@users.noreply.github.com
-          git checkout -B audio-patch-report
-          git add -f audio_patch_report.txt || true
-          git commit -m "chore: audio patch report" || true
-          git push -f origin HEAD:audio-patch-report || true
-
       - name: Import and parse patched project
         shell: bash
         run: |
           set -euo pipefail
           godot --headless --editor --path . --quit 2>&1 | tee /tmp/warm.log || true
-          log="$(mktemp)"
-          godot --headless --editor --path . --quit 2>&1 | tee "$log"
-          bash tests/ci_strict_grep.sh "$log"
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/import.log
+          bash tests/ci_strict_grep.sh /tmp/import.log
 
       - name: Run 1.2 audio regression
         shell: bash
         run: |
           set -euo pipefail
-          log="$(mktemp)"
-          godot --headless --path . --script res://tests/audio_1_2_regression.gd 2>&1 | tee "$log"
-          grep -q "AUDIO 1.2 REGRESSION PASS" "$log"
-          if ! bash tests/ci_strict_grep.sh "$log" 'AUDIO 1.2 FAILURE:'; then
+          godot --headless --path . --script res://tests/audio_1_2_regression.gd 2>&1 | tee /tmp/audio.log
+          grep -q "AUDIO 1.2 REGRESSION PASS" /tmp/audio.log
+          if ! bash tests/ci_strict_grep.sh /tmp/audio.log 'AUDIO 1.2 FAILURE:'; then
             exit 1
           fi
 
@@ -70,9 +56,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          log="$(mktemp)"
-          godot --headless --path . --script res://tests/audio_manager_regression.gd 2>&1 | tee "$log"
-          grep -q "AUDIO MANAGER REGRESSION PASS" "$log"
+          godot --headless --path . --script res://tests/audio_manager_regression.gd 2>&1 | tee /tmp/audio_manager.log
+          grep -q "AUDIO MANAGER REGRESSION PASS" /tmp/audio_manager.log
 
       - name: Commit and push
         shell: bash
@@ -89,3 +74,23 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run godot-validation.yml --ref dev/1.2 || true
+
+      - name: Publish patch diagnostics
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "--- import tail ---"
+            tail -120 /tmp/import.log 2>/dev/null || true
+            echo "--- audio test tail ---"
+            tail -120 /tmp/audio.log 2>/dev/null || true
+            echo "--- audio manager tail ---"
+            tail -60 /tmp/audio_manager.log 2>/dev/null || true
+          } >> audio_patch_report.txt
+          git config user.name qingxu443-dev
+          git config user.email qingxu443-dev@users.noreply.github.com
+          git checkout -B audio-patch-report
+          git add -f audio_patch_report.txt
+          git commit -m "chore: audio patch report" || true
+          git push -f origin HEAD:audio-patch-report || true
