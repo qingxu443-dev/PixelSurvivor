@@ -1,26 +1,3681 @@
-diff --git a/main.gd b/main.gd
-index 5e847a5..ac9570a 100644
---- a/main.gd
-+++ b/main.gd
-@@ -2955,7 +2955,7 @@ func _peschta_resonance() -> void:
- 	if peschta_companion.is_empty() or bool(peschta_companion.get("dormant", false)):
- 		return
- 	var at := Vector2(peschta_companion.get("pos", pos))
--	PeschtaCompanion.heal(peschta_companion, float(peschta_companion["max_hp"]) * 0.08)
-+	PeschtaCompanion.heal_companion(peschta_companion, float(peschta_companion["max_hp"]) * 0.08)
- 	hurt_area(at, 110.0, power() * 0.60, 0.0, 0.0, "peschta_resonance")
- 	add_zone(at, 110.0, 0.0, 0.5, 0.0, 0.0, Color("bfe4ff"), "peschta_resonance")
- 	say("七友人共鸣！")
-diff --git a/systems/peschta_companion.gd b/systems/peschta_companion.gd
-index 209ff3a..79bf52f 100644
---- a/systems/peschta_companion.gd
-+++ b/systems/peschta_companion.gd
-@@ -325,7 +325,7 @@ static func on_kill(c: Dictionary) -> void:
- 	c["hunt_stacks"] = int(int(c.get("hunt_stacks", 0)) * 0.5)
- 
- 
--static func heal(c: Dictionary, amount: float) -> float:
-+static func heal_companion(c: Dictionary, amount: float) -> float:
- 	if bool(c.get("dormant", false)) or amount <= 0.0:
- 		return 0.0
- 	var before := float(c["hp"])
+diff --git a/assets/art_1_2/_batch11_contact.png.import b/assets/art_1_2/_batch11_contact.png.import
+new file mode 100644
+index 0000000..999e887
+--- /dev/null
++++ b/assets/art_1_2/_batch11_contact.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://txnlt1gu8att"
++path="res://.godot/imported/_batch11_contact.png-b3f6b701e76eaf0de8733915ec763b74.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/_batch11_contact.png"
++dest_files=["res://.godot/imported/_batch11_contact.png-b3f6b701e76eaf0de8733915ec763b74.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/_contact_sheet.png.import b/assets/art_1_2/_contact_sheet.png.import
+new file mode 100644
+index 0000000..2871f29
+--- /dev/null
++++ b/assets/art_1_2/_contact_sheet.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://wkbs34o87q4x"
++path="res://.godot/imported/_contact_sheet.png-622339c7721e2582abea397f7eab5bf5.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/_contact_sheet.png"
++dest_files=["res://.godot/imported/_contact_sheet.png-622339c7721e2582abea397f7eab5bf5.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/boss_furnace_overseer.png.import b/assets/art_1_2/boss_furnace_overseer.png.import
+new file mode 100644
+index 0000000..5fd7b6e
+--- /dev/null
++++ b/assets/art_1_2/boss_furnace_overseer.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dv78mr3qpowgc"
++path="res://.godot/imported/boss_furnace_overseer.png-f18e7c1a5d3bbf5e96097447acb22e8c.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/boss_furnace_overseer.png"
++dest_files=["res://.godot/imported/boss_furnace_overseer.png-f18e7c1a5d3bbf5e96097447acb22e8c.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/boss_furnace_overseer_sheet.png.import b/assets/art_1_2/boss_furnace_overseer_sheet.png.import
+new file mode 100644
+index 0000000..d02be86
+--- /dev/null
++++ b/assets/art_1_2/boss_furnace_overseer_sheet.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://djnuwvthpcyva"
++path="res://.godot/imported/boss_furnace_overseer_sheet.png-932981d254d8401b4dc04c692e72de4f.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/boss_furnace_overseer_sheet.png"
++dest_files=["res://.godot/imported/boss_furnace_overseer_sheet.png-932981d254d8401b4dc04c692e72de4f.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/boss_warden_zero_ai.png.import b/assets/art_1_2/boss_warden_zero_ai.png.import
+new file mode 100644
+index 0000000..29ad0bf
+--- /dev/null
++++ b/assets/art_1_2/boss_warden_zero_ai.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cg7tf603n2pqk"
++path="res://.godot/imported/boss_warden_zero_ai.png-986276601f28331c4f6d2eec7fc88831.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/boss_warden_zero_ai.png"
++dest_files=["res://.godot/imported/boss_warden_zero_ai.png-986276601f28331c4f6d2eec7fc88831.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/boss_warden_zero_ai_sheet.png.import b/assets/art_1_2/boss_warden_zero_ai_sheet.png.import
+new file mode 100644
+index 0000000..72a2f84
+--- /dev/null
++++ b/assets/art_1_2/boss_warden_zero_ai_sheet.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cvot0svte7yvx"
++path="res://.godot/imported/boss_warden_zero_ai_sheet.png-ff6564ccede28d52e2a38c26f10a364b.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/boss_warden_zero_ai_sheet.png"
++dest_files=["res://.godot/imported/boss_warden_zero_ai_sheet.png-ff6564ccede28d52e2a38c26f10a364b.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/building_ruin_1.png.import b/assets/art_1_2/building_ruin_1.png.import
+new file mode 100644
+index 0000000..f983a63
+--- /dev/null
++++ b/assets/art_1_2/building_ruin_1.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://h2dqluktdo2i"
++path="res://.godot/imported/building_ruin_1.png-a9c3754c8463f7f1003bdea5c8049d2b.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/building_ruin_1.png"
++dest_files=["res://.godot/imported/building_ruin_1.png-a9c3754c8463f7f1003bdea5c8049d2b.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/building_ruin_2.png.import b/assets/art_1_2/building_ruin_2.png.import
+new file mode 100644
+index 0000000..0878de9
+--- /dev/null
++++ b/assets/art_1_2/building_ruin_2.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://glivsgo6rfi7"
++path="res://.godot/imported/building_ruin_2.png-5b506750d4d46c98a651ce908d1f564c.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/building_ruin_2.png"
++dest_files=["res://.godot/imported/building_ruin_2.png-5b506750d4d46c98a651ce908d1f564c.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/evac_pad.png.import b/assets/art_1_2/evac_pad.png.import
+new file mode 100644
+index 0000000..db42199
+--- /dev/null
++++ b/assets/art_1_2/evac_pad.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dsa6usuw22yye"
++path="res://.godot/imported/evac_pad.png-9712ee449e01121e4184f4a48a51aff9.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/evac_pad.png"
++dest_files=["res://.godot/imported/evac_pad.png-9712ee449e01121e4184f4a48a51aff9.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_alarm_tower.png.import b/assets/art_1_2/facility_alarm_tower.png.import
+new file mode 100644
+index 0000000..36827a7
+--- /dev/null
++++ b/assets/art_1_2/facility_alarm_tower.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://1mbv2jabac38"
++path="res://.godot/imported/facility_alarm_tower.png-533af1f3b3543a60aec2846aa4c3b170.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_alarm_tower.png"
++dest_files=["res://.godot/imported/facility_alarm_tower.png-533af1f3b3543a60aec2846aa4c3b170.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_alarm_tower_active.png.import b/assets/art_1_2/facility_alarm_tower_active.png.import
+new file mode 100644
+index 0000000..0271219
+--- /dev/null
++++ b/assets/art_1_2/facility_alarm_tower_active.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bsmrpmph3v6g8"
++path="res://.godot/imported/facility_alarm_tower_active.png-9185735b275089b2a9c15b1bf928f9e0.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_alarm_tower_active.png"
++dest_files=["res://.godot/imported/facility_alarm_tower_active.png-9185735b275089b2a9c15b1bf928f9e0.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_alarm_tower_idle.png.import b/assets/art_1_2/facility_alarm_tower_idle.png.import
+new file mode 100644
+index 0000000..06f34c9
+--- /dev/null
++++ b/assets/art_1_2/facility_alarm_tower_idle.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://b7ue3dx2636j5"
++path="res://.godot/imported/facility_alarm_tower_idle.png-1ca043e1bad16476bc9c79280efdf744.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_alarm_tower_idle.png"
++dest_files=["res://.godot/imported/facility_alarm_tower_idle.png-1ca043e1bad16476bc9c79280efdf744.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_furnace_valve.png.import b/assets/art_1_2/facility_furnace_valve.png.import
+new file mode 100644
+index 0000000..4540351
+--- /dev/null
++++ b/assets/art_1_2/facility_furnace_valve.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cgaekn2k7o2d3"
++path="res://.godot/imported/facility_furnace_valve.png-4283fc86339dace7d1336189cef477eb.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_furnace_valve.png"
++dest_files=["res://.godot/imported/facility_furnace_valve.png-4283fc86339dace7d1336189cef477eb.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_furnace_valve_active.png.import b/assets/art_1_2/facility_furnace_valve_active.png.import
+new file mode 100644
+index 0000000..5243e5e
+--- /dev/null
++++ b/assets/art_1_2/facility_furnace_valve_active.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://1qx5n55sawdl"
++path="res://.godot/imported/facility_furnace_valve_active.png-ffb3cfa87059f7b4944b8e577c30eb34.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_furnace_valve_active.png"
++dest_files=["res://.godot/imported/facility_furnace_valve_active.png-ffb3cfa87059f7b4944b8e577c30eb34.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_furnace_valve_idle.png.import b/assets/art_1_2/facility_furnace_valve_idle.png.import
+new file mode 100644
+index 0000000..c4d6bad
+--- /dev/null
++++ b/assets/art_1_2/facility_furnace_valve_idle.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dkx6p5stvft8l"
++path="res://.godot/imported/facility_furnace_valve_idle.png-acc57c8a77b2acbab680eb9527b4d134.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_furnace_valve_idle.png"
++dest_files=["res://.godot/imported/facility_furnace_valve_idle.png-acc57c8a77b2acbab680eb9527b4d134.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_jam_zone.png.import b/assets/art_1_2/facility_jam_zone.png.import
+new file mode 100644
+index 0000000..d7e525b
+--- /dev/null
++++ b/assets/art_1_2/facility_jam_zone.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bbckmox3oiqht"
++path="res://.godot/imported/facility_jam_zone.png-673cc924814b0280f0859e0fa48f31a8.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_jam_zone.png"
++dest_files=["res://.godot/imported/facility_jam_zone.png-673cc924814b0280f0859e0fa48f31a8.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_jam_zone_active.png.import b/assets/art_1_2/facility_jam_zone_active.png.import
+new file mode 100644
+index 0000000..6bf2f6f
+--- /dev/null
++++ b/assets/art_1_2/facility_jam_zone_active.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://b0nxbwvhc4r0q"
++path="res://.godot/imported/facility_jam_zone_active.png-7780a6913db36fbe431e56e652669152.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_jam_zone_active.png"
++dest_files=["res://.godot/imported/facility_jam_zone_active.png-7780a6913db36fbe431e56e652669152.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_jam_zone_idle.png.import b/assets/art_1_2/facility_jam_zone_idle.png.import
+new file mode 100644
+index 0000000..9bd2fac
+--- /dev/null
++++ b/assets/art_1_2/facility_jam_zone_idle.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bu3k4m3mf67k1"
++path="res://.godot/imported/facility_jam_zone_idle.png-4668f366c576ada33a22a6830af57b74.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_jam_zone_idle.png"
++dest_files=["res://.godot/imported/facility_jam_zone_idle.png-4668f366c576ada33a22a6830af57b74.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_power_node.png.import b/assets/art_1_2/facility_power_node.png.import
+new file mode 100644
+index 0000000..9eb9baa
+--- /dev/null
++++ b/assets/art_1_2/facility_power_node.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cxiei1casupf2"
++path="res://.godot/imported/facility_power_node.png-8e9a6afe2efeb5944ed54b48a240cc32.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_power_node.png"
++dest_files=["res://.godot/imported/facility_power_node.png-8e9a6afe2efeb5944ed54b48a240cc32.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_power_node_active.png.import b/assets/art_1_2/facility_power_node_active.png.import
+new file mode 100644
+index 0000000..df5a509
+--- /dev/null
++++ b/assets/art_1_2/facility_power_node_active.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dn4i24hl4h67v"
++path="res://.godot/imported/facility_power_node_active.png-9059e1fe568a2031a7bc89374d32e2e3.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_power_node_active.png"
++dest_files=["res://.godot/imported/facility_power_node_active.png-9059e1fe568a2031a7bc89374d32e2e3.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_power_node_idle.png.import b/assets/art_1_2/facility_power_node_idle.png.import
+new file mode 100644
+index 0000000..fd30100
+--- /dev/null
++++ b/assets/art_1_2/facility_power_node_idle.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cep58k4smk0t0"
++path="res://.godot/imported/facility_power_node_idle.png-a70688645d4f6507016a68e6edb1ded7.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_power_node_idle.png"
++dest_files=["res://.godot/imported/facility_power_node_idle.png-a70688645d4f6507016a68e6edb1ded7.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_surveillance_terminal.png.import b/assets/art_1_2/facility_surveillance_terminal.png.import
+new file mode 100644
+index 0000000..f2d5461
+--- /dev/null
++++ b/assets/art_1_2/facility_surveillance_terminal.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bobsp50duy35u"
++path="res://.godot/imported/facility_surveillance_terminal.png-593dde1e42a5e86f51f0b11f36916824.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_surveillance_terminal.png"
++dest_files=["res://.godot/imported/facility_surveillance_terminal.png-593dde1e42a5e86f51f0b11f36916824.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_surveillance_terminal_active.png.import b/assets/art_1_2/facility_surveillance_terminal_active.png.import
+new file mode 100644
+index 0000000..be2e7c5
+--- /dev/null
++++ b/assets/art_1_2/facility_surveillance_terminal_active.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://b2y3oyxo1yydp"
++path="res://.godot/imported/facility_surveillance_terminal_active.png-a358dfd6bd1bb1e2b4d23db81715edc7.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_surveillance_terminal_active.png"
++dest_files=["res://.godot/imported/facility_surveillance_terminal_active.png-a358dfd6bd1bb1e2b4d23db81715edc7.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_surveillance_terminal_idle.png.import b/assets/art_1_2/facility_surveillance_terminal_idle.png.import
+new file mode 100644
+index 0000000..15d9883
+--- /dev/null
++++ b/assets/art_1_2/facility_surveillance_terminal_idle.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cx2gkrt5e7ifd"
++path="res://.godot/imported/facility_surveillance_terminal_idle.png-e44065924ca302644ded88411ca3d1a3.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_surveillance_terminal_idle.png"
++dest_files=["res://.godot/imported/facility_surveillance_terminal_idle.png-e44065924ca302644ded88411ca3d1a3.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_transfer_point.png.import b/assets/art_1_2/facility_transfer_point.png.import
+new file mode 100644
+index 0000000..1cfc7c5
+--- /dev/null
++++ b/assets/art_1_2/facility_transfer_point.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://2bji3uflcpa4"
++path="res://.godot/imported/facility_transfer_point.png-be26b67059f57d9187f47b53fd7c535a.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_transfer_point.png"
++dest_files=["res://.godot/imported/facility_transfer_point.png-be26b67059f57d9187f47b53fd7c535a.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_transfer_point_active.png.import b/assets/art_1_2/facility_transfer_point_active.png.import
+new file mode 100644
+index 0000000..e82ae40
+--- /dev/null
++++ b/assets/art_1_2/facility_transfer_point_active.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://8oi5sarplrb1"
++path="res://.godot/imported/facility_transfer_point_active.png-45c6cc5f625a57162ba4e11295f798c2.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_transfer_point_active.png"
++dest_files=["res://.godot/imported/facility_transfer_point_active.png-45c6cc5f625a57162ba4e11295f798c2.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/facility_transfer_point_idle.png.import b/assets/art_1_2/facility_transfer_point_idle.png.import
+new file mode 100644
+index 0000000..057e833
+--- /dev/null
++++ b/assets/art_1_2/facility_transfer_point_idle.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cbwjpe51vhvja"
++path="res://.godot/imported/facility_transfer_point_idle.png-80eff468dc4603a10a8d0b64a9819f4d.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/facility_transfer_point_idle.png"
++dest_files=["res://.godot/imported/facility_transfer_point_idle.png-80eff468dc4603a10a8d0b64a9819f4d.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/floor_city.png.import b/assets/art_1_2/floor_city.png.import
+new file mode 100644
+index 0000000..5b8468e
+--- /dev/null
++++ b/assets/art_1_2/floor_city.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://ds5js5yhaj5yo"
++path="res://.godot/imported/floor_city.png-9e7cd9c03cb177af66027d8210e14e88.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/floor_city.png"
++dest_files=["res://.godot/imported/floor_city.png-9e7cd9c03cb177af66027d8210e14e88.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/floor_city_b.png.import b/assets/art_1_2/floor_city_b.png.import
+new file mode 100644
+index 0000000..5fe26bc
+--- /dev/null
++++ b/assets/art_1_2/floor_city_b.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://uwt6bd2wqlir"
++path="res://.godot/imported/floor_city_b.png-6e2eb16f1de76cc9f471835eb38c51e7.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/floor_city_b.png"
++dest_files=["res://.godot/imported/floor_city_b.png-6e2eb16f1de76cc9f471835eb38c51e7.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/floor_industrial.png.import b/assets/art_1_2/floor_industrial.png.import
+new file mode 100644
+index 0000000..42cc58e
+--- /dev/null
++++ b/assets/art_1_2/floor_industrial.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://c5hhnvufijv5h"
++path="res://.godot/imported/floor_industrial.png-9a779b19d579bcf40c1c950f3e12bd5f.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/floor_industrial.png"
++dest_files=["res://.godot/imported/floor_industrial.png-9a779b19d579bcf40c1c950f3e12bd5f.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/floor_industrial_b.png.import b/assets/art_1_2/floor_industrial_b.png.import
+new file mode 100644
+index 0000000..99e0e8c
+--- /dev/null
++++ b/assets/art_1_2/floor_industrial_b.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://b1ym2p7dxunuo"
++path="res://.godot/imported/floor_industrial_b.png-b95f4e39d2248223407b0648e1424e24.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/floor_industrial_b.png"
++dest_files=["res://.godot/imported/floor_industrial_b.png-b95f4e39d2248223407b0648e1424e24.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_back.png.import b/assets/art_1_2/icon_back.png.import
+new file mode 100644
+index 0000000..7d20478
+--- /dev/null
++++ b/assets/art_1_2/icon_back.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dlnr84ny5i77v"
++path="res://.godot/imported/icon_back.png-c16d9c56f114fe3fa2c9a7f306d68a27.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_back.png"
++dest_files=["res://.godot/imported/icon_back.png-c16d9c56f114fe3fa2c9a7f306d68a27.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_bag.png.import b/assets/art_1_2/icon_bag.png.import
+new file mode 100644
+index 0000000..a1678cb
+--- /dev/null
++++ b/assets/art_1_2/icon_bag.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cvn46c0o70sxd"
++path="res://.godot/imported/icon_bag.png-99d1949d79a236fca4e72c5fab202dd5.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_bag.png"
++dest_files=["res://.godot/imported/icon_bag.png-99d1949d79a236fca4e72c5fab202dd5.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_bolt.png.import b/assets/art_1_2/icon_bolt.png.import
+new file mode 100644
+index 0000000..60d962a
+--- /dev/null
++++ b/assets/art_1_2/icon_bolt.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dx3hs53avirme"
++path="res://.godot/imported/icon_bolt.png-f89dd34918d1b3560c98a423c69c81a7.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_bolt.png"
++dest_files=["res://.godot/imported/icon_bolt.png-f89dd34918d1b3560c98a423c69c81a7.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_book.png.import b/assets/art_1_2/icon_book.png.import
+new file mode 100644
+index 0000000..af61b00
+--- /dev/null
++++ b/assets/art_1_2/icon_book.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dx75gf8jddct2"
++path="res://.godot/imported/icon_book.png-309b029a478665e84917950abffcf3eb.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_book.png"
++dest_files=["res://.godot/imported/icon_book.png-309b029a478665e84917950abffcf3eb.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_burst.png.import b/assets/art_1_2/icon_burst.png.import
+new file mode 100644
+index 0000000..008dc12
+--- /dev/null
++++ b/assets/art_1_2/icon_burst.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dr85gongtgyyg"
++path="res://.godot/imported/icon_burst.png-a52192d7ee74240044e8a60eab188937.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_burst.png"
++dest_files=["res://.godot/imported/icon_burst.png-a52192d7ee74240044e8a60eab188937.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_close.png.import b/assets/art_1_2/icon_close.png.import
+new file mode 100644
+index 0000000..fe5459c
+--- /dev/null
++++ b/assets/art_1_2/icon_close.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://7qpyxptmbmgl"
++path="res://.godot/imported/icon_close.png-40d9e6cf7dd49196304d136402389561.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_close.png"
++dest_files=["res://.godot/imported/icon_close.png-40d9e6cf7dd49196304d136402389561.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_coin.png.import b/assets/art_1_2/icon_coin.png.import
+new file mode 100644
+index 0000000..65c2acb
+--- /dev/null
++++ b/assets/art_1_2/icon_coin.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bqfpqsgcjy2ys"
++path="res://.godot/imported/icon_coin.png-a9f9e9643e006a8b7ba0bdc2ecccb202.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_coin.png"
++dest_files=["res://.godot/imported/icon_coin.png-a9f9e9643e006a8b7ba0bdc2ecccb202.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_decoy.png.import b/assets/art_1_2/icon_decoy.png.import
+new file mode 100644
+index 0000000..2fbc18e
+--- /dev/null
++++ b/assets/art_1_2/icon_decoy.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bgfw0pp26l1lt"
++path="res://.godot/imported/icon_decoy.png-1655b88b22d9df6ea77c6d70c26c965d.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_decoy.png"
++dest_files=["res://.godot/imported/icon_decoy.png-1655b88b22d9df6ea77c6d70c26c965d.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_focus.png.import b/assets/art_1_2/icon_focus.png.import
+new file mode 100644
+index 0000000..76992b0
+--- /dev/null
++++ b/assets/art_1_2/icon_focus.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bqovw861as4u1"
++path="res://.godot/imported/icon_focus.png-120389683f5e83268cba4096cdceccb5.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_focus.png"
++dest_files=["res://.godot/imported/icon_focus.png-120389683f5e83268cba4096cdceccb5.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_heart.png.import b/assets/art_1_2/icon_heart.png.import
+new file mode 100644
+index 0000000..a597aad
+--- /dev/null
++++ b/assets/art_1_2/icon_heart.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://chvrsx3t870aj"
++path="res://.godot/imported/icon_heart.png-2b9352d484a315a9975fb9f8308a8638.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_heart.png"
++dest_files=["res://.godot/imported/icon_heart.png-2b9352d484a315a9975fb9f8308a8638.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_interact.png.import b/assets/art_1_2/icon_interact.png.import
+new file mode 100644
+index 0000000..d09f4e5
+--- /dev/null
++++ b/assets/art_1_2/icon_interact.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cjuaigbsiv8eg"
++path="res://.godot/imported/icon_interact.png-553744b5b6e00854df77e07b5bd82ac7.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_interact.png"
++dest_files=["res://.godot/imported/icon_interact.png-553744b5b6e00854df77e07b5bd82ac7.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_lock.png.import b/assets/art_1_2/icon_lock.png.import
+new file mode 100644
+index 0000000..d7b42d4
+--- /dev/null
++++ b/assets/art_1_2/icon_lock.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://t5e6504s7ev8"
++path="res://.godot/imported/icon_lock.png-611466dbd40a650f64208805472237f6.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_lock.png"
++dest_files=["res://.godot/imported/icon_lock.png-611466dbd40a650f64208805472237f6.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_map.png.import b/assets/art_1_2/icon_map.png.import
+new file mode 100644
+index 0000000..62970fc
+--- /dev/null
++++ b/assets/art_1_2/icon_map.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bt8lk6ddrmr1f"
++path="res://.godot/imported/icon_map.png-1a5af1273cb500c22eddef87b0211db0.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_map.png"
++dest_files=["res://.godot/imported/icon_map.png-1a5af1273cb500c22eddef87b0211db0.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_pause.png.import b/assets/art_1_2/icon_pause.png.import
+new file mode 100644
+index 0000000..0b43111
+--- /dev/null
++++ b/assets/art_1_2/icon_pause.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://ckehgqqtgx5y8"
++path="res://.godot/imported/icon_pause.png-9fcdbd03d4de45fbb8ed035442c7c388.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_pause.png"
++dest_files=["res://.godot/imported/icon_pause.png-9fcdbd03d4de45fbb8ed035442c7c388.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_play.png.import b/assets/art_1_2/icon_play.png.import
+new file mode 100644
+index 0000000..ecf290a
+--- /dev/null
++++ b/assets/art_1_2/icon_play.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://c0kjrgeli0tsp"
++path="res://.godot/imported/icon_play.png-8ad53f63a402359177be62014e7e28c9.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_play.png"
++dest_files=["res://.godot/imported/icon_play.png-8ad53f63a402359177be62014e7e28c9.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_recall.png.import b/assets/art_1_2/icon_recall.png.import
+new file mode 100644
+index 0000000..1011e44
+--- /dev/null
++++ b/assets/art_1_2/icon_recall.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dwo4wkmngvrce"
++path="res://.godot/imported/icon_recall.png-6e69bbee9e98e4033a3b43d97cdea8b3.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_recall.png"
++dest_files=["res://.godot/imported/icon_recall.png-6e69bbee9e98e4033a3b43d97cdea8b3.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_restart.png.import b/assets/art_1_2/icon_restart.png.import
+new file mode 100644
+index 0000000..4ee2ca2
+--- /dev/null
++++ b/assets/art_1_2/icon_restart.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://0c1o1dclbm7k"
++path="res://.godot/imported/icon_restart.png-5b6144b69779b8a7e49f433659dcfad9.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_restart.png"
++dest_files=["res://.godot/imported/icon_restart.png-5b6144b69779b8a7e49f433659dcfad9.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_retreat.png.import b/assets/art_1_2/icon_retreat.png.import
+new file mode 100644
+index 0000000..36341f3
+--- /dev/null
++++ b/assets/art_1_2/icon_retreat.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://by46eeexbbdvy"
++path="res://.godot/imported/icon_retreat.png-6e0a7e6cbccbed939ee79402a0c3f7c7.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_retreat.png"
++dest_files=["res://.godot/imported/icon_retreat.png-6e0a7e6cbccbed939ee79402a0c3f7c7.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_settings.png.import b/assets/art_1_2/icon_settings.png.import
+new file mode 100644
+index 0000000..6d4aba1
+--- /dev/null
++++ b/assets/art_1_2/icon_settings.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cpgu2xhrhnsya"
++path="res://.godot/imported/icon_settings.png-850d43c8d6ff4c83b113ba6f23164881.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_settings.png"
++dest_files=["res://.godot/imported/icon_settings.png-850d43c8d6ff4c83b113ba6f23164881.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_skull.png.import b/assets/art_1_2/icon_skull.png.import
+new file mode 100644
+index 0000000..5ae56f8
+--- /dev/null
++++ b/assets/art_1_2/icon_skull.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dri18f8w3j6j5"
++path="res://.godot/imported/icon_skull.png-b9f180deea9b51d3daf8707362586ae6.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_skull.png"
++dest_files=["res://.godot/imported/icon_skull.png-b9f180deea9b51d3daf8707362586ae6.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_star.png.import b/assets/art_1_2/icon_star.png.import
+new file mode 100644
+index 0000000..4dba0d9
+--- /dev/null
++++ b/assets/art_1_2/icon_star.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://b7gtar5sxi4u6"
++path="res://.godot/imported/icon_star.png-46c12ff1b2fa21a8d3462a26ad226788.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_star.png"
++dest_files=["res://.godot/imported/icon_star.png-46c12ff1b2fa21a8d3462a26ad226788.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/icon_volume.png.import b/assets/art_1_2/icon_volume.png.import
+new file mode 100644
+index 0000000..d85f7ac
+--- /dev/null
++++ b/assets/art_1_2/icon_volume.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://3qpedtoxhqkp"
++path="res://.godot/imported/icon_volume.png-e67135c3430bf219f0621207a8008b61.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/icon_volume.png"
++dest_files=["res://.godot/imported/icon_volume.png-e67135c3430bf219f0621207a8008b61.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/machine_wreck.png.import b/assets/art_1_2/machine_wreck.png.import
+new file mode 100644
+index 0000000..b30b2b9
+--- /dev/null
++++ b/assets/art_1_2/machine_wreck.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bm8814wegt4i3"
++path="res://.godot/imported/machine_wreck.png-fe03838f5a2f0b0880ec5cda23b2d30b.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/machine_wreck.png"
++dest_files=["res://.godot/imported/machine_wreck.png-fe03838f5a2f0b0880ec5cda23b2d30b.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/prop_barrel.png.import b/assets/art_1_2/prop_barrel.png.import
+new file mode 100644
+index 0000000..fe61c3a
+--- /dev/null
++++ b/assets/art_1_2/prop_barrel.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cb3j2xrh1jumc"
++path="res://.godot/imported/prop_barrel.png-35cd6753aae625dbd23ba9acf97d66e0.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/prop_barrel.png"
++dest_files=["res://.godot/imported/prop_barrel.png-35cd6753aae625dbd23ba9acf97d66e0.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/prop_crate.png.import b/assets/art_1_2/prop_crate.png.import
+new file mode 100644
+index 0000000..46be787
+--- /dev/null
++++ b/assets/art_1_2/prop_crate.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dvlama6rr6l7s"
++path="res://.godot/imported/prop_crate.png-995adcc51c093716b52cbfc0ae8495e9.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/prop_crate.png"
++dest_files=["res://.godot/imported/prop_crate.png-995adcc51c093716b52cbfc0ae8495e9.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/prop_pipe.png.import b/assets/art_1_2/prop_pipe.png.import
+new file mode 100644
+index 0000000..8611b74
+--- /dev/null
++++ b/assets/art_1_2/prop_pipe.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bn2a2ndu8c83m"
++path="res://.godot/imported/prop_pipe.png-50043f0310c5b22b8079220e1305e127.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/prop_pipe.png"
++dest_files=["res://.godot/imported/prop_pipe.png-50043f0310c5b22b8079220e1305e127.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/prop_rubble.png.import b/assets/art_1_2/prop_rubble.png.import
+new file mode 100644
+index 0000000..324f91b
+--- /dev/null
++++ b/assets/art_1_2/prop_rubble.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://byxnltqv7phc6"
++path="res://.godot/imported/prop_rubble.png-97a0ca9752c2c67f75b6a0cf97b058e1.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/prop_rubble.png"
++dest_files=["res://.godot/imported/prop_rubble.png-97a0ca9752c2c67f75b6a0cf97b058e1.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/prop_sign.png.import b/assets/art_1_2/prop_sign.png.import
+new file mode 100644
+index 0000000..18c59e2
+--- /dev/null
++++ b/assets/art_1_2/prop_sign.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cuxdsarekvntq"
++path="res://.godot/imported/prop_sign.png-9ec7309c4f85c819af9ad62288ca204a.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/prop_sign.png"
++dest_files=["res://.godot/imported/prop_sign.png-9ec7309c4f85c819af9ad62288ca204a.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/prop_vent.png.import b/assets/art_1_2/prop_vent.png.import
+new file mode 100644
+index 0000000..f61cf41
+--- /dev/null
++++ b/assets/art_1_2/prop_vent.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bo43kp5urtw5d"
++path="res://.godot/imported/prop_vent.png-74f96a12935de32a991f2edeb523aa6b.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/prop_vent.png"
++dest_files=["res://.godot/imported/prop_vent.png-74f96a12935de32a991f2edeb523aa6b.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/wall_cap_city.png.import b/assets/art_1_2/wall_cap_city.png.import
+new file mode 100644
+index 0000000..38e2c94
+--- /dev/null
++++ b/assets/art_1_2/wall_cap_city.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://c33es0hf7jya0"
++path="res://.godot/imported/wall_cap_city.png-74ebe83e3593b7373b3f771685958ec9.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/wall_cap_city.png"
++dest_files=["res://.godot/imported/wall_cap_city.png-74ebe83e3593b7373b3f771685958ec9.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/wall_cap_industrial.png.import b/assets/art_1_2/wall_cap_industrial.png.import
+new file mode 100644
+index 0000000..9c4903d
+--- /dev/null
++++ b/assets/art_1_2/wall_cap_industrial.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://ds3wak8esv3oh"
++path="res://.godot/imported/wall_cap_industrial.png-a3164bf137ca69a9b0770d7ed2e81bfc.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/wall_cap_industrial.png"
++dest_files=["res://.godot/imported/wall_cap_industrial.png-a3164bf137ca69a9b0770d7ed2e81bfc.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/wall_city.png.import b/assets/art_1_2/wall_city.png.import
+new file mode 100644
+index 0000000..13316aa
+--- /dev/null
++++ b/assets/art_1_2/wall_city.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://ch6sdbaqupitv"
++path="res://.godot/imported/wall_city.png-86f6e27c2ad516b488954e5966e1d5a8.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/wall_city.png"
++dest_files=["res://.godot/imported/wall_city.png-86f6e27c2ad516b488954e5966e1d5a8.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/wall_city_broken.png.import b/assets/art_1_2/wall_city_broken.png.import
+new file mode 100644
+index 0000000..a5340e6
+--- /dev/null
++++ b/assets/art_1_2/wall_city_broken.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://jf4kij5nou78"
++path="res://.godot/imported/wall_city_broken.png-2e46c7369c4d93706cd9931fe3d5d195.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/wall_city_broken.png"
++dest_files=["res://.godot/imported/wall_city_broken.png-2e46c7369c4d93706cd9931fe3d5d195.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/wall_industrial.png.import b/assets/art_1_2/wall_industrial.png.import
+new file mode 100644
+index 0000000..65c400e
+--- /dev/null
++++ b/assets/art_1_2/wall_industrial.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://ck34wmx7j6fm7"
++path="res://.godot/imported/wall_industrial.png-a9fdbee861bb74108a9d64e02f03d9d2.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/wall_industrial.png"
++dest_files=["res://.godot/imported/wall_industrial.png-a9fdbee861bb74108a9d64e02f03d9d2.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/art_1_2/wall_industrial_broken.png.import b/assets/art_1_2/wall_industrial_broken.png.import
+new file mode 100644
+index 0000000..8881252
+--- /dev/null
++++ b/assets/art_1_2/wall_industrial_broken.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cac4ckmp32t5p"
++path="res://.godot/imported/wall_industrial_broken.png-f20b1e5b61dc838726990b4fe828f349.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/art_1_2/wall_industrial_broken.png"
++dest_files=["res://.godot/imported/wall_industrial_broken.png-f20b1e5b61dc838726990b4fe828f349.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/audio/_source/pre_tame/explode.ogg.import b/assets/audio/_source/pre_tame/explode.ogg.import
+new file mode 100644
+index 0000000..1a59d2f
+--- /dev/null
++++ b/assets/audio/_source/pre_tame/explode.ogg.import
+@@ -0,0 +1,19 @@
++[remap]
++
++importer="oggvorbisstr"
++type="AudioStreamOggVorbis"
++uid="uid://c5cpo8kfeyof5"
++path="res://.godot/imported/explode.ogg-c632be6b3f820c5d238767526583afb4.oggvorbisstr"
++
++[deps]
++
++source_file="res://assets/audio/_source/pre_tame/explode.ogg"
++dest_files=["res://.godot/imported/explode.ogg-c632be6b3f820c5d238767526583afb4.oggvorbisstr"]
++
++[params]
++
++loop=false
++loop_offset=0
++bpm=0
++beat_count=0
++bar_beats=4
+diff --git a/assets/audio/_source/pre_tame/level.ogg.import b/assets/audio/_source/pre_tame/level.ogg.import
+new file mode 100644
+index 0000000..12ba3f9
+--- /dev/null
++++ b/assets/audio/_source/pre_tame/level.ogg.import
+@@ -0,0 +1,19 @@
++[remap]
++
++importer="oggvorbisstr"
++type="AudioStreamOggVorbis"
++uid="uid://lgow5gqn5ugq"
++path="res://.godot/imported/level.ogg-88b2ceb3dcd00d0794a963f93adb92c7.oggvorbisstr"
++
++[deps]
++
++source_file="res://assets/audio/_source/pre_tame/level.ogg"
++dest_files=["res://.godot/imported/level.ogg-88b2ceb3dcd00d0794a963f93adb92c7.oggvorbisstr"]
++
++[params]
++
++loop=false
++loop_offset=0
++bpm=0
++beat_count=0
++bar_beats=4
+diff --git a/assets/audio/_source/pre_tame/pickup.ogg.import b/assets/audio/_source/pre_tame/pickup.ogg.import
+new file mode 100644
+index 0000000..da90c55
+--- /dev/null
++++ b/assets/audio/_source/pre_tame/pickup.ogg.import
+@@ -0,0 +1,19 @@
++[remap]
++
++importer="oggvorbisstr"
++type="AudioStreamOggVorbis"
++uid="uid://dl22vcam780xi"
++path="res://.godot/imported/pickup.ogg-d5794948472996734878639237f0f4ef.oggvorbisstr"
++
++[deps]
++
++source_file="res://assets/audio/_source/pre_tame/pickup.ogg"
++dest_files=["res://.godot/imported/pickup.ogg-d5794948472996734878639237f0f4ef.oggvorbisstr"]
++
++[params]
++
++loop=false
++loop_offset=0
++bpm=0
++beat_count=0
++bar_beats=4
+diff --git a/assets/audio/_source/pre_tame/shot_mage.ogg.import b/assets/audio/_source/pre_tame/shot_mage.ogg.import
+new file mode 100644
+index 0000000..c1147e8
+--- /dev/null
++++ b/assets/audio/_source/pre_tame/shot_mage.ogg.import
+@@ -0,0 +1,19 @@
++[remap]
++
++importer="oggvorbisstr"
++type="AudioStreamOggVorbis"
++uid="uid://c1soclbluehc6"
++path="res://.godot/imported/shot_mage.ogg-d1c891be02b425158e534f7d0473d959.oggvorbisstr"
++
++[deps]
++
++source_file="res://assets/audio/_source/pre_tame/shot_mage.ogg"
++dest_files=["res://.godot/imported/shot_mage.ogg-d1c891be02b425158e534f7d0473d959.oggvorbisstr"]
++
++[params]
++
++loop=false
++loop_offset=0
++bpm=0
++beat_count=0
++bar_beats=4
+diff --git a/assets/audio/_source/pre_tame/shot_rail.ogg.import b/assets/audio/_source/pre_tame/shot_rail.ogg.import
+new file mode 100644
+index 0000000..351fa0e
+--- /dev/null
++++ b/assets/audio/_source/pre_tame/shot_rail.ogg.import
+@@ -0,0 +1,19 @@
++[remap]
++
++importer="oggvorbisstr"
++type="AudioStreamOggVorbis"
++uid="uid://lmdocersatdv"
++path="res://.godot/imported/shot_rail.ogg-98b0ccc4124a7ec68190dfcba2aafd31.oggvorbisstr"
++
++[deps]
++
++source_file="res://assets/audio/_source/pre_tame/shot_rail.ogg"
++dest_files=["res://.godot/imported/shot_rail.ogg-98b0ccc4124a7ec68190dfcba2aafd31.oggvorbisstr"]
++
++[params]
++
++loop=false
++loop_offset=0
++bpm=0
++beat_count=0
++bar_beats=4
+diff --git a/assets/audio/_source/pre_tame/shot_smg.ogg.import b/assets/audio/_source/pre_tame/shot_smg.ogg.import
+new file mode 100644
+index 0000000..245b07c
+--- /dev/null
++++ b/assets/audio/_source/pre_tame/shot_smg.ogg.import
+@@ -0,0 +1,19 @@
++[remap]
++
++importer="oggvorbisstr"
++type="AudioStreamOggVorbis"
++uid="uid://3fm77xbp53sd"
++path="res://.godot/imported/shot_smg.ogg-7a62594dae2eeb771d08965969168f88.oggvorbisstr"
++
++[deps]
++
++source_file="res://assets/audio/_source/pre_tame/shot_smg.ogg"
++dest_files=["res://.godot/imported/shot_smg.ogg-7a62594dae2eeb771d08965969168f88.oggvorbisstr"]
++
++[params]
++
++loop=false
++loop_offset=0
++bpm=0
++beat_count=0
++bar_beats=4
+diff --git a/assets/audio/_source/pre_tame/swing.ogg.import b/assets/audio/_source/pre_tame/swing.ogg.import
+new file mode 100644
+index 0000000..213f81c
+--- /dev/null
++++ b/assets/audio/_source/pre_tame/swing.ogg.import
+@@ -0,0 +1,19 @@
++[remap]
++
++importer="oggvorbisstr"
++type="AudioStreamOggVorbis"
++uid="uid://b5v6h5p1vnqmx"
++path="res://.godot/imported/swing.ogg-46a52608b870c73c66a8d27c0f6171f1.oggvorbisstr"
++
++[deps]
++
++source_file="res://assets/audio/_source/pre_tame/swing.ogg"
++dest_files=["res://.godot/imported/swing.ogg-46a52608b870c73c66a8d27c0f6171f1.oggvorbisstr"]
++
++[params]
++
++loop=false
++loop_offset=0
++bpm=0
++beat_count=0
++bar_beats=4
+diff --git a/assets/audio/sfx/lappland_burst.ogg.import b/assets/audio/sfx/lappland_burst.ogg.import
+new file mode 100644
+index 0000000..96db6c3
+--- /dev/null
++++ b/assets/audio/sfx/lappland_burst.ogg.import
+@@ -0,0 +1,19 @@
++[remap]
++
++importer="oggvorbisstr"
++type="AudioStreamOggVorbis"
++uid="uid://c600hq8furv3e"
++path="res://.godot/imported/lappland_burst.ogg-56074f3e742d77bdfbc30a42bcaee72b.oggvorbisstr"
++
++[deps]
++
++source_file="res://assets/audio/sfx/lappland_burst.ogg"
++dest_files=["res://.godot/imported/lappland_burst.ogg-56074f3e742d77bdfbc30a42bcaee72b.oggvorbisstr"]
++
++[params]
++
++loop=false
++loop_offset=0
++bpm=0
++beat_count=0
++bar_beats=4
+diff --git a/assets/audio/sfx/lappland_burst_end.ogg.import b/assets/audio/sfx/lappland_burst_end.ogg.import
+new file mode 100644
+index 0000000..df2ec07
+--- /dev/null
++++ b/assets/audio/sfx/lappland_burst_end.ogg.import
+@@ -0,0 +1,19 @@
++[remap]
++
++importer="oggvorbisstr"
++type="AudioStreamOggVorbis"
++uid="uid://cotd3fuui55ea"
++path="res://.godot/imported/lappland_burst_end.ogg-584decc436c4706cfbcb65a39609b7c4.oggvorbisstr"
++
++[deps]
++
++source_file="res://assets/audio/sfx/lappland_burst_end.ogg"
++dest_files=["res://.godot/imported/lappland_burst_end.ogg-584decc436c4706cfbcb65a39609b7c4.oggvorbisstr"]
++
++[params]
++
++loop=false
++loop_offset=0
++bpm=0
++beat_count=0
++bar_beats=4
+diff --git a/challenges/trial_runner.gd.uid b/challenges/trial_runner.gd.uid
+new file mode 100644
+index 0000000..773ee84
+--- /dev/null
++++ b/challenges/trial_runner.gd.uid
+@@ -0,0 +1 @@
++uid://dx1gp2u0faj3k
+diff --git a/core/challenge_briefing.gd.uid b/core/challenge_briefing.gd.uid
+new file mode 100644
+index 0000000..64bf08f
+--- /dev/null
++++ b/core/challenge_briefing.gd.uid
+@@ -0,0 +1 @@
++uid://b4567hu3s7d2j
+diff --git a/data/numbers_1_2.gd.uid b/data/numbers_1_2.gd.uid
+new file mode 100644
+index 0000000..e55112d
+--- /dev/null
++++ b/data/numbers_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://ccygrjhc84p8n
+diff --git a/systems/achievements_1_2.gd.uid b/systems/achievements_1_2.gd.uid
+new file mode 100644
+index 0000000..29c5539
+--- /dev/null
++++ b/systems/achievements_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://huqym17lfhxw
+diff --git a/systems/art_1_2.gd.uid b/systems/art_1_2.gd.uid
+new file mode 100644
+index 0000000..8dd722e
+--- /dev/null
++++ b/systems/art_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://hit6vs5jgy6b
+diff --git a/systems/boss_anim_1_2.gd.uid b/systems/boss_anim_1_2.gd.uid
+new file mode 100644
+index 0000000..b0246b6
+--- /dev/null
++++ b/systems/boss_anim_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://dvh48htpdhba8
+diff --git a/systems/boss_profiles_1_2.gd.uid b/systems/boss_profiles_1_2.gd.uid
+new file mode 100644
+index 0000000..6675aa6
+--- /dev/null
++++ b/systems/boss_profiles_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://buiqrhrjqxfis
+diff --git a/systems/boss_sheet_1_2.gd.uid b/systems/boss_sheet_1_2.gd.uid
+new file mode 100644
+index 0000000..5f9c647
+--- /dev/null
++++ b/systems/boss_sheet_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://bs2cvdpjvfbk4
+diff --git a/systems/city_route_1_2.gd.uid b/systems/city_route_1_2.gd.uid
+new file mode 100644
+index 0000000..af8cd1d
+--- /dev/null
++++ b/systems/city_route_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://bs6nypqtgfrur
+diff --git a/systems/elite_affixes.gd.uid b/systems/elite_affixes.gd.uid
+new file mode 100644
+index 0000000..fb00911
+--- /dev/null
++++ b/systems/elite_affixes.gd.uid
+@@ -0,0 +1 @@
++uid://d30d6dkgfs7x3
+diff --git a/systems/facility_sites_1_2.gd.uid b/systems/facility_sites_1_2.gd.uid
+new file mode 100644
+index 0000000..e4cbcf6
+--- /dev/null
++++ b/systems/facility_sites_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://7vx1awjd1tls
+diff --git a/systems/hero_balance_model.gd.uid b/systems/hero_balance_model.gd.uid
+new file mode 100644
+index 0000000..f778160
+--- /dev/null
++++ b/systems/hero_balance_model.gd.uid
+@@ -0,0 +1 @@
++uid://dblgvl3bybga7
+diff --git a/systems/jingle_1_2.gd.uid b/systems/jingle_1_2.gd.uid
+new file mode 100644
+index 0000000..19d9e52
+--- /dev/null
++++ b/systems/jingle_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://bqer0271xrb1s
+diff --git a/systems/lappland_blades.gd.uid b/systems/lappland_blades.gd.uid
+new file mode 100644
+index 0000000..30f5f00
+--- /dev/null
++++ b/systems/lappland_blades.gd.uid
+@@ -0,0 +1 @@
++uid://bfsj7f3mnbvbj
+diff --git a/systems/loop_ambience_1_2.gd.uid b/systems/loop_ambience_1_2.gd.uid
+new file mode 100644
+index 0000000..eb2d86c
+--- /dev/null
++++ b/systems/loop_ambience_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://bwgn68c7ekq6f
+diff --git a/systems/map_layout_1_2.gd.uid b/systems/map_layout_1_2.gd.uid
+new file mode 100644
+index 0000000..6978cc8
+--- /dev/null
++++ b/systems/map_layout_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://bxnxeir27rmjm
+diff --git a/systems/peschta_companion.gd.uid b/systems/peschta_companion.gd.uid
+new file mode 100644
+index 0000000..a0253e8
+--- /dev/null
++++ b/systems/peschta_companion.gd.uid
+@@ -0,0 +1 @@
++uid://c8ivdf4ljmon8
+diff --git a/systems/relics_1_2.gd.uid b/systems/relics_1_2.gd.uid
+new file mode 100644
+index 0000000..06a797b
+--- /dev/null
++++ b/systems/relics_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://d04w55lsht7y5
+diff --git a/systems/run_audio_1_2.gd.uid b/systems/run_audio_1_2.gd.uid
+new file mode 100644
+index 0000000..db1fb2b
+--- /dev/null
++++ b/systems/run_audio_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://spndinmd4jwa
+diff --git a/systems/run_audio_director.gd.uid b/systems/run_audio_director.gd.uid
+new file mode 100644
+index 0000000..5407cc7
+--- /dev/null
++++ b/systems/run_audio_director.gd.uid
+@@ -0,0 +1 @@
++uid://31lsequ7mp5e
+diff --git a/systems/semmelweis_rules.gd.uid b/systems/semmelweis_rules.gd.uid
+new file mode 100644
+index 0000000..3a3348e
+--- /dev/null
++++ b/systems/semmelweis_rules.gd.uid
+@@ -0,0 +1 @@
++uid://c3lj5srmv1edh
+diff --git a/systems/skill_fx_1_2.gd.uid b/systems/skill_fx_1_2.gd.uid
+new file mode 100644
+index 0000000..35b1850
+--- /dev/null
++++ b/systems/skill_fx_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://c30tcb3ly2d4x
+diff --git a/systems/threat_budget.gd.uid b/systems/threat_budget.gd.uid
+new file mode 100644
+index 0000000..7258833
+--- /dev/null
++++ b/systems/threat_budget.gd.uid
+@@ -0,0 +1 @@
++uid://c75fn4dcqavxh
+diff --git a/systems/war_archive.gd.uid b/systems/war_archive.gd.uid
+new file mode 100644
+index 0000000..40dfff1
+--- /dev/null
++++ b/systems/war_archive.gd.uid
+@@ -0,0 +1 @@
++uid://knt34wdkmsah
+diff --git a/tests/achievements_archive_1_2_regression.gd.uid b/tests/achievements_archive_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..36b3838
+--- /dev/null
++++ b/tests/achievements_archive_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://bbm1wtlqmasbj
+diff --git a/tests/art_1_2_regression.gd.uid b/tests/art_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..58da03a
+--- /dev/null
++++ b/tests/art_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://b3wfwjfyg0nfb
+diff --git a/tests/audio_1_2_regression.gd.uid b/tests/audio_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..be2b90d
+--- /dev/null
++++ b/tests/audio_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://tvdf7x3qulum
+diff --git a/tests/boss_anim_1_2_regression.gd.uid b/tests/boss_anim_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..c20ccec
+--- /dev/null
++++ b/tests/boss_anim_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://um3y5rbc8iom
+diff --git a/tests/boss_profile_1_2_regression.gd.uid b/tests/boss_profile_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..d4dbd3d
+--- /dev/null
++++ b/tests/boss_profile_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://cv7gfb7elmvqk
+diff --git a/tests/boss_sheet_1_2_regression.gd.uid b/tests/boss_sheet_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..7a5b3a0
+--- /dev/null
++++ b/tests/boss_sheet_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://tb7vhxmxp538
+diff --git a/tests/challenge_briefing_regression.gd.uid b/tests/challenge_briefing_regression.gd.uid
+new file mode 100644
+index 0000000..30eddc6
+--- /dev/null
++++ b/tests/challenge_briefing_regression.gd.uid
+@@ -0,0 +1 @@
++uid://bva6r7ce2g8w7
+diff --git a/tests/city_backdrop_1_2_regression.gd.uid b/tests/city_backdrop_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..fe6e421
+--- /dev/null
++++ b/tests/city_backdrop_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://b4q4eernpyagp
+diff --git a/tests/city_route_1_2_regression.gd.uid b/tests/city_route_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..ca61452
+--- /dev/null
++++ b/tests/city_route_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://dthe1k06e0osa
+diff --git a/tests/companion_render_1_2_regression.gd.uid b/tests/companion_render_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..22d5d30
+--- /dev/null
++++ b/tests/companion_render_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://caqq13mhuoruq
+diff --git a/tests/elite_affix_regression.gd.uid b/tests/elite_affix_regression.gd.uid
+new file mode 100644
+index 0000000..e1e0083
+--- /dev/null
++++ b/tests/elite_affix_regression.gd.uid
+@@ -0,0 +1 @@
++uid://dt0m031ufxhya
+diff --git a/tests/enemy_roster_regression.gd.uid b/tests/enemy_roster_regression.gd.uid
+new file mode 100644
+index 0000000..57aba23
+--- /dev/null
++++ b/tests/enemy_roster_regression.gd.uid
+@@ -0,0 +1 @@
++uid://cwhltni01xbwg
+diff --git a/tests/extraction_mode_regression.gd.uid b/tests/extraction_mode_regression.gd.uid
+new file mode 100644
+index 0000000..b2e8b94
+--- /dev/null
++++ b/tests/extraction_mode_regression.gd.uid
+@@ -0,0 +1 @@
++uid://cfuhtbg77clum
+diff --git a/tests/extraction_variant_regression.gd.uid b/tests/extraction_variant_regression.gd.uid
+new file mode 100644
+index 0000000..27ee17c
+--- /dev/null
++++ b/tests/extraction_variant_regression.gd.uid
+@@ -0,0 +1 @@
++uid://chl5gqub5xweq
+diff --git a/tests/facility_sites_1_2_regression.gd.uid b/tests/facility_sites_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..91bd602
+--- /dev/null
++++ b/tests/facility_sites_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://b00vw4idg5swe
+diff --git a/tests/hero_anim_1_2_regression.gd.uid b/tests/hero_anim_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..f079b34
+--- /dev/null
++++ b/tests/hero_anim_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://bfaq40xk35asu
+diff --git a/tests/hero_art_1_2_regression.gd.uid b/tests/hero_art_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..e911103
+--- /dev/null
++++ b/tests/hero_art_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://ct78kpofjvval
+diff --git a/tests/hero_balance_1_2_regression.gd.uid b/tests/hero_balance_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..e9533da
+--- /dev/null
++++ b/tests/hero_balance_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://bwvh5rwk2xrvk
+diff --git a/tests/hero_nodes_1_2_regression.gd.uid b/tests/hero_nodes_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..64f863e
+--- /dev/null
++++ b/tests/hero_nodes_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://bblw7p5bo4mow
+diff --git a/tests/hero_pipeline_1_2_regression.gd.uid b/tests/hero_pipeline_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..3bac181
+--- /dev/null
++++ b/tests/hero_pipeline_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://b8r1y8skkdcm1
+diff --git a/tests/hero_redesign_1_2_regression.gd.uid b/tests/hero_redesign_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..ad3f8bc
+--- /dev/null
++++ b/tests/hero_redesign_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://0j5ak5r7ykj0
+diff --git a/tests/jingles_1_2_regression.gd.uid b/tests/jingles_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..a6cbdcc
+--- /dev/null
++++ b/tests/jingles_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://bjocpvftbhm38
+diff --git a/tests/lappland_focus_regression.gd.uid b/tests/lappland_focus_regression.gd.uid
+new file mode 100644
+index 0000000..692b477
+--- /dev/null
++++ b/tests/lappland_focus_regression.gd.uid
+@@ -0,0 +1 @@
++uid://bfds68hsr7lwj
+diff --git a/tests/loop_ambience_1_2_regression.gd.uid b/tests/loop_ambience_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..f812028
+--- /dev/null
++++ b/tests/loop_ambience_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://cnc57xrhm83fi
+diff --git a/tests/map_layout_1_2_regression.gd.uid b/tests/map_layout_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..467b937
+--- /dev/null
++++ b/tests/map_layout_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://bornw2mlkgv11
+diff --git a/tests/numbers_baseline_1_2_regression.gd.uid b/tests/numbers_baseline_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..7ba0d98
+--- /dev/null
++++ b/tests/numbers_baseline_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://cen11tu0eopi1
+diff --git a/tests/presentation_1_2_regression.gd.uid b/tests/presentation_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..a353337
+--- /dev/null
++++ b/tests/presentation_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://lklk2xnidbt8
+diff --git a/tests/relics_1_2_regression.gd.uid b/tests/relics_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..1886421
+--- /dev/null
++++ b/tests/relics_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://hqnqun70i6p0
+diff --git a/tests/semmelweis_card_ui_regression.gd.uid b/tests/semmelweis_card_ui_regression.gd.uid
+new file mode 100644
+index 0000000..6aef3e4
+--- /dev/null
++++ b/tests/semmelweis_card_ui_regression.gd.uid
+@@ -0,0 +1 @@
++uid://otbxli00xaj0
+diff --git a/tests/semmelweis_rework_regression.gd.uid b/tests/semmelweis_rework_regression.gd.uid
+new file mode 100644
+index 0000000..2733448
+--- /dev/null
++++ b/tests/semmelweis_rework_regression.gd.uid
+@@ -0,0 +1 @@
++uid://ceg8h8x2jkdtk
+diff --git a/tests/semmelweis_simulation.gd.uid b/tests/semmelweis_simulation.gd.uid
+new file mode 100644
+index 0000000..a8eaf0e
+--- /dev/null
++++ b/tests/semmelweis_simulation.gd.uid
+@@ -0,0 +1 @@
++uid://bhoh3m0j5kbn1
+diff --git a/tests/semmelweis_vfx_regression.gd.uid b/tests/semmelweis_vfx_regression.gd.uid
+new file mode 100644
+index 0000000..9fbbe08
+--- /dev/null
++++ b/tests/semmelweis_vfx_regression.gd.uid
+@@ -0,0 +1 @@
++uid://8xtymoloqvdl
+diff --git a/tests/skill_fx_1_2_regression.gd.uid b/tests/skill_fx_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..ea38c6c
+--- /dev/null
++++ b/tests/skill_fx_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://1tdm80qse7w1
+diff --git a/tests/threat_budget_regression.gd.uid b/tests/threat_budget_regression.gd.uid
+new file mode 100644
+index 0000000..a9dd6a0
+--- /dev/null
++++ b/tests/threat_budget_regression.gd.uid
+@@ -0,0 +1 @@
++uid://ghe4pxua8nsa
+diff --git a/tests/trial_content_1_2_regression.gd.uid b/tests/trial_content_1_2_regression.gd.uid
+new file mode 100644
+index 0000000..b5df9ca
+--- /dev/null
++++ b/tests/trial_content_1_2_regression.gd.uid
+@@ -0,0 +1 @@
++uid://k7bcusam53vh
+diff --git a/tests/trial_unlocks_regression.gd.uid b/tests/trial_unlocks_regression.gd.uid
+new file mode 100644
+index 0000000..fe7d6fb
+--- /dev/null
++++ b/tests/trial_unlocks_regression.gd.uid
+@@ -0,0 +1 @@
++uid://cb63mvcldg5tm
