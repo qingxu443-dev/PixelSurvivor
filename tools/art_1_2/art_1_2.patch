@@ -1,246 +1,57 @@
 diff --git a/art.gd b/art.gd
-index c00161f..b62fe37 100644
+index b62fe37..7eb2fa3 100644
 --- a/art.gd
 +++ b/art.gd
-@@ -577,8 +577,9 @@ static func _hero_weapon(image: Image, frame: int, look: Dictionary) -> void:
- 
- 
- static func _build_semmelweis_sheet() -> ImageTexture:
--	# Six crisp 16x20 frames: idle A/B, cast, blood-domain, hit and walk.
--	var image := Image.create(96, 20, false, Image.FORMAT_RGBA8)
-+	# Eight crisp 16x20 frames: idle A/B, cast, blood-domain, hit, walk A/B, down.
-+	# 帧序与 hero_anim_frame() 对齐，7 号是阵亡，和程序生成的角色同一套约定。
-+	var image := Image.create(128, 20, false, Image.FORMAT_RGBA8)
- 	image.fill(Color(0, 0, 0, 0))
- 	var ink := Color("241725")
- 	var hair := Color("4a2038")
-@@ -591,7 +592,10 @@ static func _build_semmelweis_sheet() -> ImageTexture:
- 	var red_light := Color("ed657b")
- 	var brass := Color("d9bd82")
+@@ -594,7 +594,7 @@ static func _build_semmelweis_sheet() -> ImageTexture:
  	var boot := Color("332638")
--	for frame in range(6):
-+	for frame in range(8):
-+		if frame == 7:
-+			_paint_semmelweis_down(image, frame, ink, hair, hair_light, skin, skin_shadow, coat, coat_shadow, red, red_light, brass, boot)
-+			continue
+ 	for frame in range(8):
+ 		if frame == 7:
+-			_paint_semmelweis_down(image, frame, ink, hair, hair_light, skin, skin_shadow, coat, coat_shadow, red, red_light, brass, boot)
++			_paint_semmelweis_down(image, frame, {"ink": ink, "hair": hair, "hair_light": hair_light, "skin": skin, "skin_shadow": skin_shadow, "coat": coat, "coat_shadow": coat_shadow, "red": red, "red_light": red_light, "brass": brass, "boot": boot})
+ 			continue
  		_paint_pixel_rect(image, frame, 4, 1, 8, 7, ink)
  		_paint_pixel_rect(image, frame, 5, 1, 6, 3, hair)
- 		_paint_pixel_rect(image, frame, 6, 3, 4, 5, skin)
-@@ -646,9 +650,44 @@ static func _build_semmelweis_sheet() -> ImageTexture:
- 			_paint_pixel_rect(image, frame, 9, 17, 4, 2, boot)
- 			_paint_pixel_rect(image, frame, 3, 12, 2, 3, coat)
- 			_paint_pixel_rect(image, frame, 11, 10, 2, 4, coat)
-+		elif frame == 6:
-+			# Second walking beat: legs swapped, hem swings the other way.
-+			_paint_pixel_rect(image, frame, 5, 18, 4, 2, boot)
-+			_paint_pixel_rect(image, frame, 8, 17, 4, 2, boot)
-+			_paint_pixel_rect(image, frame, 12, 12, 2, 3, coat)
-+			_paint_pixel_rect(image, frame, 3, 10, 2, 4, coat)
- 	return ImageTexture.create_from_image(image)
+@@ -661,11 +661,21 @@ static func _build_semmelweis_sheet() -> ImageTexture:
  
- 
-+## 塞梅尔维斯的阵亡帧：横躺、头朝右、手杖脱手。
-+## 只画在下方几行里，抬头看是"倒下"而不是"缩成一团"。
-+static func _paint_semmelweis_down(image: Image, frame: int, ink: Color, hair: Color, hair_light: Color,
-+		skin: Color, skin_shadow: Color, coat: Color, coat_shadow: Color, red: Color, red_light: Color,
-+		brass: Color, boot: Color) -> void:
-+	# 地面血泊先铺，后面的人物压在上面。
-+	_paint_pixel_rect(image, frame, 1, 18, 13, 1, Color(red, 0.55))
-+	# 外轮廓 + 大衣横躺的主体。
-+	_paint_pixel_rect(image, frame, 1, 11, 14, 7, ink)
-+	_paint_pixel_rect(image, frame, 2, 12, 8, 5, coat)
-+	_paint_pixel_rect(image, frame, 2, 16, 8, 2, coat_shadow)
-+	# 血色腰带与高光，保持和站立帧同一套配色。
-+	_paint_pixel_rect(image, frame, 4, 14, 4, 2, red)
-+	_paint_pixel_rect(image, frame, 5, 14, 1, 1, red_light)
-+	# 头朝右：皮肤 + 头发 + 睁开不了的眼睛。
-+	_paint_pixel_rect(image, frame, 10, 12, 4, 4, skin)
-+	_paint_pixel_rect(image, frame, 9, 10, 5, 3, hair)
-+	_paint_pixel_rect(image, frame, 10, 10, 2, 1, hair_light)
-+	_paint_pixel_rect(image, frame, 11, 14, 1, 1, skin_shadow)
-+	_paint_pixel_rect(image, frame, 13, 14, 1, 1, skin_shadow)
-+	_paint_pixel_rect(image, frame, 11, 13, 1, 1, ink)
-+	_paint_pixel_rect(image, frame, 13, 13, 1, 1, ink)
-+	# 脱手的手杖：斜放在身体上方，铜头还亮着。
-+	_paint_pixel_rect(image, frame, 2, 9, 8, 1, brass)
-+	_paint_pixel_rect(image, frame, 9, 8, 2, 2, red_light)
-+	# 一只靴子甩在左侧，说明人是倒下去的。
-+	_paint_pixel_rect(image, frame, 1, 15, 3, 3, boot)
-+
-+
- static func _build_semmelweis_portrait(sheet: ImageTexture) -> ImageTexture:
- 	var image := Image.create(16, 20, false, Image.FORMAT_RGBA8)
- 	image.blit_rect(sheet.get_image(), Rect2i(0, 0, 16, 20), Vector2i.ZERO)
-diff --git a/docs/ART_1_2_PIXEL_PACK.md b/docs/ART_1_2_PIXEL_PACK.md
-index 880485b..51ab35a 100644
---- a/docs/ART_1_2_PIXEL_PACK.md
-+++ b/docs/ART_1_2_PIXEL_PACK.md
-@@ -83,3 +83,37 @@ GitHub 不会为 token 推送再触发其他 workflow。主回归靠后续人工
- | 13.7 资源规范与登记 | 自动化通过 | 许可登记、唯一 ID、缺图回退均有测试覆盖 |
- 
- 状态用语按验收标准 §10：这里的「通过」仅到「自动化通过」层级，Android 真机未验。
-+
-+## 8. 2026-12-12 第三批：主回归转绿 + 塞梅尔维斯补齐 8 帧
-+
-+主回归在 `58e4fe5` 上是红的，本地按 CI 清单（61 个脚本）全跑定位到 3 个失败；
-+修完后 61/61 全绿，以下是逐条原因。
-+
-+- **塞梅尔维斯仍是 6 帧**：`art.gd:_build_semmelweis_sheet()` 是手绘的 96 宽动作表，
-+  没跟上第二批的 8 帧约定。`hero_anim_frame()` 阵亡返回 7，在 6 帧表上等于越界取图，
-+  倒地的塞梅尔维斯会画成空白。本批把这张表扩到 128（8 帧）：
-+  5/6 是左右腿互换的两拍行走，7 是新增的横躺帧（`_paint_semmelweis_down()`：
-+  血泊、横放的大衣、头朝右、手杖脱手、靴子甩开）。
-+- **`tests/hero_anim_regression.gd`**：写死 96 px / 6 帧。改为 128 px / 8 帧，
-+  并把 004 条（贴边裁切）拆开：0~6 帧仍要求顶到上部且高度 ≥16，7 号阵亡帧改为
-+  「宽度 ≥10 且整体落在下半区」，因为横躺本来就该低。
-+- **`tests/hero_art_1_2_regression.gd`**：同样的 96 px / "six frames"，改为 128 / eight。
-+- **`tests/semmelweis_art_regression.gd`**：96 → 128，帧循环 6 → 7，
-+  新增「两拍行走不一致」与「阵亡帧像素 ≥60 且顶边 ≥8」两条。
-+- **`tests/content_audit.gd`**：96 → 128，空帧下限只查 0~6 帧（阵亡帧像素天然少）。
-+- **`tests/semmelweis_card_ui_regression.gd`**：与美术无关的既有脆弱点。
-+  `start_new_run()` 会用存档里的「上次挑战」回填 `mode_id`，测试在 start 之前设的
-+  `survival` 会被改写成 `challenge`，于是 `active_skill_data()` 返回深红循环挑战池
-+  （`coagulation / cc_*`），没有 `spreading` 分支，进化对照卡自然出不来。
-+  修法：start 之后把 `mode_id` / `challenge_id` 重新钉死，断言恢复到 42 条全过。
-+
-+本地验证（Godot 4.7.2 headless，`dev/1.2` = `58e4fe5` + 本补丁）：
-+
-+| 套件 | 结果 |
-+|---|---|
-+| `hero_anim_regression` | PASS 240 断言 / 7 角色 |
-+| `hero_art_1_2_regression` | PASS 70 断言 |
-+| `semmelweis_art_regression` | PASS |
-+| `content_audit` | PASS |
-+| `semmelweis_card_ui_regression` | PASS 42 断言 |
-+| CI 清单 61 个脚本 | 61/61 全过，无 `SCRIPT ERROR` |
-diff --git a/tests/content_audit.gd b/tests/content_audit.gd
-index 498f1bb..0810d78 100644
---- a/tests/content_audit.gd
-+++ b/tests/content_audit.gd
-@@ -15,10 +15,11 @@ func _initialize() -> void:
- 	if sem_sheet == null:
- 		errors.append("Semmelweis sprite atlas missing")
- 	else:
--		if sem_sheet.get_width() != 96 or sem_sheet.get_height() != 20:
--			errors.append("Semmelweis atlas must contain six 16x20 frames")
-+		if sem_sheet.get_width() != 128 or sem_sheet.get_height() != 20:
-+			errors.append("Semmelweis atlas must contain eight 16x20 frames")
- 		var sem_pixels: Image = sem_sheet.get_image()
--		for frame in range(6):
-+		# 7 号是横躺的阵亡帧，像素天然比站立帧少，不参与"空帧"下限。
-+		for frame in range(7):
- 			var opaque := 0
- 			for y in range(20):
- 				for x in range(16):
-diff --git a/tests/hero_anim_regression.gd b/tests/hero_anim_regression.gd
-index e8b07d6..896db57 100644
---- a/tests/hero_anim_regression.gd
-+++ b/tests/hero_anim_regression.gd
-@@ -77,21 +77,21 @@ func _bbox(image: Image) -> Rect2i:
- func _run() -> void:
- 	var textures: Dictionary = Art.build()
- 
--	# HERO-ANIM-001: 七个角色都有 sheet，且尺寸能整除成 6 帧 16×20。
-+	# HERO-ANIM-001: 七个角色都有 sheet，且尺寸能整除成 8 帧 16×20。
- 	for id in HEROES:
- 		var key: String = id + "_sheet"
- 		_expect(textures.has(key), "missing sheet for " + id)
- 		if not textures.has(key):
- 			continue
- 		var tex: Texture2D = textures[key]
--		_expect(tex.get_width() == 96 and tex.get_height() == 20, "sheet size wrong for " + id)
-+		_expect(tex.get_width() == 128 and tex.get_height() == 20, "sheet size wrong for " + id)
- 
--	# HERO-ANIM-002: 六帧都有内容，没有空白帧。
-+	# HERO-ANIM-002: 八帧都有内容，没有空白帧。
- 	for id in HEROES:
- 		if not textures.has(id + "_sheet"):
- 			continue
- 		var tex: Texture2D = textures[id + "_sheet"]
--		for frame in range(6):
-+		for frame in range(8):
- 			var img := _frame_image(tex, frame)
- 			var n := _opaque_count(img)
- 			_expect(n >= 60, "%s frame %d is nearly empty (%d px)" % [id, frame, n])
-@@ -119,8 +119,13 @@ func _run() -> void:
- 		if not textures.has(id + "_sheet"):
- 			continue
- 		var tex: Texture2D = textures[id + "_sheet"]
--		for frame in range(6):
-+		for frame in range(8):
- 			var box := _bbox(_frame_image(tex, frame))
-+			if frame == 7:
-+				# 7 号是阵亡：本来就该躺在下方，宽度够、位置够低就算过。
-+				_expect(box.size.x >= 10 and box.position.y >= 8,
-+					"%s down frame does not lie flat %s" % [id, box])
-+				continue
- 			_expect(box.size.x >= 8 and box.size.y >= 16,
- 				"%s frame %d silhouette too small %s" % [id, frame, box])
- 			# 角色高 20 px，允许武器探到边缘，但不允许整帧只有下半截。
-diff --git a/tests/hero_art_1_2_regression.gd b/tests/hero_art_1_2_regression.gd
-index 18cee3a..8c8faf6 100644
---- a/tests/hero_art_1_2_regression.gd
-+++ b/tests/hero_art_1_2_regression.gd
-@@ -48,10 +48,10 @@ func _initialize() -> void:
- 		if not textures.has(hero_id + "_sheet"):
- 			continue
- 		var sheet: Texture2D = textures[hero_id + "_sheet"]
--		_expect(sheet.get_width() == 96 and sheet.get_height() == 20, "sheet is six 16x20 frames: " + str(hero_id))
-+		_expect(sheet.get_width() == 128 and sheet.get_height() == 20, "sheet is eight 16x20 frames: " + str(hero_id))
- 		var image := sheet.get_image()
- 		var signatures: Array[String] = []
--		for frame_index in 6:
-+		for frame_index in 8:
- 			var opaque := 0
- 			for y in 20:
- 				for x in 16:
-diff --git a/tests/semmelweis_art_regression.gd b/tests/semmelweis_art_regression.gd
-index 81ac070..427b358 100644
---- a/tests/semmelweis_art_regression.gd
-+++ b/tests/semmelweis_art_regression.gd
-@@ -18,10 +18,10 @@ func _run() -> void:
- 	_expect(textures.has("semmelweis_portrait"), "dedicated character portrait exists")
- 	if textures.has("semmelweis_sheet"):
- 		var sheet: Texture2D = textures["semmelweis_sheet"]
--		_expect(sheet.get_width() == 96 and sheet.get_height() == 20, "atlas is six 16x20 frames")
-+		_expect(sheet.get_width() == 128 and sheet.get_height() == 20, "atlas is eight 16x20 frames")
- 		var pixels := sheet.get_image()
- 		var frame_signatures: Array[int] = []
--		for frame in range(6):
-+		for frame in range(7):
- 			var opaque := 0
- 			var signature := 0
- 			for y in range(20):
-@@ -36,6 +36,17 @@ func _run() -> void:
- 		_expect(frame_signatures[2] != frame_signatures[3], "casting and domain poses differ")
- 		_expect(frame_signatures[0] != frame_signatures[4], "idle and hit poses differ")
- 		_expect(frame_signatures[0] != frame_signatures[5], "idle and walking poses differ")
-+		_expect(frame_signatures[5] != frame_signatures[6], "the two walking beats differ")
-+		# 7 号阵亡帧：像素集中在下方，读起来是"躺下"而不是"缩水"。
-+		var down_pixels := 0
-+		var down_top := 20
-+		for y in range(20):
-+			for x in range(16):
-+				if pixels.get_pixel(7 * 16 + x, y).a > 0.0:
-+					down_pixels += 1
-+					down_top = mini(down_top, y)
-+		_expect(down_pixels >= 60, "down frame is not empty (%d px)" % down_pixels)
-+		_expect(down_top >= 8, "down frame lies in the lower half (top %d)" % down_top)
- 	if textures.has("semmelweis_portrait"):
- 		var portrait: Texture2D = textures["semmelweis_portrait"]
- 		_expect(portrait.get_width() == 64 and portrait.get_height() == 80, "portrait keeps crisp 4x nearest-neighbour scale")
-diff --git a/tests/semmelweis_card_ui_regression.gd b/tests/semmelweis_card_ui_regression.gd
-index bfe2be4..a028e1b 100644
---- a/tests/semmelweis_card_ui_regression.gd
-+++ b/tests/semmelweis_card_ui_regression.gd
-@@ -43,6 +43,10 @@ func _new_game() -> Node2D:
- 	game.set("difficulty_id", "normal")
- 	game.set("hero", "semmelweis")
- 	game.call("start_new_run")
-+	# start_new_run 会按上一局/最近挑战回填模式，把模式重新钉死，避免
-+	# 存档里的“上次挑战”把生存局变成挑战局（挑战池没有 spreading 分支）。
-+	game.set("mode_id", "survival")
-+	game.set("challenge_id", "")
- 	return game
- 
- func _settle(frames: int = 4) -> void:
+ ## 塞梅尔维斯的阵亡帧：横躺、头朝右、手杖脱手。
+ ## 只画在下方几行里，抬头看是"倒下"而不是"缩成一团"。
+-static func _paint_semmelweis_down(image: Image, frame: int, ink: Color, hair: Color, hair_light: Color,
+-		skin: Color, skin_shadow: Color, coat: Color, coat_shadow: Color, red: Color, red_light: Color,
+-		brass: Color, boot: Color) -> void:
++static func _paint_semmelweis_down(image: Image, frame: int, palette: Dictionary) -> void:
++	var ink: Color = palette["ink"]
++	var hair: Color = palette["hair"]
++	var hair_light: Color = palette["hair_light"]
++	var skin: Color = palette["skin"]
++	var skin_shadow: Color = palette["skin_shadow"]
++	var coat: Color = palette["coat"]
++	var coat_shadow: Color = palette["coat_shadow"]
++	var red: Color = palette["red"]
++	var red_light: Color = palette["red_light"]
++	var brass: Color = palette["brass"]
++	var boot: Color = palette["boot"]
+ 	# 地面血泊先铺，后面的人物压在上面。
+-	_paint_pixel_rect(image, frame, 1, 18, 13, 1, Color(red, 0.55))
++	var pool := Color(red, 0.55)
++	_paint_pixel_rect(image, frame, 1, 18, 13, 1, pool)
+ 	# 外轮廓 + 大衣横躺的主体。
+ 	_paint_pixel_rect(image, frame, 1, 11, 14, 7, ink)
+ 	_paint_pixel_rect(image, frame, 2, 12, 8, 5, coat)
+@@ -673,7 +683,7 @@ static func _paint_semmelweis_down(image: Image, frame: int, ink: Color, hair: C
+ 	# 血色腰带与高光，保持和站立帧同一套配色。
+ 	_paint_pixel_rect(image, frame, 4, 14, 4, 2, red)
+ 	_paint_pixel_rect(image, frame, 5, 14, 1, 1, red_light)
+-	# 头朝右：皮肤 + 头发 + 睁开不了的眼睛。
++	# 头朝右：皮肤 + 头发 + 闭上的眼睛。
+ 	_paint_pixel_rect(image, frame, 10, 12, 4, 4, skin)
+ 	_paint_pixel_rect(image, frame, 9, 10, 5, 3, hair)
+ 	_paint_pixel_rect(image, frame, 10, 10, 2, 1, hair_light)
+@@ -681,7 +691,7 @@ static func _paint_semmelweis_down(image: Image, frame: int, ink: Color, hair: C
+ 	_paint_pixel_rect(image, frame, 13, 14, 1, 1, skin_shadow)
+ 	_paint_pixel_rect(image, frame, 11, 13, 1, 1, ink)
+ 	_paint_pixel_rect(image, frame, 13, 13, 1, 1, ink)
+-	# 脱手的手杖：斜放在身体上方，铜头还亮着。
++	# 脱手的手杖：横在身体上方，铜头还亮着。
+ 	_paint_pixel_rect(image, frame, 2, 9, 8, 1, brass)
+ 	_paint_pixel_rect(image, frame, 9, 8, 2, 2, red_light)
+ 	# 一只靴子甩在左侧，说明人是倒下去的。
