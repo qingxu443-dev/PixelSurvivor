@@ -41,6 +41,8 @@ func _check_challenge_coverage() -> void:
 		check(RunAudio.BGM_KEYS.has(str(p.get("track", ""))), "unknown track for %s" % str(id))
 		var pitch := float(p.get("pitch", 1.0))
 		check(pitch >= 0.80 and pitch <= 1.20, "pitch out of range: " + str(id))
+		# batch 13：±2 半音（0.8909 / 1.1225）会把芯片音色推到尖刺区，已收回 ±1
+		check(pitch >= 0.9439 - 0.001 and pitch <= 1.0595 + 0.001, "pitch too extreme: " + str(id))
 		for key in ["start_ratio", "loop_ratio"]:
 			var ratio := float(p.get(key, 0.0))
 			check(ratio >= 0.0 and ratio <= 0.85, "%s out of range: %s" % [str(key), str(id)])
@@ -51,6 +53,11 @@ func _check_bgm_assets() -> void:
 	for id in RunAudio.BGM_KEYS:
 		var path := "res://assets/audio/bgm/%s.ogg" % str(id)
 		check(ResourceLoader.exists(path), "missing bgm file: " + path)
+		var stream = load(path)
+		check(stream is AudioStreamOggVorbis, "bgm not ogg: " + path)
+		if stream is AudioStreamOggVorbis:
+			var bgm_len: float = stream.get_length()
+			check(bgm_len >= 20.0, "bgm too short, placeholder? %s -> %.1fs" % [path, bgm_len])
 	for map_id in ModeRegistry.MAPS:
 		var ambient: Dictionary = RunAudio.ambient_profile(str(map_id))
 		var path := str(ambient.get("path", ""))
@@ -60,6 +67,9 @@ func _check_sfx_assets() -> void:
 	for key in RunAudio.SFX_PATHS_1_2:
 		var path := str(RunAudio.SFX_PATHS_1_2[key])
 		check(ResourceLoader.exists(path), "missing sfx file for %s: %s" % [str(key), path])
+		# batch 13：刃爆/收刃改用自制短音效，不得再挂 5 秒 Boss 登场轰鸣
+		if str(key) == "lappland_burst" or str(key) == "lappland_burst_end":
+			check(path.find("lappland_") >= 0, "%s should use self-made sfx: %s" % [str(key), path])
 		check(RunAudio.SFX_POLICY.has(key), "missing policy for " + str(key))
 	for key in RunAudio.SFX_POLICY:
 		check(RunAudio.SFX_PATHS_1_2.has(key), "policy without sfx: " + str(key))

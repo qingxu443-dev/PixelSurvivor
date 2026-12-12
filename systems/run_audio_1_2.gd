@@ -2,8 +2,11 @@ extends RefCounted
 
 ## 1.2 音频扩展：逐挑战战斗 BGM、环境底噪、新角色/新敌人音效策略。
 ##
-## 约束：不引入任何新素材包。所有曲目与音效都来自仓库已有的
-## Juhani Junkala（CC0）与 open-game-sfx-index（CC0）文件。
+## 约束：不引入任何新素材包。曲目与音效来自仓库既有 CC0 文件，
+## 以及 batch 13 用 tools/audio_1_2/gen_bgm.py 自行合成的替代曲/音效。
+## batch 13 背景：1.0 起入仓的 title/combat/extraction/extraction_hold 四条 OGG
+## 实为满频带嗡噪（谱心 2.7-3.2 kHz、平坦度 0.45+），实机表现为「很吵的机器电子音」，
+## 已用自制柔和曲目整条替换；check `docs/AUDIO_1_2_REMASTER.md`。
 ## 5 首源曲无法一对一覆盖 11 个挑战，因此每个挑战使用
 ## 「曲目 + 调性 + 起始段 + 循环段」四元组区分；四元组互不重复，
 ## 并且都有单元测试守住，避免后续新增挑战时悄悄退回同一段音乐。
@@ -13,7 +16,8 @@ const SFX_TRACK_DIR := "res://assets/audio/sfx/"
 
 ## 每个挑战的听感设计：
 ##   track       —— 复用的源曲（combat / extraction / extraction_hold）
-##   pitch       —— 半音级移调（0.8909=-2, 0.9439=-1, 1.0=0, 1.0595=+1, 1.1225=+2）
+##   pitch       —— 半音级移调，收敛到 ±1 半音（0.9439=-1, 1.0=0, 1.0595=+1）；
+##                  ±2 半音会把芯片音色推到尖刺区，batch 13 起不再使用
 ##   start_ratio —— 从曲子的哪一段开始（0..0.85）
 ##   loop_ratio  —— 循环回到哪一段（0..0.85），与 start 一起决定循环长度
 const BGM_PROFILES := {
@@ -22,15 +26,16 @@ const BGM_PROFILES := {
 	"machine": {"track": "combat", "pitch": 1.0595, "start_ratio": 0.33, "loop_ratio": 0.33, "volume_db": -16.0, "mood": "机械推进"},
 	"phase_dodge": {"track": "extraction", "pitch": 1.0595, "start_ratio": 0.12, "loop_ratio": 0.12, "volume_db": -16.0, "mood": "裂隙疾走"},
 	"crimson_circulation": {"track": "extraction_hold", "pitch": 0.9439, "start_ratio": 0.22, "loop_ratio": 0.22, "volume_db": -16.0, "mood": "血色循环"},
-	"winter_return": {"track": "combat", "pitch": 0.8909, "start_ratio": 0.46, "loop_ratio": 0.46, "volume_db": -16.0, "mood": "寒林低鸣"},
-	"moonhunt": {"track": "extraction_hold", "pitch": 1.1225, "start_ratio": 0.30, "loop_ratio": 0.30, "volume_db": -16.0, "mood": "月下猎杀"},
-	"flame_calamity": {"track": "extraction", "pitch": 0.8909, "start_ratio": 0.40, "loop_ratio": 0.40, "volume_db": -16.0, "mood": "灼热灾厄"},
+	"winter_return": {"track": "combat", "pitch": 0.9439, "start_ratio": 0.46, "loop_ratio": 0.46, "volume_db": -16.0, "mood": "寒林低鸣"},
+	"moonhunt": {"track": "extraction_hold", "pitch": 1.0595, "start_ratio": 0.30, "loop_ratio": 0.30, "volume_db": -16.0, "mood": "月下猎杀"},
+	"flame_calamity": {"track": "extraction", "pitch": 0.9439, "start_ratio": 0.40, "loop_ratio": 0.40, "volume_db": -16.0, "mood": "灼热灾厄"},
 	"zero_supply": {"track": "extraction", "pitch": 1.0, "start_ratio": 0.05, "loop_ratio": 0.05, "volume_db": -16.0, "mood": "空手撤离"},
 	"high_risk_recovery": {"track": "extraction_hold", "pitch": 1.0595, "start_ratio": 0.50, "loop_ratio": 0.50, "volume_db": -16.0, "mood": "高危回收"},
 	"signal_silence": {"track": "extraction", "pitch": 0.9439, "start_ratio": 0.62, "loop_ratio": 0.62, "volume_db": -16.0, "mood": "信号静默"}
 }
 
-## 每张地图的环境底噪：同一条设施嗡鸣，按地图移调，音量压到 -27 dB。
+## 每张地图的环境底噪：同一条设施低频嗡鸣（batch 13 重制，谱心 91 Hz），
+## 按地图移调，音量压到 -24 dB。
 const AMBIENT_PATHS := {
 	"industrial": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 1.0},
 	"city": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 0.96},
@@ -51,8 +56,8 @@ const SFX_PATHS_1_2 := {
 	"peschta_down": "res://assets/audio/sfx/extraction_fail.ogg",
 	"peschta_recall": "res://assets/audio/sfx/extraction_success.ogg",
 	"lappland_blade_hit": "res://assets/audio/sfx/hit.ogg",
-	"lappland_burst": "res://assets/audio/sfx/boss_overseer_enter.ogg",
-	"lappland_burst_end": "res://assets/audio/sfx/extraction_countdown_warn.ogg",
+	"lappland_burst": "res://assets/audio/sfx/lappland_burst.ogg",
+	"lappland_burst_end": "res://assets/audio/sfx/lappland_burst_end.ogg",
 	"lappland_phantom": "res://assets/audio/sfx/phase.ogg",
 	"lappland_focus": "res://assets/audio/sfx/ui_confirm.ogg"
 }

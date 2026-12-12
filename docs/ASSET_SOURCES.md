@@ -60,7 +60,7 @@ CC BY 4.0（未采纳）；PVFX Foundry 的 CC0 只覆盖指定文件，不含 V
 | `boss_warden_enter.ogg` / `boss_warden_phase.ogg` / `boss_warden_weak.ogg` | 熔炉监管者登场 / 阶段 / 弱点 | Boss `furnace_warden`（WP4 待接） |
 | `boss_overseer_enter.ogg` / `boss_overseer_phase.ogg` / `boss_overseer_weak.ogg` | 零号监管 AI 登场 / 阶段 / 弱点 | Boss `overseer_ai`（WP4 待接） |
 | `world_gate_open.ogg` / `world_gate_close.ogg` | 封锁门开 / 关 | 地图门禁实体（WP2 待接） |
-| `world_facility_hum.ogg` | 设施运转底噪（循环） | 设施存活期间的环境层（WP3 待接） |
+| `world_facility_hum.ogg` | 设施低频嗡鸣（循环，batch 13 自制重制） | 设施存活期间的环境层与逐地图环境底噪 |
 
 1.2 第一批 8 条音效全部为 44.1 kHz **单声道** OGG、原样复制仅重命名，SHA-256 与
 `index.json` 官方值一致；逐文件许可、作者、来源页、修改说明见
@@ -86,8 +86,10 @@ Boss / 门禁）的 30 条由 `core/entity_feedback.gd` 登记，两者都只作
 
 ## 背景音乐 · `assets/audio/bgm/`
 
-来源：**Juhani Junkala — Retro Game Music Pack**（CC0）。已统一转为 OGG 并在运行时
-设置 `AudioStreamOggVorbis.loop = true`，否则 OGG 播完 30 秒会静音。
+来源：`ending.ogg` 为 **Juhani Junkala — Retro Game Music Pack**（CC0）；其余四条在
+batch 13 改为**自制**（`tools/audio_1_2/gen_bgm.py`，加法合成，无第三方采样），原因见
+[AUDIO_1_2_REMASTER.md](AUDIO_1_2_REMASTER.md)。全部在运行时设置
+`AudioStreamOggVorbis.loop = true`，否则 OGG 播完会静音。
 
 | 文件 | 场景 |
 | --- | --- |

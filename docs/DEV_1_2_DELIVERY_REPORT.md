@@ -667,3 +667,26 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 - 测试：`tests/extraction_mode_regression.gd` 的简报断言改为读滚动区正文，并新增
   「正文可滚动（visible + SCROLL_MODE_AUTO）」两条断言（42 断言 PASS）。
 - 实拍核对：576×384（3:2 小窗）与 1280×720 下各截一张，顶部/滚到底/返回暂停三态均正常。
+
+## 26. 追加 M：BGM 嗡噪与刺耳音效重制（音频缺陷修复，batch 13）
+
+实机反馈三张截图对应关卡的战斗 BGM 是「高频很吵的机器电子音」，拉普兰德技能音效也吵。
+
+- 频谱复核：`combat` / `extraction` / `extraction_hold` / `title` 四条 OGG 谱平坦度
+  0.45–0.49、谱质心 2.7–3.2 kHz，整段是宽带嗡噪而非乐句；转码源 WAV 同样如此，
+  说明坏在素材本身。`ending.ogg` 平坦度 0.046、质心 800 Hz，是正常乐曲，保留不动。
+- 替换：新增 `tools/audio_1_2/gen_bgm.py`（加法合成 + 频域低通 + 软限幅 + RMS 归一，
+  无缝循环），生成四条新的 76.8 / 83.5 / 89.3 / 53.3 秒曲目覆盖同名文件；
+  `world_facility_hum.ogg` 从 3.5 kHz 嘶声改为 55–110 Hz 低频嗡鸣。
+- 音效：`lappland_burst` 从 5 秒 Boss 登场轰鸣（RMS -8.9 dB）换成 0.55 秒自制刃爆，
+  `lappland_burst_end` 从倒计时报警音换成 0.5 秒下行短句。
+- 调性：逐挑战移调收敛到 ±1 半音（`winter_return` / `flame_calamity` 0.8909→0.9439，
+  `moonhunt` 1.1225→1.0595），±2 半音是「发尖」的放大器。
+- 环境底噪音量 -27 dB → -24 dB（新素材本身是低频）。
+- 验证：替换后谱平坦度 0.002–0.004、谱质心 91–616 Hz；`loudnorm` 得到 -14.7 至 -16.1 LUFS
+  （`ending` 为 -12.6）；峰电平 0.40–0.48 无削波；循环点 4 ms 斜坡后首尾跳变 ≤0.0012。
+- 测试：`tests/audio_1_2_regression.gd` 增三条守门断言（BGM ≥20 s、移调限幅、
+  `lappland_burst*` 必须指向自制文件）。
+- 口径：听感无法离线判定，频谱与响度是代理指标；真机混音、循环点听感仍需实机确认。
+- 详见 [AUDIO_1_2_REMASTER.md](AUDIO_1_2_REMASTER.md)。
+

@@ -1,23 +1,28 @@
 # 1.2 音频：逐挑战战斗 BGM 与新角色音效
 
-本文件记录 1.2 收尾批的音频实现口径。所有素材均为仓库已有文件，未新增素材包。
+本文件记录 1.2 的音频实现口径。所有素材均为仓库已有 CC0 文件或自制波形，未新增素材包。
+
+> **batch 13 变更（2026-12-12）**：原 `combat` / `extraction` / `extraction_hold` / `title`
+> 四条 OGG 经频谱复核为满频带嗡噪（实机听感「很吵的机器电子音」），已整条替换为
+> `tools/audio_1_2/gen_bgm.py` 合成的柔和循环曲；`ending.ogg` 保留。详见
+> [AUDIO_1_2_REMASTER.md](AUDIO_1_2_REMASTER.md)。
 
 ## 1. 为什么用“同源变形”而不是 11 首新曲
 
-仓库现有的战斗/撤离曲目共 5 首（Juhani Junkala，CC0 1.0）：
+曲目共 5 条（batch 13 后 4 条为自制，`ending` 沿用 Juhani Junkala CC0 原曲）：
 
 | 键 | 文件 | 用途 |
 | --- | --- | --- |
 | `combat` | `assets/audio/bgm/combat.ogg` | 常规战斗与多数挑战 |
 | `extraction` | `assets/audio/bgm/extraction.ogg` | 撤离与高速挑战 |
 | `extraction_hold` | `assets/audio/bgm/extraction_hold.ogg` | 高压/守点挑战 |
-| `title` | `assets/audio/bgm/title.ogg` | 主菜单 |
-| `ending` | `assets/audio/bgm/ending.ogg` | 结算 |
+| `title` | `assets/audio/bgm/title.ogg` | 主菜单（自制） |
+| `ending` | `assets/audio/bgm/ending.ogg` | 结算（原曲，未改动） |
 
 用户要求“只用已有资源包”，同时“每个挑战关卡不同战斗音乐”。5 首源曲无法一对一覆盖 11 个挑战，因此每个挑战使用四元组区分：
 
 - **曲目**（3 选 1）
-- **调性**（半音级移调，0.8909 / 0.9439 / 1.0 / 1.0595 / 1.1225）
+- **调性**（半音级移调，收敛到 0.9439 / 1.0 / 1.0595，即 ±1 半音）
 - **起始段**（从曲子哪个位置开始）
 - **循环段**（loop_offset 回到哪个位置）
 
@@ -32,9 +37,9 @@
 | `machine` 机械军团 | combat | 1.0595 | 33% / 33% | 机械推进 |
 | `phase_dodge` 极限闪避 | extraction | 1.0595 | 12% / 12% | 裂隙疾走 |
 | `crimson_circulation` 猩红循环 | extraction_hold | 0.9439 | 22% / 22% | 血色循环 |
-| `winter_return` 冬林归途 | combat | 0.8909 | 46% / 46% | 寒林低鸣 |
-| `moonhunt` 月下狩场 | extraction_hold | 1.1225 | 30% / 30% | 月下猎杀 |
-| `flame_calamity` 火焰灾厄 | extraction | 0.8909 | 40% / 40% | 灼热灾厄 |
+| `winter_return` 冬林归途 | combat | 0.9439 | 46% / 46% | 寒林低鸣 |
+| `moonhunt` 月下狩场 | extraction_hold | 1.0595 | 30% / 30% | 月下猎杀 |
+| `flame_calamity` 火焰灾厄 | extraction | 0.9439 | 40% / 40% | 灼热灾厄 |
 | `zero_supply` 零物资撤离 | extraction | 1.0000 | 5% / 5% | 空手撤离 |
 | `high_risk_recovery` 高危回收 | extraction_hold | 1.0595 | 50% / 50% | 高危回收 |
 | `signal_silence` 信号静默 | extraction | 0.9439 | 62% / 62% | 信号静默 |
@@ -43,7 +48,8 @@
 
 ## 3. 环境底噪
 
-每张地图一条 `world_facility_hum.ogg` 循环，音量 -27 dB，按地图移调：
+每张地图一条 `world_facility_hum.ogg` 循环，音量 -24 dB，按地图移调（batch 13 起该素材
+是 55–110 Hz 的低频嗡鸣，不再是 3.5 kHz 嘶声）：
 
 | 地图 | 移调 |
 | --- | --- |
@@ -71,8 +77,8 @@
 | `peschta_down` | `extraction_fail.ogg` | 旅伴倒下进休眠 |
 | `peschta_recall` | `extraction_success.ogg` | 召回成功 |
 | `lappland_blade_hit` | `hit.ogg` | 四刃刃痕增长（命中） |
-| `lappland_burst` | `boss_overseer_enter.ogg` | 群刃解放开始 |
-| `lappland_burst_end` | `extraction_countdown_warn.ogg` | 群刃解放结束 |
+| `lappland_burst` | `lappland_burst.ogg`（自制） | 群刃解放开始 |
+| `lappland_burst_end` | `lappland_burst_end.ogg`（自制） | 群刃解放结束 |
 | `lappland_phantom` | `phase.ogg` | 幻刃出现 |
 | `lappland_focus` | `ui_confirm.ogg` | 手动集火目标切换 |
 
@@ -92,6 +98,8 @@
 - 真机混音（手机扬声器/耳机）仍需实机验收；代码层只保证映射、启停、并发与音量分类。
 - 未新增任何 CC BY 素材，现有 Credits 中的 CC BY 4.0 署名行保持不变。
 - 拉普兰德普攻沿用 `HERO_SHOT_SFX` 的 `shot_mage`，刃痕命中音另叠一层；两者是否需要在真机上压低旧音，留待听感确认。
+- batch 13 把 `lappland_burst` 从 5 秒 Boss 登场轰鸣换成 0.55 秒自制刃爆（原音效 RMS -8.9 dB，
+  反复触发即为「很吵」的主因之一）。
 
 ## 7. 验证记录
 

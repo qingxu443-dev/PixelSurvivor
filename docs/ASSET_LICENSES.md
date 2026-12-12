@@ -18,7 +18,7 @@
 |---|---|---|---|---|
 | Pixel UI Sci-Fi Free 1.0.2 | 是 | CC BY 4.0 | **必须** | 暖金派生主题，署名行见下 |
 | Open Game SFX Index | 是 | 音效本体 CC0 1.0；索引代码/文档 MIT | 无（建议保留来源） | MIT 只覆盖索引代码，不覆盖音效 |
-| Juhani Junkala — 5 Action Chiptunes | 是 | CC0 1.0 | 无 | 5 首 WAV，全部接入（1.1 三首 + 1.2 第二批两首） |
+| Juhani Junkala — 5 Action Chiptunes | 部分 | CC0 1.0 | 无 | batch 13 后仅 `ending.ogg` 仍在发行包；其余 4 条因源文件为满频带嗡噪已替换为自制曲 |
 | Kenney UI Pack 2.0 | 是 | CC0 1.0 | 无 | 灰白底运行时染色 |
 | Kenney Music Jingles | 是 | CC0 1.0 | 无 | 6 条短乐句（1.2 第三批），见下节专表 |
 | PVFX Foundry 1.3.0 | 是 | **限定范围 CC0** | 无（pixelfx 工具为 MIT，仅作 credit） | 只覆盖指定文件，不含 VFX Studio 软件与效果程序源码 |
@@ -274,3 +274,24 @@ Crisp 均为 CC BY 4.0，需署名**，不可笼统写作「全部 CC0」。
 
   同口径：自制、CC0、无外部署名义务；改图先改生成器（`gen_extra.py`）再重跑。
 - 维护：改图先改生成器再重跑，不要手改 PNG，否则下次生成会把改动覆盖。
+
+## 自制音频（batch 13，无第三方来源、无署名义务）
+
+实机反馈「关卡 BGM 是高频很吵的机器电子音」后，用 `tools/audio_1_2/gen_bgm.py` 加法合成
+替换了 4 条 BGM、1 条环境底噪，并新增 2 条拉普兰德技能音效。全部波形由脚本生成，
+**不含任何第三方采样**，因此不新增许可与署名义务；下表供完整性核对（哈希前 12 位）。
+
+| 仓库文件 | 生成方式 | 时长 | 仓库 SHA-256（前 12） | 许可 |
+|---|---|---|---|---|
+| `assets/audio/bgm/combat.ogg` | 自制（A 小调 100 BPM） | 76.80 s | `aad8b61091a0` | 自制，随项目 |
+| `assets/audio/bgm/extraction.ogg` | 自制（D 小调 92 BPM） | 83.48 s | `9b675f76c139` | 自制，随项目 |
+| `assets/audio/bgm/extraction_hold.ogg` | 自制（E 小调 86 BPM） | 89.30 s | `6fbf26e29381` | 自制，随项目 |
+| `assets/audio/bgm/title.ogg` | 自制（F# 小调 72 BPM） | 53.33 s | `b98c37deb88f` | 自制，随项目 |
+| `assets/audio/sfx/world_facility_hum.ogg` | 自制（55–110 Hz 低频嗡鸣） | 8.00 s | `113856b19e7b` | 自制，随项目 |
+| `assets/audio/sfx/lappland_burst.ogg` | 自制（下扫噪声 + 低频冲击） | 0.55 s | `b43fdd1a3767` | 自制，随项目 |
+| `assets/audio/sfx/lappland_burst_end.ogg` | 自制（下行三角波短句） | 0.50 s | `ae26579c2116` | 自制，随项目 |
+
+被替换的旧文件（不再发行）：`combat.ogg` / `extraction.ogg` / `extraction_hold.ogg` /
+`title.ogg`（Juhani Junkala 包，频谱平坦度 0.45+，实为嗡噪）、`world_facility_hum.ogg`
+（Kenney `engineCircular_003.ogg` 派生，谱心 3499 Hz）。复现与判定依据见
+[AUDIO_1_2_REMASTER.md](AUDIO_1_2_REMASTER.md)。
