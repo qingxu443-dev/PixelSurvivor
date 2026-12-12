@@ -1,6 +1,6 @@
 status=success
-sha=29384aa45cc0554911ed376ab48cf247648974c2
-date=2026-12-12T17:09:05Z
+sha=4021b7e2fea0d3d2c261bb1b49748f8973b39791
+date=2026-12-12T17:09:22Z
 --- tracked files ---
 --- art dir ---
 total 324
@@ -44,20 +44,7 @@ total 324
 -rw-r--r-- 1 runner runner   194 Dec 12 17:09 icon_coin.png
 -rw-r--r-- 1 runner runner   158 Dec 12 17:09 icon_decoy.png
 --- step log ---
-7
-error: patch failed: core/hero_spec_1_2.gd:67
-error: core/hero_spec_1_2.gd: patch does not apply
-error: patch failed: docs/DEV_1_2_DELIVERY_REPORT.md:798
-error: docs/DEV_1_2_DELIVERY_REPORT.md: patch does not apply
-error: docs/HERO_REDESIGN_R7_R8.md: already exists in working directory
-error: patch failed: main.gd:1
-error: main.gd: patch does not apply
-error: patch failed: systems/lappland_blades.gd:9
-error: systems/lappland_blades.gd: patch does not apply
-error: patch failed: systems/peschta_companion.gd:14
-error: systems/peschta_companion.gd: patch does not apply
-error: tests/hero_nodes_1_2_regression.gd: already exists in working directory
-patch already applied
+2
 Python 3.14.4
 Traceback (most recent call last):
   File "<string>", line 1, in <module>
@@ -66,4 +53,7 @@ ModuleNotFoundError: No module named 'PIL'
 wrote 59 sprites to /home/runner/work/PixelSurvivor/PixelSurvivor/assets/art_1_2
 batch 11: wrote 5 sprites
 66
-nothing to commit
+[dev/1.2 4021b7e] fix(1.2): companion heal rename (batch 19)
+ 3 files changed, 21 insertions(+), 467 deletions(-)
+To https://github.com/qingxu443-dev/PixelSurvivor
+   9c9d194..4021b7e  dev/1.2 -> dev/1.2
