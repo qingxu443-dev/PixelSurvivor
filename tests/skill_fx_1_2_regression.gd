@@ -80,6 +80,66 @@ func _run() -> void:
 	entry["life"] = float(entry["total"]) * 0.2
 	expect(SkillFx.frame_of(float(entry["life"]) / float(entry["total"])) == 2, "寿命将尽落在消散格")
 
+	# ---- 4. 优先级、合并与上限（batch 8）----
+	expect(SkillFx.MAX_LIVE >= 4 and SkillFx.MAX_LIVE <= 10, "施法同屏上限是个位数")
+	expect(SkillFx.MERGE_WINDOW > 0.0 and SkillFx.MERGE_WINDOW < 1.0, "合并窗口在 0~1 之间")
+	expect(SkillFx.priority("blood") > SkillFx.priority("rune"), "招牌技能优先级高于常规技能")
+	expect(SkillFx.priority("__missing__") == 1, "未登记技能优先级最低")
+	expect(int(entry.get("prio", 0)) == SkillFx.priority("rune"), "条目记了优先级")
+	# 同位置同族连打两次：只刷新，不叠第二条。
+	var origin := Vector2(60, 60)
+	fx.clear()
+	game.call("skill_fx", "rune", origin, 48.0)
+	game.call("skill_fx", "rune", origin, 48.0)
+	expect(_count_casts(fx) == 1, "同位置同族连打合并成一条")
+	# 换个位置就不再合并：多目标技能在两地各有一张。
+	game.call("skill_fx", "rune", origin + Vector2(240, 0), 48.0)
+	expect(_count_casts(fx) == 2, "不同位置各自独立")
+	# 上限：把九个族全打一遍，存活的施法特效不超过 MAX_LIVE。
+	fx.clear()
+	var all_kinds: Array = SkillFx.kinds()
+	for i in all_kinds.size():
+		game.call("skill_fx", str(all_kinds[i]), origin + Vector2(float(i) * 120.0, 0), 48.0)
+	expect(_count_casts(fx) <= SkillFx.MAX_LIVE, "施法特效不超过上限（%d）" % SkillFx.MAX_LIVE)
+	# 招牌技能不该被常规技能挤掉：先塞满常规，再打一条血红之域。
+	fx.clear()
+	for i in SkillFx.MAX_LIVE:
+		game.call("skill_fx", "rune", origin + Vector2(float(i) * 90.0, 0), 48.0)
+	game.call("skill_fx", "blood", origin + Vector2(0, 120), 90.0, 0.5)
+	var kept_blood := false
+	for f in fx:
+		if str((f as Dictionary).get("kind", "")) == "blood":
+			kept_blood = true
+	expect(kept_blood, "满额时施法招牌技能仍能入列")
+	# 满额时被挤掉的是常规技能，且总数回落到上限。
+	expect(_count_casts(fx) == SkillFx.MAX_LIVE, "满额后仍为 %d 条" % SkillFx.MAX_LIVE)
+	var rune_left := 0
+	for f in fx:
+		if str((f as Dictionary).get("kind", "")) == "rune":
+			rune_left += 1
+	expect(rune_left == SkillFx.MAX_LIVE - 1, "被挤掉一条常规技能（剩 %d）" % rune_left)
+
+	# 全局超预算：先砍低优先级噪声，施法本体要留着。
+	# cleanup() 只在正常游玩时跑（选卡/暂停/死亡都跳过），先摆回游玩态。
+	game.set("choosing", false)
+	game.set("paused", false)
+	game.set("dead", false)
+	fx.clear()
+	for i in 56:
+		fx.append({"type": "sparks", "pos": Vector2(10, 10), "life": 0.5, "total": 0.5, "prio": 1})
+	game.call("skill_fx", "blood", Vector2(30, 30), 60.0, 0.6)
+	# 直接调裁剪入口，避免依赖主循环当前是否在跑（选卡/暂停会跳过 cleanup）。
+	game.call("trim_fx_budget")
+	# 裁剪是整体替换数组，必须读 game.fx，本地引用还是旧的。
+	var after_cut: Array = game.fx
+	expect(after_cut.size() <= 48, "超预算后总量回到上限内（%d）" % after_cut.size())
+	expect(_count_casts(after_cut) == 1, "超预算后施法招牌仍留着")
+	var sparks_left := 0
+	for f in after_cut:
+		if str((f as Dictionary).get("type", "")) == "sparks":
+			sparks_left += 1
+	expect(sparks_left == 47, "被砍掉的是低优先级火花（剩 %d 条）" % sparks_left)
+
 	# 真实技能路径也要留痕：塞梅尔维斯开领域是全局技能，最容易手动触发。
 	game.free()
 	var sem: Node2D = load("res://main.tscn").instantiate() as Node2D
@@ -107,6 +167,14 @@ func _run() -> void:
 	sem.free()
 
 	_report()
+
+
+func _count_casts(list: Array) -> int:
+	var n := 0
+	for f in list:
+		if str((f as Dictionary).get("type", "")) == "cast":
+			n += 1
+	return n
 
 
 func _report() -> void:

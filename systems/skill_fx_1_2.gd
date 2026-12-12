@@ -13,16 +13,25 @@ const FRAMES := 3
 
 ## 技能族 → 形状 / 主题色 / 半径系数。kind 由调用点按技能名给出。
 const KINDS := {
-	"rune": {"shape": "diamond", "color": "8fe3ff", "radius": 1.0},
-	"slash": {"shape": "fan", "color": "9effc7", "radius": 1.15},
-	"sight": {"shape": "crosshair", "color": "ffd166", "radius": 0.9},
-	"gear": {"shape": "gear", "color": "e0a96d", "radius": 1.0},
-	"well": {"shape": "implode", "color": "b79bff", "radius": 1.2},
-	"blade": {"shape": "blades", "color": "bfe4ff", "radius": 1.05},
-	"blood": {"shape": "sigil", "color": "ff5f7a", "radius": 1.25},
-	"rift": {"shape": "rift", "color": "8b63ff", "radius": 1.1},
-	"thorn": {"shape": "bramble", "color": "c25a5a", "radius": 1.0},
+	"rune": {"shape": "diamond", "color": "8fe3ff", "radius": 1.0, "prio": 2},
+	"slash": {"shape": "fan", "color": "9effc7", "radius": 1.15, "prio": 2},
+	"sight": {"shape": "crosshair", "color": "ffd166", "radius": 0.9, "prio": 2},
+	"gear": {"shape": "gear", "color": "e0a96d", "radius": 1.0, "prio": 2},
+	"well": {"shape": "implode", "color": "b79bff", "radius": 1.2, "prio": 2},
+	"blade": {"shape": "blades", "color": "bfe4ff", "radius": 1.05, "prio": 3},
+	"blood": {"shape": "sigil", "color": "ff5f7a", "radius": 1.25, "prio": 3},
+	"rift": {"shape": "rift", "color": "8b63ff", "radius": 1.1, "prio": 3},
+	"thorn": {"shape": "bramble", "color": "c25a5a", "radius": 1.0, "prio": 2},
 }
+
+## 同时最多几条施法特效。高难度后期同屏十来个技能时，只保留最要紧的几条；
+## 火花/血点这类噪声优先级 1，超预算时先被淘汰。
+const MAX_LIVE := 6
+## 同位置同技能在收束格内重复触发时不再新建条目，而是"刷新"现有那条，
+## 避免多目标技能一次结算就刷出四五张同形符文。
+const MERGE_DISTANCE := 40.0
+## 剩余寿命高于总时长的这个比例才算「还在收束格」，可以合并。
+const MERGE_WINDOW := 0.55
 
 ## 每格对应的进度区间（从 1 开始往下掉，和 fx 的 life/total 一致）。
 static func frame_of(k: float) -> int:
@@ -41,7 +50,11 @@ static func phase_name(frame: int) -> String:
 static func spec(kind: String) -> Dictionary:
 	if KINDS.has(kind):
 		return KINDS[kind]
-	return {"shape": "ring", "color": "ffffff", "radius": 1.0}
+	return {"shape": "ring", "color": "ffffff", "radius": 1.0, "prio": 1}
+
+## 技能族的绘制优先级：3 = 招牌技能（血域/群刃/裂隙），2 = 常规技能，1 = 未登记。
+static func priority(kind: String) -> int:
+	return int(spec(kind).get("prio", 1))
 
 static func kinds() -> Array:
 	return KINDS.keys()

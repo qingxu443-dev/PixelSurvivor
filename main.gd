@@ -4816,12 +4816,36 @@ func cleanup(delta: float) -> void:
 			f["total"] = maxf(float(f.life), 0.001)
 		f.life -= delta
 	fx = fx.filter(func(f): return f.life > 0)
-	if fx.size() > VFX_MAX_LIVE:
-		# Only vfx_play() trims on insert. The other thirty-odd fx.append call
-		# sites (boss telegraphs, beams, rings) never did, so a busy late game
-		# sat at 54 live entries. Trimming here keeps the cap true no matter
-		# which path added the entry.
-		fx = fx.slice(fx.size() - VFX_MAX_LIVE)
+	trim_fx_budget()
+
+## 特效总量超预算时按"优先级低 → 剩余寿命短"淘汰。
+##
+## vfx_play() 只在插入时裁剪，三十多处直接 append 的冲击波、Boss 预警从来不裁，
+## 后期能摸到 54 条同屏；而且早先用的是"丢最早"，被砍的往往正是正在读的技能本体。
+## 统一收敛到这里，且先砍火花/血点这类 prio=1 的噪声。
+func trim_fx_budget() -> void:
+	if fx.size() <= VFX_MAX_LIVE:
+		return
+	var over: int = fx.size() - VFX_MAX_LIVE
+	var order: Array = []
+	for i in fx.size():
+		order.append(i)
+	order.sort_custom(func(a, b):
+		var fa: Dictionary = fx[int(a)]
+		var fb: Dictionary = fx[int(b)]
+		var pa := int(fa.get("prio", 1))
+		var pb := int(fb.get("prio", 1))
+		if pa != pb:
+			return pa < pb
+		return float(fa.get("life", 0.0)) < float(fb.get("life", 0.0)))
+	var dropped := {}
+	for n in over:
+		dropped[int(order[n])] = true
+	var kept: Array = []
+	for i in fx.size():
+		if not dropped.has(i):
+			kept.append(fx[i])
+	fx = kept
 
 # ================= 弹窗 =================
 func show_main_menu() -> void:
@@ -8274,8 +8298,40 @@ func box(center: Vector2, size: float, color: Color) -> void:
 func skill_fx(kind: String, at: Vector2, radius: float = 48.0, total: float = 0.34) -> void:
 	var spec: Dictionary = SkillFx12.spec(kind)
 	var col := Color(str(spec.get("color", "ffffff")))
+	var prio := int(spec.get("prio", 1))
+	# 同位置、同技能、还在收束格：刷新那一条，而不是再叠一张同形特效。
+	for entry in fx:
+		if str(entry.get("type", "")) != "cast" or str(entry.get("kind", "")) != kind:
+			continue
+		var live_total := maxf(float(entry.get("total", 0.001)), 0.001)
+		if float(entry.get("life", 0.0)) < live_total * SkillFx12.MERGE_WINDOW:
+			continue
+		if Vector2(entry.get("pos", at)).distance_to(at) > SkillFx12.MERGE_DISTANCE:
+			continue
+		entry["life"] = total
+		entry["total"] = total
+		entry["pos"] = at
+		entry["radius"] = radius
+		return
+	# 施法特效单独限额：满了就先淘汰优先级最低、剩得最少的那条。
+	var cast_count := 0
+	var weakest := -1
+	var weakest_score := 999.0
+	for i in fx.size():
+		var e: Dictionary = fx[i]
+		if str(e.get("type", "")) != "cast":
+			continue
+		cast_count += 1
+		var e_prio := int(e.get("prio", 1))
+		var e_life := float(e.get("life", 0.0))
+		var score := float(e_prio) * 10.0 + e_life
+		if score < weakest_score:
+			weakest_score = score
+			weakest = i
+	if cast_count >= SkillFx12.MAX_LIVE and weakest >= 0:
+		fx.remove_at(weakest)
 	fx.append({"type": "cast", "kind": kind, "shape": str(spec.get("shape", "ring")),
-		"pos": at, "radius": radius, "life": total, "total": total, "color": col})
+		"pos": at, "radius": radius, "life": total, "total": total, "color": col, "prio": prio})
 
 func vfx_play(id: String, at: Vector2, scale: float = 1.0, speed: float = 1.0, alpha: float = 1.0, tint: Color = Color.WHITE, angle: float = 0.0) -> void:
 	if not VFX_SPRITES:
