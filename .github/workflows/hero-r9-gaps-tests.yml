@@ -1,0 +1,53 @@
+name: PixelSurvivor 1.2 Peschta R9 gaps
+
+# batch 22 新增的角色回归：R9 五条最小缺口（红果幻象、百怨自动、替我受难、
+# 雪恨两条来源、节点 HP 口径）。单独成 workflow，避免把主 validation 流水线继续撑大。
+
+on:
+  push:
+    branches:
+      - dev/1.2
+    paths:
+      - 'tests/peschta_r9_gaps_regression.gd'
+      - 'systems/peschta_companion.gd'
+      - 'core/hero_spec_1_2.gd'
+      - 'main.gd'
+      - '.github/workflows/hero-r9-gaps-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  peschta-r9-gaps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot 4 validation engine
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+
+      - name: Report engine version
+        run: godot --version
+
+      - name: Warm import cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee "$(mktemp)" || true
+          godot --headless --editor --path . --quit 2>&1 | tee "$(mktemp)"
+
+      - name: Run Peschta R9 gap regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/peschta_r9_gaps_regression.gd 2>&1 | tee "$log"
+          grep -q "PESCHTA R9 GAPS REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'PESCHTA R9 GAPS FAILURE:|PESCHTA R9 GAPS REGRESSION FAILED:'; then
+            echo "1.2 Peschta R9 gap regression reported failures."
+            exit 1
+          fi

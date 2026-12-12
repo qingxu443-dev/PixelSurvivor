@@ -8,5 +8,6 @@
 - 注：art-bot 用 GITHUB_TOKEN 推的提交不会自动触发 workflow，所以本文件再次更新以对含 batch 20 的 HEAD 重跑 validation。
 - batch 21（R9 收尾审计，纯文档）：`9322fb6`，art-land #40 SUCCESS；godot-validation #411 SUCCESS。
 - batch 22（R9 五条缺口修复）：新增 `tests/peschta_r9_gaps_regression.gd`（30 断言），
-  本地 76/76 套件 PASS + 5 项 Python 审计 rc=0；本文件随代码一起落地，落地后补记 art-land / validation 编号。
-
+  本地 76/76 套件 PASS + 5 项 Python 审计 rc=0。art-land **#41 SUCCESS**，落地 `2320b24`；
+  新套件单独接在 `hero-r9-gaps-tests.yml`（新 workflow，避免继续撑大主 validation），
+  本提交同时更新本记录以对含 batch 22 的 HEAD 重跑 `godot-validation`（art-bot 的提交不触发 workflow）。
