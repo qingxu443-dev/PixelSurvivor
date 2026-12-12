@@ -37,12 +37,14 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          {
-            echo "### Audio patch diagnostics"
-            echo '```'
-            cat audio_patch_report.txt || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          git config user.name qingxu443-dev
+          git config user.email qingxu443-dev@users.noreply.github.com
+          git checkout -B audio-patch-report
+          cp audio_patch_report.txt audio_patch_report.txt 2>/dev/null || true
+          git add -f audio_patch_report.txt
+          git commit -m "chore: audio patch report" || true
+          git push -f origin HEAD:audio-patch-report || true
 
       - name: Import and parse patched project
         shell: bash
