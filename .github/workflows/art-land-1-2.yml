@@ -38,9 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
-          # 固定指向本批（batch 21：R9 收尾审计 + 交付报告 + Android 验收清单，纯文档）的补丁产物；
+          # 固定指向本批（batch 22：R9 五条最小缺口修复）的补丁产物；
           # 已应用的会被下一步的 reverse-check 拦住。
-          curl -fsSL "https://aka.doubaocdn.com/s/Pkv7modRyn" -o tools/art_1_2/art_1_2.patch
+          curl -fsSL "https://aka.doubaocdn.com/s/vefPpXdv7N" -o tools/art_1_2/art_1_2.patch
           grep -c '^diff --git' tools/art_1_2/art_1_2.patch
 
       - name: Apply code patch
@@ -79,7 +79,7 @@ jobs:
             echo "nothing to commit"
             exit 0
           fi
-          git commit -m "docs(1.2): R9 closing audit and acceptance docs (batch 21)"
+          git commit -m "fix(1.2): close R9 minimum gaps (batch 22)"
           git push
 
       - name: Report status
