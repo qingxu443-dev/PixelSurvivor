@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Apply the 1.2 audio wiring to main.gd and the validation workflow.
-
-Runs inside GitHub Actions on dev/1.2. Every replacement is anchored and
-counted; the counts are written to audio_patch_report.txt so a failure can be
-diagnosed from the job summary without access to raw logs.
-"""
+"""Apply the 1.2 audio wiring to main.gd and the validation workflow."""
 
 from pathlib import Path
 import re
@@ -39,21 +34,18 @@ try:
             raise RuntimeError(f"{label}: expected 1, got {count}")
         text = new_text
 
-    # 1) preload
     sub_once(
         r'^const AudioMgr = preload\("res://systems/audio_manager\.gd"\)$',
         'const AudioMgr = preload("res://systems/audio_manager.gd")\nconst RunAudio1_2 = preload("res://systems/run_audio_1_2.gd")',
         "audio preload",
     )
 
-    # 2) ambient member
     sub_once(
         r'^var bgm_player: AudioStreamPlayer = null$',
         'var bgm_player: AudioStreamPlayer = null\nvar ambient_player: AudioStreamPlayer = null',
         "ambient member",
     )
 
-    # 3) replace play_bgm + helpers
     start = text.find("func play_bgm(id: String) -> void:")
     end = text.find("func make_sweep_tone(", start) if start >= 0 else -1
     log(f"play_bgm start={start} end={end}")
@@ -95,7 +87,6 @@ try:
 \tvar start_ratio: float = clampf(float(profile.get("start_ratio", 0.0)), 0.0, 0.85)
 \tbgm_player.play(stream.get_length() * start_ratio)
 \t_start_ambient(str(profile.get("ambient", "")), float(profile.get("ambient_pitch", 1.0)))
-\t# 场景切换音乐淡入：从低音量渐变到目标，避免突然截断或爆音。
 \tif audio_mgr != null:
 \t\tvar target := audio_mgr.music_volume
 \t\taudio_mgr.fade_music(maxf(target * 0.3, 0.0), 0.0)
@@ -131,51 +122,45 @@ func _stop_ambient() -> void:
     text = text[:start] + new_play_bgm + text[end:]
     log("play_bgm replaced")
 
-    # 4) merge sfx paths
     sub_once(
         r'^(\t*)if not sfx_streams\.has\("hit"\):$',
         '\\1for extra_key in RunAudio1_2.SFX_PATHS_1_2:\n\\1\tvar extra_path: String = str(RunAudio1_2.SFX_PATHS_1_2[extra_key])\n\\1\tif ResourceLoader.exists(extra_path):\n\\1\t\tvar extra_stream = load(extra_path)\n\\1\t\tif extra_stream != null:\n\\1\t\t\tsfx_streams[extra_key] = extra_stream\n\\1if not sfx_streams.has("hit"):',
         "sfx merge",
     )
 
-    # 5) policy registration
     sub_once(
         r'^(\t*)audio_mgr\.set_concurrency_limit\("hurt", 2\)$',
         '\\1audio_mgr.set_concurrency_limit("hurt", 2)\n\\1# 1.2 新角色/新敌人音效：统一登记优先级、节流与并发上限。\n\\1for audio_key in RunAudio1_2.SFX_POLICY:\n\\1\tvar audio_policy: Dictionary = RunAudio1_2.SFX_POLICY[audio_key]\n\\1\taudio_mgr.set_priority(str(audio_key), int(audio_policy.get("priority", 5)))\n\\1\taudio_mgr.set_throttle(str(audio_key), float(audio_policy.get("throttle", 0.0)))\n\\1\taudio_mgr.set_concurrency_limit(str(audio_key), int(audio_policy.get("concurrency", 1)))',
         "sfx policy",
     )
 
-    # 6) tick in _process
     sub_once(
         r'^func _process\(delta: float\) -> void:\n(\t*)if audio_mgr != null:$',
         'func _process(delta: float) -> void:\n\\1RunAudio1_2.tick(self, delta)\n\\1if audio_mgr != null:',
         "audio tick",
     )
 
-    # 7) Lappland blade impact
     pattern = re.compile(
         r'(if source_id == "lappland_blade" and not lappland_state\.is_empty\(\):\n)(\s*)sfx\(str\(HERO_SHOT_SFX\.get\(hero, "shot_mage"\)\)\)'
     )
-    text, count = pattern.subn(r'\\1\\2sfx("lappland_blade_hit")', text, count=1)
+    text, count = pattern.subn(lambda m: m.group(1) + m.group(2) + 'sfx("lappland_blade_hit")', text, count=1)
     log(f"lappland blade sfx: {count}")
     if count != 1:
         raise RuntimeError(f"lappland blade sfx: expected 1, got {count}")
 
-    # 8) ambient pause/resume
     for method, paused in (("on_pause", "true"), ("on_resume", "false")):
         pattern = re.compile(r'^(\t*)(if audio_mgr != null: audio_mgr\.' + method + r'\(\))$', re.MULTILINE)
-        text, count = pattern.subn(
-            r'\\1\\2\n\\1if ambient_player != null: ambient_player.stream_paused = ' + paused,
-            text,
-            count=1,
-        )
+
+        def add_ambient(m, paused=paused):
+            return m.group(1) + m.group(2) + "\n" + m.group(1) + "if ambient_player != null: ambient_player.stream_paused = " + paused
+
+        text, count = pattern.subn(add_ambient, text, count=1)
         log(f"ambient {method}: {count}")
         if count != 1:
             raise RuntimeError(f"ambient {method}: expected 1, got {count}")
 
     MAIN.write_text(text, encoding="utf-8")
 
-    # 9) workflow step
     anchor = "      - name: Run hero balance regression"
     count = workflow.count(anchor)
     log(f"workflow anchor: {count}")
