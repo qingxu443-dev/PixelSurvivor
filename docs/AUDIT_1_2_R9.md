@@ -161,7 +161,29 @@ rm -f tests/_r9_probe.gd
 验证：新增 `tests/peschta_r9_gaps_regression.gd`（30 条断言）本地通过；全量套件与本轮 CI 结果见
 `docs/DEV_1_2_DELIVERY_REPORT.md` §33。
 
-## 8. 结论与建议
+## 8. batch 23 修复记录（2026-12-13 续）
+
+在 batch 22 之后，把规格里「不依赖真机、也不需要重跑数值校准」的机制补齐：
+
+| # | 规格条目 | 修法 | 代码位置 | 测试 |
+| --- | --- | --- | --- | --- |
+| 1 | 2.7 迷雾林：普通 15% / 精英 5%，Boss 只吃标记 | 引猎时普通敌人 15%、精英 5% 减速 2 秒并带 `mist_time`；Boss 进猎印但不减速；伙伴索敌对迷雾目标 +60 分 | `main.gd` `_peschta_apply_lure` / `_peschta_companion_target`、`peschta_companion.gd` MIST_* | `peschta_batch23_regression` |
+| 2 | 2.7 长存之影：召回后短暂减伤 | 召回时置 `recall_shield_time = 3s`，受伤 ×0.8；`tick_boosts` 到期清零 | `peschta_companion.gd` `recall` / `damage_taken_multiplier` | 3 秒窗口与到期 |
+| 3 | 2.4-A 守护冲击 + 守誓仇敌 | 守誓形态 3.5 秒一次、100 px、0.70×BP；命中者挂 4 秒 `vow_enemy_time` 并有冲击环 | `main.gd` `_peschta_guard_shock`、`peschta_companion.gd` GUARD_SHOCK_* | 命中/半径/不逐帧 |
+| 4 | 2.6 雪恨用途：血色反击 | 上下文按钮新增「反击 30」：消耗 30，2.0×BP，130 px 范围 | `main.gd` `peschta_release_counter`、`companion.try_blood_counter` | 扣 30 / 不足不扣 |
+| 5 | 2.6 雪恨用途：猎杀强化 | 「强化 25」：消耗 25，伙伴 4 秒 +35% 攻速、+20% 伤害，攻速走同一 `attack_interval()` | `main.gd` `peschta_release_hunt_boost`、`companion.attack_interval/attack_damage` | 间隔 /1.35、伤害 ×1.2、到期恢复 |
+| 6 | 4.3 升级动态权重 | 基础 100、已投入 +8/级（封顶 +32）、最近 2 次出现 ×0.65、连续 3 次缺席 ×1.20、地板 20；`draft_history` 每级记录，重开清空 | `main.gd` `_branch_weight` / `_weighted_branch_order` / `_note_draft_offers` | 权重四则运算与 focus 优先 |
+| 7 | 3.7 每 5 级觉醒表现 | 觉醒卡面追加「该分支伤害系数 +0.2×BP」，只对拉普兰德生效，其他角色保持原标签 | `main.gd` `_awakening_note` | 文案存在性 |
+| 8 | 数据口径 | `data.gd` 迷雾林、不灭的影子文案改成与实现一致 | `data.gd:190/193` | 资产/文本审计 |
+
+仍然留给 1.3（需要重跑数值校准或重做成长结构，不在收尾期动）：
+
+- 18 个普通节点仍按「同分支 3 阶加码」实现，未拆成 18 个独立效果（VG-2 白枝反击、VG-3 誓约屏障、LP-2/3、TH-2/3、BE-1/2/3、NV-1/2/3、WF-1/2/3 的独立机制）。
+- 6 条佩施塔进化的语义重写（规格版 unbroken_vow / last_companion / red_fruit_lure 伤害版 / splintering_bough 溅射 / pack_hunt 追加本体攻击 / resentment_blade 单体反击 / hundred_grudges 环形 / suffer_for_me 阈值反击 / threefold_rotation 6 秒增益 / winter_hunt 多目标追击）。
+- 拉普兰德 12 条进化的逐条效果核对（ID 与文案已在 `data.gd`，本轮未逐条举证）。
+- 数值探针与 Android 真机。
+
+## 9. 结论与建议
 
 1. batch 22 之后：R1、R3、R4、R5、R8 已落实；R2 的雪恨来源已补齐（循环 +8、伙伴有效伤害 +2）；
    R7 的 12 进化从 7/4/1 变为 10 条按文案生效 / 2 条部分（`mistwood` 数值时点、`enduring_shadow` 缺召回减伤）；

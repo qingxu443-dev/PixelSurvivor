@@ -858,3 +858,26 @@ swing 0.10–0.30），占位静音或误挂整段原曲都会红。
 - 本地全量套件 76/76 PASS（含新套件）；5 项 Python 审计全部 rc=0
   （source_audit / regression_audit 153/153 / gdscript_sanity 161 文件 / upgrade_audit / asset_integrity_audit 15 项）。
 - `BALANCE_VERIFIED` 维持 `false`；本批未改任何数值系数，只补缺失的效果与口径。
+
+## 34. 追加 U：规格剩余机制补齐（batch 23）
+
+batch 22 之后继续把规格里可独立验证、且不需要重跑数值校准的机制落地。仍然不动 18 节点结构化重做
+（那会改变每条分支的数值曲线）与佩施塔 6 条进化的语义重写，这两项保留到 1.3。
+
+| # | 机制 | 行为 | 落点 |
+| --- | --- | --- | --- |
+| 1 | 迷雾林 | 引猎时普通敌人减速 15%、精英 5%，持续 2 秒；Boss 只吃猎印增伤、不被减速；被迷雾笼罩的敌人成为伙伴优先索敌对象（+60 评分） | `main.gd` `_peschta_apply_lure` / `_peschta_companion_target`，`systems/peschta_companion.gd` |
+| 2 | 长存之影 | 召回时获得 3 秒受伤 −20%；与「替我受难 +20%」相加乘，两条承伤路径同时生效 | `systems/peschta_companion.gd` `recall` / `damage_taken_multiplier` |
+| 3 | 守护冲击 | 守誓形态 3.5 秒一次、100 px、0.70×BP，命中者挂 4 秒「守誓仇敌」标记并有冲击环 | `main.gd` `_peschta_guard_shock` |
+| 4 | 血色反击 | 上下文按钮「反击 30」：消耗 30 雪恨，2.0×BP、130 px 范围；不足 30 不消耗、不空放 | `main.gd` `peschta_release_counter` |
+| 5 | 猎杀强化 | 「强化 25」：消耗 25 雪恨，伙伴 4 秒内攻速 +35%、伤害 +20%，走同一 `attack_interval()`，不新建计时器 | `main.gd` `peschta_release_hunt_boost` |
+| 6 | 升级动态权重 | 基础 100、已投入 +8/级（封顶 +32）、最近 2 次出现 ×0.65、连续 3 次缺席 ×1.20、地板 20；每次升级记录出现分支，重开清空 | `main.gd` `_branch_weight` / `_weighted_branch_order` / `_note_draft_offers` |
+| 7 | 觉醒卡面 | 拉普兰德觉醒卡追加「该分支伤害系数 +0.2×BP」，把 `bp()` 的 5 级阶跃写清楚 | `main.gd` `_awakening_note` |
+| 8 | 文案同步 | 迷雾林、不灭的影子文案改成与实现一致 | `data.gd` |
+
+验证：新增 `tests/peschta_batch23_regression.gd`（31 条断言），覆盖迷雾数值/ Boss 免疫/ 伙伴索敌、
+守护冲击命中与不逐帧、召回减伤 3 秒窗口、猎杀强化攻速与伤害、血色反击扣费、
+动态权重四则运算与地板、觉醒卡面文案；本地全量与 CI 结果见 §35 或 `docs/CI_BATCH_17_18.md`。
+
+仍在 1.3：18 节点独立效果、佩施塔 6 条进化语义重写、拉普兰德 12 条进化逐条举证、
+升级卡「当前值→升级后值」的逐卡数值行、数值探针与 Android 真机。

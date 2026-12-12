@@ -41,6 +41,26 @@ const CYCLE_BASE_RESOURCE := 8.0
 const COMPANION_DAMAGE_RESOURCE := 2.0
 ## 替我受难：伙伴承伤 +20%。
 const SUFFER_DAMAGE_TAKEN := 1.2
+## 守誓形态的守护冲击：3.5 秒一次，0.70×BP，100 px。
+const GUARD_SHOCK_COOLDOWN := 3.5
+const GUARD_SHOCK_RADIUS := 100.0
+const GUARD_SHOCK_COEFFICIENT := 0.70
+## 被守护冲击命中的「守誓仇敌」标记时长。
+const VOW_ENEMY_SECONDS := 4.0
+## 长存之影：召回后 3 秒减伤 20%。
+const RECALL_SHIELD_SECONDS := 3.0
+const RECALL_SHIELD_REDUCTION := 0.20
+## 雪恨用途：血色反击 30 点 / 2.0×BP；猎杀强化 25 点 / 4 秒 +35% 攻速 +20% 伤害。
+const COUNTER_COST := 30.0
+const COUNTER_COEFFICIENT := 2.0
+const HUNT_BOOST_COST := 25.0
+const HUNT_BOOST_SECONDS := 4.0
+const HUNT_BOOST_HASTE := 1.35
+const HUNT_BOOST_DAMAGE := 1.20
+## 迷雾林：普通敌人 15% / 精英 5% 减速，Boss 只吃标记不吃减速。
+const MIST_SLOW_NORMAL := 0.15
+const MIST_SLOW_ELITE := 0.05
+const MIST_SECONDS := 2.0
 const HUNT_STACK_MAX := 5
 const HUNT_STACK_STEP := 0.04
 const HUNT_SPEED_BONUS := 1.2
@@ -247,9 +267,12 @@ static func vow_reduction(c: Dictionary) -> float:
 
 ## 替我受难：伙伴受到的伤害放大 20%。只放大伙伴自身承伤，不改玩家承担部分。
 static func damage_taken_multiplier(c: Dictionary) -> float:
+	var multiplier := 1.0
 	if bool((c.get("evolutions", {}) as Dictionary).get("suffer_for_me", false)):
-		return SUFFER_DAMAGE_TAKEN
-	return 1.0
+		multiplier *= SUFFER_DAMAGE_TAKEN
+	if float(c.get("recall_shield_time", 0.0)) > 0.0:
+		multiplier *= 1.0 - RECALL_SHIELD_REDUCTION
+	return multiplier
 
 
 ## 雪恨来源：伙伴每 100 点有效伤害 +2（追加伤害不重复计入，由调用点保证）。
@@ -307,6 +330,8 @@ static func recall(c: Dictionary) -> bool:
 		c["hp"] = minf(float(c["hp"]) + float(c["max_hp"]) * 0.10, float(c["max_hp"]) * RECALL_HP_CAP)
 	c["dormant"] = false
 	c["entity_count"] = 1
+	if bool((c.get("evolutions", {}) as Dictionary).get("enduring_shadow", false)):
+		c["recall_shield_time"] = RECALL_SHIELD_SECONDS
 	c["form"] = FORM_GUARD
 	c["cycle_progress"] = 0
 	c["recall_lock"] = true
@@ -320,6 +345,8 @@ static func attack_damage(c: Dictionary, base_power: float) -> float:
 	var damage := base_power * ATTACK_BASE_COEFFICIENT * (1.0 + 0.15 * float(int(levels.get("thorn_hunt", 0))))
 	if str(c.get("form", "")) == FORM_HUNT:
 		damage *= 1.0 + HUNT_STACK_STEP * float(int(c.get("hunt_stacks", 0)))
+	if float(c.get("hunt_boost_time", 0.0)) > 0.0:
+		damage *= HUNT_BOOST_DAMAGE
 	return damage
 
 
@@ -328,6 +355,8 @@ static func attack_interval(c: Dictionary) -> float:
 	var interval := maxf(0.5, ATTACK_BASE_INTERVAL - 0.10 * float(int(levels.get("thorn_hunt", 0))))
 	if str(c.get("form", "")) == FORM_HUNT:
 		interval /= HUNT_SPEED_BONUS
+	if float(c.get("hunt_boost_time", 0.0)) > 0.0:
+		interval /= HUNT_BOOST_HASTE
 	return interval
 
 
@@ -405,6 +434,41 @@ static func thorn_pierce(c: Dictionary) -> int:
 	if bool((c.get("evolutions", {}) as Dictionary).get("resentment_blade", false)) and float(c.get("resource", 0.0)) >= 50.0:
 		return 2
 	return 1
+
+
+## 血色反击：消耗 30 雪恨，本体发动一次 2.0×BP 范围反击。
+static func counter_ready(c: Dictionary) -> bool:
+	return not bool(c.get("dormant", false)) and float(c.get("resource", 0.0)) >= COUNTER_COST
+
+
+static func try_blood_counter(c: Dictionary) -> bool:
+	if not counter_ready(c):
+		return false
+	c["resource"] = float(c["resource"]) - COUNTER_COST
+	(c["events"] as Array).append("blood_counter")
+	return true
+
+
+## 猎杀强化：消耗 25 雪恨，伙伴 4 秒内 +35% 攻速、+20% 伤害。
+static func hunt_boost_ready(c: Dictionary) -> bool:
+	return not bool(c.get("dormant", false)) and float(c.get("resource", 0.0)) >= HUNT_BOOST_COST
+
+
+static func try_hunt_boost(c: Dictionary) -> bool:
+	if not hunt_boost_ready(c):
+		return false
+	c["resource"] = float(c["resource"]) - HUNT_BOOST_COST
+	c["hunt_boost_time"] = HUNT_BOOST_SECONDS
+	(c["events"] as Array).append("hunt_boost")
+	return true
+
+
+## 每帧推进临时增益；休眠时不倒计时（休眠期间不产生战斗增益）。
+static func tick_boosts(c: Dictionary, delta: float) -> void:
+	if bool(c.get("dormant", false)):
+		return
+	c["hunt_boost_time"] = maxf(0.0, float(c.get("hunt_boost_time", 0.0)) - delta)
+	c["recall_shield_time"] = maxf(0.0, float(c.get("recall_shield_time", 0.0)) - delta)
 
 
 ## 冬日狩猎：消耗 60 雪恨触发一次终曲。

@@ -209,6 +209,8 @@ var peschta_lure_time := 0.0
 var peschta_red_fruit_pos := Vector2.ZERO
 var peschta_red_fruit_time := 0.0
 var peschta_marked := {}
+## 升级候选动态权重：记录最近每次升级出现过的分支（规格 4.3）。
+var draft_history: Array = []
 var peschta_thorn_cooldown := {}
 # 佩施塔：休眠累计时间与形态切换输入节流。
 var peschta_dormant_time := 0.0
@@ -1168,8 +1170,10 @@ func _companion_action_pressed() -> void:
 			peschta_recall_now()
 		"finale":
 			peschta_release_finale()
-		"grudge":
-			peschta_release_grudge()
+		"counter":
+			peschta_release_counter()
+		"hunt_boost":
+			peschta_release_hunt_boost()
 
 func stick_center() -> Vector2:
 	var safe := _safe_area_rect()
@@ -2852,6 +2856,7 @@ func peschta_skills(delta: float) -> void:
 			peschta_dormant_time = 0.0
 		return
 	peschta_dormant_time = 0.0
+	PeschtaCompanion.tick_boosts(companion, delta)
 	# 跟随：守誓与引猎保持距离，猎杀略微前压。
 	companion["follow_angle"] = float(companion.get("follow_angle", 0.0)) + delta * 0.7
 	var reach := 70.0 if str(companion.get("form", "")) != PeschtaCompanion.FORM_HUNT else 105.0
@@ -2887,6 +2892,10 @@ func peschta_skills(delta: float) -> void:
 			# 裂枝：每第三次有效攻击追加一次穿刺。
 			if PeschtaCompanion.consume_thorn(companion):
 				hit(target, companion_damage * 0.60, "peschta_thorn_pierce", false, false)
+	# 守誓：守护冲击，3.5 秒一次，命中者挂「守誓仇敌」标记。
+	var guard_shock_ready := str(companion.get("form", "")) == PeschtaCompanion.FORM_GUARD and ready_timer("peschta_guard_shock", PeschtaCompanion.GUARD_SHOCK_COOLDOWN, delta)
+	if guard_shock_ready:
+		_peschta_guard_shock()
 	# 引猎形态：释放诱饵并给普通敌人挂猎印。
 	if str(companion.get("form", "")) == PeschtaCompanion.FORM_LURE and ready_timer("peschta_lure", 6.0, delta):
 		_peschta_apply_lure()
@@ -2958,6 +2967,9 @@ func _peschta_companion_target(at: Vector2) -> Dictionary:
 			score += 160.0
 		if peschta_marked.has(int(e.get("uid", -1))):
 			score += 120.0
+		if float(e.get("mist_time", 0.0)) > 0.0:
+			# 迷雾林：被迷雾笼罩的敌人是伙伴的优先索敌对象。
+			score += 60.0
 		if score > best_score:
 			best_score = score
 			best = e
@@ -3027,7 +3039,41 @@ func peschta_release_grudge() -> void:
 		hurt_area(pos, 130.0, power() * 2.5, 0.0, 0.0, "peschta_grudge_burst")
 		say("百怨归林！")
 
-## 伙伴上下文按钮：召回 > 终曲 > 百怨，按可用性只显示最该按的那个。
+## 佩施塔：血色反击（雪恨 ≥ 30，消耗 30，2.0×BP 范围）。
+func peschta_release_counter() -> void:
+	if peschta_companion.is_empty():
+		return
+	if PeschtaCompanion.try_blood_counter(peschta_companion):
+		hurt_area(pos, 130.0, power() * PeschtaCompanion.COUNTER_COEFFICIENT, 0.0, 0.0, "peschta_blood_counter")
+		fx.append({"type": "ring", "pos": pos, "radius": 130.0, "life": 0.28, "color": Color("d24a5a", 0.6)})
+		say("血色反击！")
+
+
+## 佩施塔：猎杀强化（雪恨 ≥ 25，消耗 25，伙伴 4 秒 +35% 攻速 / +20% 伤害）。
+func peschta_release_hunt_boost() -> void:
+	if peschta_companion.is_empty():
+		return
+	if PeschtaCompanion.try_hunt_boost(peschta_companion):
+		sfx("form_changed")
+		say("猎杀强化：伙伴 4 秒内加速增伤。")
+		fx.append({"type": "ring", "pos": Vector2(peschta_companion.get("pos", pos)), "radius": 44.0, "life": 0.3, "color": Color("e88a3c", 0.55)})
+
+
+## 守誓守护冲击：3.5 秒一次的小范围冲击，命中者获得守誓仇敌标记。
+func _peschta_guard_shock() -> void:
+	var at := Vector2(peschta_companion.get("pos", pos))
+	var radius := PeschtaCompanion.GUARD_SHOCK_RADIUS
+	hurt_area(at, radius, power() * PeschtaCompanion.GUARD_SHOCK_COEFFICIENT, 0.0, 0.0, "peschta_guard_shock")
+	for e in enemies:
+		if float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if (e.pos as Vector2).distance_to(at) > radius:
+			continue
+		e["vow_enemy_time"] = PeschtaCompanion.VOW_ENEMY_SECONDS
+	fx.append({"type": "ring", "pos": at, "radius": radius, "life": 0.3, "color": Color("8fd8c8", 0.5)})
+
+
+## 伙伴上下文按钮：召回 > 终曲 > 血色反击 > 猎杀强化，按可用性只显示最该按的那个。
 func companion_action_kind() -> String:
 	if peschta_companion.is_empty():
 		return ""
@@ -3035,8 +3081,10 @@ func companion_action_kind() -> String:
 		return "recall"
 	if PeschtaCompanion.finale_ready(peschta_companion):
 		return "finale"
-	if PeschtaCompanion.grudge_ready(peschta_companion):
-		return "grudge"
+	if PeschtaCompanion.counter_ready(peschta_companion):
+		return "counter"
+	if PeschtaCompanion.hunt_boost_ready(peschta_companion):
+		return "hunt_boost"
 	return ""
 
 
@@ -3049,16 +3097,19 @@ func _peschta_apply_lure() -> void:
 	peschta_lure_time = duration
 	peschta_marked = {}
 	for e in enemies:
-		if bool(e.get("boss", false)):
-			continue
 		if (e.pos as Vector2).distance_to(peschta_lure_pos) > radius:
 			continue
+		# 首领接受猎印增伤，但既不吃诱饵减速，也不被迷雾拖慢。
 		peschta_marked[int(e.get("uid", -1))] = duration
+		if bool(e.get("boss", false)):
+			continue
 		e["slow_time"] = maxf(float(e.get("slow_time", 0.0)), 0.8)
 		e["slow"] = minf(float(e.get("slow", 0.0)) if float(e.get("slow", 0.0)) > 0.0 else 0.5, 0.5)
 		if skills.has("mistwood"):
-			e["slow_time"] = maxf(float(e.get("slow_time", 0.0)), 2.0)
-			e["slow"] = 0.35
+			# 迷雾林：普通 15% / 精英 5%，Boss 不减速；被笼罩的敌人伙伴优先索敌。
+			e["mist_time"] = PeschtaCompanion.MIST_SECONDS
+			e["slow_time"] = maxf(float(e.get("slow_time", 0.0)), PeschtaCompanion.MIST_SECONDS)
+			e["slow"] = PeschtaCompanion.MIST_SLOW_ELITE if bool(e.get("elite", false)) else PeschtaCompanion.MIST_SLOW_NORMAL
 	if skills.has("red_fruit_lure"):
 		# 红果幻象：在诱饵点生成 2 秒幻象，持续把普通敌人牵过去。
 		peschta_red_fruit_pos = peschta_lure_pos
@@ -4570,6 +4621,8 @@ func update_enemies(delta: float) -> void:
 			e[cd_key] = maxf(0.0,float(e.get(cd_key,0.0))-delta)
 		e.burn_time = maxf(0.0,float(e.get("burn_time",0.0))-delta)
 		e.cooperative_mark_time = maxf(0.0, float(e.get("cooperative_mark_time", 0.0)) - delta)
+		if float(e.get("mist_time", 0.0)) > 0.0:
+			e["mist_time"] = maxf(0.0, float(e.get("mist_time", 0.0)) - delta)
 		e.shield_time = maxf(0.0,float(e.get("shield_time",0.0))-delta)
 		if e.shield_time <= 0.0: e.shield_hp = 0.0
 		if e.stun > 0.0:
@@ -5426,7 +5479,7 @@ func start_new_run() -> void:
 	var spawn_point: Vector2 = world_map.get("spawn", MAP.size / 2)
 	pos = spawn_point
 	hp = 6; max_hp = 6; temp_hearts.clear(); chest_shields.clear(); invincible = 0.0; regen_timer = 0.0; shield_timer = 0.0; still_time = 0.0; freeze_time = 0.0
-	relics.clear(); relic_upgrades.clear(); pending_relic = ""; evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
+	relics.clear(); relic_upgrades.clear(); pending_relic = ""; draft_history.clear(); evolution_queue.clear(); evolution_delay.clear(); pending_evolution_branch = ""; moving_charge = 0.0; anchor_ready = false; anchor_damage_active = false; attack_cycle_id = 0; last_attack_direction = Vector2.ZERO; orbit_barrage_used_cycles.clear(); prism_pierce_used_cycles.clear(); slash_trails.clear(); drain_count = 0; med_count = 0; phase_charge = 0.0; phase_guard_timer = 0.0; phase_guard_used = false; phase_guard_hit_count = 0; phase_return_used = false; phase_mark_uid = -1; phase_mark_timer = 0.0; healing_by_source.clear(); run_healing_total = 0; damage_by_source.clear(); damage_by_relic.clear()
 	for relic_id in Data.RELICS.keys(): damage_by_relic[relic_id] = 0.0
 	run_damage_total = 0.0; run_damage_taken = 0; run_hp_damage = 0; run_shield_gained = 0; run_shield_absorbed = 0; run_shield_expired = 0; run_shield_overflow = 0; control_by_source.clear(); run_control_attempts = 0; run_control_effective = 0; boss_phase_times.clear(); boss_weakpoint_break_times.clear(); boss_attack_player_hits = 0; boss_attack_hit_ids.clear(); boss_kill_time = -1.0; boss_started_at = -1.0; breakout_kill_time = -1.0; pending_run_result.clear(); guardian_seq = 0; phase_dodge_state = {"attack_timer":2.0,"attack_seq":0,"attacks":[],"meter":0.0,"pending_time":0.0,"exposed_time":0.0,"exposed_uid":-1,"effective_crossings":0,"exposure_count":0,"attack_hits":0,"crossed_attack_ids":[]} ; run_combo_triggers.clear(); phase_afterimages.clear(); pd_afterimages.clear(); pd_mark_uid = -1; pd_mark_time = 0.0; pd_guard_time = 0.0; pd_return_time = 0.0; pd_echo_cd = 0.0; pd_harvest_used = false; pd_execute_used = false; pd_guard_cd = 0.0; pd_last_cross_attack = ""; phase_chain = 0; phase_chain_timer = 0.0
 	sem_blood = 0.0; hero_cast_time = 0.0; hero_hit_time = 0.0; hero_skill_time = 0.0; sem_bolt_cd.clear(); sem_domain_time = 0.0; sem_domain_total = 0.0; sem_domain_pulse = 0.0; sem_domain_kills = 0; sem_domain_clean = true; sem_rune_cd.clear(); sem_runes.clear(); sem_pools.clear(); sem_aftershocks.clear(); sem_rune_burst = 0; sem_rune_window = 0.0; sem_sacrifice_hp = 0; sem_domains_opened = 0; sem_first_domain_done = false; sem_domain_is_first = true; sem_extra_recover_used = false
@@ -7140,8 +7193,11 @@ func update_facilities(delta: float) -> void:
 					"finale":
 						companion_button.text = "终曲"
 						companion_button.disabled = false
-					"grudge":
-						companion_button.text = "百怨"
+					"counter":
+						companion_button.text = "反击 30"
+						companion_button.disabled = false
+					"hunt_boost":
+						companion_button.text = "强化 25"
 						companion_button.disabled = false
 	if is_instance_valid(burst_button):
 		var burst_visible := hero == "lappland" and not lappland_state.is_empty() and not choosing and not paused and not dead
@@ -7752,15 +7808,9 @@ func level_up() -> void:
 	if offers.size() < 3:
 		var branches = exclusive.keys().filter(func(k): return lv(k) < _branch_level_cap())
 		var focus := str(skill_data.get("focus", ""))
-		if focus != "" and branches.has(focus):
-			# A challenge pool may name its damage branch. Keeping it in the
-			# offer list every level is what makes the boss window reachable;
-			# without it four branches at two slots dilute it to about half.
-			branches.erase(focus)
-			branches.shuffle()
-			branches.push_front(focus)
-		else:
-			branches.shuffle()
+		# 规格 4.3：基础权重 100，已投入 +8/级（上限 +32），最近 2 次出现 ×0.65，
+		# 连续 3 次未出现 ×1.20；挑战指定的 focus 分支仍排在最前。
+		branches = _weighted_branch_order(branches, focus)
 		for branch in branches:
 			if offers.size() >= 3: break
 			if not offers.any(func(o): return o.id == branch):
@@ -7771,7 +7821,10 @@ func level_up() -> void:
 					var node := HeroSpec.node_data(node_id)
 					offers.append({"id":node_id,"tag":"角色专属","name":str(node["name"]),"desc":str(node["desc"]),"delta":"%s 第 %d/3 阶" % [exclusive[branch][0], upcoming],"rows":[],"color":CHAR_COLOR()})
 					continue
-				offers.append({"id":branch,"tag":"专属·觉醒" if upcoming % 5 == 0 else "角色专属","name":"%s %d" % [exclusive[branch][0],upcoming],"desc":exclusive[branch][1],"delta":SkillText.delta(branch, lv(branch)),"rows":SemRules.preview(branch, lv(branch)),"color":CHAR_COLOR()})
+				var card_desc := str(exclusive[branch][1])
+				if upcoming % 5 == 0:
+					card_desc += _awakening_note()
+				offers.append({"id":branch,"tag":"专属·觉醒" if upcoming % 5 == 0 else "角色专属","name":"%s %d" % [exclusive[branch][0],upcoming],"desc":card_desc,"delta":SkillText.delta(branch, lv(branch)),"rows":SemRules.preview(branch, lv(branch)),"color":CHAR_COLOR()})
 	for combo_id in Catalog.COMBO_EVOLUTIONS:
 		var combo = Catalog.COMBO_EVOLUTIONS[combo_id]
 		if skills.has(combo_id): continue
@@ -7788,7 +7841,74 @@ func level_up() -> void:
 	while offers.size() < 5:
 		var fallback_id = "resource_supply_" + str(offers.size())
 		offers.append({"id":fallback_id,"tag":"资源补给","name":"战地补给","desc":"回复 2 生命并获得 1 点限时生命","color":Color("65d6a6")})
+	_note_draft_offers(offers, exclusive)
 	show_cards(offers)
+
+## 升级候选动态权重排序（规格 4.3）。只影响抽取概率，不改变节点效果。
+func _branch_weight(branch: String) -> float:
+	var weight := 100.0 + 8.0 * float(mini(lv(branch), 4))
+	var recent_hits := 0
+	for i in range(maxi(0, draft_history.size() - 2), draft_history.size()):
+		if (draft_history[i] as Array).has(branch):
+			recent_hits += 1
+	if recent_hits > 0:
+		weight *= 0.65
+	if draft_history.size() >= 3:
+		var misses := 0
+		for i in range(draft_history.size() - 3, draft_history.size()):
+			if not (draft_history[i] as Array).has(branch):
+				misses += 1
+		if misses == 3:
+			weight *= 1.20
+	# 最低权重地板：任何合法分支长期都不会被饿死。
+	return maxf(weight, 20.0)
+
+
+func _weighted_branch_order(branches: Array, focus: String) -> Array:
+	var pool: Array = []
+	for branch in branches:
+		pool.append({"id": branch, "weight": _branch_weight(str(branch))})
+	var ordered: Array = []
+	if focus != "" and branches.has(focus):
+		ordered.append(focus)
+		pool = pool.filter(func(entry): return str(entry["id"]) != focus)
+	while not pool.is_empty():
+		var total := 0.0
+		for entry in pool:
+			total += float(entry["weight"])
+		var roll := randf() * total
+		var picked := 0
+		for i in pool.size():
+			roll -= float(pool[i]["weight"])
+			if roll <= 0.0:
+				picked = i
+				break
+		ordered.append(str(pool[picked]["id"]))
+		pool.remove_at(picked)
+	return ordered
+
+
+## 觉醒卡注：觉醒是 bp() 的 5 级阶跃。拉普兰德把真实系数写在卡面，其他角色保持原标签。
+func _awakening_note() -> String:
+	if hero == "lappland":
+		return "；觉醒：该分支伤害系数 +0.2×BP"
+	return ""
+
+
+## 记录本次升级实际出现的分支，供下一级的动态权重使用。
+func _note_draft_offers(offers: Array, exclusive: Dictionary) -> void:
+	var seen: Array = []
+	for offer in offers:
+		var offer_id := str(offer.get("id", ""))
+		var card_branch := HeroSpec.node_branch(offer_id)
+		if card_branch == "" and exclusive.has(offer_id):
+			card_branch = offer_id
+		if card_branch != "" and not seen.has(card_branch):
+			seen.append(card_branch)
+	draft_history.append(seen)
+	if draft_history.size() > 6:
+		draft_history.pop_front()
+
 
 ## 分支等级上限：拉普兰德无数值上限；佩施塔按 18 节点规格是每分支 3 阶。
 func _branch_level_cap() -> int:
