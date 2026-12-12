@@ -9,12 +9,16 @@ extends RefCounted
 ##   - 幻刃不产生月痕、刃痕与猎印；Boss 不因猎印改变阶段。
 ## 本文件不创建 Node、不绘制；main.gd 负责生成弹体与结算伤害。
 
-const BLADE_COUNT := 4
-const BLADE_COEFFICIENT := 0.50
-const BURST_COEFFICIENT := 0.62
-const BASE_ATTACK_INTERVAL := 1.35
-const BURST_ATTACK_INTERVAL := 1.05
-const HIT_STREAK_STEP := 0.05
+## R8：四刃数值一律读 HeroSpec 的 lappland 平衡表。
+const SPEC := preload("res://core/hero_spec_1_2.gd")
+const _BAL := SPEC.BALANCE["lappland"]
+
+const BLADE_COUNT := _BAL["blade_count"]
+const BLADE_COEFFICIENT := _BAL["blade_coefficient"]
+const BURST_COEFFICIENT := _BAL["burst_coefficient"]
+const BASE_ATTACK_INTERVAL := _BAL["attack_interval"]
+const BURST_ATTACK_INTERVAL := _BAL["burst_interval"]
+const HIT_STREAK_STEP := _BAL["hit_streak_step"]
 const HIT_STREAK_CAP_BASE := 8
 const DEEP_FRACTURE_EXTRA := 2
 const MARK_HITS := 4
@@ -22,7 +26,8 @@ const MARK_BASE_SECONDS := 4.0
 const MOON_TRACE_BASE_CAP := 100.0
 const MOON_TRACE_PER_KILL := 6.0
 const MOON_TRACE_PER_HIT := 1.0
-const FOCUS_RANGE := 600.0
+const FOCUS_RANGE := _BAL["max_chase_range"]
+const ACQUIRE_RANGE := _BAL["acquire_range"]
 
 
 static func create(levels: Dictionary = {}, evolutions: Dictionary = {}) -> Dictionary:

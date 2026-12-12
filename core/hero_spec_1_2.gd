@@ -67,6 +67,54 @@ const PESCHTA_BRANCHES := {
 	},
 }
 
+## 佩施塔 18 个普通节点：每分支 3 阶，第 3 阶正好是进化开放线。
+## 文本里的数字必须与 systems/peschta_companion.gd 的公式一致，改公式要同步改这里。
+const PESCHTA_NODE_TABLE := {
+	"vow_guard_01": {"branch": "vow_guard", "tier": 1, "name": "白枝守誓·初誓", "desc": "伙伴最大生命 +15%；守誓承伤比例 50%→55%"},
+	"vow_guard_02": {"branch": "vow_guard", "tier": 2, "name": "白枝守誓·坚誓", "desc": "伙伴最大生命 +30%；守誓承伤比例 →60%"},
+	"vow_guard_03": {"branch": "vow_guard", "tier": 3, "name": "白枝守誓·终誓", "desc": "伙伴最大生命 +45%；守誓承伤比例 →65%，开放该分支进化"},
+	"lure_path_01": {"branch": "lure_path", "tier": 1, "name": "迷途引路·引灯", "desc": "诱饵半径 +15 px；猎印持续 4→5 秒"},
+	"lure_path_02": {"branch": "lure_path", "tier": 2, "name": "迷途引路·照径", "desc": "诱饵半径 +30 px；猎印持续 6 秒"},
+	"lure_path_03": {"branch": "lure_path", "tier": 3, "name": "迷途引路·归途", "desc": "诱饵半径 +45 px；猎印持续 7 秒，开放该分支进化"},
+	"thorn_hunt_01": {"branch": "thorn_hunt", "tier": 1, "name": "荆棘猎手·棘刺", "desc": "伙伴伤害 +15%；攻击间隔 1.00→0.90 秒"},
+	"thorn_hunt_02": {"branch": "thorn_hunt", "tier": 2, "name": "荆棘猎手·裂枝", "desc": "伙伴伤害 +30%；攻击间隔 0.80 秒"},
+	"thorn_hunt_03": {"branch": "thorn_hunt", "tier": 3, "name": "荆棘猎手·断林", "desc": "伙伴伤害 +45%；攻击间隔 0.70 秒，开放该分支进化"},
+	"blood_echo_01": {"branch": "blood_echo", "tier": 1, "name": "血色回响·余响", "desc": "雪恨上限 100→115"},
+	"blood_echo_02": {"branch": "blood_echo", "tier": 2, "name": "血色回响·回声", "desc": "雪恨上限 →130"},
+	"blood_echo_03": {"branch": "blood_echo", "tier": 3, "name": "血色回响·长鸣", "desc": "雪恨上限 →145，开放该分支进化"},
+	"nameless_vessel_01": {"branch": "nameless_vessel", "tier": 1, "name": "无名替身·代形", "desc": "伙伴最大生命 +20%；召回花费 45→40，召回初始生命 65%→75%"},
+	"nameless_vessel_02": {"branch": "nameless_vessel", "tier": 2, "name": "无名替身·代命", "desc": "伙伴最大生命 +40%；召回花费 35，召回初始生命 85%"},
+	"nameless_vessel_03": {"branch": "nameless_vessel", "tier": 3, "name": "无名替身·代终", "desc": "伙伴最大生命 +60%；召回花费 30（召回生命已封顶 85%），开放该分支进化"},
+	"winter_finale_01": {"branch": "winter_finale", "tier": 1, "name": "冬林终曲·初雪", "desc": "完整循环额外 +6 雪恨"},
+	"winter_finale_02": {"branch": "winter_finale", "tier": 2, "name": "冬林终曲·深雪", "desc": "完整循环额外 +12 雪恨"},
+	"winter_finale_03": {"branch": "winter_finale", "tier": 3, "name": "冬林终曲·永冬", "desc": "完整循环额外 +18 雪恨，开放该分支进化"},
+}
+
+const PESCHTA_NODE_CAP := 3
+
+
+## 节点 → 所属分支；不是节点 ID 时返回空串。
+static func node_branch(node_id: String) -> String:
+	var node: Dictionary = PESCHTA_NODE_TABLE.get(node_id, {})
+	return str(node.get("branch", ""))
+
+
+static func node_data(node_id: String) -> Dictionary:
+	return (PESCHTA_NODE_TABLE.get(node_id, {}) as Dictionary).duplicate(true)
+
+
+## 某分支在给定等级下下一张可抽的节点卡；已满 3 阶返回空串。
+static func next_node(branch_id: String, branch_level: int) -> String:
+	if branch_level >= PESCHTA_NODE_CAP:
+		return ""
+	var tier := branch_level + 1
+	for node_id in PESCHTA_NODE_TABLE:
+		var node: Dictionary = PESCHTA_NODE_TABLE[node_id]
+		if str(node["branch"]) == branch_id and int(node["tier"]) == tier:
+			return node_id
+	return ""
+
+
 ## 拉普兰德：预案 101.9 的六分支。普通等级与觉醒由项目统一升级规则生成，
 ## 因此这里不列固定节点表；只冻结分支职责、进化候选与成长模型。
 const LAPPLAND_BRANCHES := {

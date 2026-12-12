@@ -798,3 +798,17 @@ swing 0.10–0.30），占位静音或误挂整段原曲都会红。
 - 已知限制：R7（18 节点 + 12 进化效果）与 R8（`HeroSpec` 收敛为唯一数值源）未做；
   觉醒目前只有数值阶跃，没有独立表现；手感与平衡仍需实机。
 - 详见 [HERO_REDESIGN_R1_R6.md](HERO_REDESIGN_R1_R6.md)。
+
+## 31. 追加 R：角色重设计 R7 / R8（batch 18）
+
+| 包 | 结果 |
+| --- | --- |
+| R7 佩施塔 18 节点 | `HeroSpec.PESCHTA_NODE_TABLE` 落 18 条（branch/tier/name/desc），每分支 3 阶；升级卡改为「下一阶节点卡」，卡 ID 即节点 ID，抽到后节点留痕并把分支推 1 阶；分支上限 10 → 3；满阶分支不再出卡；第 3 阶正好对齐进化开放线 |
+| R7 进化接线 | 12 个进化里唯一没生效的 `threefold_rotation` 补上 `rotation_pending` 置位（完整一圈后伙伴下一次猎杀 200%），其余 11 条本就已接 |
+| R8 数值唯一源 | `main.gd` 攻速、`peschta_companion.gd` 的生命/承伤/召回/雪恨/攻击系数、`lappland_blades.gd` 的刃数/系数/刃痕/爆发/索敌范围，全部改为读 `HeroSpec`；新增一致性断言防回退 |
+
+- 测试：新增 `tests/hero_nodes_1_2_regression.gd`（29 断言），覆盖节点表结构、抽取顺序、抽卡升阶、3 阶封顶、满阶不出现、三相轮转、常量与 HeroSpec 一致。
+- 本地全量 71 套件 PASS（含新增 2 套）。
+- 已知限制：进化文本仍以 `data.gd` 为准，与 Notion 规格里若干条（红果诱饵、最后的同行者）的实现语义不同，属于「文案与实现一致、但与规格有差」；
+  18 节点是 3 阶线性成长，不是 18 个完全独立机制。实机手感与平衡仍未验证。
+- 详见 [HERO_REDESIGN_R7_R8.md](HERO_REDESIGN_R7_R8.md)。

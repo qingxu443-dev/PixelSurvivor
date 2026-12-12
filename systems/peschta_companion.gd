@@ -14,19 +14,24 @@ const FORM_GUARD := "guard"
 const FORM_LURE := "lure"
 const FORM_HUNT := "hunt"
 
-const TRANSFER_BASE := 0.5
-const TRANSFER_CAP_RATIO := 0.15
-const RECALL_BASE_COST := 45
+## R8：数值一律读 HeroSpec，不再在本文件复制一份。
+const SPEC := preload("res://core/hero_spec_1_2.gd")
+const _DEFAULTS := SPEC.COMPANION_DEFAULTS
+const _PESCHTA := SPEC.BALANCE["peschta"]
+
+const TRANSFER_BASE := _DEFAULTS["transfer_ratio"]
+const TRANSFER_CAP_RATIO := _DEFAULTS["transfer_cap_ratio"]
+const RECALL_BASE_COST := _DEFAULTS["recall_cost"]
 const RECALL_MIN_COST := 35
-const RECALL_HP_RATIO := 0.65
-const RECALL_HP_CAP := 0.85
-const COMPANION_HP_RATIO := 1.8
-const RESOURCE_BASE_CAP := 100
-const RESOURCE_PER_100_DAMAGE := 3
+const RECALL_HP_RATIO := _DEFAULTS["recall_hp_ratio"]
+const RECALL_HP_CAP := _DEFAULTS["recall_hp_cap_ratio"]
+const COMPANION_HP_RATIO := _DEFAULTS["max_hp_ratio"]
+const RESOURCE_BASE_CAP := _DEFAULTS["resource_cap"]
+const RESOURCE_PER_100_DAMAGE := _DEFAULTS["resource_per_100_damage"]
 const LURE_BASE_RADIUS := 120.0
 const MARK_BASE_SECONDS := 4.0
-const ATTACK_BASE_INTERVAL := 1.0
-const ATTACK_BASE_COEFFICIENT := 0.55
+const ATTACK_BASE_INTERVAL := _PESCHTA["companion_attack_interval"]
+const ATTACK_BASE_COEFFICIENT := _PESCHTA["companion_attack_coefficient"]
 const VOW_STACK_MAX := 3
 const VOW_STACK_REDUCTION := 0.04
 const CYCLE_BONUS_RESOURCE := 6.0
@@ -132,6 +137,10 @@ static func cycle_form(c: Dictionary) -> String:
 		var cycle_levels: Dictionary = c.get("levels", {})
 		var winter_level := int(cycle_levels.get("winter_finale", 0))
 		add_resource(c, CYCLE_BONUS_RESOURCE * float(winter_level))
+		# 三相轮转：完整一圈后，伙伴下一次猎杀 200%（由 consume_rotation_bonus 消耗）。
+		# 这里必须置位，否则该进化永远不生效。
+		if bool((c.get("evolutions", {}) as Dictionary).get("threefold_rotation", false)):
+			c["rotation_pending"] = true
 		(c["events"] as Array).append("full_cycle_complete")
 	(c["events"] as Array).append("form_changed")
 	return str(c["form"])

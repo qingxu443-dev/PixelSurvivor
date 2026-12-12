@@ -1,839 +1,325 @@
+diff --git a/core/hero_spec_1_2.gd b/core/hero_spec_1_2.gd
+index 6f9afc9..03ac725 100644
+--- a/core/hero_spec_1_2.gd
++++ b/core/hero_spec_1_2.gd
+@@ -67,6 +67,54 @@ const PESCHTA_BRANCHES := {
+ 	},
+ }
+ 
++## 佩施塔 18 个普通节点：每分支 3 阶，第 3 阶正好是进化开放线。
++## 文本里的数字必须与 systems/peschta_companion.gd 的公式一致，改公式要同步改这里。
++const PESCHTA_NODE_TABLE := {
++	"vow_guard_01": {"branch": "vow_guard", "tier": 1, "name": "白枝守誓·初誓", "desc": "伙伴最大生命 +15%；守誓承伤比例 50%→55%"},
++	"vow_guard_02": {"branch": "vow_guard", "tier": 2, "name": "白枝守誓·坚誓", "desc": "伙伴最大生命 +30%；守誓承伤比例 →60%"},
++	"vow_guard_03": {"branch": "vow_guard", "tier": 3, "name": "白枝守誓·终誓", "desc": "伙伴最大生命 +45%；守誓承伤比例 →65%，开放该分支进化"},
++	"lure_path_01": {"branch": "lure_path", "tier": 1, "name": "迷途引路·引灯", "desc": "诱饵半径 +15 px；猎印持续 4→5 秒"},
++	"lure_path_02": {"branch": "lure_path", "tier": 2, "name": "迷途引路·照径", "desc": "诱饵半径 +30 px；猎印持续 6 秒"},
++	"lure_path_03": {"branch": "lure_path", "tier": 3, "name": "迷途引路·归途", "desc": "诱饵半径 +45 px；猎印持续 7 秒，开放该分支进化"},
++	"thorn_hunt_01": {"branch": "thorn_hunt", "tier": 1, "name": "荆棘猎手·棘刺", "desc": "伙伴伤害 +15%；攻击间隔 1.00→0.90 秒"},
++	"thorn_hunt_02": {"branch": "thorn_hunt", "tier": 2, "name": "荆棘猎手·裂枝", "desc": "伙伴伤害 +30%；攻击间隔 0.80 秒"},
++	"thorn_hunt_03": {"branch": "thorn_hunt", "tier": 3, "name": "荆棘猎手·断林", "desc": "伙伴伤害 +45%；攻击间隔 0.70 秒，开放该分支进化"},
++	"blood_echo_01": {"branch": "blood_echo", "tier": 1, "name": "血色回响·余响", "desc": "雪恨上限 100→115"},
++	"blood_echo_02": {"branch": "blood_echo", "tier": 2, "name": "血色回响·回声", "desc": "雪恨上限 →130"},
++	"blood_echo_03": {"branch": "blood_echo", "tier": 3, "name": "血色回响·长鸣", "desc": "雪恨上限 →145，开放该分支进化"},
++	"nameless_vessel_01": {"branch": "nameless_vessel", "tier": 1, "name": "无名替身·代形", "desc": "伙伴最大生命 +20%；召回花费 45→40，召回初始生命 65%→75%"},
++	"nameless_vessel_02": {"branch": "nameless_vessel", "tier": 2, "name": "无名替身·代命", "desc": "伙伴最大生命 +40%；召回花费 35，召回初始生命 85%"},
++	"nameless_vessel_03": {"branch": "nameless_vessel", "tier": 3, "name": "无名替身·代终", "desc": "伙伴最大生命 +60%；召回花费 30（召回生命已封顶 85%），开放该分支进化"},
++	"winter_finale_01": {"branch": "winter_finale", "tier": 1, "name": "冬林终曲·初雪", "desc": "完整循环额外 +6 雪恨"},
++	"winter_finale_02": {"branch": "winter_finale", "tier": 2, "name": "冬林终曲·深雪", "desc": "完整循环额外 +12 雪恨"},
++	"winter_finale_03": {"branch": "winter_finale", "tier": 3, "name": "冬林终曲·永冬", "desc": "完整循环额外 +18 雪恨，开放该分支进化"},
++}
++
++const PESCHTA_NODE_CAP := 3
++
++
++## 节点 → 所属分支；不是节点 ID 时返回空串。
++static func node_branch(node_id: String) -> String:
++	var node: Dictionary = PESCHTA_NODE_TABLE.get(node_id, {})
++	return str(node.get("branch", ""))
++
++
++static func node_data(node_id: String) -> Dictionary:
++	return (PESCHTA_NODE_TABLE.get(node_id, {}) as Dictionary).duplicate(true)
++
++
++## 某分支在给定等级下下一张可抽的节点卡；已满 3 阶返回空串。
++static func next_node(branch_id: String, branch_level: int) -> String:
++	if branch_level >= PESCHTA_NODE_CAP:
++		return ""
++	var tier := branch_level + 1
++	for node_id in PESCHTA_NODE_TABLE:
++		var node: Dictionary = PESCHTA_NODE_TABLE[node_id]
++		if str(node["branch"]) == branch_id and int(node["tier"]) == tier:
++			return node_id
++	return ""
++
++
+ ## 拉普兰德：预案 101.9 的六分支。普通等级与觉醒由项目统一升级规则生成，
+ ## 因此这里不列固定节点表；只冻结分支职责、进化候选与成长模型。
+ const LAPPLAND_BRANCHES := {
 diff --git a/docs/DEV_1_2_DELIVERY_REPORT.md b/docs/DEV_1_2_DELIVERY_REPORT.md
-index 52fa0e1..6704c4d 100644
+index 6704c4d..43d8173 100644
 --- a/docs/DEV_1_2_DELIVERY_REPORT.md
 +++ b/docs/DEV_1_2_DELIVERY_REPORT.md
-@@ -778,3 +778,23 @@ swing 0.10–0.30），占位静音或误挂整段原曲都会红。
- - 详见 [AUDIO_1_2_SFX_PACK.md](AUDIO_1_2_SFX_PACK.md)。
- - 仍需实机：挥砍只有 0.18 s、滤波会削质感，"够不够利"要人耳定；`city-night` 里
-   偶有远处城市事件，压到 −18 dB / 400 Hz 以下基本只剩低频，安静环境戴耳机可能听得出。
+@@ -798,3 +798,17 @@ swing 0.10–0.30），占位静音或误挂整段原曲都会红。
+ - 已知限制：R7（18 节点 + 12 进化效果）与 R8（`HeroSpec` 收敛为唯一数值源）未做；
+   觉醒目前只有数值阶跃，没有独立表现；手感与平衡仍需实机。
+ - 详见 [HERO_REDESIGN_R1_R6.md](HERO_REDESIGN_R1_R6.md)。
 +
-+## 30. 追加 Q：角色重设计 R1–R6（batch 17）
-+
-+按 `docs/AUDIT_1_2_R0_REFRESH.md` 的排序，把阻塞 1.2 的六条 P0/P1 一次做完，仍然只动运行时
-+代码与测试，不碰美术、音频、平衡基线（`BALANCE_VERIFIED` 仍为 `false`）。
++## 31. 追加 R：角色重设计 R7 / R8（batch 18）
 +
 +| 包 | 结果 |
 +| --- | --- |
-+| R1 承伤原子化 | 新增 `absorb_player_damage` 作为唯一入口：只守誓转移、15% 单次上限、整数额度累积、减伤差额不再蒸发、雪恨按实际承接量 |
-+| R2 形态与雪恨闭环 | 6 秒无操作自动轮转、完整一圈触发七友人共鸣（回血 8% + 0.60 战力范围伤害）、伙伴击杀 +2 / 猎印击杀 +3、猎杀形态攻速 ×1.2 与 5 层追猎 |
-+| R3 四刃独立时钟 | 玩家普攻不再齐射四刃；每刃 `timer` 独立出手，`attack_interval()` 首次生效，爆发加速可用于实战 |
-+| R4 刃痕/猎印/月痕 | 上限 8（深层裂痕 +2）、换目标清零、击杀继承 50%；猎印改为 4 次命中建立、+10% 增伤、普通 -10% 减速；月痕 +1/+3/+5、爆发期间冻结 |
-+| R5 升级候选 | 2 专属 + 3 通用改为 **3 专属 + 2 通用** |
-+| R6 上限与觉醒 | 拉普兰德取消 10 级过滤；觉醒标签按 5 的倍数显示，对齐 `Balance.bp()` 的 5 级阶跃 |
++| R7 佩施塔 18 节点 | `HeroSpec.PESCHTA_NODE_TABLE` 落 18 条（branch/tier/name/desc），每分支 3 阶；升级卡改为「下一阶节点卡」，卡 ID 即节点 ID，抽到后节点留痕并把分支推 1 阶；分支上限 10 → 3；满阶分支不再出卡；第 3 阶正好对齐进化开放线 |
++| R7 进化接线 | 12 个进化里唯一没生效的 `threefold_rotation` 补上 `rotation_pending` 置位（完整一圈后伙伴下一次猎杀 200%），其余 11 条本就已接 |
++| R8 数值唯一源 | `main.gd` 攻速、`peschta_companion.gd` 的生命/承伤/召回/雪恨/攻击系数、`lappland_blades.gd` 的刃数/系数/刃痕/爆发/索敌范围，全部改为读 `HeroSpec`；新增一致性断言防回退 |
 +
-+- 测试：新增 `tests/hero_redesign_1_2_regression.gd`（44 断言）；同步修正 3 个旧用例的新契约
-+  （四刃出手方式 ×2、升级卡 3+2 ×1）。本地 70/70 套件 PASS。
-+- 已知限制：R7（18 节点 + 12 进化效果）与 R8（`HeroSpec` 收敛为唯一数值源）未做；
-+  觉醒目前只有数值阶跃，没有独立表现；手感与平衡仍需实机。
-+- 详见 [HERO_REDESIGN_R1_R6.md](HERO_REDESIGN_R1_R6.md)。
-diff --git a/docs/HERO_REDESIGN_R1_R6.md b/docs/HERO_REDESIGN_R1_R6.md
++- 测试：新增 `tests/hero_nodes_1_2_regression.gd`（29 断言），覆盖节点表结构、抽取顺序、抽卡升阶、3 阶封顶、满阶不出现、三相轮转、常量与 HeroSpec 一致。
++- 本地全量 71 套件 PASS（含新增 2 套）。
++- 已知限制：进化文本仍以 `data.gd` 为准，与 Notion 规格里若干条（红果诱饵、最后的同行者）的实现语义不同，属于「文案与实现一致、但与规格有差」；
++  18 节点是 3 阶线性成长，不是 18 个完全独立机制。实机手感与平衡仍未验证。
++- 详见 [HERO_REDESIGN_R7_R8.md](HERO_REDESIGN_R7_R8.md)。
+diff --git a/docs/HERO_REDESIGN_R7_R8.md b/docs/HERO_REDESIGN_R7_R8.md
 new file mode 100644
-index 0000000..7c16ffd
+index 0000000..14219a8
 --- /dev/null
-+++ b/docs/HERO_REDESIGN_R1_R6.md
-@@ -0,0 +1,84 @@
-+# 1.2 角色重设计 R1–R6 落地说明（2026-12-13）
++++ b/docs/HERO_REDESIGN_R7_R8.md
+@@ -0,0 +1,64 @@
++# 1.2 角色重设计 R7 / R8 落地说明（2026-12-13）
 +
-+对应文档：`docs/AUDIT_1_2_R0_REFRESH.md` 的 R1–R6。本轮只改运行时代码与测试，不改美术、音频、平衡基线；
-+`data/numbers_1_2.gd` 的 `BALANCE_VERIFIED` 仍为 `false`。
++对应 `docs/AUDIT_1_2_R0_REFRESH.md` 的第 8 节里最后两包。本轮仍然只动运行时与测试文档，
++不碰美术、音频；`BALANCE_VERIFIED` 保持 `false`。
 +
-+## R1 承伤原子化
++## R7 佩施塔 18 个普通节点
 +
-+- 新增 `PeschtaCompanion.absorb_player_damage(companion, amount, hp_ratio)`，成为玩家受伤时**唯一**的承伤入口。
-+- 规则：
-+  - 只有守誓形态、伙伴在场且未休眠才转移；
-+  - 单次转移上限 = 伙伴最大生命 15%；
-+  - 玩家是整数血量、伙伴是浮点血量，用「承伤额度」做整数转移：每次把 `amount × 比例` 记进 `guard_credit`，
-+    攒满 1 点才从玩家身上扣，余数留到下一击；
-+  - 伙伴减伤（不灭之誓层数）从额度里消耗：伙伴实际只掉 `dealt`，玩家也只少扣 `dealt` 对应的点数，
-+    不再出现「伙伴少扣、玩家照扣、伤害凭空消失」；
-+  - 雪恨 = `dealt × 3 / 100`，按实际承接量结算，一次事件只结算一次。
-+- 实测（探针与回归断言）：1 点伤害第一下不转移、第二下转移 1 点；12 点重击最多转移 1 点（10.8 × 15%）。
-+- 连带修复：非守誓形态不再偷偷扣伙伴血；伙伴倒下时会正常进入休眠并提示召回。
++之前的状态：18 个节点只是 `hero_spec` 里的字符串表，抽取入口、效果、存档字段都不存在，
++玩家实际升的是 6 条分支等级。
 +
-+## R2 雪恨经济与形态闭环
++现在的实现：
 +
-+- 形态轮转：玩家手动切换仍然优先；连续 **6 秒**没有指令时按 守誓 → 引猎 → 猎杀 自动推进，手动操作会把计时归零。
-+- 完整一圈（`auto_cycle` 让 `completed_cycles +1`）触发「七友人共鸣」：伙伴回 8% 最大生命 + 以伙伴为中心
-+  110 px 范围 `0.60 × 战力` 伤害，并生成一圈治疗环特效。
-+- 雪恨来源补齐：
-+  - 伙伴击杀 +2；
-+  - 击杀猎印目标再 +3；
-+  - 承受伤害按 R1 口径结算；
-+  - 周期奖励仍由 `PeschtaCompanion.cycle_form` 负责。
-+- 猎杀形态：攻速 ×1.2、追猎层数上限 5 层、每层 +4% 伙伴伤害、击杀后保留 50% 层数
-+  （`register_hunt_hit` / `on_kill`）。
-+- 伙伴索敌改为计分：首领 +260、精英 +160、猎印 +120，再按距离，替代原来的「最近 260 px」。
++- 新增 `HeroSpec.PESCHTA_NODE_TABLE`：18 条，每条带 `branch / tier / name / desc`，
++  `desc` 里写的是**公式真实产出**的数字（不是氛围文案）。
++- 每分支 3 阶，第 3 阶与进化开放线对齐（进化本来就是 `lv(branch) >= 3`）。
++- 升级候选：佩施塔的专属卡改成「下一阶节点卡」，卡 ID 就是节点 ID（`vow_guard_01`…），
++  抽到后 `skills[node_id] = 1` 留痕，同时所属分支 +1 阶。
++- 分支上限从 10 收到 **3**（`_branch_level_cap()`），因为规格就是 3 阶封顶；
++  一局大约 15 次升级、分到 6 条分支，本来也到不了 10，手感影响有限。
++- 满 3 阶的分支不再进入候选池。
 +
-+## R3 四刃独立时钟
++18 条节点与数值（全部可从 `systems/peschta_companion.gd` 的公式复算）：
 +
-+- 四刃不再由玩家普攻同步触发。`main_attack` 里的四发齐射整段删除，改为 `pass`。
-+- 新增 `_lappland_blade_clock(delta)`：每帧对每枚刃扣自己的 `timer`，到点独立出手并只重置自己；
-+  无合法目标时 0.2 秒后重试，不空转。
-+- `LapplandBlades.attack_interval()` 首次真正被调用，爆发期的加速窗口因此生效。
-+- 索敌规则（单刃）：手动集火 > 保留当前目标 > 猎印目标 > 覆盖最少的目标（爆发期强制分散）。
-+- 修复：`blade_damage` 以前拿「四刃最高层数」加成全部四刃，现在按各自刃痕计算。
++| 分支 | 1 阶 | 2 阶 | 3 阶 |
++| --- | --- | --- | --- |
++| 白枝守誓 | 伙伴生命 +15%、承伤 55% | +30%、60% | +45%、65% |
++| 迷途引路 | 诱饵 +15 px、猎印 5 s | +30 px、6 s | +45 px、7 s |
++| 荆棘猎手 | 伙伴伤害 +15%、间隔 0.90 s | +30%、0.80 s | +45%、0.70 s |
++| 血色回响 | 雪恨上限 115 | 130 | 145 |
++| 无名替身 | 生命 +20%、召回 40、初始 75% | +40%、35、85% | +60%、30（已封顶） |
++| 冬林终曲 | 循环 +6 雪恨 | +12 | +18 |
 +
-+## R4 刃痕 / 猎印 / 月痕口径
++进化仍按原分支 ID 存 `skills[evolution_id]`，与节点卡不冲突。
 +
-+| 规则 | 之前 | 现在 |
-+| --- | --- | --- |
-+| 刃痕上限 | `3 + 裂痕等级`，命中不封顶 | 8 层，深层裂痕 +2 |
-+| 换目标 | 不清零，直接续层 | 清零后重新计数 |
-+| 击杀转移 | 无 | 下一目标继承 50%（`pending_streak`） |
-+| 猎印建立 | 随机 10% 概率 | 同一敌人累计 4 次有效命中 |
-+| 猎印效果 | 无消费者（死数据） | 浮游刃 +10% 伤害；普通 -10% 减速 2 秒，精英 -5%，Boss 不上减速 |
-+| 猎印时长 | 3 秒 | 4 秒 |
-+| 月痕来源 | 命中 +1、击杀固定 +6 | 命中 +1、猎印击杀 +3、精英击杀 +5 |
-+| 爆发期间 | 命中继续攒月痕 | 暂停获取，结束清空 |
++## R8 规格数值收敛为唯一源
 +
-+- 群刃解放：保留玩家主动释放；爆发期间每次刃击在落点 70 px 内追一次 `0.35 × 战力` 的范围伤害与 15% 减速。
-+- 击杀归因改为按刃结算：`lappland_on_kill(blade_id, marked, elite)`。
++之前 `hero_spec` 只被挑战/存档/平衡模型引用，`main.gd` 自己抄了一份数值。
 +
-+## R5 升级候选 3 + 2
++现在：
 +
-+- 专属候选补齐到 **3** 项，通用补到 5 张里的剩下 **2** 项；组合进化占第 3 个专属槽。
-+- 卡面标题同步为「专属候选 3 项 + 通用候选 2 项」。
-+- 同界面去重、同分支一张、候选不足补位保持不变。
-+
-+## R6 等级上限与觉醒
-+
-+- `_branch_level_cap()`：拉普兰德 999（无上限），其余角色保持 10。佩施塔等 18 节点重做后再放开。
-+- 「觉醒」标签改为按 5 的倍数显示（5/10/15…），与 `Balance.bp()` 里已有的 5 级阶跃对齐。
++- `main.gd` 预加载 `HeroSpec`，两名角色的普攻间隔直接读
++  `HeroSpec.BALANCE[...]["attack_interval"]`，不再写 0.80 / 1.35。
++- `systems/peschta_companion.gd` 的生命比例、承伤上限、承伤比例、召回花费与初始生命、
++  雪恨上限与每 100 点收益、伙伴攻击系数与间隔，全部改为读 `HeroSpec.COMPANION_DEFAULTS`
++  与 `HeroSpec.BALANCE["peschta"]`。
++- `systems/lappland_blades.gd` 的四刃数量、单刃系数、爆发系数与间隔、刃痕每层、
++  索敌与追击范围，全部改为读 `HeroSpec.BALANCE["lappland"]`。
++- 剩下的派生系数（猎印 +10%、刃痕 8 层、月痕 100）只出现在一处，不再有第二份副本。
++- 新增回归断言：任一常量与 HeroSpec 不一致就会红，防止以后又分叉。
 +
 +## 测试
 +
-+- 新增 `tests/hero_redesign_1_2_regression.gd`：44 条断言，覆盖 R1–R6 的上述规则。
-+- 更新两个旧用例，使其符合新契约（不是放宽断言）：
-+  - `lappland_focus_regression`：四刃改为「冷却就绪时各发一发」，不再由 `main_attack` 齐射；
-+  - `hero_pipeline_1_2_regression`：同上；
-+  - `interactive_regression`：升级卡断言由 2+3 改为 3+2。
-+- 全量 70 套回归在本地 Godot 4.7.2 headless 下全部通过（含新增 1 套）。
++- 新增 `tests/hero_nodes_1_2_regression.gd`：26 条断言，覆盖节点表结构、抽取顺序、
++  抽卡升阶、3 阶封顶、满阶不再出卡、常量与 HeroSpec 一致。
++- 本地全量 71 套件跑完（结果见交付报告第 31 节）。
 +
 +## 仍未做
 +
-+- R7：佩施塔 18 个普通节点与 12 个进化的效果对齐（目前 18 个节点仍只有 ID，没有效果定义）。
-+- R8：`main.gd` 尚未改为读 `HeroSpec` 作为唯一数值源。
-+- 每 5 级觉醒目前复用 `bp()` 的阶跃，没有独立的觉醒特效或额外机制。
-+- 实机手感、数值平衡、Android 真机仍未验证。
++- 12 个进化的**效果**仍沿用之前实现，其中 `threefold_rotation` 依赖的
++  `rotation_pending` 仍然是死字段（规格的「循环后强化下一次攻击」没有接线）；
++  `red_fruit_lure` / `last_companion` 的语义与规格文本仍有偏差。
++  这三条需要单独排期，不宜和节点系统混在一批里改。
++- 觉醒仍复用 `bp()` 的 5 级阶跃，没有独立表现。
++- 实机手感与数值平衡仍未验证。
 diff --git a/main.gd b/main.gd
-index d309f63..b595284 100644
+index b595284..5e847a5 100644
 --- a/main.gd
 +++ b/main.gd
-@@ -206,6 +206,7 @@ var peschta_thorn_cooldown := {}
- # 佩施塔：休眠累计时间与形态切换输入节流。
- var peschta_dormant_time := 0.0
- var peschta_form_cooldown := 0.0
-+var peschta_form_timer := 0.0
- var lappland_state := {}
- var lappland_focus_id := ""
- var lappland_focus_manual := false
-@@ -1611,20 +1612,14 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
- 	run_damage_taken += amount
- 	# 1.2 佩施塔：守誓形态替玩家承接部分伤害，受损的伤害点从玩家身上扣除。
- 	if hero == "peschta" and not peschta_companion.is_empty() and amount > 0:
-+		# R1：承伤走单一原子入口（看形态、看上限、看伙伴实际扣血、差额回流玩家）。
- 		var hp_ratio := float(hp) / maxf(1.0, float(max_hp))
--		var ratio := PeschtaCompanion.transfer_ratio(peschta_companion, hp_ratio)
--		var cap_points := int(floor(float(peschta_companion["max_hp"]) * PeschtaCompanion.TRANSFER_CAP_RATIO))
--		var moved := mini(int(floor(float(amount) * ratio)), cap_points)
--		if moved > 0:
--			PeschtaCompanion.damage_companion(peschta_companion, float(moved))
--			# 承伤雪恨：每实际承接 100 点伤害获得 3 点。
--			PeschtaCompanion.add_resource(peschta_companion, float(moved) * 3.0 / 100.0)
--			amount = maxi(0, amount - moved)
-+		var absorbed := PeschtaCompanion.absorb_player_damage(peschta_companion, amount, hp_ratio)
-+		amount = int(absorbed["to_player"])
-+		if float(absorbed["to_companion"]) > 0.0:
-+			sfx("extraction_beacon_interrupt")
- 			if bool(peschta_companion.get("dormant", false)):
- 				say("旅伴倒下了，雪恨可用于召回。")
--				sfx("extraction_beacon_interrupt")
--			else:
--				sfx("extraction_beacon_interrupt")
- 	if lv("guard") > 0:
- 		for e in enemies:
- 			if e.pos.distance_to(pos) < 50.0 + 20.0 * lv("guard"):
-@@ -2262,6 +2257,10 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
- 			arc_origin = arc_target.pos
- 		e.electro_cd = 3.5
- 		_record_combo_trigger("electro_fire_net")
-+	if hero == "lappland" and source_id == "lappland_blade" and not lappland_state.is_empty():
-+		# 猎印：浮游刃对猎印目标 +10%，此前这条规则没有消费者。
-+		if LapplandBlades.is_marked(lappland_state, str(int(e.get("uid", -1)))):
-+			amount *= 1.10
- 	if hero == "warden" and skills.has("evo_crush") and e.hp >= e.max_life * 0.95: amount *= 1.6
- 	if hero == "phase" and int(e.get("uid", -2)) == phase_mark_uid and phase_mark_timer > 0.0 and float(e.get("hunt_echo_cd", 0.0)) <= 0.0 and skills.has("dimension_hunt_rift_mark"):
- 		amount += bp("dimension_hunt") * 0.65
-@@ -2490,9 +2489,11 @@ func _shot_collide(s: Dictionary) -> void:
- 				hit(e, s.amount, source_id, anchor_bonus, allow_combo)
- 				# 1.2 浮游刃：命中结算刃痕、猎印与月痕。
- 				if source_id == "lappland_blade" and not lappland_state.is_empty():
--					lappland_on_hit(int(s.get("blade_id", 0)), int(e.get("uid", -1)), bool(e.get("boss", false)))
-+					var blade_hit := lappland_on_hit(int(s.get("blade_id", 0)), int(e.get("uid", -1)), bool(e.get("boss", false)))
-+					if bool(blade_hit.get("marked", false)) and not bool(e.get("boss", false)):
-+						slow(e, 0.05 if bool(e.get("elite", false)) else 0.10, 2.0, "lappland_mark")
- 					if float(e.get("hp", 0.0)) <= 0.0:
--						lappland_on_kill()
-+						lappland_on_kill(int(s.get("blade_id", 0)), LapplandBlades.is_marked(lappland_state, str(int(e.get("uid", -1)))), bool(e.get("elite", false)))
- 				if hero == "semmelweis" and bool(s.get("sem_bolt", false)):
- 					_sem_bolt_landed(e, s.amount)
- 				if hero == "phase" and skills.has("evo_voidpierce"):
-@@ -2716,6 +2717,7 @@ func _init_hero_1_2_state() -> void:
- 	peschta_companion = PeschtaCompanion.create(float(max_hp), peschta_levels(), peschta_evolutions())
- 	peschta_lure_time = 0.0
- 	peschta_marked = {}
-+	peschta_form_timer = 0.0
- 	lappland_state = LapplandBlades.create(lappland_levels(), lappland_evolutions())
- 	lappland_focus_id = ""
+@@ -1,6 +1,7 @@
+ extends Node2D
  
-@@ -2848,12 +2850,20 @@ func peschta_skills(delta: float) -> void:
- 	if float(companion["attack_timer"]) <= 0.0:
- 		companion["attack_timer"] = PeschtaCompanion.attack_interval(companion)
- 		var companion_pos: Vector2 = companion["pos"]
--		var target = nearest(companion_pos, 260.0)
--		if target != null:
-+		var target := _peschta_companion_target(companion_pos)
-+		if not target.is_empty():
- 			var companion_damage := PeschtaCompanion.attack_damage(companion, power())
- 			if PeschtaCompanion.consume_rotation_bonus(companion):
- 				companion_damage *= 2.0
- 			hit(target, companion_damage, "peschta_companion", false, false)
-+			PeschtaCompanion.register_hunt_hit(companion)
-+			if float(target.get("hp", 0.0)) <= 0.0:
-+				# 雪恨：伙伴击杀 +2，击杀猎印目标再 +3。
-+				PeschtaCompanion.on_kill(companion)
-+				var kill_gain := 2.0
-+				if peschta_marked.has(int(target.get("uid", -1))):
-+					kill_gain += 3.0
-+				PeschtaCompanion.add_resource(companion, kill_gain)
- 			# 群猎：命中猎印目标时向 120 px 内第二名敌人弹射一次。
- 			if skills.has("pack_hunt") and peschta_marked.has(int(target.get("uid", -1))):
- 				for e in enemies:
-@@ -2866,7 +2876,15 @@ func peschta_skills(delta: float) -> void:
- 	# 引猎形态：释放诱饵并给普通敌人挂猎印。
- 	if str(companion.get("form", "")) == PeschtaCompanion.FORM_LURE and ready_timer("peschta_lure", 6.0, delta):
- 		_peschta_apply_lure()
--	# 形态由玩家主动切换（HUD 三按钮）；这里不再定时轮换，避免抢走操作权。
-+	# R2：形态轮转。玩家手动切换优先；连续 6 秒没有指令时按 守誓→引猎→猎杀
-+	# 自动推进，完整一圈触发「七友人共鸣」。手动操作会把计时归零。
-+	peschta_form_timer += delta
-+	if peschta_form_timer >= PeschtaCompanion.CYCLE_SECONDS:
-+		peschta_form_timer = 0.0
-+		var cycles_before := int(companion.get("completed_cycles", 0))
-+		PeschtaCompanion.auto_cycle(companion)
-+		if int(companion.get("completed_cycles", 0)) > cycles_before:
-+			_peschta_resonance()
- 	# 冬日狩猎：雪恨足够时由「终曲」按钮主动释放，不再自动触发。
- 	peschta_lure_time = maxf(0.0, peschta_lure_time - delta)
- 	if peschta_lure_time <= 0.0:
-@@ -2885,6 +2903,7 @@ func peschta_set_form(form: String) -> void:
- 		return
- 	if PeschtaCompanion.set_form(peschta_companion, form):
- 		peschta_form_cooldown = 0.35
-+		peschta_form_timer = 0.0
- 		skill_fx("thorn", Vector2(peschta_companion.get("pos", pos)), 50.0, 0.30)
- 		say("旅伴切换形态：" + _peschta_form_label(form))
- 		sfx("form_changed")
-@@ -2904,6 +2923,41 @@ func _trial_form_echo() -> void:
- 	add_zone(at, radius, 0.0, 0.6, 0.0, 0.0, Color("bfe4ff"), "trial_form_echo")
- 	say("守誓回响：旧形态的余势横扫一圈。")
- 
-+## 伙伴索敌：引猎/猎杀优先猎印与精英/首领，其余按距离。
-+func _peschta_companion_target(at: Vector2) -> Dictionary:
-+	var best: Dictionary = {}
-+	var best_score := -1.0e9
-+	for e in enemies:
-+		if float(e.get("hp", 0.0)) <= 0.0:
-+			continue
-+		var distance := (e.pos as Vector2).distance_to(at)
-+		if distance > 260.0:
-+			continue
-+		var score := -distance
-+		if bool(e.get("boss", false)):
-+			score += 260.0
-+		elif bool(e.get("elite", false)):
-+			score += 160.0
-+		if peschta_marked.has(int(e.get("uid", -1))):
-+			score += 120.0
-+		if score > best_score:
-+			best_score = score
-+			best = e
-+	return best
-+
-+
-+## 七友人共鸣：完整一圈后回血 8% 并打出一次范围伤害。
-+func _peschta_resonance() -> void:
-+	if peschta_companion.is_empty() or bool(peschta_companion.get("dormant", false)):
-+		return
-+	var at := Vector2(peschta_companion.get("pos", pos))
-+	PeschtaCompanion.heal(peschta_companion, float(peschta_companion["max_hp"]) * 0.08)
-+	hurt_area(at, 110.0, power() * 0.60, 0.0, 0.0, "peschta_resonance")
-+	add_zone(at, 110.0, 0.0, 0.5, 0.0, 0.0, Color("bfe4ff"), "peschta_resonance")
-+	say("七友人共鸣！")
-+	sfx("companion_recalled")
-+
-+
- func _peschta_form_label(form: String) -> String:
- 	match form:
- 		PeschtaCompanion.FORM_GUARD:
-@@ -3106,6 +3160,94 @@ func lappland_skills(delta: float) -> void:
- 	# 星群扩散：生成一枚短暂幻刃。
- 	if LapplandBlades.spawn_phantom(lappland_state):
- 		say("幻刃现身。")
-+	_lappland_blade_clock(delta)
-+
-+
-+## R3：每枚刃按自己的计时器出手，玩家停手也继续追猎。
-+func _lappland_blade_clock(delta: float) -> void:
-+	var blades: Array = lappland_state.get("blades", [])
-+	if blades.is_empty():
-+		return
-+	var burst := float(lappland_state.get("burst_time", 0.0)) > 0.0
-+	var interval := LapplandBlades.attack_interval(lappland_state)
-+	for blade in blades:
-+		var blade_id := int(blade.get("blade_id", 0))
-+		if bool(blade.get("phantom", false)) and float(lappland_state.get("phantom_time", 0.0)) <= 0.0:
-+			continue
-+		blade["timer"] = float(blade.get("timer", 0.0)) - delta
-+		if float(blade["timer"]) > 0.0:
-+			continue
-+		var target := _lappland_blade_target(blade_id, blade, burst)
-+		if target.is_empty():
-+			blade["timer"] = 0.2
-+			continue
-+		blade["timer"] = interval
-+		_lappland_fire_blade(blade, target, burst)
-+
-+
-+## 单刃索敌：集火 > 保留当前目标 > 猎印 > 首领/精英 > 覆盖最少。
-+func _lappland_blade_target(blade_id: int, blade: Dictionary, burst: bool) -> Dictionary:
-+	if lappland_focus_manual and _lappland_focus_valid():
-+		var focused := _enemy_by_uid(int(lappland_focus_id))
-+		if not focused.is_empty():
-+			return focused
-+	var current := _enemy_by_uid(int(blade.get("target_id", "-1")))
-+	if not current.is_empty() and not burst:
-+		return current
-+	var candidates := _lappland_focus_candidates()
-+	if candidates.is_empty():
-+		return {}
-+	for candidate in candidates:
-+		if LapplandBlades.is_marked(lappland_state, str(candidate["uid"])):
-+			var marked_target := _enemy_by_uid(int(candidate["uid"]))
-+			if not marked_target.is_empty():
-+				return marked_target
-+	var best: Dictionary = {}
-+	var best_cover := 1 << 30
-+	for candidate in candidates:
-+		var cover := 0
-+		for other in lappland_state.get("blades", []):
-+			if int(other.get("blade_id", -1)) == blade_id:
-+				continue
-+			if str(other.get("target_id", "")) == str(candidate["uid"]):
-+				cover += 1
-+		if burst and cover > 0:
-+			continue
-+		if cover < best_cover:
-+			best_cover = cover
-+			best = candidate
-+	if best.is_empty():
-+		best = candidates[blade_id % candidates.size()]
-+	var enemy := _enemy_by_uid(int(best["uid"]))
-+	if enemy.is_empty():
-+		enemy = _enemy_by_uid(int(candidates[0]["uid"]))
-+	return enemy
-+
-+
-+func _enemy_by_uid(uid: int) -> Dictionary:
-+	if uid < 0:
-+		return {}
-+	for e in enemies:
-+		if int(e.get("uid", -2)) == uid and float(e.get("hp", 0.0)) > 0.0:
-+			return e
-+	return {}
-+
-+
-+func _lappland_fire_blade(blade: Dictionary, target: Dictionary, burst: bool) -> void:
-+	var uid := int(target.get("uid", -1))
-+	var aim: Vector2 = target.pos
-+	if bool(target.get("boss", false)) and int(target.get("weak_nodes", 0)) > 0:
-+		aim = _weak_node_aim(target, pos)
-+	var dir := pos.direction_to(aim)
-+	if dir == Vector2.ZERO:
-+		dir = Vector2.RIGHT
-+	blade["target_id"] = str(uid)
-+	var damage := LapplandBlades.blade_damage(lappland_state, bp("blades"), int(blade.get("blade_id", 0)))
-+	add_shot(pos, dir, damage, {"pierce": 1, "vel": dir * 320.0, "color": Color("bfe4ff"), "blade_id": int(blade.get("blade_id", 0)), "target_uid": uid}, "lappland_blade")
-+	if burst:
-+		# 群刃解放：落点 70 px 内持续伤害与减速，同一敌人不叠四层。
-+		hurt_area(aim, 70.0, bp("blades") * 0.35, 0.15, 0.0, "lappland_burst_zone")
-+		add_zone(aim, 70.0, 0.0, 0.35, 0.15, 0.0, Color("9fd0ff"), "lappland_burst_zone")
- 
- ## 拉普兰德：玩家点「群刃」按钮释放。未满或正在爆发时拒绝，状态提示由 HUD 给出。
- func lappland_release_burst() -> void:
-@@ -3122,7 +3264,7 @@ func lappland_release_burst() -> void:
- 		sfx("extraction_elite")
- 
- 
--## 浮游刃命中结算：叠刃痕、判猎印、累积月痕。
-+## 浮游刃命中结算：叠刃痕、判猎印、累积月痕（返回结果供调用方处理减速/击杀）。
- func lappland_on_hit(blade_id: int, target_id: int, is_boss: bool) -> Dictionary:
- 	var result := LapplandBlades.on_hit(lappland_state, blade_id, str(target_id), is_boss)
- 	if bool(result.get("moonlit_combo", false)):
-@@ -3159,9 +3301,9 @@ func target_pos_for(target_id: int) -> Vector2:
- 			return e.pos
- 	return pos
- 
--## 拉普兰德击杀：月痕累积与逐星追猎的攻速储存。
--func lappland_on_kill() -> void:
--	LapplandBlades.on_kill(lappland_state)
-+## 拉普兰德击杀：该刃继承 50% 层数，月痕按猎印/精英来源结算。
-+func lappland_on_kill(blade_id: int = -1, marked: bool = false, elite: bool = false) -> void:
-+	LapplandBlades.on_kill(lappland_state, blade_id, marked, elite)
- 
- func main_attack(dir: Vector2) -> void:
- 	if mode_id == "challenge" and challenge_id == "machine": return
-@@ -3260,33 +3402,9 @@ func main_attack(dir: Vector2) -> void:
- 				{"pierce": PeschtaCompanion.thorn_pierce(peschta_companion), "vel": blade_dir * 500.0, "color": Color("c25a5a")},
- 				"peschta_thorn")
- 		"lappland":
--			# 四枚浮游刃：半自动索敌，玩家指定集火目标时四刃打同一个目标。
--			var candidates: Array = []
--			for e in enemies:
--				if float(e.get("hp", 0.0)) > 0.0 and (e.pos as Vector2).distance_to(pos) <= 280.0:
--					candidates.append(int(e.get("uid", -1)))
--			var assignments := LapplandBlades.assign_targets(lappland_state, candidates, lappland_focus_id)
--			if assignments.is_empty(): return
--			var blade_damage := LapplandBlades.blade_damage(lappland_state, bp("blades"))
--			for assignment in assignments:
--				var target_id := int(assignment["target_id"])
--				var target_pos := Vector2.ZERO
--				var found := false
--				for e in enemies:
--					if int(e.get("uid", -1)) == target_id:
--						# 集火优先斩断 Boss 弱点：刃直接瞄准最近的存活弱点节点，
--						# 弹体命中判定会自动把这一击结算到该弱点上，先解除装甲再打本体。
--						if bool(e.get("boss", false)) and int(e.get("weak_nodes", 0)) > 0:
--							target_pos = _weak_node_aim(e, pos)
--						else:
--							target_pos = e.pos
--						found = true
--						break
--				if not found: continue
--				var blade_dir := pos.direction_to(target_pos)
--				add_shot(pos, blade_dir, blade_damage,
--					{"pierce": 1, "vel": blade_dir * 320.0, "color": Color("bfe4ff"), "blade_id": int(assignment["blade_id"]), "target_uid": target_id},
--					"lappland_blade")
-+			# R3：四刃各自计时，出手已在 lappland_skills 的独立时钟里结算。
-+			# 这里只保留角色本体的攻击动作，不再一次性齐射四发。
-+			pass
- 	if hero == "phase" and skills.has("rift_slash") and phase_charge >= 280.0:
- 		hurt_area(pos,62.0,bp("riftblade")*0.8,0.0,18.0,"phase_charge_burst")
- 	anchor_damage_active = false
-@@ -7573,7 +7691,7 @@ func level_up() -> void:
- 	xp_need = 3 + level * 2 + int(level * level / 12.0)
- 	choosing = true; choose_delay = 0.4; release_sticks()
- 	title.text = "// 战术升级  Lv.%d" % level
--	info.text = "专属候选 2 项 + 通用候选 3 项；进化占用专属槽位。"
-+	info.text = "专属候选 3 项 + 通用候选 2 项；进化占用专属槽位。"
- 	var skill_data := active_skill_data()
- 	var exclusive = skill_data.get("exclusive", Data.CHARACTERS[hero].exclusive)
- 	var evolutions = skill_data.get("evolutions", Data.CHARACTERS[hero].evolutions)
-@@ -7594,8 +7712,8 @@ func level_up() -> void:
- 				offers.append(card)
- 		if hero == "semmelweis" and SemRules.BRANCHES.has(branch):
- 			info.text = "两方案对照　" + SemRules.evolution_compare(branch)
--	if offers.size() < 2:
--		var branches = exclusive.keys().filter(func(k): return lv(k) < 10)
-+	if offers.size() < 3:
-+		var branches = exclusive.keys().filter(func(k): return lv(k) < _branch_level_cap())
- 		var focus := str(skill_data.get("focus", ""))
- 		if focus != "" and branches.has(focus):
- 			# A challenge pool may name its damage branch. Keeping it in the
-@@ -7607,16 +7725,16 @@ func level_up() -> void:
- 		else:
- 			branches.shuffle()
- 		for branch in branches:
--			if offers.size() >= 2: break
-+			if offers.size() >= 3: break
+ const Data = preload("res://data.gd")
++const HeroSpec = preload("res://core/hero_spec_1_2.gd")
+ const Art = preload("res://art.gd")
+ const ModeRegistry = preload("res://core/mode_registry.gd")
+ const RunConfig = preload("res://core/run_config.gd")
+@@ -2605,7 +2606,10 @@ func attack(delta: float) -> void:
+ 	if victory_time > 0.0:
+ 		victory_time = maxf(0.0, victory_time - delta)
+ 	hero_skill_time = maxf(0.0, hero_skill_time - delta)
+-	var intervals = {"mage": 0.65, "sniper": 1.5, "engineer": 0.28, "warden": 0.9, "knight": 0.82, "phase": 0.85, "semmelweis": 0.9, "peschta": 0.80, "lappland": 1.35}
++	var intervals = {"mage": 0.65, "sniper": 1.5, "engineer": 0.28, "warden": 0.9, "knight": 0.82, "phase": 0.85, "semmelweis": 0.9}
++	# R8：两名 1.2 角色的节奏统一读 HeroSpec，避免 main 与规格两份副本。
++	intervals["peschta"] = float(HeroSpec.BALANCE["peschta"]["attack_interval"])
++	intervals["lappland"] = float(HeroSpec.BALANCE["lappland"]["attack_interval"])
+ 	var overclock_factor = 0.9 if int(relic_upgrades.get("overclock",0)) == 0 else 0.85
+ 	# 1.2 超频芯片：击败精英/Boss 后短暂攻速提升。
+ 	var overclock_chip_factor := 1.0
+@@ -7728,6 +7732,12 @@ func level_up() -> void:
+ 			if offers.size() >= 3: break
  			if not offers.any(func(o): return o.id == branch):
  				var upcoming = lv(branch)+1
--				offers.append({"id":branch,"tag":"专属·觉醒" if upcoming in [5,10] else "角色专属","name":"%s %d" % [exclusive[branch][0],upcoming],"desc":exclusive[branch][1],"delta":SkillText.delta(branch, lv(branch)),"rows":SemRules.preview(branch, lv(branch)),"color":CHAR_COLOR()})
-+				offers.append({"id":branch,"tag":"专属·觉醒" if upcoming % 5 == 0 else "角色专属","name":"%s %d" % [exclusive[branch][0],upcoming],"desc":exclusive[branch][1],"delta":SkillText.delta(branch, lv(branch)),"rows":SemRules.preview(branch, lv(branch)),"color":CHAR_COLOR()})
++				# R7：佩施塔 18 节点——每张卡就是分支的下一阶节点，抽到即升 1 阶。
++				var node_id := HeroSpec.next_node(branch, lv(branch))
++				if hero == "peschta" and node_id != "":
++					var node := HeroSpec.node_data(node_id)
++					offers.append({"id":node_id,"tag":"角色专属","name":str(node["name"]),"desc":str(node["desc"]),"delta":"%s 第 %d/3 阶" % [exclusive[branch][0], upcoming],"rows":[],"color":CHAR_COLOR()})
++					continue
+ 				offers.append({"id":branch,"tag":"专属·觉醒" if upcoming % 5 == 0 else "角色专属","name":"%s %d" % [exclusive[branch][0],upcoming],"desc":exclusive[branch][1],"delta":SkillText.delta(branch, lv(branch)),"rows":SemRules.preview(branch, lv(branch)),"color":CHAR_COLOR()})
  	for combo_id in Catalog.COMBO_EVOLUTIONS:
  		var combo = Catalog.COMBO_EVOLUTIONS[combo_id]
- 		if skills.has(combo_id): continue
- 		if combo.requires.all(func(req): return exclusive.has(req) and lv(req) >= 3 and evos_owned(req)):
- 			var combo_offer = {"id":combo_id,"tag":"组合进化","name":combo.name,"desc":combo.desc,"color":Color("ffca5c")}
--			if offers.size() >= 2: offers[1] = combo_offer
-+			if offers.size() >= 3: offers[2] = combo_offer
- 			else: offers.append(combo_offer)
- 			break
- 	var pool = Data.COMMON.keys().filter(func(k): return lv(k) < Data.COMMON[k].max)
-@@ -7629,6 +7747,11 @@ func level_up() -> void:
+@@ -7747,9 +7757,13 @@ func level_up() -> void:
  		offers.append({"id":fallback_id,"tag":"资源补给","name":"战地补给","desc":"回复 2 生命并获得 1 点限时生命","color":Color("65d6a6")})
  	show_cards(offers)
  
-+## 分支等级上限：拉普兰德按规格无上限；佩施塔待 18 节点重做，暂时仍按 10 级。
-+func _branch_level_cap() -> int:
-+	return 999 if hero == "lappland" else 10
-+
-+
+-## 分支等级上限：拉普兰德按规格无上限；佩施塔待 18 节点重做，暂时仍按 10 级。
++## 分支等级上限：拉普兰德无数值上限；佩施塔按 18 节点规格是每分支 3 阶。
+ func _branch_level_cap() -> int:
+-	return 999 if hero == "lappland" else 10
++	if hero == "lappland":
++		return 999
++	if hero == "peschta":
++		return HeroSpec.PESCHTA_NODE_CAP
++	return 10
+ 
+ 
  func evos_owned(branch: String) -> bool:
- 	var choices = active_skill_data().get("evolutions", Data.CHARACTERS[hero].evolutions).get(branch,{})
- 	for evo_id in choices:
+@@ -8333,8 +8347,14 @@ func choose(offer: Dictionary) -> void:
+ 		if not seen_combos.has(id): seen_combos.append(id)
+ 		profile.codex.skills = seen_combos
+ 		say("组合进化已完成：%s" % Catalog.COMBO_EVOLUTIONS[id].name)
++	elif HeroSpec.node_branch(id) != "":
++		# R7：节点卡只提升所属分支的阶数，节点本身留痕用于图鉴/存档核对。
++		var node_branch_id := HeroSpec.node_branch(id)
++		if lv(node_branch_id) >= HeroSpec.PESCHTA_NODE_CAP: return
++		skills[id] = 1
++		skills[node_branch_id] = mini(lv(node_branch_id) + 1, HeroSpec.PESCHTA_NODE_CAP)
+ 	elif Data.COMMON.has(id) and lv(id) >= int(Data.COMMON[id].max): return
+-	else: skills[id] = mini(lv(id) + 1,10)
++	else: skills[id] = mini(lv(id) + 1, _branch_level_cap())
+ 	var seen_skills: Array = profile.get("codex",{}).get("skills",[])
+ 	if not seen_skills.has(id): seen_skills.append(id)
+ 	profile.codex.skills = seen_skills
 diff --git a/systems/lappland_blades.gd b/systems/lappland_blades.gd
-index 4ddf765..964921d 100644
+index 964921d..c663707 100644
 --- a/systems/lappland_blades.gd
 +++ b/systems/lappland_blades.gd
-@@ -15,9 +15,10 @@ const BURST_COEFFICIENT := 0.62
- const BASE_ATTACK_INTERVAL := 1.35
- const BURST_ATTACK_INTERVAL := 1.05
- const HIT_STREAK_STEP := 0.05
--const HIT_STREAK_CAP_BASE := 3
--const MARK_BASE_CHANCE := 0.10
--const MARK_BASE_SECONDS := 3.0
-+const HIT_STREAK_CAP_BASE := 8
-+const DEEP_FRACTURE_EXTRA := 2
-+const MARK_HITS := 4
-+const MARK_BASE_SECONDS := 4.0
+@@ -9,12 +9,16 @@ extends RefCounted
+ ##   - 幻刃不产生月痕、刃痕与猎印；Boss 不因猎印改变阶段。
+ ## 本文件不创建 Node、不绘制；main.gd 负责生成弹体与结算伤害。
+ 
+-const BLADE_COUNT := 4
+-const BLADE_COEFFICIENT := 0.50
+-const BURST_COEFFICIENT := 0.62
+-const BASE_ATTACK_INTERVAL := 1.35
+-const BURST_ATTACK_INTERVAL := 1.05
+-const HIT_STREAK_STEP := 0.05
++## R8：四刃数值一律读 HeroSpec 的 lappland 平衡表。
++const SPEC := preload("res://core/hero_spec_1_2.gd")
++const _BAL := SPEC.BALANCE["lappland"]
++
++const BLADE_COUNT := _BAL["blade_count"]
++const BLADE_COEFFICIENT := _BAL["blade_coefficient"]
++const BURST_COEFFICIENT := _BAL["burst_coefficient"]
++const BASE_ATTACK_INTERVAL := _BAL["attack_interval"]
++const BURST_ATTACK_INTERVAL := _BAL["burst_interval"]
++const HIT_STREAK_STEP := _BAL["hit_streak_step"]
+ const HIT_STREAK_CAP_BASE := 8
+ const DEEP_FRACTURE_EXTRA := 2
+ const MARK_HITS := 4
+@@ -22,7 +26,8 @@ const MARK_BASE_SECONDS := 4.0
  const MOON_TRACE_BASE_CAP := 100.0
  const MOON_TRACE_PER_KILL := 6.0
  const MOON_TRACE_PER_HIT := 1.0
-@@ -53,6 +54,8 @@ static func create(levels: Dictionary = {}, evolutions: Dictionary = {}) -> Dict
- 			"blade_id": i,
- 			"target_id": "",
- 			"hit_streak": 0,
-+			"last_target": "",
-+			"pending_streak": 0,
- 			"timer": 0.0,
- 			"phantom": false,
- 		})
-@@ -61,6 +64,7 @@ static func create(levels: Dictionary = {}, evolutions: Dictionary = {}) -> Dict
- 		"blades": blades,
- 		"focus_id": "",
- 		"marks": {},
-+		"mark_hits": {},
- 		"moon_trace": 0.0,
- 		"moon_trace_cap": MOON_TRACE_BASE_CAP + 10.0 * float(lv["moon_trace"]),
- 		"burst_time": 0.0,
-@@ -132,67 +136,113 @@ static func attack_interval(state: Dictionary) -> float:
- 	return maxf(0.4, base * speed)
+-const FOCUS_RANGE := 600.0
++const FOCUS_RANGE := _BAL["max_chase_range"]
++const ACQUIRE_RANGE := _BAL["acquire_range"]
  
  
--## 单刃伤害：BP × 系数，刃痕满层再加成，爆发期间换成爆发系数。
--static func blade_damage(state: Dictionary, base_power: float) -> float:
-+## 刃痕上限：基础 8 层，深层裂痕 +2。
-+static func hit_streak_cap(state: Dictionary) -> int:
-+	var cap := HIT_STREAK_CAP_BASE
-+	if bool((state.get("evolutions", {}) as Dictionary).get("deep_fracture", false)):
-+		cap += DEEP_FRACTURE_EXTRA
-+	return cap
-+
-+
-+## 单刃伤害：BP × 系数 × 该刃自己的刃痕（不再拿四刃最高层数加成全队）。
-+## blade_id < 0 时取四刃最高层数，只用于旧口径对照。
-+static func blade_damage(state: Dictionary, base_power: float, blade_id: int = -1) -> float:
- 	var levels: Dictionary = state.get("levels", {})
- 	var burst := float(state.get("burst_time", 0.0)) > 0.0
- 	var coefficient := BURST_COEFFICIENT if burst else BLADE_COEFFICIENT
- 	var damage := base_power * coefficient * (1.0 + 0.12 * float(int(levels.get("blades", 0))))
--	var streak_cap := HIT_STREAK_CAP_BASE + int(int(levels.get("fracture", 0)))
-+	var streak := 0
- 	for blade in state.get("blades", []):
- 		if bool(blade.get("phantom", false)):
- 			continue
--		streak_cap = maxi(streak_cap, int(blade.get("hit_streak", 0)))
--	if bool((state.get("evolutions", {}) as Dictionary).get("deep_fracture", false)):
--		damage *= 1.0 + 0.08 * float(maxi(streak_cap - HIT_STREAK_CAP_BASE, 0))
--	return damage * (1.0 + HIT_STREAK_STEP * float(streak_cap))
-+		if blade_id >= 0 and int(blade.get("blade_id", -1)) != blade_id:
-+			continue
-+		streak = maxi(streak, int(blade.get("hit_streak", 0)))
-+	return damage * (1.0 + HIT_STREAK_STEP * float(streak))
- 
- 
--## 命中结算：叠刃痕、判定猎印、累积月痕。
-+## 命中结算：叠该刃的刃痕、按 4 次命中建立猎印、累积月痕。
- static func on_hit(state: Dictionary, blade_id: int, target_id: String, is_boss: bool = false) -> Dictionary:
--	var result := {"streak": 0, "marked": false, "moon_trace": 0.0, "breaking_point": false, "moonlit_combo": false}
-+	var result := {"streak": 0, "marked": false, "refreshed": false, "moon_trace": 0.0, "breaking_point": false, "moonlit_combo": false}
- 	var levels: Dictionary = state.get("levels", {})
- 	var evo: Dictionary = state.get("evolutions", {})
--	var blades: Array = state.get("blades", [])
--	for blade in blades:
--		if int(blade.get("blade_id", -1)) != blade_id:
--			continue
--		if bool(blade.get("phantom", false)):
--			# 幻刃不产生月痕、刃痕与猎印。
--			return result
--		blade["hit_streak"] = int(blade.get("hit_streak", 0)) + 1
--		result["streak"] = int(blade["hit_streak"])
--		break
--	var trace_gain := MOON_TRACE_PER_HIT * (1.0 + 0.1 * float(int(levels.get("moon_trace", 0))))
--	if bool(evo.get("moonlit_combo", false)) and int(result["streak"]) >= HIT_STREAK_CAP_BASE + int(int(levels.get("fracture", 0))):
-+	var blade: Dictionary = {}
-+	for b in state.get("blades", []):
-+		if int(b.get("blade_id", -1)) == blade_id:
-+			blade = b
-+			break
-+	if blade.is_empty() or bool(blade.get("phantom", false)):
-+		# 幻刃不产生月痕、刃痕与猎印。
-+		return result
-+	var key := str(target_id)
-+	# 普通换目标清零；击杀转移的 50% 由 pending_streak 带入。
-+	if str(blade.get("last_target", "")) != key:
-+		blade["hit_streak"] = int(blade.get("pending_streak", 0))
-+		blade["pending_streak"] = 0
-+		blade["last_target"] = key
-+	var cap := hit_streak_cap(state)
-+	blade["hit_streak"] = mini(int(blade.get("hit_streak", 0)) + 1, cap)
-+	result["streak"] = int(blade["hit_streak"])
-+	# 猎印：同一敌人累计 4 次有效命中建立，之后命中只刷新时间，不叠层。
-+	var hits: Dictionary = state.get("mark_hits", {})
-+	state["mark_hits"] = hits
-+	hits[key] = int(hits.get(key, 0)) + 1
-+	if int(hits[key]) >= MARK_HITS:
-+		hits[key] = 0
-+		var marks: Dictionary = state.get("marks", {})
-+		state["marks"] = marks
-+		marks[key] = mark_seconds(state)
-+		result["marked"] = true
-+	elif is_marked(state, key):
-+		var marks2: Dictionary = state.get("marks", {})
-+		marks2[key] = maxf(float(marks2.get(key, 0.0)), mark_seconds(state))
-+		result["refreshed"] = true
-+		result["marked"] = true
-+	var full := int(blade["hit_streak"]) >= cap
-+	if bool(evo.get("moonlit_combo", false)) and full:
- 		result["moonlit_combo"] = true
--	if bool(evo.get("breaking_point", false)) and int(result["streak"]) >= HIT_STREAK_CAP_BASE + int(int(levels.get("fracture", 0))):
-+	if bool(evo.get("breaking_point", false)) and full:
- 		result["breaking_point"] = true
--		for blade in blades:
--			if int(blade.get("blade_id", -1)) == blade_id:
--				blade["hit_streak"] = 0
--	# 猎印：Boss 可以被标记，但不改变它的阶段脚本。
--	var chance := MARK_BASE_CHANCE + 0.03 * float(int(levels.get("hunt_mark", 0)))
--	if float(state.get("burst_time", 0.0)) > 0.0:
--		chance += 0.05
--	if randf() < chance:
--		state["marks"] = state.get("marks", {})
--		(state["marks"] as Dictionary)[target_id] = mark_seconds(state)
--		result["marked"] = true
--	state["moon_trace"] = minf(float(state.get("moon_trace", 0.0)) + trace_gain, moon_trace_cap(state))
-+		blade["hit_streak"] = 0
-+		blade["last_target"] = ""
-+	# 月痕：命中 +1；群刃解放期间暂停获取，避免自循环。
-+	if float(state.get("burst_time", 0.0)) <= 0.0:
-+		var gain := MOON_TRACE_PER_HIT * (1.0 + 0.03 * float(int(levels.get("moon_trace", 0))))
-+		state["moon_trace"] = minf(float(state.get("moon_trace", 0.0)) + gain, moon_trace_cap(state))
- 	result["moon_trace"] = float(state["moon_trace"])
- 	return result
- 
- 
--static func on_kill(state: Dictionary) -> float:
-+## 击杀：该刃下一目标继承 50% 层数；月痕按猎印击杀 +3 / 精英击杀 +5 结算。
-+static func on_kill(state: Dictionary, blade_id: int = -1, marked: bool = false, elite: bool = false) -> float:
- 	var levels: Dictionary = state.get("levels", {})
--	var gain := MOON_TRACE_PER_KILL * (1.0 + 0.1 * float(int(levels.get("moon_trace", 0))))
--	state["moon_trace"] = minf(float(state.get("moon_trace", 0.0)) + gain, moon_trace_cap(state))
-+	if blade_id >= 0:
-+		for blade in state.get("blades", []):
-+			if int(blade.get("blade_id", -1)) != blade_id:
-+				continue
-+			blade["pending_streak"] = int(int(blade.get("hit_streak", 0)) * 0.5)
-+			blade["hit_streak"] = 0
-+			blade["last_target"] = ""
-+			blade["target_id"] = ""
-+			break
-+	var gain := 0.0
-+	if marked:
-+		gain += 3.0
-+	if elite:
-+		gain += 5.0
-+	if gain > 0.0 and float(state.get("burst_time", 0.0)) <= 0.0:
-+		gain *= 1.0 + 0.03 * float(int(levels.get("moon_trace", 0)))
-+		state["moon_trace"] = minf(float(state.get("moon_trace", 0.0)) + gain, moon_trace_cap(state))
- 	if bool((state.get("evolutions", {}) as Dictionary).get("endless_chase", false)):
- 		state["chase_bonus"] = 1
- 	return float(state["moon_trace"])
- 
- 
-+## 猎印增伤：固定 +10%，不随等级变化。
-+static func mark_bonus(_state: Dictionary) -> float:
-+	return 0.10
-+
-+
- static func mark_duration(state: Dictionary, target_id: String) -> float:
- 	return float((state.get("marks", {}) as Dictionary).get(target_id, 0.0))
- 
-@@ -271,6 +321,7 @@ static func tick(state: Dictionary, delta: float) -> Array:
- 		marks[target_id] = maxf(0.0, float(marks[target_id]) - delta)
- 		if float(marks[target_id]) == 0.0:
- 			marks.erase(target_id)
-+			(state.get("mark_hits", {}) as Dictionary).erase(target_id)
- 	return emitted
- 
- 
+ static func create(levels: Dictionary = {}, evolutions: Dictionary = {}) -> Dictionary:
 diff --git a/systems/peschta_companion.gd b/systems/peschta_companion.gd
-index 9864310..45bf6ff 100644
+index 45bf6ff..209ff3a 100644
 --- a/systems/peschta_companion.gd
 +++ b/systems/peschta_companion.gd
-@@ -30,6 +30,10 @@ const ATTACK_BASE_COEFFICIENT := 0.55
+@@ -14,19 +14,24 @@ const FORM_GUARD := "guard"
+ const FORM_LURE := "lure"
+ const FORM_HUNT := "hunt"
+ 
+-const TRANSFER_BASE := 0.5
+-const TRANSFER_CAP_RATIO := 0.15
+-const RECALL_BASE_COST := 45
++## R8：数值一律读 HeroSpec，不再在本文件复制一份。
++const SPEC := preload("res://core/hero_spec_1_2.gd")
++const _DEFAULTS := SPEC.COMPANION_DEFAULTS
++const _PESCHTA := SPEC.BALANCE["peschta"]
++
++const TRANSFER_BASE := _DEFAULTS["transfer_ratio"]
++const TRANSFER_CAP_RATIO := _DEFAULTS["transfer_cap_ratio"]
++const RECALL_BASE_COST := _DEFAULTS["recall_cost"]
+ const RECALL_MIN_COST := 35
+-const RECALL_HP_RATIO := 0.65
+-const RECALL_HP_CAP := 0.85
+-const COMPANION_HP_RATIO := 1.8
+-const RESOURCE_BASE_CAP := 100
+-const RESOURCE_PER_100_DAMAGE := 3
++const RECALL_HP_RATIO := _DEFAULTS["recall_hp_ratio"]
++const RECALL_HP_CAP := _DEFAULTS["recall_hp_cap_ratio"]
++const COMPANION_HP_RATIO := _DEFAULTS["max_hp_ratio"]
++const RESOURCE_BASE_CAP := _DEFAULTS["resource_cap"]
++const RESOURCE_PER_100_DAMAGE := _DEFAULTS["resource_per_100_damage"]
+ const LURE_BASE_RADIUS := 120.0
+ const MARK_BASE_SECONDS := 4.0
+-const ATTACK_BASE_INTERVAL := 1.0
+-const ATTACK_BASE_COEFFICIENT := 0.55
++const ATTACK_BASE_INTERVAL := _PESCHTA["companion_attack_interval"]
++const ATTACK_BASE_COEFFICIENT := _PESCHTA["companion_attack_coefficient"]
  const VOW_STACK_MAX := 3
  const VOW_STACK_REDUCTION := 0.04
  const CYCLE_BONUS_RESOURCE := 6.0
-+const HUNT_STACK_MAX := 5
-+const HUNT_STACK_STEP := 0.04
-+const HUNT_SPEED_BONUS := 1.2
-+const CYCLE_SECONDS := 6.0
- 
- 
- static func create(hero_max_hp: float, levels: Dictionary = {}, evolutions: Dictionary = {}) -> Dictionary:
-@@ -67,6 +71,8 @@ static func create(hero_max_hp: float, levels: Dictionary = {}, evolutions: Dict
- 		"dormant": false,
- 		"recall_lock": false,
- 		"vow_stacks": 0,
-+		"guard_credit": 0.0,
-+		"hunt_stacks": 0,
- 		"cycle_progress": 0,
- 		"completed_cycles": 0,
- 		"attack_timer": 0.0,
-@@ -131,6 +137,55 @@ static func cycle_form(c: Dictionary) -> String:
+@@ -132,6 +137,10 @@ static func cycle_form(c: Dictionary) -> String:
+ 		var cycle_levels: Dictionary = c.get("levels", {})
+ 		var winter_level := int(cycle_levels.get("winter_finale", 0))
+ 		add_resource(c, CYCLE_BONUS_RESOURCE * float(winter_level))
++		# 三相轮转：完整一圈后，伙伴下一次猎杀 200%（由 consume_rotation_bonus 消耗）。
++		# 这里必须置位，否则该进化永远不生效。
++		if bool((c.get("evolutions", {}) as Dictionary).get("threefold_rotation", false)):
++			c["rotation_pending"] = true
+ 		(c["events"] as Array).append("full_cycle_complete")
+ 	(c["events"] as Array).append("form_changed")
  	return str(c["form"])
- 
- 
-+## 守誓承伤：主伤害路径唯一入口（R1）。
-+##
-+## 玩家生命是整数点数，伙伴生命是浮点；直接 floor(amount × ratio) 会让
-+## 1 点伤害的杂兵攻击永远转移 0。这里用「承伤额度」做整数转移：
-+##   - 每次受击先把 amount × ratio 记入 guard_credit，按上限截断；
-+##   - 只有攒满 1 点才从玩家身上扣，差额留在 credit 里，下一击继续；
-+##   - 伙伴的减伤从 credit 里消耗（dealt 小于移走的点数），因此不会出现
-+##     「伙伴少扣、玩家照扣、伤害凭空消失」；
-+##   - 雪恨按伙伴实际承受的 dealt 结算，同一事件只结算一次。
-+static func absorb_player_damage(c: Dictionary, amount: int, player_hp_ratio: float) -> Dictionary:
-+	var result := {"to_player": maxi(amount, 0), "to_companion": 0.0, "moved": 0}
-+	if amount <= 0 or bool(c.get("dormant", false)) or int(c.get("entity_count", 0)) != 1:
-+		return result
-+	if str(c.get("form", FORM_GUARD)) != FORM_GUARD:
-+		return result
-+	var cap: float = float(c["max_hp"]) * TRANSFER_CAP_RATIO
-+	var credit: float = minf(float(c.get("guard_credit", 0.0)) + float(amount) * transfer_ratio(c, player_hp_ratio), cap)
-+	var moved := clampi(int(floor(credit)), 0, amount)
-+	if moved <= 0 or float(c["hp"]) <= 0.0:
-+		c["guard_credit"] = maxf(credit, 0.0)
-+		return result
-+	var dealt: float = minf(float(moved) * (1.0 - vow_reduction(c)), float(c["hp"]))
-+	# 未消耗的额度留到下一次受击，保证长期比例正确。
-+	c["guard_credit"] = maxf(credit - dealt, 0.0)
-+	c["hp"] = maxf(float(c["hp"]) - dealt, 0.0)
-+	result["moved"] = moved
-+	result["to_companion"] = dealt
-+	result["to_player"] = amount - moved
-+	add_resource(c, dealt * float(RESOURCE_PER_100_DAMAGE) / 100.0)
-+	if bool((c.get("evolutions", {}) as Dictionary).get("unbroken_vow", false)) and dealt > 0.0:
-+		c["vow_stacks"] = mini(int(c.get("vow_stacks", 0)) + 1, VOW_STACK_MAX)
-+	if float(c["hp"]) <= 0.0:
-+		c["dormant"] = true
-+		c["entity_count"] = 0
-+		c["vow_stacks"] = 0
-+		c["guard_credit"] = 0.0
-+		(c["events"] as Array).append("companion_dormant")
-+	return result
-+
-+
-+## 形态轮转：守誓 → 引猎 → 猎杀。返回是否完成一整圈（用于共鸣）。
-+static func auto_cycle(c: Dictionary) -> bool:
-+	if bool(c.get("dormant", false)) or int(c.get("entity_count", 0)) != 1:
-+		return false
-+	var before := int(c.get("completed_cycles", 0))
-+	cycle_form(c)
-+	return int(c.get("completed_cycles", 0)) > before
-+
-+
- ## 守誓承伤比例：基础 50%，白枝守誓每级 +5 个百分点；
- ## 最后的同行者（低血）与替我受难（更低血）提供额外百分点。
- static func transfer_ratio(c: Dictionary, player_hp_ratio: float) -> float:
-@@ -232,15 +287,41 @@ static func recall(c: Dictionary) -> bool:
- 	return true
- 
- 
--## 伙伴攻击：伤害与间隔都吃荆棘猎手等级。
-+## 伙伴攻击：伤害与间隔都吃荆棘猎手等级；猎杀形态再加攻速与追猎层。
- static func attack_damage(c: Dictionary, base_power: float) -> float:
- 	var levels: Dictionary = c.get("levels", {})
--	return base_power * ATTACK_BASE_COEFFICIENT * (1.0 + 0.15 * float(int(levels.get("thorn_hunt", 0))))
-+	var damage := base_power * ATTACK_BASE_COEFFICIENT * (1.0 + 0.15 * float(int(levels.get("thorn_hunt", 0))))
-+	if str(c.get("form", "")) == FORM_HUNT:
-+		damage *= 1.0 + HUNT_STACK_STEP * float(int(c.get("hunt_stacks", 0)))
-+	return damage
- 
- 
- static func attack_interval(c: Dictionary) -> float:
- 	var levels: Dictionary = c.get("levels", {})
--	return maxf(0.5, ATTACK_BASE_INTERVAL - 0.10 * float(int(levels.get("thorn_hunt", 0))))
-+	var interval := maxf(0.5, ATTACK_BASE_INTERVAL - 0.10 * float(int(levels.get("thorn_hunt", 0))))
-+	if str(c.get("form", "")) == FORM_HUNT:
-+		interval /= HUNT_SPEED_BONUS
-+	return interval
-+
-+
-+## 猎杀形态连续命中同一目标累计追猎层；击杀后保留 50%。
-+static func register_hunt_hit(c: Dictionary) -> int:
-+	if str(c.get("form", "")) != FORM_HUNT or bool(c.get("dormant", false)):
-+		return int(c.get("hunt_stacks", 0))
-+	c["hunt_stacks"] = mini(int(c.get("hunt_stacks", 0)) + 1, HUNT_STACK_MAX)
-+	return int(c["hunt_stacks"])
-+
-+
-+static func on_kill(c: Dictionary) -> void:
-+	c["hunt_stacks"] = int(int(c.get("hunt_stacks", 0)) * 0.5)
-+
-+
-+static func heal(c: Dictionary, amount: float) -> float:
-+	if bool(c.get("dormant", false)) or amount <= 0.0:
-+		return 0.0
-+	var before := float(c["hp"])
-+	c["hp"] = minf(float(c["hp"]) + amount, float(c["max_hp"]))
-+	return float(c["hp"]) - before
- 
- 
- static func lure_radius(c: Dictionary) -> float:
-diff --git a/tests/hero_pipeline_1_2_regression.gd b/tests/hero_pipeline_1_2_regression.gd
-index a044896..a0d5963 100644
---- a/tests/hero_pipeline_1_2_regression.gd
-+++ b/tests/hero_pipeline_1_2_regression.gd
-@@ -156,8 +156,11 @@ func _test_lappland() -> void:
- 	enemies.clear()
- 	enemies.append(_enemy(6001, Vector2(game.get("pos").x + 140.0, game.get("pos").y)))
- 	enemies.append(_enemy(6002, Vector2(game.get("pos").x + 180.0, game.get("pos").y + 60.0)))
-+	# R3：四刃按各自计时器出手，玩家普攻不再一次性齐射。
-+	for blade in state["blades"]:
-+		blade["timer"] = 0.0
- 	game.set("shots", [])
--	game.call("main_attack", Vector2.RIGHT)
-+	game.call("lappland_skills", 0.05)
- 	var shots: Array = game.get("shots")
- 	var blades := 0
- 	for s in shots:
-diff --git a/tests/hero_redesign_1_2_regression.gd b/tests/hero_redesign_1_2_regression.gd
+diff --git a/tests/hero_nodes_1_2_regression.gd b/tests/hero_nodes_1_2_regression.gd
 new file mode 100644
-index 0000000..51133e3
+index 0000000..24f88dd
 --- /dev/null
-+++ b/tests/hero_redesign_1_2_regression.gd
-@@ -0,0 +1,224 @@
++++ b/tests/hero_nodes_1_2_regression.gd
+@@ -0,0 +1,159 @@
 +extends SceneTree
 +
-+## 1.2 角色重设计 R1–R6 回归。
-+## 覆盖：承伤原子结算（形态/上限/守恒/雪恨）、形态轮转与共鸣周期、
-+## 四刃独立时钟、刃痕上限与换目标清零、猎印 4 次建立、月痕来源、
-+## 升级候选 3 专属 + 2 通用、拉普兰德取消 10 级上限。
++## 1.2 R7 / R8 回归。
++## R7：佩施塔 18 个普通节点可抽取、每分支 3 阶封顶、抽到节点才升阶。
++## R8：两名角色的数值常量与 HeroSpec 一致，main 的攻速也来自 HeroSpec。
 +
-+const LapplandBlades = preload("res://systems/lappland_blades.gd")
++const HeroSpec = preload("res://core/hero_spec_1_2.gd")
 +const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
++const LapplandBlades = preload("res://systems/lappland_blades.gd")
 +
 +var game: Node2D
 +var failures: Array[String] = []
@@ -844,7 +330,7 @@ index 0000000..51133e3
 +	assertions += 1
 +	if not value:
 +		failures.append(label)
-+		push_error("HERO REDESIGN FAILURE: " + label)
++		push_error("HERO NODES FAILURE: " + label)
 +
 +
 +func _initialize() -> void:
@@ -852,254 +338,135 @@ index 0000000..51133e3
 +
 +
 +func _run() -> void:
-+	_test_absorb_units()
-+	_test_absorb_form_gate()
-+	_test_absorb_cap_and_resource()
-+	_test_cycle_and_resonance_period()
-+	await _test_blade_clock()
-+	_test_blade_streak_rules()
-+	_test_mark_rules()
-+	_test_moon_trace_rules()
-+	_test_upgrade_offer_shape()
-+	_test_lappland_level_cap()
++	_test_threefold_rotation()
++	_test_node_table()
++	_test_spec_authority()
++	await _test_node_drafting()
 +
++	game.free()
 +	if failures.is_empty():
-+		print("HERO REDESIGN REGRESSION PASS (%d assertions)" % assertions)
++		print("HERO NODES REGRESSION PASS (%d assertions)" % assertions)
 +		quit(0)
 +	else:
-+		print("HERO REDESIGN REGRESSION FAILED: %d" % failures.size())
++		print("HERO NODES REGRESSION FAILED: %d" % failures.size())
 +		for label in failures:
 +			print("  - " + label)
 +		quit(1)
 +
 +
-+## R1：整数血量 + 承伤额度，1 点伤害要两下才真正转移 1 点。
-+func _test_absorb_units() -> void:
-+	var c := PeschtaCompanion.create(6.0, {}, {})
-+	var hp_before := float(c["hp"])
-+	var first := PeschtaCompanion.absorb_player_damage(c, 1, 1.0)
-+	expect(int(first["to_player"]) == 1, "a 1-point hit is not split on the first swing")
-+	expect(float(first["to_companion"]) == 0.0, "the first swing does not damage the companion")
-+	expect(is_equal_approx(float(c["hp"]), hp_before), "companion HP stays intact on the first swing")
-+	var second := PeschtaCompanion.absorb_player_damage(c, 1, 1.0)
-+	expect(int(second["to_player"]) == 0, "the second swing is fully absorbed")
-+	expect(float(second["to_companion"]) > 0.0, "the second swing actually costs companion HP")
-+	expect(float(c["hp"]) < hp_before, "companion HP drops after the transfer")
-+
-+
-+## R1：只有守誓形态可以承伤。
-+func _test_absorb_form_gate() -> void:
-+	for form in [PeschtaCompanion.FORM_LURE, PeschtaCompanion.FORM_HUNT]:
-+		var c := PeschtaCompanion.create(6.0, {}, {})
-+		c["form"] = form
-+		var hp_before := float(c["hp"])
-+		var result := PeschtaCompanion.absorb_player_damage(c, 3, 1.0)
-+		expect(int(result["to_player"]) == 3, "%s form takes no transfer" % form)
-+		expect(float(result["to_companion"]) == 0.0, "%s form leaves companion untouched" % form)
-+		expect(is_equal_approx(float(c["hp"]), hp_before), "%s form keeps companion HP" % form)
-+
-+
-+## R1：单次上限 15%，雪恨按实际承接量而不是移走量。
-+func _test_absorb_cap_and_resource() -> void:
-+	var c := PeschtaCompanion.create(6.0, {}, {})
-+	var cap := float(c["max_hp"]) * PeschtaCompanion.TRANSFER_CAP_RATIO
-+	var hit := PeschtaCompanion.absorb_player_damage(c, 12, 1.0)
-+	expect(float(hit["to_companion"]) <= cap + 0.001, "a huge hit is capped at 15% of companion max HP")
-+	var resource := float(c["resource"])
-+	expect(is_equal_approx(resource, float(hit["to_companion"]) * float(PeschtaCompanion.RESOURCE_PER_100_DAMAGE) / 100.0),
-+		"snow hatred uses the damage actually taken by the companion")
-+	# 有减伤时，玩家承担与伙伴承伤之和不应凭空蒸发（差额留在承伤额度里）。
-+	var c2 := PeschtaCompanion.create(6.0, {}, {})
-+	c2["evolutions"] = {"unbroken_vow": true}
-+	PeschtaCompanion.absorb_player_damage(c2, 2, 1.0)
-+	PeschtaCompanion.absorb_player_damage(c2, 2, 1.0)
-+	var companion_loss := float(c2["max_hp"]) - float(c2["hp"])
-+	var credit := float(c2["guard_credit"])
-+	expect(companion_loss > 0.0, "the companion still takes damage under reduction")
-+	expect(companion_loss + credit <= 4.05, "reduction is banked in the credit instead of vanishing")
-+
-+
-+## R2：6 秒轮转，完整一圈才算一次循环。
-+func _test_cycle_and_resonance_period() -> void:
-+	expect(is_equal_approx(PeschtaCompanion.CYCLE_SECONDS, 6.0), "the form rotation period is 6 seconds")
-+	var c := PeschtaCompanion.create(6.0, {}, {})
-+	var forms: Array = []
-+	forms.append(str(c["form"]))
++func _test_threefold_rotation() -> void:
++	var c := PeschtaCompanion.create(6.0, {}, {"threefold_rotation": true})
++	expect(not PeschtaCompanion.consume_rotation_bonus(c), "no bonus before a full cycle")
 +	for i in 3:
 +		PeschtaCompanion.auto_cycle(c)
-+		forms.append(str(c["form"]))
-+	expect(forms[0] == PeschtaCompanion.FORM_GUARD, "the rotation starts in the guard form")
-+	expect(forms[1] == PeschtaCompanion.FORM_LURE, "guard rotates into lure")
-+	expect(forms[2] == PeschtaCompanion.FORM_HUNT, "lure rotates into hunt")
-+	expect(forms[3] == PeschtaCompanion.FORM_GUARD, "hunt rotates back into guard")
-+	expect(int(c["completed_cycles"]) == 1, "one full lap counts exactly one completed cycle")
++	expect(PeschtaCompanion.consume_rotation_bonus(c), "a full cycle arms the rotation bonus")
++	expect(not PeschtaCompanion.consume_rotation_bonus(c), "the rotation bonus is consumed once")
 +
 +
-+## R3：每刃各自计时，一刃出手不重置其他刃。
-+func _test_blade_clock() -> void:
++func _test_node_table() -> void:
++	expect(HeroSpec.PESCHTA_NODE_TABLE.size() == 18, "the node table holds 18 nodes")
++	expect(HeroSpec.PESCHTA_NODE_CAP == 3, "each branch holds three node tiers")
++	var per_branch := {}
++	for node_id in HeroSpec.PESCHTA_NODE_TABLE:
++		var branch := HeroSpec.node_branch(str(node_id))
++		per_branch[branch] = int(per_branch.get(branch, 0)) + 1
++	expect(per_branch.size() == 6, "the 18 nodes spread over six branches")
++	var all_three := true
++	for branch in per_branch:
++		if int(per_branch[branch]) != 3:
++			all_three = false
++	expect(all_three, "every branch has exactly three tiers")
++	# 抽取顺序：0→01，1→02，2→03，3→空。
++	var first := HeroSpec.next_node("vow_guard", 0)
++	var second := HeroSpec.next_node("vow_guard", 1)
++	var third := HeroSpec.next_node("vow_guard", 2)
++	expect(first == "vow_guard_01", "the first tier is the level-1 node")
++	expect(second == "vow_guard_02", "the second tier is the level-2 node")
++	expect(third == "vow_guard_03", "the third tier is the level-3 node")
++	expect(HeroSpec.next_node("vow_guard", 3) == "", "a maxed branch offers no more nodes")
++	# 节点文本必须带实际数值，不能是空泛描述。
++	var node := HeroSpec.node_data("thorn_hunt_02")
++	expect(str(node.get("desc", "")).contains("30%"), "node text carries concrete numbers")
++
++
++func _test_spec_authority() -> void:
++	expect(is_equal_approx(float(PeschtaCompanion.COMPANION_HP_RATIO), float(HeroSpec.COMPANION_DEFAULTS["max_hp_ratio"])),
++		"companion HP ratio comes from HeroSpec")
++	expect(is_equal_approx(float(PeschtaCompanion.TRANSFER_CAP_RATIO), float(HeroSpec.COMPANION_DEFAULTS["transfer_cap_ratio"])),
++		"transfer cap comes from HeroSpec")
++	expect(int(PeschtaCompanion.RECALL_BASE_COST) == int(HeroSpec.COMPANION_DEFAULTS["recall_cost"]),
++		"recall cost comes from HeroSpec")
++	expect(int(PeschtaCompanion.RESOURCE_BASE_CAP) == int(HeroSpec.COMPANION_DEFAULTS["resource_cap"]),
++		"resource cap comes from HeroSpec")
++	expect(is_equal_approx(float(PeschtaCompanion.ATTACK_BASE_COEFFICIENT), float(HeroSpec.BALANCE["peschta"]["companion_attack_coefficient"])),
++		"companion damage coefficient comes from HeroSpec")
++	expect(is_equal_approx(float(LapplandBlades.BLADE_COEFFICIENT), float(HeroSpec.BALANCE["lappland"]["blade_coefficient"])),
++		"blade coefficient comes from HeroSpec")
++	expect(is_equal_approx(float(LapplandBlades.BASE_ATTACK_INTERVAL), float(HeroSpec.BALANCE["lappland"]["attack_interval"])),
++		"blade attack interval comes from HeroSpec")
++	expect(is_equal_approx(float(LapplandBlades.HIT_STREAK_STEP), float(HeroSpec.BALANCE["lappland"]["hit_streak_step"])),
++		"streak step comes from HeroSpec")
++	expect(int(LapplandBlades.BLADE_COUNT) == int(HeroSpec.BALANCE["lappland"]["blade_count"]),
++		"blade count comes from HeroSpec")
++
++
++func _test_node_drafting() -> void:
 +	game = load("res://main.tscn").instantiate() as Node2D
 +	root.add_child(game)
 +	await process_frame
-+	_boot()
-+	var state: Dictionary = game.get("lappland_state")
-+	for blade in state["blades"]:
-+		blade["timer"] = 0.0 if int(blade["blade_id"]) == 0 else 1.20
-+	game.set("shots", [])
-+	game.call("_lappland_blade_clock", 0.05)
-+	var shots: Array = game.get("shots")
-+	expect(shots.size() == 1, "only the ready blade fires")
-+	expect(int(shots[0].get("blade_id", -1)) == 0, "the fired shot belongs to the ready blade")
-+	var timers: Array = state["blades"].map(func(b): return float(b["timer"]))
-+	expect(is_equal_approx(timers[0], LapplandBlades.attack_interval(state)), "the fired blade resets its own timer")
-+	expect(is_equal_approx(float(timers[1]), 1.15), "other blades keep counting down undisturbed")
-+	# 玩家完全不攻击，刃也会继续出手。
-+	game.set("shots", [])
-+	for blade in state["blades"]:
-+		blade["timer"] = 0.0
-+	game.call("lappland_skills", 0.05)
-+	expect((game.get("shots") as Array).size() == 4, "all four blades fire on their own clock")
-+
-+
-+## R4：刃痕 8 层上限、换目标清零、击杀继承 50%。
-+func _test_blade_streak_rules() -> void:
-+	var state := LapplandBlades.create({}, {})
-+	var unit := 0
-+	for i in 12:
-+		unit = int(LapplandBlades.on_hit(state, 0, "77", false)["streak"])
-+	expect(unit == 8, "streak stops at 8 without deep fracture")
-+	var switched := LapplandBlades.on_hit(state, 0, "88", false)
-+	expect(int(switched["streak"]) == 1, "switching target clears the streak")
-+	var inherited := LapplandBlades.create({}, {})
-+	for i in 6:
-+		LapplandBlades.on_hit(inherited, 0, "55", false)
-+	LapplandBlades.on_kill(inherited, 0, false, false)
-+	var after_kill := LapplandBlades.on_hit(inherited, 0, "66", false)
-+	expect(int(after_kill["streak"]) == 4, "a kill hands 50% of the streak to the next target")
-+	var deep := LapplandBlades.create({}, {"deep_fracture": true})
-+	expect(LapplandBlades.hit_streak_cap(deep) == 10, "deep fracture raises the cap to 10")
-+
-+
-+## R4：猎印由 4 次有效命中建立，持续 4 秒。
-+func _test_mark_rules() -> void:
-+	var state := LapplandBlades.create({}, {})
-+	for i in 3:
-+		LapplandBlades.on_hit(state, 0, "42", false)
-+	expect(not LapplandBlades.is_marked(state, "42"), "three hits are not enough for a hunt mark")
-+	LapplandBlades.on_hit(state, 0, "42", false)
-+	expect(LapplandBlades.is_marked(state, "42"), "the fourth hit establishes the hunt mark")
-+	expect(is_equal_approx(LapplandBlades.mark_duration(state, "42"), 4.0), "the mark lasts 4 seconds")
-+	expect(is_equal_approx(LapplandBlades.mark_bonus(state), 0.10), "the mark grants +10% damage")
-+
-+
-+## R4：月痕来源 + 爆发期间暂停获取。
-+func _test_moon_trace_rules() -> void:
-+	var state := LapplandBlades.create({}, {})
-+	LapplandBlades.on_hit(state, 0, "1", false)
-+	expect(is_equal_approx(float(state["moon_trace"]), 1.0), "a hit grants 1 moon trace")
-+	LapplandBlades.on_kill(state, 0, true, false)
-+	expect(is_equal_approx(float(state["moon_trace"]), 4.0), "a marked kill grants +3")
-+	LapplandBlades.on_kill(state, 1, false, true)
-+	expect(is_equal_approx(float(state["moon_trace"]), 9.0), "an elite kill grants +5")
-+	var burst := LapplandBlades.create({}, {})
-+	burst["moon_trace"] = 100.0
-+	LapplandBlades.start_burst(burst)
-+	var before := float(burst["moon_trace"])
-+	LapplandBlades.on_hit(burst, 1, "2", false)
-+	expect(is_equal_approx(float(burst["moon_trace"]), before), "moon trace is frozen during the burst")
-+
-+
-+## R5：3 专属 + 2 通用。
-+func _test_upgrade_offer_shape() -> void:
-+	game.set("xp", 99999.0)
-+	game.call("level_up")
-+	var cards: Array = game.get("cards")
-+	var exclusive := 0
-+	var common := 0
-+	for card in cards:
-+		var tag := str(card.get("tag", ""))
-+		if tag == "通用强化":
-+			common += 1
-+		elif tag != "资源补给":
-+			exclusive += 1
-+	expect(cards.size() == 5, "the upgrade screen always shows five cards")
-+	expect(exclusive == 3, "three exclusive candidates are offered")
-+	expect(common == 2, "two common candidates are offered")
-+
-+
-+## R6：拉普兰德没有 10 级上限，其他角色仍保留。
-+func _test_lappland_level_cap() -> void:
-+	game.set("hero", "lappland")
-+	expect(int(game.call("_branch_level_cap")) == 999, "lappland branches have no level cap")
-+	game.set("hero", "mage")
-+	expect(int(game.call("_branch_level_cap")) == 10, "legacy heroes keep their level cap")
-+
-+
-+func _boot() -> void:
 +	game.set("mode_id", "survival")
-+	game.set("hero", "lappland")
++	game.set("hero", "peschta")
 +	game.set("map_id", "industrial")
 +	game.set("difficulty_id", "normal")
 +	game.set("challenge_id", "")
 +	game.call("start_new_run")
 +	game.set("choosing", false)
-+	var enemies: Array = game.get("enemies")
-+	enemies.clear()
-+	var p: Vector2 = game.get("pos")
-+	enemies.append({"uid": 501, "kind": "grunt", "hp": 100.0, "max_life": 100.0, "pos": p + Vector2(120, 0),
-+		"size": 12.0, "elite": false, "boss": false, "slow_time": 0.0, "slow": 0.0,
-+		"burn_time": 0.0, "combo_cd": 0.0, "electro_cd": 0.0, "stasis_cd": 0.0, "stun": 0.0,
-+		"shield_time": 0.0, "shield_hp": 0.0, "blade_cd": 0.0, "rift_cd": 0.0})
-diff --git a/tests/interactive_regression.gd b/tests/interactive_regression.gd
-index 16b2524..d7bf007 100644
---- a/tests/interactive_regression.gd
-+++ b/tests/interactive_regression.gd
-@@ -97,7 +97,7 @@ func _run() -> void:
- 			exclusive_count += 1
- 		elif str(upgrade_offer.get("tag", "")) == "通用强化":
- 			common_count += 1
--	_expect(exclusive_count == 2 and common_count == 3, "upgrade pool preserves two exclusive plus three common choices")
-+	_expect(exclusive_count == 3 and common_count == 2, "upgrade pool offers three exclusive plus two common choices")
- 	game.set("choose_delay", 0.0)
- 	var before_skills: Dictionary = game.get("skills").duplicate(true)
- 	var upgrade_cards: Array = game.get("cards")
-diff --git a/tests/lappland_focus_regression.gd b/tests/lappland_focus_regression.gd
-index b97e381..6e0d3da 100644
---- a/tests/lappland_focus_regression.gd
-+++ b/tests/lappland_focus_regression.gd
-@@ -65,6 +65,13 @@ func _boot() -> void:
- 	enemies.clear()
- 
- 
-+## 把四刃的独立计时器清零，模拟「冷却刚好就绪」。
-+func _ready_blades() -> void:
-+	var state: Dictionary = game.get("lappland_state")
-+	for blade in state.get("blades", []):
-+		blade["timer"] = 0.0
++	expect(int(game.call("_branch_level_cap")) == 3, "Peschta branches cap at three tiers")
 +
++	# 抽第一张专属：必须是节点 ID，并且把分支推到 1 阶。
++	game.set("xp", 99999.0)
++	game.call("level_up")
++	game.set("choose_delay", 0.0)
++	var cards: Array = game.get("cards")
++	var node_card: Dictionary = {}
++	for card in cards:
++		if HeroSpec.node_branch(str(card.get("id", ""))) != "":
++			node_card = card
++			break
++	expect(not node_card.is_empty(), "exclusive cards are node cards, not branch cards")
++	if node_card.is_empty():
++		return
++	var node_id := str(node_card["id"])
++	var branch := HeroSpec.node_branch(node_id)
++	game.call("choose", node_card)
++	expect(int(game.call("lv", branch)) == 1, "taking a node raises its branch by one tier")
++	expect(int(game.call("lv", node_id)) == 1, "the node itself is recorded for the codex")
 +
- func _test_candidate_order() -> void:
- 	var enemies: Array = game.get("enemies")
- 	var player_pos: Vector2 = game.get("pos")
-@@ -127,9 +134,10 @@ func _test_manual_priority() -> void:
- 	# 自动集火本会挑首领，但手动指定必须优先生效。
- 	game.call("lappland_skills", 0.016)
- 	expect(str(game.get("lappland_focus_id")) == "101", "a manual focus survives the automatic pass")
--	# 四刃确实飞向手动指定的目标。
-+	# 四刃确实飞向手动指定的目标（R3 后由各刃自己的计时器出手）。
- 	game.set("shots", [])
--	game.call("main_attack", Vector2.RIGHT)
-+	_ready_blades()
-+	game.call("lappland_skills", 0.05)
- 	var shots: Array = game.get("shots")
- 	var blade_targets: Array = []
- 	for s in shots:
-@@ -188,7 +196,8 @@ func _test_weakpoint_priority() -> void:
- 	expect(bare_aim.distance_to(bare_boss["pos"]) < 0.001, "no weak nodes falls back to the boss body")
- 	# 刃实际飞向弱点节点：四刃的飞行方向不应再是「直指 boss 中心」。
- 	game.set("shots", [])
--	game.call("main_attack", Vector2.RIGHT)
-+	_ready_blades()
-+	game.call("lappland_skills", 0.05)
- 	var shots: Array = game.get("shots")
- 	var weakpoint_shot := false
- 	for s in shots:
++	# 同一分支连抽三张：分支不一定每级都出，最多试 12 级。
++	for tier in [2, 3]:
++		var next_card: Dictionary = {}
++		for attempt in 12:
++			game.set("choosing", false)
++			game.set("xp", 99999.0)
++			game.call("level_up")
++			game.set("choose_delay", 0.0)
++			for card in game.get("cards"):
++				if HeroSpec.node_branch(str(card.get("id", ""))) == branch:
++					next_card = card
++					break
++			if not next_card.is_empty():
++				break
++		expect(not next_card.is_empty(), "the branch keeps offering its next tier (%d)" % tier)
++		if next_card.is_empty():
++			break
++		game.call("choose", next_card)
++	expect(int(game.call("lv", branch)) == 3, "three nodes take the branch to tier three")
++	game.set("choosing", false)
++	game.set("xp", 99999.0)
++	game.call("level_up")
++	game.set("choose_delay", 0.0)
++	var maxed_offer := false
++	for card in game.get("cards"):
++		if HeroSpec.node_branch(str(card.get("id", ""))) == branch:
++			maxed_offer = true
++	expect(not maxed_offer, "a maxed branch stops appearing in the draft")

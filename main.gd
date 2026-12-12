@@ -1,6 +1,7 @@
 extends Node2D
 
 const Data = preload("res://data.gd")
+const HeroSpec = preload("res://core/hero_spec_1_2.gd")
 const Art = preload("res://art.gd")
 const ModeRegistry = preload("res://core/mode_registry.gd")
 const RunConfig = preload("res://core/run_config.gd")
@@ -2605,7 +2606,10 @@ func attack(delta: float) -> void:
 	if victory_time > 0.0:
 		victory_time = maxf(0.0, victory_time - delta)
 	hero_skill_time = maxf(0.0, hero_skill_time - delta)
-	var intervals = {"mage": 0.65, "sniper": 1.5, "engineer": 0.28, "warden": 0.9, "knight": 0.82, "phase": 0.85, "semmelweis": 0.9, "peschta": 0.80, "lappland": 1.35}
+	var intervals = {"mage": 0.65, "sniper": 1.5, "engineer": 0.28, "warden": 0.9, "knight": 0.82, "phase": 0.85, "semmelweis": 0.9}
+	# R8：两名 1.2 角色的节奏统一读 HeroSpec，避免 main 与规格两份副本。
+	intervals["peschta"] = float(HeroSpec.BALANCE["peschta"]["attack_interval"])
+	intervals["lappland"] = float(HeroSpec.BALANCE["lappland"]["attack_interval"])
 	var overclock_factor = 0.9 if int(relic_upgrades.get("overclock",0)) == 0 else 0.85
 	# 1.2 超频芯片：击败精英/Boss 后短暂攻速提升。
 	var overclock_chip_factor := 1.0
@@ -7728,6 +7732,12 @@ func level_up() -> void:
 			if offers.size() >= 3: break
 			if not offers.any(func(o): return o.id == branch):
 				var upcoming = lv(branch)+1
+				# R7：佩施塔 18 节点——每张卡就是分支的下一阶节点，抽到即升 1 阶。
+				var node_id := HeroSpec.next_node(branch, lv(branch))
+				if hero == "peschta" and node_id != "":
+					var node := HeroSpec.node_data(node_id)
+					offers.append({"id":node_id,"tag":"角色专属","name":str(node["name"]),"desc":str(node["desc"]),"delta":"%s 第 %d/3 阶" % [exclusive[branch][0], upcoming],"rows":[],"color":CHAR_COLOR()})
+					continue
 				offers.append({"id":branch,"tag":"专属·觉醒" if upcoming % 5 == 0 else "角色专属","name":"%s %d" % [exclusive[branch][0],upcoming],"desc":exclusive[branch][1],"delta":SkillText.delta(branch, lv(branch)),"rows":SemRules.preview(branch, lv(branch)),"color":CHAR_COLOR()})
 	for combo_id in Catalog.COMBO_EVOLUTIONS:
 		var combo = Catalog.COMBO_EVOLUTIONS[combo_id]
@@ -7747,9 +7757,13 @@ func level_up() -> void:
 		offers.append({"id":fallback_id,"tag":"资源补给","name":"战地补给","desc":"回复 2 生命并获得 1 点限时生命","color":Color("65d6a6")})
 	show_cards(offers)
 
-## 分支等级上限：拉普兰德按规格无上限；佩施塔待 18 节点重做，暂时仍按 10 级。
+## 分支等级上限：拉普兰德无数值上限；佩施塔按 18 节点规格是每分支 3 阶。
 func _branch_level_cap() -> int:
-	return 999 if hero == "lappland" else 10
+	if hero == "lappland":
+		return 999
+	if hero == "peschta":
+		return HeroSpec.PESCHTA_NODE_CAP
+	return 10
 
 
 func evos_owned(branch: String) -> bool:
@@ -8333,8 +8347,14 @@ func choose(offer: Dictionary) -> void:
 		if not seen_combos.has(id): seen_combos.append(id)
 		profile.codex.skills = seen_combos
 		say("组合进化已完成：%s" % Catalog.COMBO_EVOLUTIONS[id].name)
+	elif HeroSpec.node_branch(id) != "":
+		# R7：节点卡只提升所属分支的阶数，节点本身留痕用于图鉴/存档核对。
+		var node_branch_id := HeroSpec.node_branch(id)
+		if lv(node_branch_id) >= HeroSpec.PESCHTA_NODE_CAP: return
+		skills[id] = 1
+		skills[node_branch_id] = mini(lv(node_branch_id) + 1, HeroSpec.PESCHTA_NODE_CAP)
 	elif Data.COMMON.has(id) and lv(id) >= int(Data.COMMON[id].max): return
-	else: skills[id] = mini(lv(id) + 1,10)
+	else: skills[id] = mini(lv(id) + 1, _branch_level_cap())
 	var seen_skills: Array = profile.get("codex",{}).get("skills",[])
 	if not seen_skills.has(id): seen_skills.append(id)
 	profile.codex.skills = seen_skills
