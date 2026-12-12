@@ -513,10 +513,18 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 - 敌人：按体型给接触阴影（Boss 更大），让「站着」和「飘着」区分开。
 - 设施：已用设施整体压暗（原来仍以 95% 亮度显示，容易误判还能用）；拉响过的警报塔画红叉 + 火花，与「安静用完」区分。
 
+**18.3 专属强化从「属性加成」改成「改机制」**
+
+- 指令要求「专属强化必须真正影响对应角色的技能或战斗机制」。审计发现两条试炼的 3 个强化全是 `move_speed / damage_taken / boss_damage / decay / corruption` 这类纯数值，属于换皮。
+- 做法：保留原有数值部分，给每个试炼的第二个强化加一条真实机制——
+  - 《冬林归途》「猎手刻印」：佩施塔**切换形态**时触发一次「守誓回响」，以伙伴为圆心 130 px 结算 `power * 0.9` 伤害并减速 0.15，附一圈会淡出的视觉环；
+  - 《月下狩场》「猎迹直觉」：群刃命中非 Boss 目标后，向 190 px 内最近**另一名**敌人弹射 `power * 0.4`，并连一条 0.14 s 的短光线。
+- 两条都只在 `trial_buff_mods` 生效时触发（即只在对应试炼里），普通模式与旧挑战的伤害口径完全不变。
+- `tests/trial_content_1_2_regression.gd` 增加断言：两条试炼的强化表里必须能找到 `form_echo` / `blade_ricochet` 键，且描述文字解释机制（防止以后又被改回纯数值）。
+
 **验证**
 
-- 新增 CI 步骤 `city route regression`（61 → **62 步**）。
-- 本地通过：`city_route_1_2`（709）、`facility_sites_1_2`（70）、`facility_catalog`（213）、`extraction_mode`（40）、`map_layout_1_2`（56）、`runtime_smoke`（10 场景）、`boss_profile_1_2`（358）。
+- 新增 CI 步骤 `city route regression`（61 → **62 步**）。- 本地通过：`city_route_1_2`（709）、`facility_sites_1_2`（70）、`facility_catalog`（213）、`extraction_mode`（40）、`map_layout_1_2`（56）、`runtime_smoke`（10 场景）、`boss_profile_1_2`（358）。
 - `--headless --quit-after 3` 无 `SCRIPT ERROR`（仅既存 ObjectDB / resource leak 警告）。
 
 **仍未覆盖**
