@@ -38,9 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
-          # 固定指向本批（batch 10 修复：还原被单行内容覆盖的 DEV_1_2_DELIVERY_REPORT.md）的补丁产物；
+          # 固定指向本批（batch 10 文档：交付报告追加 J 段与音频缺口收口口径）的补丁产物；
           # 已应用的会被下一步的 reverse-check 拦住。
-          curl -fsSL "https://aka.doubaocdn.com/s/T8ZKyBfHdf" -o tools/art_1_2/art_1_2.patch
+          curl -fsSL "https://aka.doubaocdn.com/s/Pf7R48o0jy" -o tools/art_1_2/art_1_2.patch
           grep -c '^diff --git' tools/art_1_2/art_1_2.patch
 
       - name: Apply code patch
@@ -79,7 +79,7 @@ jobs:
             echo "nothing to commit"
             exit 0
           fi
-          git commit -m "docs(1.2): restore delivery report overwritten by single-line push"
+          git commit -m "docs(1.2): record batch 10 jingle delivery in the report"
           git push
 
       - name: Report status
