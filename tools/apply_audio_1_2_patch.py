@@ -2,49 +2,64 @@
 """Apply the 1.2 audio wiring to main.gd and the validation workflow.
 
 Runs inside GitHub Actions on dev/1.2. Every replacement is anchored and
-checked for a single occurrence; if main.gd has drifted, the job fails before
-anything is committed.
+counted; the counts are written to audio_patch_report.txt so a failure can be
+diagnosed from the job summary without access to raw logs.
 """
 
 from pathlib import Path
 import re
+import traceback
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = ROOT / "main.gd"
 WORKFLOW = ROOT / ".github" / "workflows" / "godot-validation.yml"
+REPORT = ROOT / "audio_patch_report.txt"
 
-text = MAIN.read_text(encoding="utf-8")
-
-
-def once(old: str, new: str, label: str) -> None:
-    global text
-    count = text.count(old)
-    if count != 1:
-        raise SystemExit(f"{label}: expected 1 occurrence, got {count}")
-    text = text.replace(old, new, 1)
+steps = []
 
 
-if "RunAudio1_2" in text:
-    raise SystemExit("main.gd already patched; refusing to apply twice")
+def log(line: str) -> None:
+    steps.append(line)
+    REPORT.write_text("\n".join(steps) + "\n", encoding="utf-8")
 
-# 1) preload the audio table module
-once(
-    'const AudioMgr = preload("res://systems/audio_manager.gd")',
-    'const AudioMgr = preload("res://systems/audio_manager.gd")\nconst RunAudio1_2 = preload("res://systems/run_audio_1_2.gd")',
-    "audio preload",
-)
 
-# 2) ambient player member
-once(
-    "var bgm_player: AudioStreamPlayer = null",
-    "var bgm_player: AudioStreamPlayer = null\nvar ambient_player: AudioStreamPlayer = null",
-    "ambient player member",
-)
+try:
+    text = MAIN.read_text(encoding="utf-8")
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    log(f"main.gd bytes={len(text)} workflow bytes={len(workflow)}")
+    log(f"already patched={('RunAudio1_2' in text)}")
+    if "RunAudio1_2" in text:
+        raise SystemExit("main.gd already patched; refusing to apply twice")
 
-# 3) replace play_bgm with per-challenge resolution + ambient handling
-start = text.index("func play_bgm(id: String) -> void:")
-end = text.index("func make_sweep_tone(", start)
-new_play_bgm = '''func play_bgm(id: String) -> void:
+    def sub_once(pattern: str, repl: str, label: str) -> None:
+        global text
+        new_text, count = re.subn(pattern, repl, text, count=1, flags=re.MULTILINE)
+        log(f"{label}: {count}")
+        if count != 1:
+            raise RuntimeError(f"{label}: expected 1, got {count}")
+        text = new_text
+
+    # 1) preload
+    sub_once(
+        r'^const AudioMgr = preload\("res://systems/audio_manager\.gd"\)$',
+        'const AudioMgr = preload("res://systems/audio_manager.gd")\nconst RunAudio1_2 = preload("res://systems/run_audio_1_2.gd")',
+        "audio preload",
+    )
+
+    # 2) ambient member
+    sub_once(
+        r'^var bgm_player: AudioStreamPlayer = null$',
+        'var bgm_player: AudioStreamPlayer = null\nvar ambient_player: AudioStreamPlayer = null',
+        "ambient member",
+    )
+
+    # 3) replace play_bgm + helpers
+    start = text.find("func play_bgm(id: String) -> void:")
+    end = text.find("func make_sweep_tone(", start) if start >= 0 else -1
+    log(f"play_bgm start={start} end={end}")
+    if start < 0 or end <= start:
+        raise RuntimeError("play_bgm block not found")
+    new_play_bgm = '''func play_bgm(id: String) -> void:
 \tif bgm_player == null:
 \t\treturn
 \tvar profile: Dictionary = RunAudio1_2.resolve_bgm(id, mode_id, challenge_id, map_id)
@@ -81,7 +96,6 @@ new_play_bgm = '''func play_bgm(id: String) -> void:
 \tbgm_player.play(stream.get_length() * start_ratio)
 \t_start_ambient(str(profile.get("ambient", "")), float(profile.get("ambient_pitch", 1.0)))
 \t# 场景切换音乐淡入：从低音量渐变到目标，避免突然截断或爆音。
-\t# 换曲本身立即生效（保证状态正确），淡入只作用于 Music 总线音量。
 \tif audio_mgr != null:
 \t\tvar target := audio_mgr.music_volume
 \t\taudio_mgr.fade_music(maxf(target * 0.3, 0.0), 0.0)
@@ -114,68 +128,60 @@ func _stop_ambient() -> void:
 \t\tambient_player.stop()
 
 '''
-text = text[:start] + new_play_bgm + text[end:]
+    text = text[:start] + new_play_bgm + text[end:]
+    log("play_bgm replaced")
 
-# 4) merge the 1.2 sfx paths into the existing stream cache
-once(
-    '\tif not sfx_streams.has("hit"):',
-    '''\tfor extra_key in RunAudio1_2.SFX_PATHS_1_2:
-\t\tvar extra_path: String = str(RunAudio1_2.SFX_PATHS_1_2[extra_key])
-\t\tif ResourceLoader.exists(extra_path):
-\t\t\tvar extra_stream = load(extra_path)
-\t\t\tif extra_stream != null:
-\t\t\t\tsfx_streams[extra_key] = extra_stream
-\tif not sfx_streams.has("hit"):''',
-    "sfx path merge",
-)
-
-# 5) register priority / throttle / concurrency for the new keys
-once(
-    '\taudio_mgr.set_concurrency_limit("hurt", 2)',
-    '''\taudio_mgr.set_concurrency_limit("hurt", 2)
-\t# 1.2 新角色/新敌人音效：统一登记优先级、节流与并发上限。
-\tfor audio_key in RunAudio1_2.SFX_POLICY:
-\t\tvar audio_policy: Dictionary = RunAudio1_2.SFX_POLICY[audio_key]
-\t\taudio_mgr.set_priority(str(audio_key), int(audio_policy.get("priority", 5)))
-\t\taudio_mgr.set_throttle(str(audio_key), float(audio_policy.get("throttle", 0.0)))
-\t\taudio_mgr.set_concurrency_limit(str(audio_key), int(audio_policy.get("concurrency", 1)))''',
-    "sfx policy registration",
-)
-
-# 6) drive event/state observation from _process
-once(
-    "func _process(delta: float) -> void:\n\tif audio_mgr != null:",
-    "func _process(delta: float) -> void:\n\tRunAudio1_2.tick(self, delta)\n\tif audio_mgr != null:",
-    "audio tick",
-)
-
-# 7) Lappland blade impacts get their own sound instead of the mage shot
-pattern = re.compile(
-    r'(if source_id == "lappland_blade" and not lappland_state\.is_empty\(\):\n)(\s*)sfx\(str\(HERO_SHOT_SFX\.get\(hero, "shot_mage"\)\)\)'
-)
-text, n = pattern.subn(r'\1\2sfx("lappland_blade_hit")', text, count=1)
-if n != 1:
-    raise SystemExit(f"lappland blade sfx: expected 1 replacement, got {n}")
-
-# 8) pause/resume the ambient loop together with the music
-for method, paused in (("on_pause", "true"), ("on_resume", "false")):
-    pattern = re.compile(r'(\n\t+if audio_mgr != null: audio_mgr\.' + method + r'\(\))')
-    text, n = pattern.subn(
-        r'\1\n\tif ambient_player != null: ambient_player.stream_paused = ' + paused,
-        text,
-        count=1,
+    # 4) merge sfx paths
+    sub_once(
+        r'^(\t*)if not sfx_streams\.has\("hit"\):$',
+        '\\1for extra_key in RunAudio1_2.SFX_PATHS_1_2:\n\\1\tvar extra_path: String = str(RunAudio1_2.SFX_PATHS_1_2[extra_key])\n\\1\tif ResourceLoader.exists(extra_path):\n\\1\t\tvar extra_stream = load(extra_path)\n\\1\t\tif extra_stream != null:\n\\1\t\t\tsfx_streams[extra_key] = extra_stream\n\\1if not sfx_streams.has("hit"):',
+        "sfx merge",
     )
-    if n != 1:
-        raise SystemExit(f"ambient {method}: expected 1 replacement, got {n}")
 
-MAIN.write_text(text, encoding="utf-8")
+    # 5) policy registration
+    sub_once(
+        r'^(\t*)audio_mgr\.set_concurrency_limit\("hurt", 2\)$',
+        '\\1audio_mgr.set_concurrency_limit("hurt", 2)\n\\1# 1.2 新角色/新敌人音效：统一登记优先级、节流与并发上限。\n\\1for audio_key in RunAudio1_2.SFX_POLICY:\n\\1\tvar audio_policy: Dictionary = RunAudio1_2.SFX_POLICY[audio_key]\n\\1\taudio_mgr.set_priority(str(audio_key), int(audio_policy.get("priority", 5)))\n\\1\taudio_mgr.set_throttle(str(audio_key), float(audio_policy.get("throttle", 0.0)))\n\\1\taudio_mgr.set_concurrency_limit(str(audio_key), int(audio_policy.get("concurrency", 1)))',
+        "sfx policy",
+    )
 
-# 9) add the regression to the validation workflow
-workflow = WORKFLOW.read_text(encoding="utf-8")
-anchor = "      - name: Run hero balance regression"
-if workflow.count(anchor) != 1:
-    raise SystemExit("workflow anchor missing")
-step = '''      - name: Run 1.2 audio challenge BGM and hero SFX regression
+    # 6) tick in _process
+    sub_once(
+        r'^func _process\(delta: float\) -> void:\n(\t*)if audio_mgr != null:$',
+        'func _process(delta: float) -> void:\n\\1RunAudio1_2.tick(self, delta)\n\\1if audio_mgr != null:',
+        "audio tick",
+    )
+
+    # 7) Lappland blade impact
+    pattern = re.compile(
+        r'(if source_id == "lappland_blade" and not lappland_state\.is_empty\(\):\n)(\s*)sfx\(str\(HERO_SHOT_SFX\.get\(hero, "shot_mage"\)\)\)'
+    )
+    text, count = pattern.subn(r'\\1\\2sfx("lappland_blade_hit")', text, count=1)
+    log(f"lappland blade sfx: {count}")
+    if count != 1:
+        raise RuntimeError(f"lappland blade sfx: expected 1, got {count}")
+
+    # 8) ambient pause/resume
+    for method, paused in (("on_pause", "true"), ("on_resume", "false")):
+        pattern = re.compile(r'^(\t*)(if audio_mgr != null: audio_mgr\.' + method + r'\(\))$', re.MULTILINE)
+        text, count = pattern.subn(
+            r'\\1\\2\n\\1if ambient_player != null: ambient_player.stream_paused = ' + paused,
+            text,
+            count=1,
+        )
+        log(f"ambient {method}: {count}")
+        if count != 1:
+            raise RuntimeError(f"ambient {method}: expected 1, got {count}")
+
+    MAIN.write_text(text, encoding="utf-8")
+
+    # 9) workflow step
+    anchor = "      - name: Run hero balance regression"
+    count = workflow.count(anchor)
+    log(f"workflow anchor: {count}")
+    if count != 1:
+        raise RuntimeError("workflow anchor missing")
+    step = '''      - name: Run 1.2 audio challenge BGM and hero SFX regression
         shell: bash
         run: |
           set -euo pipefail
@@ -187,7 +193,11 @@ step = '''      - name: Run 1.2 audio challenge BGM and hero SFX regression
             exit 1
           fi
 '''
-workflow = workflow.replace(anchor, step + anchor, 1)
-WORKFLOW.write_text(workflow, encoding="utf-8")
-
-print("audio 1.2 patch applied")
+    workflow = workflow.replace(anchor, step + anchor, 1)
+    WORKFLOW.write_text(workflow, encoding="utf-8")
+    log("workflow step inserted")
+    print("audio 1.2 patch applied")
+except Exception as exc:  # noqa: BLE001
+    log("ERROR: " + repr(exc))
+    log(traceback.format_exc())
+    raise
