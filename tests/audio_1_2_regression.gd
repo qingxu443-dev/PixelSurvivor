@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## 1.2 音频回归：逐挑战 BGM 档案、环境底噪、新角色/新敌人音效映射。
-## 不依赖音频硬件：只检查表、路径、事件映射与 main.gd 接线点。
+## 不依赖音频硬件：只检查表、路径、事件映射与 autoload 接线点。
 
 const RunAudio = preload("res://systems/run_audio_1_2.gd")
 const ModeRegistry = preload("res://core/mode_registry.gd")
@@ -17,7 +17,7 @@ func _init() -> void:
 	_check_bgm_assets()
 	_check_sfx_assets()
 	_check_event_mapping()
-	_check_main_hooks()
+	_check_autoload_wiring()
 	if failures.is_empty():
 		print("AUDIO 1.2 REGRESSION PASS: %d challenges, %d sfx keys" % [ModeRegistry.CHALLENGES.size(), RunAudio.SFX_PATHS_1_2.size()])
 		quit(0)
@@ -74,11 +74,11 @@ func _check_event_mapping() -> void:
 	for ev in RunAudio.LAPPLAND_EVENT_SFX:
 		check(RunAudio.SFX_PATHS_1_2.has(str(RunAudio.LAPPLAND_EVENT_SFX[ev])), "lappland event without sfx: " + str(ev))
 
-func _check_main_hooks() -> void:
-	var text := FileAccess.get_file_as_string("res://main.gd")
-	check(text.find("const RunAudio1_2 = preload") >= 0, "main.gd missing RunAudio1_2 preload")
-	check(text.find("RunAudio1_2.tick(self, delta)") >= 0, "main.gd missing audio tick")
-	check(text.find("RunAudio1_2.SFX_PATHS_1_2") >= 0, "main.gd missing sfx path merge")
-	check(text.find("RunAudio1_2.SFX_POLICY") >= 0, "main.gd missing sfx policy registration")
-	check(text.find("ambient_player") >= 0, "main.gd missing ambient player")
-	check(text.find("RunAudio1_2.resolve_bgm") >= 0, "main.gd missing per-challenge bgm resolve")
+func _check_autoload_wiring() -> void:
+	var project := FileAccess.get_file_as_string("res://project.godot")
+	check(project.find("RunAudioDirector=\"*res://systems/run_audio_director.gd\"") >= 0, "project.godot missing RunAudioDirector autoload")
+	var director := FileAccess.get_file_as_string("res://systems/run_audio_director.gd")
+	check(director.find("RunAudio.tick(scene, delta)") >= 0, "director missing tick")
+	check(director.find("RunAudio.SFX_PATHS_1_2") >= 0, "director missing sfx injection")
+	check(director.find("RunAudio.resolve_bgm") >= 0, "director missing per-challenge bgm resolve")
+	check(director.find("loop_offset") >= 0, "director missing loop offset")
