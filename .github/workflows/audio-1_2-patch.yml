@@ -1,6 +1,6 @@
 name: Audio 1.2 patch
 
-# retry 4
+# retry 5
 # 一次性维护工作流：把逐挑战 BGM 与新角色音效接到 main.gd，
 # 跑新回归后再提交，并手动触发完整验证。
 
@@ -90,7 +90,6 @@ jobs:
           } >> audio_patch_report.txt
           git config user.name qingxu443-dev
           git config user.email qingxu443-dev@users.noreply.github.com
-          git checkout -B audio-patch-report
           git add -f audio_patch_report.txt
           git commit -m "chore: audio patch report" || true
           git push -f origin HEAD:audio-patch-report || true
