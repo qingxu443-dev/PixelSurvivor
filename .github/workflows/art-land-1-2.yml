@@ -34,6 +34,7 @@ jobs:
       - name: Materialise integration patch (first run only)
         run: |
           set -euo pipefail
+          exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
           if ! grep -q '^diff --git a/main.gd' tools/art_1_2/art_1_2.patch; then
             curl -fsSL "https://aka.doubaocdn.com/s/BbVhUS0d4U" -o tools/art_1_2/art_1_2.patch
           fi
@@ -42,7 +43,11 @@ jobs:
       - name: Build pixel pack
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet pillow
+          exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
+          python3 --version
+          python3 -c 'import PIL; print("pillow preinstalled", PIL.__version__)' \
+            || python3 -m pip install --break-system-packages --quiet pillow
+          python3 -c 'import PIL; print("pillow", PIL.__version__)'
           python3 tools/art_1_2/gen_art.py
           test -s assets/art_1_2/boss_furnace_overseer.png
           test -s assets/art_1_2/floor_industrial.png
@@ -50,6 +55,7 @@ jobs:
       - name: Apply code patch
         run: |
           set -euo pipefail
+          exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
           patch_file=tools/art_1_2/art_1_2.patch
           if git apply --check "$patch_file"; then
             git apply "$patch_file"
@@ -63,6 +69,7 @@ jobs:
       - name: Commit and push
         run: |
           set -euo pipefail
+          exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
           git config user.name "pixelsurvivor-art-bot"
           git config user.email "art-bot@users.noreply.github.com"
           git add -A
@@ -76,9 +83,8 @@ jobs:
       - name: Report status
         if: always()
         run: |
-          set -x
           status="${{ job.status }}"
-          log=/tmp/land.log
+          log="$RUNNER_TEMP/land.log"
           {
             echo "status=$status"
             echo "sha=$(git rev-parse HEAD)"
@@ -87,9 +93,13 @@ jobs:
             git status --porcelain | head -50
             echo "--- art dir ---"
             ls -l assets/art_1_2 2>&1 | head -30
-          } >> "$log" 2>&1
+            echo "--- step log ---"
+            cat "$log" 2>&1 | tail -200
+          } > ART_LANDING_LOG.txt
           git checkout -B art-status || exit 0
-          cp "$log" ART_LANDING_LOG.txt
+          cp ART_LANDING_LOG.txt /tmp/ART_LANDING_LOG.txt
+          git checkout -- . || true
+          cp /tmp/ART_LANDING_LOG.txt ART_LANDING_LOG.txt
           git add ART_LANDING_LOG.txt
           git -c user.name=art-bot -c user.email=art-bot@users.noreply.github.com commit -m "ci: art landing log ($status)" || true
           git push -f origin art-status || true
