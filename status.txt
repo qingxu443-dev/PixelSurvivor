@@ -1,5 +1,5 @@
-sha=6644b71b7391345354131e29283ee9704ae2a6d3
-godot_validation_status=completed
-godot_validation_conclusion=success
-run_url=https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48977293760
-recorded_at=2026-12-12T13:03:19Z
+sha=bfe63c7e378645710e1c1489ff54f0d3fe18dd38
+godot_validation_status=null
+godot_validation_conclusion=null
+run_url=null
+recorded_at=2026-12-12T13:03:27Z
