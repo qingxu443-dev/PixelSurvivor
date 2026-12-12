@@ -1,0 +1,42 @@
+name: PixelSurvivor 1.2 art pack check
+
+# 1.2 美术包专用检查：只验「贴图在不在、尺寸对不对、加载器能不能拿到」。
+# 与 godot-validation（62 步游玩回归）分开跑，美术包单独坏了一眼能看出来。
+
+on:
+  push:
+    branches:
+      - dev/1.2
+    paths:
+      - 'assets/art_1_2/**'
+      - 'systems/art_1_2.gd'
+      - 'tests/art_1_2_regression.gd'
+      - 'tools/art_1_2/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  art:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+      - name: Import project
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee "$(mktemp)" || true
+          godot --headless --editor --path . --quit
+      - name: Art pack regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/art_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "ART 1.2 PASS" "$log"
