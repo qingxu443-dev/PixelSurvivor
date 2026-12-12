@@ -1,48 +1,48 @@
 status=success
-sha=cbd0e66dfb5de7a78b47ac044a0abd438144dedb
-date=2026-12-12T17:08:52Z
+sha=29384aa45cc0554911ed376ab48cf247648974c2
+date=2026-12-12T17:09:05Z
 --- tracked files ---
 --- art dir ---
 total 324
--rw-r--r-- 1 runner runner  4502 Dec 12 17:08 _batch11_contact.png
--rw-r--r-- 1 runner runner 41401 Dec 12 17:08 _contact_sheet.png
--rw-r--r-- 1 runner runner   803 Dec 12 17:08 boss_furnace_overseer.png
--rw-r--r-- 1 runner runner  7210 Dec 12 17:08 boss_furnace_overseer_sheet.png
--rw-r--r-- 1 runner runner  1507 Dec 12 17:08 boss_warden_zero_ai.png
--rw-r--r-- 1 runner runner 15385 Dec 12 17:08 boss_warden_zero_ai_sheet.png
--rw-r--r-- 1 runner runner   421 Dec 12 17:08 building_ruin_1.png
--rw-r--r-- 1 runner runner   429 Dec 12 17:08 building_ruin_2.png
--rw-r--r-- 1 runner runner  1730 Dec 12 17:08 evac_pad.png
--rw-r--r-- 1 runner runner   261 Dec 12 17:08 facility_alarm_tower.png
--rw-r--r-- 1 runner runner   325 Dec 12 17:08 facility_alarm_tower_active.png
--rw-r--r-- 1 runner runner   276 Dec 12 17:08 facility_alarm_tower_idle.png
--rw-r--r-- 1 runner runner   325 Dec 12 17:08 facility_furnace_valve.png
--rw-r--r-- 1 runner runner   396 Dec 12 17:08 facility_furnace_valve_active.png
--rw-r--r-- 1 runner runner   350 Dec 12 17:08 facility_furnace_valve_idle.png
--rw-r--r-- 1 runner runner   388 Dec 12 17:08 facility_jam_zone.png
--rw-r--r-- 1 runner runner   456 Dec 12 17:08 facility_jam_zone_active.png
--rw-r--r-- 1 runner runner   421 Dec 12 17:08 facility_jam_zone_idle.png
--rw-r--r-- 1 runner runner   246 Dec 12 17:08 facility_power_node.png
--rw-r--r-- 1 runner runner   336 Dec 12 17:08 facility_power_node_active.png
--rw-r--r-- 1 runner runner   295 Dec 12 17:08 facility_power_node_idle.png
--rw-r--r-- 1 runner runner   261 Dec 12 17:08 facility_surveillance_terminal.png
--rw-r--r-- 1 runner runner   336 Dec 12 17:08 facility_surveillance_terminal_active.png
--rw-r--r-- 1 runner runner   286 Dec 12 17:08 facility_surveillance_terminal_idle.png
--rw-r--r-- 1 runner runner   371 Dec 12 17:08 facility_transfer_point.png
--rw-r--r-- 1 runner runner   427 Dec 12 17:08 facility_transfer_point_active.png
--rw-r--r-- 1 runner runner   398 Dec 12 17:08 facility_transfer_point_idle.png
--rw-r--r-- 1 runner runner  2084 Dec 12 17:08 floor_city.png
--rw-r--r-- 1 runner runner  1883 Dec 12 17:08 floor_city_b.png
--rw-r--r-- 1 runner runner  2075 Dec 12 17:08 floor_industrial.png
--rw-r--r-- 1 runner runner  1645 Dec 12 17:08 floor_industrial_b.png
--rw-r--r-- 1 runner runner   148 Dec 12 17:08 icon_back.png
--rw-r--r-- 1 runner runner   147 Dec 12 17:08 icon_bag.png
--rw-r--r-- 1 runner runner   150 Dec 12 17:08 icon_bolt.png
--rw-r--r-- 1 runner runner   136 Dec 12 17:08 icon_book.png
--rw-r--r-- 1 runner runner   182 Dec 12 17:08 icon_burst.png
--rw-r--r-- 1 runner runner   137 Dec 12 17:08 icon_close.png
--rw-r--r-- 1 runner runner   194 Dec 12 17:08 icon_coin.png
--rw-r--r-- 1 runner runner   158 Dec 12 17:08 icon_decoy.png
+-rw-r--r-- 1 runner runner  4502 Dec 12 17:09 _batch11_contact.png
+-rw-r--r-- 1 runner runner 41401 Dec 12 17:09 _contact_sheet.png
+-rw-r--r-- 1 runner runner   803 Dec 12 17:09 boss_furnace_overseer.png
+-rw-r--r-- 1 runner runner  7210 Dec 12 17:09 boss_furnace_overseer_sheet.png
+-rw-r--r-- 1 runner runner  1507 Dec 12 17:09 boss_warden_zero_ai.png
+-rw-r--r-- 1 runner runner 15385 Dec 12 17:09 boss_warden_zero_ai_sheet.png
+-rw-r--r-- 1 runner runner   421 Dec 12 17:09 building_ruin_1.png
+-rw-r--r-- 1 runner runner   429 Dec 12 17:09 building_ruin_2.png
+-rw-r--r-- 1 runner runner  1730 Dec 12 17:09 evac_pad.png
+-rw-r--r-- 1 runner runner   261 Dec 12 17:09 facility_alarm_tower.png
+-rw-r--r-- 1 runner runner   325 Dec 12 17:09 facility_alarm_tower_active.png
+-rw-r--r-- 1 runner runner   276 Dec 12 17:09 facility_alarm_tower_idle.png
+-rw-r--r-- 1 runner runner   325 Dec 12 17:09 facility_furnace_valve.png
+-rw-r--r-- 1 runner runner   396 Dec 12 17:09 facility_furnace_valve_active.png
+-rw-r--r-- 1 runner runner   350 Dec 12 17:09 facility_furnace_valve_idle.png
+-rw-r--r-- 1 runner runner   388 Dec 12 17:09 facility_jam_zone.png
+-rw-r--r-- 1 runner runner   456 Dec 12 17:09 facility_jam_zone_active.png
+-rw-r--r-- 1 runner runner   421 Dec 12 17:09 facility_jam_zone_idle.png
+-rw-r--r-- 1 runner runner   246 Dec 12 17:09 facility_power_node.png
+-rw-r--r-- 1 runner runner   336 Dec 12 17:09 facility_power_node_active.png
+-rw-r--r-- 1 runner runner   295 Dec 12 17:09 facility_power_node_idle.png
+-rw-r--r-- 1 runner runner   261 Dec 12 17:09 facility_surveillance_terminal.png
+-rw-r--r-- 1 runner runner   336 Dec 12 17:09 facility_surveillance_terminal_active.png
+-rw-r--r-- 1 runner runner   286 Dec 12 17:09 facility_surveillance_terminal_idle.png
+-rw-r--r-- 1 runner runner   371 Dec 12 17:09 facility_transfer_point.png
+-rw-r--r-- 1 runner runner   427 Dec 12 17:09 facility_transfer_point_active.png
+-rw-r--r-- 1 runner runner   398 Dec 12 17:09 facility_transfer_point_idle.png
+-rw-r--r-- 1 runner runner  2084 Dec 12 17:09 floor_city.png
+-rw-r--r-- 1 runner runner  1883 Dec 12 17:09 floor_city_b.png
+-rw-r--r-- 1 runner runner  2075 Dec 12 17:09 floor_industrial.png
+-rw-r--r-- 1 runner runner  1645 Dec 12 17:09 floor_industrial_b.png
+-rw-r--r-- 1 runner runner   148 Dec 12 17:09 icon_back.png
+-rw-r--r-- 1 runner runner   147 Dec 12 17:09 icon_bag.png
+-rw-r--r-- 1 runner runner   150 Dec 12 17:09 icon_bolt.png
+-rw-r--r-- 1 runner runner   136 Dec 12 17:09 icon_book.png
+-rw-r--r-- 1 runner runner   182 Dec 12 17:09 icon_burst.png
+-rw-r--r-- 1 runner runner   137 Dec 12 17:09 icon_close.png
+-rw-r--r-- 1 runner runner   194 Dec 12 17:09 icon_coin.png
+-rw-r--r-- 1 runner runner   158 Dec 12 17:09 icon_decoy.png
 --- step log ---
 7
 error: patch failed: core/hero_spec_1_2.gd:67
