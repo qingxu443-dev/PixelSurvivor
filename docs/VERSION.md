@@ -62,9 +62,10 @@ Last updated: 2026-12-12
 
 ## 1.1 → 1.2 开发中（`dev/1.2`）
 
-> **发布版本号仍是 1.1 / code 2。** 1.2 处于开发分支阶段，未改
-> `export_presets.cfg` 的 `version/*`，也未合并 `main`。完成定义与未交付项见
-> [DEV_1_2_DELIVERY_REPORT.md](DEV_1_2_DELIVERY_REPORT.md)。
+> **1.2 的 `version/*` 已冻结为 `1.2` / `code 3`，但它仍在开发分支上：未发布、未合 `main`。**
+> `main` 停在 1.0 发布状态，1.1 也未回灌。完成定义与未交付项见
+> [DEV_1_2_DELIVERY_REPORT.md](DEV_1_2_DELIVERY_REPORT.md)，当前状态见
+> [CHECKLIST_1_2_STATUS.md](CHECKLIST_1_2_STATUS.md)。
 
 | 领域 | 1.2 已交付（`dev/1.2`） |
 |---|---|
@@ -73,8 +74,8 @@ Last updated: 2026-12-12
 | 撤离 | `systems/mission_graph.gd`（任务图 + 软锁保护）、`systems/extraction_flow.gd`（六阶段状态机 + HUD 数据 + 幂等结算）、`systems/encounter_director.gd`（精英原型 + Boss 弱点阶段） |
 | 角色 | `core/hero_spec_1_2.gd`（佩施塔 6 分支/18 节点/12 互斥进化 + 唯一伙伴三形态；拉普兰德沿用项目无封顶成长 + 四刃集火）、`core/challenge_framework.gd`（通用解锁挑战框架） |
 | 奖励与存档 | `systems/reward_ledger.gd`（藏品无上限 / 10 秒护盾兜底 / 承伤顺序守卫）、`core/save_migration_1_2.gd`（加法式迁移，可逆幂等） |
-| 素材 | `core/extraction_feedback.gd` 事件映射（16 类事件 → 音效/图标/既有 VFX）；1.2 第一批新增 8 条 CC0 音效 + 3 张 Kenney 图标；授权口径 4 处不一致已修正 |
-| 测试 | CI Godot 脚本步骤由 28 步扩到 **39 步**（新增 11 个 1.2 套件），5 项静态审计保持全绿 |
+| 素材 | `core/extraction_feedback.gd` 事件映射（16 类事件 → 音效/图标/既有 VFX）；11 关独立战斗 BGM、12 条新角色音效、设施与敌人音效接入；72 张自绘像素图（Boss / 六类设施四态 / 城区 / 22 图标）；循环底噪见 `docs/AUDIO_1_2_LOOP_AMBIENCE.md`；授权口径 4 处不一致已修正 |
+| 测试 | **66 个 Godot 测试脚本** + 5 项 Python 静态审计（`gdscript_sanity` 覆盖 153 个文件）；1.2 新增套件全部进 CI 门禁 |
 
 ## 版本证据索引
 

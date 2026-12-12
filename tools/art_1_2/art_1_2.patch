@@ -1,99 +1,29 @@
-diff --git a/docs/AUDIO_1_2_LOOP_AMBIENCE.md b/docs/AUDIO_1_2_LOOP_AMBIENCE.md
-new file mode 100644
-index 0000000..f61358b
---- /dev/null
-+++ b/docs/AUDIO_1_2_LOOP_AMBIENCE.md
-@@ -0,0 +1,55 @@
-+# 1.2 循环底噪：无人机接近与设施运转（batch 9）
-+
-+收的是 `docs/DEV_1_2_DELIVERY_REPORT.md` §5「中 · 循环音播放器」那条欠账：
-+`foe_drone_approach`、`world_facility_hum` 两条 5 秒循环素材早在音频第二批就入了仓、
-+`core/entity_feedback.gd` 里也标着 `loop=true`，但 1.1 的 8 个音效池位全是「一次性」播放器
-+（起播 → 播完归还），没有循环、没有距离衰减、没有离场淡出，所以这两条一直没启用。
-+
-+## 做法
-+
-+### 1. 纯计算模块 `systems/loop_ambience_1_2.gd`
-+
-+一个声道一张表 `VOICES`，只描述「怎么响」，不碰播放器：
-+
-+| 声道 | 素材 | 内圈满增益 | 外圈静音 | 音量区间 | 用途 |
-+|---|---|---|---|---|---|
-+| `drone` | `foe_drone_approach` | 120 px | 520 px | −30 ~ −13 dB | 追踪无人机接近 |
-+| `hum` | `world_facility_hum` | 110 px | 280 px | −34 ~ −15 dB | 设施运转 |
-+
-+对外只有几个纯函数：`gain_at()`（距离→0..1，内圈满、外圈零、中间线性）、
-+`gain_to_db()`、`nearest()`（支持 `Vector2` 与 `{pos:...}` 两种声源）、
-+`target_gain()`、`approach()`（按 `FADE_TIME=0.35 s` 线性淡变）、`is_audible()`。
-+刷新节流 `TICK=0.10`（10 Hz）：每帧重算没有意义，10 Hz 已经跟手。
-+
-+### 2. `main.gd` 接线
-+
-+- `_setup_ambience()`：给每个声道建**独立** `AudioStreamPlayer`（不占那 8 个池位），
-+  取 `sfx_streams` 里已加载的流并置 `loop=true`，走 SFX 总线；素材缺失就跳过，不报错。
-+- `_ambience_points(voice)`：当前该有几处噪声源。
-+  `drone` 只收**撤离模式**里 `kind=="tracking_drone"` 且 `hp>0` 的敌人（预案把这条挂在撤离敌人链上，
-+  其他模式保持原样）；`hum` 收状态不是 `idle/silent/offline/lost/left` 的设施。
-+- `_update_ambience(delta)`：每 `TICK` 算一次目标增益 → `approach()` 推进 → 写 `volume_db`，
-+  低于 `SILENT` 就 `stop()`，避免空转播放器。
-+- 静音条件：`paused / choosing / dead / hp<=0 / settings_sfx=false` 一律目标 0，
-+  **走淡出**（0.35 s）不硬切——这条是 `entity_feedback` 原文的要求。
-+
-+## 验证
-+
-+| 项 | 结果 |
-+|---|---|
-+| `tests/loop_ambience_1_2_regression.gd` | LOOP AMBIENCE 1.2 PASS: **44 断言** |
-+| 覆盖 | 声道表与素材键 / 内圈满-外圈零-中间线性 / 越近越响 / 分贝单调且零增益落到 floor / 字典声源能被挑中 / 空列表与全超距都静音 / 淡变一步走满与半程约半 / 主场景建出两条循环播放器且流 `loop==true` / 撤离模式收活无人机、漏掉死无人机、非撤离模式不启用 / 12 拍淡入后确实在播 / 暂停与关音效后淡到无声并停播放器 / 待激活设施不发声、运转设施发声 |
-+| Godot 测试脚本 | **66 个全过**，无 `SCRIPT ERROR` / `Parse Error` |
-+| Python 审计 | `source_audit` PASS、`regression_audit` 153/153、`gdscript_sanity` 153 文件 PASS、`upgrade_audit` 54 支 PASS、`asset_integrity_audit` 15 项 PASS |
-+
-+## 顺带修的口径
-+
-+`docs/VERSION.md` 此前停在 1.1 口径（写着 `dev/1.2`「尚未推送远端」、门禁「27 套件」）。
-+本批新增「当前开发版本（1.2）」一节：版本 1.2/code 3、分支已在远端、门禁 66 脚本 + 5 项静态审计、
-+状态「候选版本 待验收」；1.1 那节保留为**已发布基线**并注明不要当 1.2 口径用。
-+
-+## 仍未做
-+
-+- `music-jingles`（85 条）：素材**不在仓库里**，`assets/audio/sfx` 下没有对应文件，
-+  接不了引用；要接得先把素材转码入仓并登记许可。
-+- Android 真机混音确认（循环点爆音、淡出是否听得出台阶、底噪与 BGM 抢频段）：只能真机做。
 diff --git a/docs/VERSION.md b/docs/VERSION.md
-index 2ae007d..374d2aa 100644
+index 374d2aa..c6f4c48 100644
 --- a/docs/VERSION.md
 +++ b/docs/VERSION.md
-@@ -1,10 +1,23 @@
- # 版本说明
+@@ -62,9 +62,10 @@ Last updated: 2026-12-12
  
--Last updated: 2026-12-11
-+Last updated: 2026-12-12
+ ## 1.1 → 1.2 开发中（`dev/1.2`）
  
- 本文是当前版本的**唯一权威版本信息源**：版本号、引擎版本、分支/commit、CI 门禁与验收结论都以这里为准。
- 其他文档引用版本信息时应指向本文，避免各处数字不一致。
+-> **发布版本号仍是 1.1 / code 2。** 1.2 处于开发分支阶段，未改
+-> `export_presets.cfg` 的 `version/*`，也未合并 `main`。完成定义与未交付项见
+-> [DEV_1_2_DELIVERY_REPORT.md](DEV_1_2_DELIVERY_REPORT.md)。
++> **1.2 的 `version/*` 已冻结为 `1.2` / `code 3`，但它仍在开发分支上：未发布、未合 `main`。**
++> `main` 停在 1.0 发布状态，1.1 也未回灌。完成定义与未交付项见
++> [DEV_1_2_DELIVERY_REPORT.md](DEV_1_2_DELIVERY_REPORT.md)，当前状态见
++> [CHECKLIST_1_2_STATUS.md](CHECKLIST_1_2_STATUS.md)。
  
-+## 当前开发版本（1.2）
-+
-+| 项 | 值 | 依据 |
-+|---|---|---|
-+| 版本号 / 代码 | **1.2 / 3** | `export_presets.cfg`（`version/name="1.2"`、`version/code=3`）；`tests/*` 有版本断言 |
-+| 开发分支 | `dev/1.2`（从 `dev/1.0` @ `1eee928` 拉出） | **已在远端**；HEAD 以 `git rev-parse dev/1.2` 为准 |
-+| CI 门禁 | `.github/workflows/godot-validation.yml` | Godot job **66 个测试脚本** + 5 项 Python 静态审计；表现层另有 `presentation-1-2-check.yml`，美术落地 `art-land-1-2.yml` |
-+| 状态 | **候选版本 待验收** | 自动化全绿；Android 真机验收、实机平衡（`BALANCE_VERIFIED=false`）、Release 签名未做 |
-+| 发布 | 未发布、未合 `main` | `android-release.yml` 缺 keystore Secrets 会直接失败（设计如此） |
-+
-+> 1.2 未完成项与证据见 `docs/CHECKLIST_1_2_STATUS.md`、`docs/DEV_1_2_DELIVERY_REPORT.md`；
-+> 本文下面的「当前版本」一节描述的是**已发布的 1.1 基线**，不要拿它当 1.2 的口径。
-+
- ## 当前版本
+ | 领域 | 1.2 已交付（`dev/1.2`） |
+ |---|---|
+@@ -73,8 +74,8 @@ Last updated: 2026-12-12
+ | 撤离 | `systems/mission_graph.gd`（任务图 + 软锁保护）、`systems/extraction_flow.gd`（六阶段状态机 + HUD 数据 + 幂等结算）、`systems/encounter_director.gd`（精英原型 + Boss 弱点阶段） |
+ | 角色 | `core/hero_spec_1_2.gd`（佩施塔 6 分支/18 节点/12 互斥进化 + 唯一伙伴三形态；拉普兰德沿用项目无封顶成长 + 四刃集火）、`core/challenge_framework.gd`（通用解锁挑战框架） |
+ | 奖励与存档 | `systems/reward_ledger.gd`（藏品无上限 / 10 秒护盾兜底 / 承伤顺序守卫）、`core/save_migration_1_2.gd`（加法式迁移，可逆幂等） |
+-| 素材 | `core/extraction_feedback.gd` 事件映射（16 类事件 → 音效/图标/既有 VFX）；1.2 第一批新增 8 条 CC0 音效 + 3 张 Kenney 图标；授权口径 4 处不一致已修正 |
+-| 测试 | CI Godot 脚本步骤由 28 步扩到 **39 步**（新增 11 个 1.2 套件），5 项静态审计保持全绿 |
++| 素材 | `core/extraction_feedback.gd` 事件映射（16 类事件 → 音效/图标/既有 VFX）；11 关独立战斗 BGM、12 条新角色音效、设施与敌人音效接入；72 张自绘像素图（Boss / 六类设施四态 / 城区 / 22 图标）；循环底噪见 `docs/AUDIO_1_2_LOOP_AMBIENCE.md`；授权口径 4 处不一致已修正 |
++| 测试 | **66 个 Godot 测试脚本** + 5 项 Python 静态审计（`gdscript_sanity` 覆盖 153 个文件）；1.2 新增套件全部进 CI 门禁 |
  
- | 项 | 值 | 依据 |
-@@ -24,7 +37,7 @@ Last updated: 2026-12-11
- | 分支 | 最新 commit | 说明 |
- |---|---|---|
- | `dev/1.0` | 当前 HEAD 以 `git rev-parse` 为准；测试源码 commit `b6f5240` | 开发主线，1.1 全部改动、27 套件 CI 与 Android debug 构建；未合并 `main` |
--| `dev/1.2` | 1.2 开发分支，从 `dev/1.0` @ `1eee928` 拉出 | 1.2 全部改动（WP0–WP11）；尚未推送远端，详见 `docs/DEV_1_2_DELIVERY_REPORT.md` |
-+| `dev/1.2` | 以 `git rev-parse dev/1.2` 为准 | 1.2 全部改动（WP0–WP11 + 表现层批次）；**已在远端**，门禁为 66 个 Godot 脚本 + 5 项静态审计；未合 `main`，详见 `docs/DEV_1_2_DELIVERY_REPORT.md` |
- | `main` | `57776f1` | 默认分支，停在 1.0 发布状态；**尚未同步 1.1**，与 `dev/1.0` 内容不同 |
- | `ci-1.1-workflow` | `45a4a4e` | 原本地 CI 分支，2 个门禁提交已 cherry-pick 进 `dev/1.0` |
+ ## 版本证据索引
  
