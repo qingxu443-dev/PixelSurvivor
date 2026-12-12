@@ -10,7 +10,7 @@
 
 | 项 | 状态 | 证据 | 还缺什么 |
 | --- | --- | --- | --- |
-| P0-01 Android 真机完整验收 | **待真机** | 自动化：全量 61 步 CI（含 Debug APK 导出） | 真机安装、冷启动全流程、双角色操作、两张撤离图、30 分钟长局、触控/遮挡/窄屏；按附录表逐项记录 |
+| P0-01 Android 真机完整验收 | **待真机** | 自动化：全量 67 个 Godot 测试脚本 + 5 项 Python 审计的 CI（含 Debug APK 导出；godot-validation #397、audio-1-2-tests #6 均 SUCCESS） | 真机安装、冷启动全流程、双角色操作、两张撤离图、30 分钟长局、触控/遮挡/窄屏；按附录表逐项记录 |
 | P0-02 数值基线冻结 | **自动化通过**（平衡未测） | `data/numbers_1_2.gd`（36 条）、`docs/NUMBERS_1_2_BASELINE.md`、`tests/numbers_baseline_1_2_regression.gd`（214 断言）；8 个模块 `PLACEHOLDER=false` + `FREEZE_TAG` | 实机平衡数据（`BALANCE_VERIFIED=false`），击杀时长/撤离成功率/资源净收益 |
 | P0-03 佩施塔实战验收与平衡 | **自动化通过**（真机待验） | 三形态主动切换、召回/终曲/百怨按钮、休眠 15 s 兜底、音效事件、`hero_spec_1_2` / `hero_pipeline_1_2` / `trial_*` 回归 | 真机：镜头缩放/特效密集下伙伴可见性；三档构筑（裸装/标准/高协同）对照数据 |
 | P0-04 拉普兰德实战验收与平衡 | **自动化通过**（真机待验） | 四刃常驻相位、手动集火（触屏 + F）、目标失效回退、主动群刃 + 就绪/禁用 HUD、`lappland_focus_regression` | 真机：四刃辨识度、集火点选精度、`shot_mage` 与刃痕命中音叠音确认；三档 DPS 记录 |
