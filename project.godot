@@ -4,6 +4,9 @@ config_version=5
 config/name="PixelSurvivor"
 run/main_scene="res://main.tscn"
 
+[autoload]
+RunAudioDirector="*res://systems/run_audio_director.gd"
+
 [display]
 window/size/viewport_width=640
 window/size/viewport_height=360
