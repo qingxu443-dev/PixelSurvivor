@@ -2764,10 +2764,10 @@ func main_attack(dir: Vector2) -> void:
 			if skills.has("evo_deep_clot"):
 				bolt_pierce += 2
 			var bolt_color := Color("e4546b")
-			add_shot(pos, dir, bolt_damage, {"sem_bolt": true, "pierce": bolt_pierce, "vel": dir * 280.0 * speed_mult, "color": bolt_color}, "sem_bolt")
+			add_shot(pos, dir, bolt_damage, {"sem_bolt": true, "trail": true, "pierce": bolt_pierce, "vel": dir * 280.0 * speed_mult, "color": bolt_color}, "sem_bolt")
 			if skills.has("evo_twin_clot"):
 				var twin_dir := dir.rotated(0.16)
-				add_shot(pos, twin_dir, bolt_damage * 0.70, {"sem_bolt": true, "pierce": bolt_pierce, "vel": twin_dir * 280.0 * speed_mult, "color": bolt_color}, "sem_bolt")
+				add_shot(pos, twin_dir, bolt_damage * 0.70, {"sem_bolt": true, "trail": true, "pierce": bolt_pierce, "vel": twin_dir * 280.0 * speed_mult, "color": bolt_color}, "sem_bolt")
 			# Lv5 and Lv10 replace each other: only the higher milestone fires.
 			var side_count := 0
 			if lv("coagulation") >= 10 and shot_count % 4 == 0:
@@ -2776,7 +2776,7 @@ func main_attack(dir: Vector2) -> void:
 				side_count = 1
 			for i in side_count:
 				var side_dir := dir.rotated(0.35 if i == 0 else -0.35)
-				add_shot(pos, side_dir, bolt_damage * 0.65, {"sem_bolt": true, "pierce": bolt_pierce, "vel": side_dir * 280.0 * speed_mult, "color": bolt_color}, "sem_bolt")
+				add_shot(pos, side_dir, bolt_damage * 0.65, {"sem_bolt": true, "trail": true, "pierce": bolt_pierce, "vel": side_dir * 280.0 * speed_mult, "color": bolt_color}, "sem_bolt")
 		"peschta":
 			# 荆棘飞刃：自动投向最近的有效敌人；猎印目标额外伤害；
 			# 雪恨足够时（积怨成刃）获得一次额外穿透。
@@ -3259,6 +3259,11 @@ func _sem_try_open_domain() -> void:
 	sem_first_domain_done = true
 	say("血红之域展开")
 	sfx("phase")
+	# 献血支付：先给一圈收紧的小环 + 一次血色爆闪，和随后展开的领域大环分层。
+	# 玩家能看清"这 1 点生命是开域时付出去的"，而不是无故掉血。
+	fx.append({"type": "ring", "pos": pos, "radius": 26.0, "life": 0.28, "color": Color("ff4d6d", 0.95)})
+	fx.append({"type": "flash", "pos": pos + Vector2(0, -6), "radius": 15.0, "life": 0.22, "color": Color("d92b45", 0.6)})
+	vfx_play("hit_spark", pos + Vector2(0, -10), 0.52, 2.0, 0.85, Color("ff6b81"))
 	fx.append({"type": "ring", "pos": pos, "radius": _sem_domain_radius(), "life": 0.35, "color": Color("c94b63")})
 	vfx_play("blood_nova", pos, clampf(_sem_domain_radius() * 2.0 / 96.0, 0.8, 2.4), 1.1, 0.9, Color("ff8fa3"))
 
@@ -3307,6 +3312,11 @@ func _sem_close_domain() -> void:
 	var amount := SemRules.finale_damage(lv("finale"), bp("finale"), sem_domain_kills, lv("sacrifice"),
 		float(hp), float(max_hp), skills.has("evo_danger_bloom"))
 	var hits := _sem_blast(pos, radius, amount)
+	# 终结爆发分层：内层白热爆闪 → 中层亮环 → 外层暗红扩散环，
+	# 与脉冲的细环区分开，玩家一眼能认出"领域收尾"。
+	fx.append({"type": "flash", "pos": pos, "radius": radius * 0.62, "life": 0.26, "color": Color("ff5f7a", 0.55)})
+	fx.append({"type": "ring", "pos": pos, "radius": radius * 0.55, "life": 0.30, "color": Color("ffd0d8", 0.95)})
+	fx.append({"type": "ring", "pos": pos, "radius": radius * 1.12, "life": 0.46, "color": Color("c94b63", 0.55)})
 	if skills.has("evo_aftershock_finale"):
 		sem_aftershocks.append({"pos": pos, "delay": 0.8, "radius": SemRules.aftershock_radius(radius), "amount": SemRules.aftershock_damage(amount)})
 	_sem_domain_recovery(hits)
@@ -3356,6 +3366,9 @@ func _sem_update_aftershocks(delta: float) -> void:
 		a.delay = float(a.delay) - delta
 		if float(a.delay) <= 0.0:
 			_sem_blast(Vector2(a.pos), float(a.radius), float(a.amount))
+			# 余震用更暗的环 + 内收细环，和主爆发区分；两者不叠伤害，只做视觉分层。
+			fx.append({"type": "ring", "pos": Vector2(a.pos), "radius": float(a.radius) * 0.72, "life": 0.34, "color": Color("a83246", 0.85)})
+			fx.append({"type": "ring", "pos": Vector2(a.pos), "radius": float(a.radius) * 0.30, "life": 0.22, "color": Color("5e1a26", 0.75)})
 	sem_aftershocks = sem_aftershocks.filter(func(a): return float(a.delay) > 0.0)
 
 func _sem_rune_cap() -> int:
@@ -3382,6 +3395,9 @@ func _sem_spawn_rune(enemy: Dictionary) -> void:
 	sem_rune_burst += 1
 	var amount := SemRules.rune_damage(lv("spreading"), bp("spreading"), sem_domain_time > 0.0)
 	amount *= SemRules.resonance_multiplier("rune", lv("spreading"), float(hp), float(max_hp))
+	# 落地前先显示术阵符文（六边形 + 三条内刻线），0.45 秒后与伤害环交替。
+	fx.append({"type": "rune", "pos": Vector2(enemy.pos), "radius": _sem_rune_radius() * 0.9,
+		"life": SemRules.RUNE_DELAY, "color": Color("b8364e"), "spin": randf() * TAU})
 	sem_runes.append({"pos": Vector2(enemy.pos), "delay": SemRules.RUNE_DELAY, "radius": _sem_rune_radius(), "amount": amount, "done": false})
 
 func _sem_update_runes(delta: float) -> void:
@@ -8048,6 +8064,14 @@ func _draw() -> void:
 		if aim_stick.length() > 0.25:
 			draw_line(pos + aim_stick.normalized() * 18, pos + aim_stick.normalized() * 60, Color(1, 1, 1, 0.6), 2)
 	for s in shots:
+		# 塞梅尔维斯飞弹拖尾：三段渐隐短划线，方向跟随速度。
+		# 只给带 trail 标记的弹体加，其他角色的弹道完全不变。
+		if bool(s.get("trail", false)):
+			var dir: Vector2 = (s.vel as Vector2).normalized()
+			if dir != Vector2.ZERO:
+				for i in range(3):
+					var head: Vector2 = s.pos - dir * (4.0 + 6.0 * float(i))
+					draw_line(head, head - dir * 6.0, Color(s.color, 0.40 - 0.11 * float(i)), 3.0 - float(i))
 		draw_circle(s.pos, s.size / 2 + 1, s.color)
 		box(s.pos, 2, Color.WHITE)
 	for s in enemy_shots:
@@ -8084,11 +8108,36 @@ func _draw() -> void:
 				draw_line(f.pos + Vector2(0, -140), f.pos, Color("fff36b"), 3)
 			"arc":
 				draw_arc(f.pos, f.radius * 0.8, f.angle - f.half, f.angle + f.half, 24, Color(0.5, 1.0, 0.75, 0.8), 8)
+			"rune":
+				_draw_fx_rune(f)
 			"sprite":
 				_draw_vfx_sprite(f)
 
 
-## 冲击波：一圈从中心扩到声明半径、边扩边淡的描边环。
+## 血术阵符文：六边形外框 + 三条内刻线 + 中心血点，随寿命缓慢旋转并淡出。
+## 纯程序化绘制，不依赖新素材；落点先看到符文，0.45 秒后才是伤害环。
+func _draw_fx_rune(f: Dictionary) -> void:
+	var total := maxf(float(f.get("total", 1.0)), 0.001)
+	var k := clampf(float(f.get("life", 0.0)) / total, 0.0, 1.0)
+	if k <= 0.0:
+		return
+	var center := Vector2(f.get("pos", Vector2.ZERO))
+	var radius := float(f.get("radius", 32.0))
+	var col: Color = f.get("color", Color("b8364e"))
+	var spin := float(f.get("spin", 0.0)) + (1.0 - k) * 1.2
+	var points := PackedVector2Array()
+	for i in range(6):
+		points.append(center + Vector2.from_angle(spin + TAU * float(i) / 6.0) * radius)
+	points.append(points[0])
+	draw_polyline(points, Color(col, col.a * k), 2.0)
+	for i in range(3):
+		var angle := spin + TAU * float(i) / 3.0
+		draw_line(center + Vector2.from_angle(angle) * radius * 0.52,
+			center + Vector2.from_angle(angle) * radius * 0.90, Color(col, col.a * k * 0.75), 1.5)
+	draw_circle(center, maxf(radius * 0.14, 1.0), Color(col, col.a * k * 0.85))
+
+
+
 ## 以前这里画的是实心圆，还是完全不透明的队伍色；血红之域每次脉冲都甩出
 ## 一张 145–200 px 的纯红大盘，法师爆炸是一张 100 px 的橙盘 —— 屏幕被糊住
 ## 就是这么来的。环的伤害判定仍按声明的 radius，视觉上不会骗人。

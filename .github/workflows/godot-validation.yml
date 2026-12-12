@@ -639,6 +639,14 @@ jobs:
           godot --headless --path . --script res://tests/semmelweis_card_ui_regression.gd 2>&1 | tee "$log"
           grep -q "SEM CARD UI REGRESSION PASSED" "$log"
           bash tests/ci_strict_grep.sh "$log" 'SEM CARD UI FAILURE:|SEM CARD UI REGRESSION FAILED:'
+      - name: Run Semmelweis VFX regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/semmelweis_vfx_regression.gd 2>&1 | tee "$log"
+          grep -q "SEM VFX REGRESSION PASSED" "$log"
+          bash tests/ci_strict_grep.sh "$log" 'SEM VFX FAILURE:|SEM VFX REGRESSION FAILED:'
       - name: Run skill text regression
         shell: bash
         run: |
