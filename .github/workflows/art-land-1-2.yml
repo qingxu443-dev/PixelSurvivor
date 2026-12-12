@@ -38,9 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
-          # 固定指向本批（batch 9：VERSION 口径勘误 v2）的补丁产物；
+          # 固定指向本批（batch 10：短乐句 jingle 接入，含 6 个二进制 ogg）的补丁产物；
           # 已应用的会被下一步的 reverse-check 拦住。
-          curl -fsSL "https://aka.doubaocdn.com/s/7VHEB1ToHg" -o tools/art_1_2/art_1_2.patch
+          curl -fsSL "https://aka.doubaocdn.com/s/cZIj4odzOy" -o tools/art_1_2/art_1_2.patch
           grep -c '^diff --git' tools/art_1_2/art_1_2.patch
 
       - name: Apply code patch
@@ -79,7 +79,7 @@ jobs:
             echo "nothing to commit"
             exit 0
           fi
-          git commit -m "docs(1.2): correct stale version wording on the 1.2 branch"
+          git commit -m "feat(1.2): wire six music jingles into run-end, boss, unlock, levelup and chest cues"
           git push
 
       - name: Report status
