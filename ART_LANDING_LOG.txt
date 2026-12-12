@@ -1,34 +1,34 @@
 status=success
-sha=4e7ff9cd58a208dc473e36a5530e36e40953f3df
-date=2026-12-12T08:23:48Z
+sha=2edadcb7197a562667ed844854936d7ce1348c8c
+date=2026-12-12T09:00:20Z
 --- tracked files ---
 --- art dir ---
 total 116
--rw-r--r-- 1 runner runner 27739 Dec 12 08:23 _contact_sheet.png
--rw-r--r-- 1 runner runner   803 Dec 12 08:23 boss_furnace_overseer.png
--rw-r--r-- 1 runner runner  1507 Dec 12 08:23 boss_warden_zero_ai.png
--rw-r--r-- 1 runner runner   261 Dec 12 08:23 facility_alarm_tower.png
--rw-r--r-- 1 runner runner   325 Dec 12 08:23 facility_furnace_valve.png
--rw-r--r-- 1 runner runner   388 Dec 12 08:23 facility_jam_zone.png
--rw-r--r-- 1 runner runner   246 Dec 12 08:23 facility_power_node.png
--rw-r--r-- 1 runner runner   261 Dec 12 08:23 facility_surveillance_terminal.png
--rw-r--r-- 1 runner runner   371 Dec 12 08:23 facility_transfer_point.png
--rw-r--r-- 1 runner runner  2084 Dec 12 08:23 floor_city.png
--rw-r--r-- 1 runner runner  1883 Dec 12 08:23 floor_city_b.png
--rw-r--r-- 1 runner runner  2075 Dec 12 08:23 floor_industrial.png
--rw-r--r-- 1 runner runner  1645 Dec 12 08:23 floor_industrial_b.png
--rw-r--r-- 1 runner runner   181 Dec 12 08:23 prop_barrel.png
--rw-r--r-- 1 runner runner   216 Dec 12 08:23 prop_crate.png
--rw-r--r-- 1 runner runner   186 Dec 12 08:23 prop_pipe.png
--rw-r--r-- 1 runner runner   168 Dec 12 08:23 prop_rubble.png
--rw-r--r-- 1 runner runner   189 Dec 12 08:23 prop_sign.png
--rw-r--r-- 1 runner runner   131 Dec 12 08:23 prop_vent.png
--rw-r--r-- 1 runner runner   615 Dec 12 08:23 wall_city.png
--rw-r--r-- 1 runner runner   614 Dec 12 08:23 wall_city_broken.png
--rw-r--r-- 1 runner runner   639 Dec 12 08:23 wall_industrial.png
--rw-r--r-- 1 runner runner   647 Dec 12 08:23 wall_industrial_broken.png
+-rw-r--r-- 1 runner runner 27739 Dec 12 09:00 _contact_sheet.png
+-rw-r--r-- 1 runner runner   803 Dec 12 09:00 boss_furnace_overseer.png
+-rw-r--r-- 1 runner runner  1507 Dec 12 09:00 boss_warden_zero_ai.png
+-rw-r--r-- 1 runner runner   261 Dec 12 09:00 facility_alarm_tower.png
+-rw-r--r-- 1 runner runner   325 Dec 12 09:00 facility_furnace_valve.png
+-rw-r--r-- 1 runner runner   388 Dec 12 09:00 facility_jam_zone.png
+-rw-r--r-- 1 runner runner   246 Dec 12 09:00 facility_power_node.png
+-rw-r--r-- 1 runner runner   261 Dec 12 09:00 facility_surveillance_terminal.png
+-rw-r--r-- 1 runner runner   371 Dec 12 09:00 facility_transfer_point.png
+-rw-r--r-- 1 runner runner  2084 Dec 12 09:00 floor_city.png
+-rw-r--r-- 1 runner runner  1883 Dec 12 09:00 floor_city_b.png
+-rw-r--r-- 1 runner runner  2075 Dec 12 09:00 floor_industrial.png
+-rw-r--r-- 1 runner runner  1645 Dec 12 09:00 floor_industrial_b.png
+-rw-r--r-- 1 runner runner   181 Dec 12 09:00 prop_barrel.png
+-rw-r--r-- 1 runner runner   216 Dec 12 09:00 prop_crate.png
+-rw-r--r-- 1 runner runner   186 Dec 12 09:00 prop_pipe.png
+-rw-r--r-- 1 runner runner   168 Dec 12 09:00 prop_rubble.png
+-rw-r--r-- 1 runner runner   189 Dec 12 09:00 prop_sign.png
+-rw-r--r-- 1 runner runner   131 Dec 12 09:00 prop_vent.png
+-rw-r--r-- 1 runner runner   615 Dec 12 09:00 wall_city.png
+-rw-r--r-- 1 runner runner   614 Dec 12 09:00 wall_city_broken.png
+-rw-r--r-- 1 runner runner   639 Dec 12 09:00 wall_industrial.png
+-rw-r--r-- 1 runner runner   647 Dec 12 09:00 wall_industrial_broken.png
 --- step log ---
-8
+7
 Python 3.14.4
 Traceback (most recent call last):
   File "<string>", line 1, in <module>
@@ -36,12 +36,7 @@ Traceback (most recent call last):
 ModuleNotFoundError: No module named 'PIL'
 wrote 22 sprites to /home/runner/work/PixelSurvivor/PixelSurvivor/assets/art_1_2
 23
-[dev/1.2 4e7ff9c] art(1.2): hero action frames, boss pose animation, map variants, facility state accents
- 14 files changed, 942 insertions(+), 708 deletions(-)
- create mode 100644 assets/art_1_2/floor_city_b.png
- create mode 100644 assets/art_1_2/floor_industrial_b.png
- create mode 100644 assets/art_1_2/wall_city_broken.png
- create mode 100644 assets/art_1_2/wall_industrial_broken.png
- create mode 100644 tests/hero_anim_1_2_regression.gd
+[dev/1.2 2edadcb] art(1.2): semmelweis 8 frames and test alignment
+ 8 files changed, 338 insertions(+), 629 deletions(-)
 To https://github.com/qingxu443-dev/PixelSurvivor
-   6267d80..4e7ff9c  dev/1.2 -> dev/1.2
+   693b1e8..2edadcb  dev/1.2 -> dev/1.2
