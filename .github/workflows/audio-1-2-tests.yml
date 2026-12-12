@@ -7,7 +7,9 @@ on:
     paths:
       - 'systems/run_audio_1_2.gd'
       - 'systems/run_audio_director.gd'
+      - 'systems/loop_ambience_1_2.gd'
       - 'tests/audio_1_2_regression.gd'
+      - 'tests/loop_ambience_1_2_regression.gd'
       - 'project.godot'
       - '.github/workflows/audio-1-2-tests.yml'
   workflow_dispatch:
@@ -41,6 +43,13 @@ jobs:
           godot --headless --path . --script res://tests/audio_1_2_regression.gd 2>&1 | tee /tmp/audio.log
           grep -q "AUDIO 1.2 REGRESSION PASS" /tmp/audio.log
           bash tests/ci_strict_grep.sh /tmp/audio.log 'AUDIO 1.2 FAILURE:'
+      - name: Run loop ambience regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/loop_ambience_1_2_regression.gd 2>&1 | tee /tmp/ambience.log
+          grep -q "LOOP AMBIENCE 1.2 PASS" /tmp/ambience.log
+          bash tests/ci_strict_grep.sh /tmp/ambience.log 'LOOP AMBIENCE 1.2 FAILURE:'
       - name: Run audio manager regression
         shell: bash
         run: |
@@ -57,6 +66,8 @@ jobs:
             tail -80 /tmp/import.log 2>/dev/null || true
             echo "--- audio 1.2 tail ---"
             tail -80 /tmp/audio.log 2>/dev/null || true
+            echo "--- loop ambience tail ---"
+            tail -80 /tmp/ambience.log 2>/dev/null || true
             echo "--- audio manager tail ---"
             tail -40 /tmp/audio_manager.log 2>/dev/null || true
           } > audio_test_report.txt
