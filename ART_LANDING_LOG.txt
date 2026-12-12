@@ -1,0 +1,18 @@
+status=failure
+sha=89a6a875fe629be50f6ca25abdd131b5ed350e61
+date=2026-12-12T07:24:19Z
+--- tracked files ---
+ M tools/art_1_2/art_1_2.patch
+?? ART_LANDING_LOG.txt
+--- art dir ---
+ls: cannot access 'assets/art_1_2': No such file or directory
+--- step log ---
+782 tools/art_1_2/art_1_2.patch
+Python 3.14.4
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import PIL; print("pillow preinstalled", PIL.__version__)
+    ^^^^^^^^^^
+ModuleNotFoundError: No module named 'PIL'
+pillow 13.0.0
+python3: can't open file '/home/runner/work/PixelSurvivor/PixelSurvivor/tools/art_1_2/gen_art.py': [Errno 2] No such file or directory
