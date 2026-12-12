@@ -1,7 +1,7 @@
-name: PixelSurvivor 1.2 Peschta R9 gaps
+name: PixelSurvivor 1.2 Peschta spec gaps
 
-# batch 22 新增的角色回归：R9 五条最小缺口（红果幻象、百怨自动、替我受难、
-# 雪恨两条来源、节点 HP 口径）。单独成 workflow，避免把主 validation 流水线继续撑大。
+# 佩施塔专项回归：batch 22 的五条最小缺口 + batch 23 的规格剩余机制。
+# 单独成 workflow，避免把主 validation 流水线继续撑大。
 
 on:
   push:
@@ -9,9 +9,11 @@ on:
       - dev/1.2
     paths:
       - 'tests/peschta_r9_gaps_regression.gd'
+      - 'tests/peschta_batch23_regression.gd'
       - 'systems/peschta_companion.gd'
       - 'core/hero_spec_1_2.gd'
       - 'main.gd'
+      - 'data.gd'
       - '.github/workflows/hero-r9-gaps-tests.yml'
   workflow_dispatch:
 
@@ -39,6 +41,18 @@ jobs:
           set -euo pipefail
           godot --headless --editor --path . --quit 2>&1 | tee "$(mktemp)" || true
           godot --headless --editor --path . --quit 2>&1 | tee "$(mktemp)"
+
+      - name: Run Peschta batch 23 regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/peschta_batch23_regression.gd 2>&1 | tee "$log"
+          grep -q "PESCHTA BATCH23 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'PESCHTA BATCH23 FAILURE:|PESCHTA BATCH23 REGRESSION FAILED:'; then
+            echo "1.2 Peschta batch 23 regression reported failures."
+            exit 1
+          fi
 
       - name: Run Peschta R9 gap regression
         shell: bash
