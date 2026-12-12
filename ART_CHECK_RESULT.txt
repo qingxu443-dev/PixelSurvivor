@@ -1,0 +1,7 @@
+status=success
+sha=e094374c345371a291694260fc11adb55d4b5191
+date=2026-12-12T07:49:44Z
+--- art test ---
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ART 1.2 PASS: 74 assertions
