@@ -390,7 +390,10 @@ static func draw_all(canvas: CanvasItem, sites: Array, time: float, reveal_left:
 		var grow: Vector2 = prof.get("grow", Vector2(18.0, 24.0))
 		# 六类设施各有独立像素外观：先画贴图，再用矢量画法叠状态（激活光环/波场半径）。
 		# 贴图缺失时整段跳过，下面的 match 分支仍然能画出可读的形状。
-		var tex: Texture2D = ART12.tex("facility_" + kind)
+		# 状态图优先：同一设施有「通电 / 断电」两张贴图时直接用，缺图再退回单张。
+		var tex: Texture2D = ART12.tex("facility_" + kind + ("_active" if active_state else "_idle"))
+		if tex == null:
+			tex = ART12.tex("facility_" + kind)
 		if tex != null and kind != "jam_zone":
 			var span := maxf(grow.x, 26.0) * 1.6
 			var box := Vector2(span, span * float(tex.get_height()) / float(tex.get_width()))

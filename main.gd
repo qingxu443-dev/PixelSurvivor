@@ -16,6 +16,7 @@ const EliteAffixes = preload("res://systems/elite_affixes.gd")
 const BossProfiles = preload("res://systems/boss_profiles_1_2.gd")
 const FacilitySites = preload("res://systems/facility_sites_1_2.gd")
 const CityRoute = preload("res://systems/city_route_1_2.gd")
+const BossAnim12 = preload("res://systems/boss_anim_1_2.gd")
 const RewardLedger = preload("res://systems/reward_ledger.gd")
 const ChallengeBriefing = preload("res://core/challenge_briefing.gd")
 const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
@@ -322,6 +323,8 @@ var parry_cooldown = 0.0
 var sem_blood := 0.0
 var hero_cast_time := 0.0
 var hero_hit_time := 0.0
+## 结算展示：通关后两秒内角色摆胜利姿态（举武器 + 上飘火星），不进判定。
+var victory_time := 0.0
 ## 技能演出计时：每个角色有自己的招牌动作（埋雷、布炮台、斩击突进……），
 ## 触发时置 0.3 秒，sprite() 据此切到技能帧。和 cast 分开是因为
 ## "举杖放火球"和"张开双臂开领域"在动作上差得很远。
@@ -467,7 +470,9 @@ func _ready() -> void:
 	layer.add_child(hud)
 
 	pause_button = Button.new()
-	pause_button.text = "II 暂停"
+	pause_button.text = "暂停"
+	pause_button.icon = ui_tex.get("icon_pause")
+	pause_button.add_theme_constant_override("icon_max_width", 12)
 	pause_button.focus_mode = Control.FOCUS_NONE
 	pause_button.add_theme_font_size_override("font_size", 12)
 	pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -568,7 +573,9 @@ func _ready() -> void:
 	column.add_child(title_rule)
 	pinned_back_button = Button.new()
 	pinned_back_button.text = "返回上一级"
-	pinned_back_button.icon = ui_tex.get("arrow_back")
+	pinned_back_button.icon = ui_tex.get("icon_back")
+	if pinned_back_button.icon == null:
+		pinned_back_button.icon = ui_tex.get("arrow_back")
 	pinned_back_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	pinned_back_button.expand_icon = false
 	pinned_back_button.add_theme_constant_override("icon_max_width", 11)
@@ -1460,6 +1467,7 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
 	# 受击动作对所有角色生效；0.28 秒刚好盖住 0.8 秒无敌帧的三分之一，
 	# 既不糊住整段无敌时间，也足够看清"被打了一下"。
 	hero_hit_time = 0.28
+	fx.append({"type": "blood", "pos": pos + Vector2(0, -4), "life": 0.30, "color": Color("c2414f")})
 	if settings_vibration and OS.has_feature("mobile"):
 		Input.vibrate_handheld(45)
 	invincible = 0.8 + 0.1 * mini(lv("guard"),3)
@@ -2158,8 +2166,12 @@ func hit(e: Dictionary, amount: float, source_id: String, anchor_bonus: bool = f
 		var gone := hp_before > 0.0 and float(e.get("hp", 0.0)) <= 0.0
 		if crit_landed and not gone:
 			vfx_impact("crit_hit", Vector2(e.pos), actual_damage * 1.4)
+			fx.append({"type": "sparks", "pos": Vector2(e.pos), "radius": 30.0, "life": 0.18,
+				"color": Color(1.0, 0.76, 0.36, 0.95), "angle": randf() * TAU})
 		elif not gone:
 			vfx_impact("hit_spark", Vector2(e.pos), actual_damage)
+			fx.append({"type": "sparks", "pos": Vector2(e.pos), "radius": 18.0 + minf(actual_damage, 20.0) * 0.4,
+				"life": 0.14, "color": Color(1.0, 0.87, 0.62, 0.85), "angle": randf() * TAU})
 		if gone and not bool(e.get("boss", false)):
 			vfx_play("death_poof", Vector2(e.pos), clampf(float(e.get("size", 10.0)) / 12.0, 0.7, 1.2), 1.6)
 	if amount > 0.0 and randf() < 0.08: sfx("hit")
@@ -2460,6 +2472,8 @@ func aim_dir(reach: float) -> Vector2:
 func attack(delta: float) -> void:
 	hero_cast_time = maxf(0.0, hero_cast_time - delta)
 	hero_hit_time = maxf(0.0, hero_hit_time - delta)
+	if victory_time > 0.0:
+		victory_time = maxf(0.0, victory_time - delta)
 	hero_skill_time = maxf(0.0, hero_skill_time - delta)
 	var intervals = {"mage": 0.65, "sniper": 1.5, "engineer": 0.28, "warden": 0.9, "knight": 0.82, "phase": 0.85, "semmelweis": 0.9, "peschta": 0.80, "lappland": 1.35}
 	var overclock_factor = 0.9 if int(relic_upgrades.get("overclock",0)) == 0 else 0.85
@@ -4331,6 +4345,8 @@ func update_enemies(delta: float) -> void:
 					e.boss_attack_spec = _build_boss_attack_spec(map_id, phase, toward, e.boss_attack_weak_nodes)
 			if e.boss_timer <= 0.0:
 				e.boss_warning = false
+				# 给绘制层一个「刚打出去」的时刻：A 帧前扑、冲击环都从这一刻开始计。
+				e.boss_release_at = time
 				for shot_spec in e.get("boss_attack_spec", []):
 					var spec_kind := str(shot_spec.get("kind", "shot"))
 					if spec_kind == "zone":
@@ -7191,6 +7207,11 @@ func finish_run(success: bool, reason: String) -> void:
 	if dead:
 		return
 	play_bgm("ending")
+	# 通关演出：先让角色摆一下再走结算，输了不演。
+	if success and victory_time <= 0.0:
+		victory_time = 2.0
+		vfx_play("level_up", pos + Vector2(0, 6), 1.0, 1.1)
+		fx.append({"type": "shock", "pos": pos, "radius": 96.0, "life": 0.34, "color": Color(CHAR_COLOR(), 0.75)})
 	if hp <= 0:
 		success = false
 		reason = "玩家阵亡"
@@ -7454,6 +7475,18 @@ const UI_TEXTURE_PATHS := {
 	"arrow_next": "res://assets/ui/arrow_next.png",
 	"star": "res://assets/ui/star.png",
 	"bar": "res://assets/ui/bar.png",
+	# 1.2 自制图标（assets/art_1_2/icon_*.png）：界面里缺箭头/暂停/设置这类小图，
+	# Kenney 包里没有对应的，就自己画一套 16×16 的，风格和场景像素一致。
+	"icon_back": "res://assets/art_1_2/icon_back.png",
+	"icon_pause": "res://assets/art_1_2/icon_pause.png",
+	"icon_settings": "res://assets/art_1_2/icon_settings.png",
+	"icon_volume": "res://assets/art_1_2/icon_volume.png",
+	"icon_close": "res://assets/art_1_2/icon_close.png",
+	"icon_star": "res://assets/art_1_2/icon_star.png",
+	"icon_skull": "res://assets/art_1_2/icon_skull.png",
+	"icon_bolt": "res://assets/art_1_2/icon_bolt.png",
+	"icon_map": "res://assets/art_1_2/icon_map.png",
+	"icon_bag": "res://assets/art_1_2/icon_bag.png",
 }
 
 var ui_tex := {}
@@ -8257,6 +8290,9 @@ func vfx_cast(who: String, dir: Vector2) -> void:
 ## 优先级把"挨打"放在最前面：被围住的时候如果还在播攻击帧，
 ## 玩家根本看不出自己正在掉血。
 func hero_anim_frame() -> int:
+	# 结算胜利姿态排在阵亡之后：死了不会摆姿势。
+	if victory_time > 0.0:
+		return 3
 	# 阵亡优先于一切：宁可少播一次受击，也不要让尸体还在做攻击动作。
 	if dead:
 		return 7
@@ -8483,6 +8519,22 @@ func _build_map_decals() -> Array:
 			continue
 		out.append({"kind": "prop", "key": prop_keys[i % prop_keys.size()], "pos": spot,
 			"scale": rng.randf_range(22.0, 30.0), "flip": rng.randf() < 0.5})
+	# 城区的建筑断墙与大型机械残骸：只做背景压在地面上（不挡路、不参与碰撞），
+	# 让"失控城区"有街区体量，而不是一片只有裂缝的空地。
+	if map_id == "city":
+		var facades := ["building_ruin_1", "building_ruin_2", "building_ruin_1", "building_ruin_2"]
+		for i in range(4):
+			var at := _decal_open_point(rng)
+			if at == Vector2.ZERO:
+				continue
+			out.append({"kind": "building", "key": facades[i % facades.size()], "pos": at,
+				"scale": rng.randf_range(58.0, 86.0), "flip": i % 2 == 1})
+		for i in range(2):
+			var at := _decal_open_point(rng)
+			if at == Vector2.ZERO:
+				continue
+			out.append({"kind": "wreck", "key": "machine_wreck", "pos": at,
+				"scale": rng.randf_range(46.0, 62.0), "flip": i == 1})
 	# 警示条只放在终端与撤离台旁边：不是为了好看，是告诉玩家「这里有交互」。
 	for anchor in [world_map.get("device", Vector2.ZERO), world_map.get("pad", Vector2.ZERO)]:
 		var at: Vector2 = anchor
@@ -8523,6 +8575,29 @@ func _draw_map_decals() -> void:
 				draw_circle(Vector2.ZERO, puddle_size.x * 0.5, Color(0.06, 0.08, 0.11, 0.42))
 				draw_circle(Vector2.ZERO, puddle_size.x * 0.42, Color(0.30, 0.42, 0.52, 0.10))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"building":
+				var facade: Texture2D = Art12.tex(str(decal["key"]))
+				if facade == null:
+					continue
+				var fspan := float(decal.get("scale", 64.0))
+				var fbox := Vector2(fspan, fspan * float(facade.get_height()) / float(facade.get_width()))
+				var fat: Vector2 = decal["pos"]
+				draw_rect(Rect2((fat + Vector2(-fspan * 0.42, fspan * 0.16)).round(), Vector2(fspan * 0.84, fspan * 0.20)), Color(0, 0, 0, 0.26))
+				if bool(decal.get("flip", false)):
+					draw_texture_rect(facade, Rect2((fat + Vector2(fspan * 0.5, -fbox.y * 0.62)).round(), Vector2(-fbox.x, fbox.y)), false, Color(1, 1, 1, 0.92))
+				else:
+					draw_texture_rect(facade, Rect2((fat - Vector2(fbox.x * 0.5, fbox.y * 0.62)).round(), fbox), false, Color(1, 1, 1, 0.92))
+			"wreck":
+				var wreck: Texture2D = Art12.tex(str(decal["key"]))
+				if wreck == null:
+					continue
+				var wspan := float(decal.get("scale", 52.0))
+				var wbox := Vector2(wspan, wspan * float(wreck.get_height()) / float(wreck.get_width()))
+				var wat: Vector2 = decal["pos"]
+				if bool(decal.get("flip", false)):
+					draw_texture_rect(wreck, Rect2((wat + Vector2(wspan * 0.5, -wbox.y * 0.30)).round(), Vector2(-wbox.x, wbox.y)), false, Color(1, 1, 1, 0.95))
+				else:
+					draw_texture_rect(wreck, Rect2((wat - Vector2(wbox.x * 0.5, wbox.y * 0.30)).round(), wbox), false, Color(1, 1, 1, 0.95))
 			"prop":
 				var prop: Texture2D = Art12.tex(str(decal["key"]))
 				if prop == null:
@@ -8716,12 +8791,13 @@ func draw_boss_silhouette(e: Dictionary) -> void:
 		# 没有逐帧序列时用"程序化姿态"承担动作：呼吸缩放、悬浮起伏、朝玩家侧倾、
 		# 阶段/暴露/重启三种染色。这些都不改判定，只改绘制。
 		var phase := int(e.get("boss_phase", 1))
-		var pulse := 1.0 + 0.018 * sin(time * (2.4 if phase < 2 else 3.4))
-		var span := size * 3.1 * pulse
+		# 攻击动作逐帧分解：蓄力后仰 → 压缩闪光 → 前扑释放 → 回收。
+		var anim: Dictionary = BossAnim12.pose(e, time, Vector2(pos))
+		var span := size * 3.1 * float(anim["scale"])
 		var hover := sin(time * (1.7 if boss_id == "warden_zero_ai" else 1.2)) * (size * 0.06 if boss_id == "warden_zero_ai" else size * 0.02)
 		var face: Vector2 = Vector2(pos) - at
-		var lean_px := 0.0
-		if face.length() > 1.0:
+		var lean_px := float(anim["lean"]) * size
+		if face.length() > 1.0 and str(anim["stage"]) == "idle":
 			lean_px = clampf(face.normalized().x, -1.0, 1.0) * size * 0.05
 		var rect := Rect2((at + Vector2(lean_px, hover) - Vector2(span, span) * 0.5).round(), Vector2(span, span))
 		var tint := Color(1, 1, 1, 0.42 if decoy else 1.0)
@@ -8731,6 +8807,15 @@ func draw_boss_silhouette(e: Dictionary) -> void:
 		if reboot:
 			tint = Color(0.72, 0.90, 1.0, tint.a)
 		draw_texture_rect(boss_tex, rect, false, tint)
+		var anim_glow := float(anim["glow"])
+		if anim_glow > 0.01:
+			# 蓄力/释放的核心亮度：叠在立绘中心，颜色跟 Boss 主题色走。
+			draw_circle(at + Vector2(0, size * 0.02), size * (0.30 + 0.16 * anim_glow), Color(base.r, base.g, base.b, 0.30 * anim_glow))
+		if float(anim["ring"]) > 0.0:
+			# 释放冲击环：只画 0.24 秒，读到「打出去了」而不是常驻光效。
+			var ring_p := float(anim["ring"])
+			var ring_r := size * (0.45 + 1.55 * ring_p)
+			draw_arc(at + Vector2(0, size * 0.10), ring_r, 0.0, TAU, 28, Color(base.r, base.g, base.b, 0.55 * (1.0 - ring_p)), 2.0, true)
 		if exposed:
 			var flash := 0.16 + 0.10 * sin(time * 9.0)
 			draw_circle(at + Vector2(0, size * 0.06), size * 0.34, Color(base.r, base.g, base.b, flash))
@@ -9092,6 +9177,13 @@ func _draw() -> void:
 		draw_circle(pos + Vector2.from_angle(time * 2.0) * 30.0, 5.0, Color("ffd23f"))
 		if skills.has("evo_swarm"):
 			draw_circle(pos + Vector2.from_angle(time * 2.0 + PI) * 30.0, 5.0, Color("ffd23f"))
+	if victory_time > 0.0:
+		# 结算演出：七颗火星从脚下往上飘，读作"这局结束了，赢了"。
+		var fade := clampf(victory_time / 2.0, 0.0, 1.0)
+		for i in range(7):
+			var ph := fmod(time * 1.4 + float(i) * 0.37, 1.0)
+			var spark_at: Vector2 = pos + Vector2(sin(float(i) * 2.1 + time * 2.0) * 22.0, -16.0 - ph * 56.0)
+			draw_circle(spark_at, 1.6 + 1.2 * (1.0 - ph), Color(1.0, 0.86, 0.45, 0.8 * fade * (1.0 - ph)))
 	for f in fx:
 		match f.type:
 			"ring":
@@ -9107,6 +9199,12 @@ func _draw() -> void:
 				draw_arc(f.pos, f.radius * 0.8, f.angle - f.half, f.angle + f.half, 24, Color(0.5, 1.0, 0.75, 0.8), 8)
 			"rune":
 				_draw_fx_rune(f)
+			"sparks":
+				_draw_fx_sparks(f)
+			"blood":
+				_draw_fx_blood(f)
+			"shock":
+				_draw_fx_shock(f)
 			"sprite":
 				_draw_vfx_sprite(f)
 	# 暗角最后画：压在场景最外层，只收边缘视线，不影响中心战斗区与 HUD（HUD 是独立 CanvasLayer）。
@@ -9136,6 +9234,54 @@ func _draw_fx_rune(f: Dictionary) -> void:
 	draw_circle(center, maxf(radius * 0.14, 1.0), Color(col, col.a * k * 0.85))
 
 
+
+## 命中火花：六条向外的短线 + 中心亮点，0.16 秒内收干净。
+## 命中反馈原来只有一个环，打在盾兵和 Boss 上几乎看不出来；短线比圆更"尖锐"，
+## 一眼能分出这是挨了一下，而不是范围技能。
+func _draw_fx_sparks(f: Dictionary) -> void:
+	var total := maxf(float(f.get("total", 0.16)), 0.001)
+	var k := clampf(float(f.get("life", 0.0)) / total, 0.0, 1.0)
+	if k <= 0.0:
+		return
+	var center := Vector2(f.get("pos", Vector2.ZERO))
+	var col: Color = f.get("color", Color("ffd98a"))
+	var reach := float(f.get("radius", 22.0)) * (0.5 + 0.9 * (1.0 - k))
+	for i in range(6):
+		var angle := float(i) * TAU / 6.0 + float(f.get("angle", 0.0))
+		var from := center + Vector2.from_angle(angle) * reach * 0.30
+		var to := center + Vector2.from_angle(angle) * reach
+		draw_line(from, to, Color(col, col.a * k), 1.5)
+	draw_circle(center, 2.2 * k + 0.8, Color(1, 1, 1, 0.85 * k))
+
+
+## 玩家受击：四颗血点往下坠，比屏幕闪红更不打扰操作。
+func _draw_fx_blood(f: Dictionary) -> void:
+	var total := maxf(float(f.get("total", 0.3)), 0.001)
+	var k := clampf(float(f.get("life", 0.0)) / total, 0.0, 1.0)
+	if k <= 0.0:
+		return
+	var center := Vector2(f.get("pos", Vector2.ZERO))
+	var col: Color = f.get("color", Color("c2414f"))
+	var spread := 20.0 * (1.0 - k)
+	for i in range(4):
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var drop := center + Vector2(side * (4.0 + float(i) * 3.0) * (1.0 + spread * 0.06), -6.0 + (1.0 - k) * 26.0 + float(i) * 2.0)
+		draw_circle(drop, 1.4 + 1.0 * k, Color(col, 0.85 * k))
+
+
+## 大事件冲击波：两圈不同速度的扩散弧，用于护盾破裂、设施点亮、通关瞬间。
+func _draw_fx_shock(f: Dictionary) -> void:
+	var total := maxf(float(f.get("total", 0.34)), 0.001)
+	var k := clampf(float(f.get("life", 0.0)) / total, 0.0, 1.0)
+	if k <= 0.0:
+		return
+	var center := Vector2(f.get("pos", Vector2.ZERO))
+	var col: Color = f.get("color", Color.WHITE)
+	var grow := 1.0 - k
+	var base := float(f.get("radius", 64.0))
+	draw_arc(center, base * (0.35 + 0.65 * grow), 0.0, TAU, 36, Color(col, col.a * k), 2.0)
+	if grow > 0.25:
+		draw_arc(center, base * (0.20 + 0.42 * grow), 0.0, TAU, 28, Color(col, col.a * k * 0.55), 1.2)
 
 ## 以前这里画的是实心圆，还是完全不透明的队伍色；血红之域每次脉冲都甩出
 ## 一张 145–200 px 的纯红大盘，法师爆炸是一张 100 px 的橙盘 —— 屏幕被糊住

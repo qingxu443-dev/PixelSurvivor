@@ -399,6 +399,176 @@ def boss_warden():
         rect(d, x + 2, 85, 4, 3, core)
     return im
 
+
+# ---------------------------------------------------- facility state variants
+def facility_state(kind, active):
+    """同一设施的「开/关」两张图：外形一致，只靠灯带、蒸汽、报警光区分状态。
+
+    状态变化交给绘制层的动态光效（facility_sites_1_2._draw_state_accent），
+    这里只做「一眼能看出通电/断电」的静态差异，避免玩家远看认不出设施状态。
+    """
+    base = facility(kind)
+    main_c, dark_c = FACILITY_PALETTE[kind]
+    c, dk = hexc(main_c), hexc(dark_c)
+    ink = hexc("0b0e12")
+    im = base.copy()
+    d = ImageDraw.Draw(im)
+    if active:
+        # 通电：沿轮廓补一圈亮边，核心补两处高光。
+        glow = c[:3] + (150,)
+        for x in range(im.width):
+            for y in range(im.height):
+                if im.getpixel((x, y))[3] > 0:
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        nx, ny = x + dx, y + dy
+                        if 0 <= nx < im.width and 0 <= ny < im.height and im.getpixel((nx, ny))[3] == 0:
+                            im.putpixel((nx, ny), glow)
+        d.point((16, 12), fill=hexc("ffffff"))
+        d.point((16, 20), fill=c[:3] + (235,))
+        d.line([(10, 36), (22, 36)], fill=c[:3] + (210,))
+    else:
+        # 断电：整体压暗一档，指示灯变灰，底座加一圈冷色阴影。
+        for x in range(im.width):
+            for y in range(im.height):
+                r, g, b, a = im.getpixel((x, y))
+                if a > 0:
+                    im.putpixel((x, y), (int(r * 0.62), int(g * 0.62), int(b * 0.66), a))
+        d.point((16, 12), fill=(120, 128, 138, 220))
+        d.line([(8, 37), (23, 37)], fill=(10, 12, 16, 190))
+    return im
+
+# ---------------------------------------------- city blocks and heavy wreckage
+def building_ruin(variant):
+    """城区的高楼断墙：56×56，带窗格、破口和钢筋，贴在建筑区地面之上。"""
+    im, d = img(56, 56)
+    ink = hexc("0d1015")
+    body = hexc("333a45") if variant == 0 else hexc("2c333d")
+    body2 = hexc("3d4652") if variant == 0 else hexc("363f4b")
+    win = hexc("20262e")
+    lit = hexc("7fb7c9")
+    rust = hexc("6b4a33")
+    rect(d, 4, 6, 48, 50, ink)
+    rect(d, 6, 8, 44, 46, body)
+    for row in range(4):
+        for col in range(3):
+            x = 9 + col * 13
+            y = 12 + row * 10
+            rect(d, x, y, 9, 7, win)
+            if (row + col + variant) % 3 == 0:
+                rect(d, x + 1, y + 1, 4, 3, lit[:3] + (150,))
+    # 顶沿与阴影，给立面一点厚度
+    rect(d, 6, 8, 44, 3, body2)
+    rect(d, 6, 45, 44, 9, hexc("171b21"))
+    if variant == 0:
+        # 右上被炸开的缺口，露出内部横梁
+        rect(d, 34, 30, 16, 16, (10, 12, 16, 255))
+        for beam in range(3):
+            rect(d, 35, 32 + beam * 5, 13, 2, rust)
+        rect(d, 33, 29, 18, 2, ink)
+    else:
+        # 左侧塌了半面墙，钢筋从缺口里戳出来
+        rect(d, 6, 24, 15, 22, (10, 12, 16, 255))
+        for bar in range(4):
+            d.line([(8, 26 + bar * 5), (14, 23 + bar * 5)], fill=rust)
+        rect(d, 5, 23, 17, 2, ink)
+    rect(d, 4, 53, 48, 3, hexc("0a0c10"))
+    return im
+
+def machine_wreck():
+    """大型机械残骸：报废的吊臂与齿轮，56×36，横躺在街面上。"""
+    im, d = img(56, 36)
+    ink = hexc("0d1015")
+    steel = hexc("4a525f")
+    steel2 = hexc("353c47")
+    rust = hexc("7a5236")
+    spark = hexc("ffb347")
+    rect(d, 3, 20, 50, 13, ink)
+    rect(d, 5, 21, 46, 10, steel2)
+    for i in range(6):
+        rect(d, 8 + i * 7, 23, 3, 6, steel)
+    # 折断的吊臂斜插进地面
+    d.line([(12, 22), (30, 4)], fill=ink, width=5)
+    d.line([(13, 22), (29, 5)], fill=steel, width=3)
+    d.line([(28, 6), (36, 12)], fill=rust, width=2)
+    # 半埋的齿轮
+    d.ellipse([30, 18, 48, 34], outline=ink)
+    d.ellipse([32, 20, 46, 32], outline=steel)
+    for tooth in range(6):
+        import math as _m
+        ang = tooth * (_m.tau / 6.0)
+        cx = 39 + int(_m.cos(ang) * 8)
+        cy = 26 + int(_m.sin(ang) * 6)
+        rect(d, cx - 1, cy - 1, 3, 3, steel)
+    d.point((39, 26), fill=hexc("0b0e12"))
+    d.point((22, 14), fill=spark)
+    return im
+
+# ---------------------------------------------------------------- UI icons
+ICON_PALETTE = {
+    "back": "9fb4cf", "pause": "9fb4cf", "settings": "9fb4cf", "volume": "9fb4cf",
+    "close": "d1687a", "star": "ffd166", "skull": "c9b6e4", "bolt": "7fd6ff",
+    "map": "8fe3b0", "bag": "e0a96d",
+}
+
+def icon(name):
+    """16×16 的界面图标：只用 1px 画笔和实心块，保证放大后仍是像素感。"""
+    im, d = img(16, 16)
+    c = hexc(ICON_PALETTE.get(name, "9fb4cf"))
+    ink = hexc("0b0e12")
+    if name == "back":
+        d.line([(11, 3), (6, 8), (11, 13)], fill=ink, width=3)
+        d.line([(11, 3), (6, 8), (11, 13)], fill=c, width=1)
+        rect(d, 7, 7, 7, 2, c)
+    elif name == "pause":
+        rect(d, 4, 3, 3, 10, ink)
+        rect(d, 9, 3, 3, 10, ink)
+        rect(d, 4, 3, 3, 10, c)
+        rect(d, 9, 3, 3, 10, c)
+        rect(d, 5, 4, 1, 8, hexc("ffffff"))
+        rect(d, 10, 4, 1, 8, hexc("ffffff"))
+    elif name == "settings":
+        rect(d, 6, 6, 4, 4, c)
+        rect(d, 7, 7, 2, 2, ink)
+        for x, y, w, h in ((7, 1, 2, 3), (7, 12, 2, 3), (1, 7, 3, 2), (12, 7, 3, 2),
+                           (3, 3, 2, 2), (11, 3, 2, 2), (3, 11, 2, 2), (11, 11, 2, 2)):
+            rect(d, x, y, w, h, c)
+    elif name == "volume":
+        rect(d, 3, 6, 3, 4, c)
+        d.polygon([(6, 6), (9, 3), (9, 13), (6, 10)], fill=c)
+        d.arc([9, 4, 15, 12], -70, 70, fill=c)
+    elif name == "close":
+        d.line([(4, 4), (12, 12)], fill=ink, width=3)
+        d.line([(12, 4), (4, 12)], fill=ink, width=3)
+        d.line([(4, 4), (12, 12)], fill=c, width=1)
+        d.line([(12, 4), (4, 12)], fill=c, width=1)
+    elif name == "star":
+        d.polygon([(8, 1), (10, 6), (15, 6), (11, 9), (13, 14), (8, 11), (3, 14), (5, 9), (1, 6), (6, 6)], fill=c)
+        d.point((8, 7), fill=hexc("ffffff"))
+    elif name == "skull":
+        d.ellipse([3, 2, 12, 11], fill=c)
+        rect(d, 5, 11, 6, 3, c)
+        rect(d, 5, 5, 2, 2, ink)
+        rect(d, 9, 5, 2, 2, ink)
+        rect(d, 7, 8, 2, 2, ink)
+        rect(d, 5, 12, 1, 2, ink)
+        rect(d, 8, 12, 1, 2, ink)
+        rect(d, 11, 12, 1, 2, ink)
+    elif name == "bolt":
+        d.polygon([(9, 1), (4, 9), (7, 9), (6, 15), (12, 6), (8, 6)], fill=c)
+        d.point((8, 5), fill=hexc("ffffff"))
+    elif name == "map":
+        rect(d, 2, 3, 12, 10, ink)
+        rect(d, 3, 4, 10, 8, c[:3] + (90,))
+        d.line([(3, 7), (13, 6)], fill=c)
+        d.line([(6, 4), (6, 12)], fill=c)
+        rect(d, 9, 8, 2, 2, hexc("ffffff"))
+    else:  # bag
+        rect(d, 3, 6, 10, 8, ink)
+        rect(d, 4, 7, 8, 6, c)
+        d.arc([5, 2, 11, 8], 180, 360, fill=c)
+        rect(d, 6, 8, 4, 2, hexc("0b0e12"))
+    return im
+
 def contact_sheet(paths, out):
     ims = [Image.open(p) for p in paths]
     scale = 3
@@ -431,6 +601,13 @@ def main():
     outs["prop_sign"] = prop_sign()
     for kind in FACILITY_PALETTE:
         outs["facility_" + kind] = facility(kind)
+        outs["facility_" + kind + "_active"] = facility_state(kind, True)
+        outs["facility_" + kind + "_idle"] = facility_state(kind, False)
+    outs["building_ruin_1"] = building_ruin(0)
+    outs["building_ruin_2"] = building_ruin(1)
+    outs["machine_wreck"] = machine_wreck()
+    for icon_name in ICON_PALETTE:
+        outs["icon_" + icon_name] = icon(icon_name)
     outs["boss_furnace_overseer"] = boss_furnace()
     outs["boss_warden_zero_ai"] = boss_warden()
     paths = []
