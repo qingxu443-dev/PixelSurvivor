@@ -275,6 +275,18 @@ jobs:
             echo "1.2 facility catalog regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 city route regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/city_route_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "CITY ROUTE 1.2 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'CITY ROUTE FAILURE:|CITY ROUTE 1.2 REGRESSION FAILED:'; then
+            echo "1.2 city route regression reported failures."
+            exit 1
+          fi
+
       - name: Run 1.2 facility runtime regression
         shell: bash
         run: |
