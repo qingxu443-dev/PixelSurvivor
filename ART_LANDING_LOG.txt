@@ -1,50 +1,53 @@
 status=success
-sha=9322fb6ac21573af7e4dc4f4bcf39b0274d99c00
-date=2026-12-12T17:55:04Z
+sha=2320b244a89f1081b5809bea606f160f73746ff6
+date=2026-12-12T18:18:42Z
 --- tracked files ---
 --- art dir ---
 total 588
--rw-r--r-- 1 runner runner  4502 Dec 12 17:55 _batch11_contact.png
--rw-r--r-- 1 runner runner   966 Dec 12 17:54 _batch11_contact.png.import
--rw-r--r-- 1 runner runner 41401 Dec 12 17:55 _contact_sheet.png
--rw-r--r-- 1 runner runner   960 Dec 12 17:54 _contact_sheet.png.import
--rw-r--r-- 1 runner runner   803 Dec 12 17:55 boss_furnace_overseer.png
--rw-r--r-- 1 runner runner   982 Dec 12 17:54 boss_furnace_overseer.png.import
--rw-r--r-- 1 runner runner  7210 Dec 12 17:55 boss_furnace_overseer_sheet.png
--rw-r--r-- 1 runner runner  1000 Dec 12 17:54 boss_furnace_overseer_sheet.png.import
--rw-r--r-- 1 runner runner  1507 Dec 12 17:55 boss_warden_zero_ai.png
--rw-r--r-- 1 runner runner   976 Dec 12 17:54 boss_warden_zero_ai.png.import
--rw-r--r-- 1 runner runner 15385 Dec 12 17:55 boss_warden_zero_ai_sheet.png
--rw-r--r-- 1 runner runner   994 Dec 12 17:54 boss_warden_zero_ai_sheet.png.import
--rw-r--r-- 1 runner runner   421 Dec 12 17:55 building_ruin_1.png
--rw-r--r-- 1 runner runner   963 Dec 12 17:54 building_ruin_1.png.import
--rw-r--r-- 1 runner runner   429 Dec 12 17:55 building_ruin_2.png
--rw-r--r-- 1 runner runner   963 Dec 12 17:54 building_ruin_2.png.import
--rw-r--r-- 1 runner runner  1730 Dec 12 17:55 evac_pad.png
--rw-r--r-- 1 runner runner   943 Dec 12 17:54 evac_pad.png.import
--rw-r--r-- 1 runner runner   261 Dec 12 17:55 facility_alarm_tower.png
--rw-r--r-- 1 runner runner   978 Dec 12 17:54 facility_alarm_tower.png.import
--rw-r--r-- 1 runner runner   325 Dec 12 17:55 facility_alarm_tower_active.png
--rw-r--r-- 1 runner runner  1000 Dec 12 17:54 facility_alarm_tower_active.png.import
--rw-r--r-- 1 runner runner   276 Dec 12 17:55 facility_alarm_tower_idle.png
--rw-r--r-- 1 runner runner   994 Dec 12 17:54 facility_alarm_tower_idle.png.import
--rw-r--r-- 1 runner runner   325 Dec 12 17:55 facility_furnace_valve.png
--rw-r--r-- 1 runner runner   985 Dec 12 17:54 facility_furnace_valve.png.import
--rw-r--r-- 1 runner runner   396 Dec 12 17:55 facility_furnace_valve_active.png
--rw-r--r-- 1 runner runner  1005 Dec 12 17:54 facility_furnace_valve_active.png.import
--rw-r--r-- 1 runner runner   350 Dec 12 17:55 facility_furnace_valve_idle.png
--rw-r--r-- 1 runner runner  1000 Dec 12 17:54 facility_furnace_valve_idle.png.import
--rw-r--r-- 1 runner runner   388 Dec 12 17:55 facility_jam_zone.png
--rw-r--r-- 1 runner runner   970 Dec 12 17:54 facility_jam_zone.png.import
--rw-r--r-- 1 runner runner   456 Dec 12 17:55 facility_jam_zone_active.png
--rw-r--r-- 1 runner runner   991 Dec 12 17:54 facility_jam_zone_active.png.import
--rw-r--r-- 1 runner runner   421 Dec 12 17:55 facility_jam_zone_idle.png
--rw-r--r-- 1 runner runner   985 Dec 12 17:54 facility_jam_zone_idle.png.import
--rw-r--r-- 1 runner runner   246 Dec 12 17:55 facility_power_node.png
--rw-r--r-- 1 runner runner   976 Dec 12 17:54 facility_power_node.png.import
--rw-r--r-- 1 runner runner   336 Dec 12 17:55 facility_power_node_active.png
+-rw-r--r-- 1 runner runner  4502 Dec 12 18:18 _batch11_contact.png
+-rw-r--r-- 1 runner runner   966 Dec 12 18:18 _batch11_contact.png.import
+-rw-r--r-- 1 runner runner 41401 Dec 12 18:18 _contact_sheet.png
+-rw-r--r-- 1 runner runner   960 Dec 12 18:18 _contact_sheet.png.import
+-rw-r--r-- 1 runner runner   803 Dec 12 18:18 boss_furnace_overseer.png
+-rw-r--r-- 1 runner runner   982 Dec 12 18:18 boss_furnace_overseer.png.import
+-rw-r--r-- 1 runner runner  7210 Dec 12 18:18 boss_furnace_overseer_sheet.png
+-rw-r--r-- 1 runner runner  1000 Dec 12 18:18 boss_furnace_overseer_sheet.png.import
+-rw-r--r-- 1 runner runner  1507 Dec 12 18:18 boss_warden_zero_ai.png
+-rw-r--r-- 1 runner runner   976 Dec 12 18:18 boss_warden_zero_ai.png.import
+-rw-r--r-- 1 runner runner 15385 Dec 12 18:18 boss_warden_zero_ai_sheet.png
+-rw-r--r-- 1 runner runner   994 Dec 12 18:18 boss_warden_zero_ai_sheet.png.import
+-rw-r--r-- 1 runner runner   421 Dec 12 18:18 building_ruin_1.png
+-rw-r--r-- 1 runner runner   963 Dec 12 18:18 building_ruin_1.png.import
+-rw-r--r-- 1 runner runner   429 Dec 12 18:18 building_ruin_2.png
+-rw-r--r-- 1 runner runner   963 Dec 12 18:18 building_ruin_2.png.import
+-rw-r--r-- 1 runner runner  1730 Dec 12 18:18 evac_pad.png
+-rw-r--r-- 1 runner runner   943 Dec 12 18:18 evac_pad.png.import
+-rw-r--r-- 1 runner runner   261 Dec 12 18:18 facility_alarm_tower.png
+-rw-r--r-- 1 runner runner   978 Dec 12 18:18 facility_alarm_tower.png.import
+-rw-r--r-- 1 runner runner   325 Dec 12 18:18 facility_alarm_tower_active.png
+-rw-r--r-- 1 runner runner  1000 Dec 12 18:18 facility_alarm_tower_active.png.import
+-rw-r--r-- 1 runner runner   276 Dec 12 18:18 facility_alarm_tower_idle.png
+-rw-r--r-- 1 runner runner   994 Dec 12 18:18 facility_alarm_tower_idle.png.import
+-rw-r--r-- 1 runner runner   325 Dec 12 18:18 facility_furnace_valve.png
+-rw-r--r-- 1 runner runner   985 Dec 12 18:18 facility_furnace_valve.png.import
+-rw-r--r-- 1 runner runner   396 Dec 12 18:18 facility_furnace_valve_active.png
+-rw-r--r-- 1 runner runner  1005 Dec 12 18:18 facility_furnace_valve_active.png.import
+-rw-r--r-- 1 runner runner   350 Dec 12 18:18 facility_furnace_valve_idle.png
+-rw-r--r-- 1 runner runner  1000 Dec 12 18:18 facility_furnace_valve_idle.png.import
+-rw-r--r-- 1 runner runner   388 Dec 12 18:18 facility_jam_zone.png
+-rw-r--r-- 1 runner runner   970 Dec 12 18:18 facility_jam_zone.png.import
+-rw-r--r-- 1 runner runner   456 Dec 12 18:18 facility_jam_zone_active.png
+-rw-r--r-- 1 runner runner   991 Dec 12 18:18 facility_jam_zone_active.png.import
+-rw-r--r-- 1 runner runner   421 Dec 12 18:18 facility_jam_zone_idle.png
+-rw-r--r-- 1 runner runner   985 Dec 12 18:18 facility_jam_zone_idle.png.import
+-rw-r--r-- 1 runner runner   246 Dec 12 18:18 facility_power_node.png
+-rw-r--r-- 1 runner runner   976 Dec 12 18:18 facility_power_node.png.import
+-rw-r--r-- 1 runner runner   336 Dec 12 18:18 facility_power_node_active.png
 --- step log ---
-5
+10
+tools/art_1_2/art_1_2.patch:191: new blank line at EOF.
++
+warning: 1 line adds whitespace errors.
 Python 3.14.4
 Traceback (most recent call last):
   File "<string>", line 1, in <module>
@@ -53,9 +56,9 @@ ModuleNotFoundError: No module named 'PIL'
 wrote 59 sprites to /home/runner/work/PixelSurvivor/PixelSurvivor/assets/art_1_2
 batch 11: wrote 5 sprites
 66
-[dev/1.2 9322fb6] docs(1.2): R9 closing audit and acceptance docs (batch 21)
- 6 files changed, 633 insertions(+), 3685 deletions(-)
- create mode 100644 docs/ANDROID_ACCEPTANCE_1_2_R9.md
- create mode 100644 docs/AUDIT_1_2_R9.md
+[dev/1.2 2320b24] fix(1.2): close R9 minimum gaps (batch 22)
+ 11 files changed, 843 insertions(+), 363 deletions(-)
+ create mode 100644 tests/peschta_r9_gaps_regression.gd
+ create mode 100644 tests/peschta_r9_gaps_regression.gd.uid
 To https://github.com/qingxu443-dev/PixelSurvivor
-   c736f99..9322fb6  dev/1.2 -> dev/1.2
+   8fbc150..2320b24  dev/1.2 -> dev/1.2
