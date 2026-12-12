@@ -2955,7 +2955,7 @@ func _peschta_resonance() -> void:
 	if peschta_companion.is_empty() or bool(peschta_companion.get("dormant", false)):
 		return
 	var at := Vector2(peschta_companion.get("pos", pos))
-	PeschtaCompanion.heal(peschta_companion, float(peschta_companion["max_hp"]) * 0.08)
+	PeschtaCompanion.heal_companion(peschta_companion, float(peschta_companion["max_hp"]) * 0.08)
 	hurt_area(at, 110.0, power() * 0.60, 0.0, 0.0, "peschta_resonance")
 	add_zone(at, 110.0, 0.0, 0.5, 0.0, 0.0, Color("bfe4ff"), "peschta_resonance")
 	say("七友人共鸣！")

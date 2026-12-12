@@ -325,7 +325,7 @@ static func on_kill(c: Dictionary) -> void:
 	c["hunt_stacks"] = int(int(c.get("hunt_stacks", 0)) * 0.5)
 
 
-static func heal(c: Dictionary, amount: float) -> float:
+static func heal_companion(c: Dictionary, amount: float) -> float:
 	if bool(c.get("dormant", false)) or amount <= 0.0:
 		return 0.0
 	var before := float(c["hp"])
