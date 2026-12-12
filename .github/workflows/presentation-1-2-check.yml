@@ -1,7 +1,8 @@
 name: PixelSurvivor 1.2 presentation checks
 
-# §13 表现层三项（Boss 攻击分解 / 城区体量 / 通关与特效与图标）单独成一条流水线，
-# 不去动主回归那个 60+ 步的大文件：主回归管“有没有坏”，这条管“表现层还在不在”。
+# §13 表现层四项（Boss 攻击分解 / 城区体量 / 通关与特效与图标 / 技能施法逐帧）
+# 单独成一条流水线，不去动主回归那个 60+ 步的大文件：
+# 主回归管“有没有坏”，这条管“表现层还在不在”。
 
 on:
   push:
@@ -59,6 +60,14 @@ jobs:
           godot --headless --path . --script res://tests/presentation_1_2_regression.gd 2>&1 | tee "$log"
           grep -q "PRESENTATION 1.2 PASS" "$log"
           bash tests/ci_strict_grep.sh "$log" 'PRESENTATION 1.2 FAILURE:|PRESENTATION 1.2 FAILED:'
+      - name: Skill cast fx frames
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/skill_fx_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "SKILL FX 1.2 PASS" "$log"
+          bash tests/ci_strict_grep.sh "$log" 'SKILL FX 1.2 FAILURE:|SKILL FX 1.2 FAILED:'
       - name: Art pack inventory
         shell: bash
         run: |
