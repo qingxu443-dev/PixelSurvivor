@@ -14,6 +14,7 @@ const EncounterDirector = preload("res://systems/encounter_director.gd")
 const ThreatBudget = preload("res://systems/threat_budget.gd")
 const EliteAffixes = preload("res://systems/elite_affixes.gd")
 const BossProfiles = preload("res://systems/boss_profiles_1_2.gd")
+const FacilitySites = preload("res://systems/facility_sites_1_2.gd")
 const RewardLedger = preload("res://systems/reward_ledger.gd")
 const ChallengeBriefing = preload("res://core/challenge_briefing.gd")
 const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
@@ -128,6 +129,13 @@ var map_hazards: Array = []
 var facility_nodes: Array = []
 var nearby_facility := -1
 var active_facility := ""
+# 1.2 六类撤离设施（P1-02）：实体在 systems/facility_sites_1_2.gd，这里只存本局实例与派生态。
+var facility_sites: Array = []
+var facility_site_near := -1
+var facility_channel_index := -1
+var facility_spawn_block := 0.0
+var facility_reveal_left := 0.0
+var facility_scan_left := 0.0
 # ===== 1.2 限时撤离模式 =====
 # 撤离模式的世界状态。数值全部来自 core/extraction_rules.gd 的占位配置，
 # DEC 冻结前不得当作最终平衡值。
@@ -1379,6 +1387,18 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
 		amount = maxi(1, int(ceil(float(amount) * (1.0 + float(trial_buff_mods.get("damage_taken", 0.0))))))
 	if hp <= 0 or invincible > 0:
 		return
+	# 1.2 设施引导的失败条件：受击即中断；警报塔更狠——直接被拉响，敌人立刻增援。
+	if facility_channel_index >= 0 and facility_channel_index < facility_sites.size():
+		var channel_site: Dictionary = facility_sites[facility_channel_index]
+		FacilitySites.cancel_channel(facility_sites, facility_channel_index, "hurt")
+		if str(channel_site.get("state", "")) == "alarm":
+			say("警报塔被拉响！敌人正在增援。")
+			sfx("fac_alarm_trigger")
+			extraction_spawn_timer = 0.0
+		else:
+			say("引导被中断。")
+			sfx("fac_valve_lock")
+		facility_channel_index = -1
 	# 1.2 过载保险丝：一次性抵消一次环境/区域类伤害（非普通接触），每局一次。
 	if _relic_1_2_held("overload_fuse") and not _relic_1_2_used("overload_fuse") and _is_environmental_source(source_id):
 		_set_relic_1_2_used("overload_fuse")
@@ -5022,7 +5042,7 @@ func start_new_run() -> void:
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0; _vfx_cd.clear()
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
 	if audio_mgr != null: audio_mgr.on_new_run()
-	event_timer = 180.0; active_event = ""; event_time = 0.0; event_pos = Vector2.ZERO; event_state = ""; event_wave_timer = 0.0; event_waves_spawned = 0; event_target_uid = -1; event_seen.clear(); storm_active = false; energy_fragments = 0; facility_guard_uid = -1; facility_guard_pos = Vector2.ZERO; facility_seal_active = false; facility_seal_timer = 0.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = Vector2.ZERO; pending_chest_relic_bonus = false; map_hazard_timer = 24.0; map_hazards.clear(); facility_nodes.clear(); nearby_facility = -1; active_facility = ""; temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0; temporary_bonus_time = 0.0
+	event_timer = 180.0; active_event = ""; event_time = 0.0; event_pos = Vector2.ZERO; event_state = ""; event_wave_timer = 0.0; event_waves_spawned = 0; event_target_uid = -1; event_seen.clear(); storm_active = false; energy_fragments = 0; facility_guard_uid = -1; facility_guard_pos = Vector2.ZERO; facility_seal_active = false; facility_seal_timer = 0.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = Vector2.ZERO; pending_chest_relic_bonus = false; map_hazard_timer = 24.0; map_hazards.clear(); facility_nodes.clear(); nearby_facility = -1; active_facility = ""; facility_sites.clear(); facility_site_near = -1; facility_channel_index = -1; facility_spawn_block = 0.0; facility_reveal_left = 0.0; facility_scan_left = 0.0; temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0; temporary_bonus_time = 0.0
 	for facility_id in Catalog.FACILITIES:
 		if facility_nodes.size() >= 3: break
 		var facility_pos = (pos + Vector2.from_angle(randf()*TAU)*randf_range(260.0,480.0)).clamp(Vector2(60,60),MAP.size-Vector2(60,60))
@@ -5152,6 +5172,13 @@ func _start_extraction_run() -> void:
 	extraction_interact = ""
 	extraction_spawn_timer = 0.0
 	_place_extraction_facilities()
+	# 六类撤离设施：布局层给点，模块建实体；六个 ID 一局各一个，不再随机撒。
+	facility_sites = FacilitySites.build(world_map, map_id)
+	facility_site_near = -1
+	facility_channel_index = -1
+	facility_spawn_block = 0.0
+	facility_reveal_left = 0.0
+	facility_scan_left = 0.0
 	# 终端与撤离台来自 1.2 的布局层：终端在离出生点最远的交互房间，
 	# 撤离台在右下模块，两者之间由生成器保证真实可走的路线（MAP-012/013）。
 	if not world_map.is_empty():
@@ -5235,6 +5262,10 @@ func _extraction_hold_cells() -> Array:
 
 ## 撤离模式专用波次：按阶段压力递增，且守点区永远空着。
 func _spawn_extraction_wave(delta: float) -> void:
+	# 警报塔静默窗口内不再新增敌人；窗口结束立刻恢复压力，不留"白送时间"。
+	if facility_spawn_block > 0.0:
+		extraction_spawn_timer = 0.0
+		return
 	extraction_spawn_timer -= delta
 	if extraction_spawn_timer > 0.0 or extraction_director.is_empty():
 		return
@@ -5347,6 +5378,19 @@ func _update_extraction(delta: float) -> void:
 	if extraction_flow.is_empty() or extraction_resolved:
 		return
 	_update_threat_budget(delta)
+	# 1.2 六类设施的派生态：增援封锁窗口、情报揭示窗口、敌方扫描窗口。
+	facility_spawn_block = maxf(facility_spawn_block - delta, 0.0)
+	facility_reveal_left = maxf(facility_reveal_left - delta, 0.0)
+	facility_scan_left = maxf(facility_scan_left - delta, 0.0)
+	if facility_channel_index >= 0 and facility_channel_index < facility_sites.size():
+		if not bool((facility_sites[facility_channel_index] as Dictionary).get("channeling", false)):
+			facility_channel_index = -1
+	# 电子干扰区没有按键：站在区域内就持续压制附近敌人的机动。
+	if FacilitySites.zone_covers(facility_sites, "jam_zone", pos):
+		for enemy in enemies:
+			var enemy_at: Vector2 = enemy.pos
+			if pos.distance_to(enemy_at) <= 150.0:
+				slow(enemy, 0.2, 0.5, "facility_jam")
 	var hold_radius := float((extraction_flow.get("rules", {}) as Dictionary).get("hold_radius", 96.0))
 	ExtractionFlow.set_player_in_hold(extraction_flow, pos.distance_to(extraction_pad_pos) <= hold_radius)
 	# 设施干扰词缀：撤离台附近的干扰精英会把守点/倒计时推进速度改掉（+25%）。
@@ -5974,20 +6018,60 @@ func show_settings() -> void:
 ## 1.2 P2-02 Credits：游戏内可见的素材署名入口，覆盖 CC BY 4.0 的强制署名行。
 func show_credits() -> void:
 	title.text = "// 素材与许可（Credits）"
-	var credit_lines: Array = [
-		"Pixel UI Sci-Fi Free by heyheythere",
-		"https://heyheythere.itch.io/pixel-ui-scifi-free",
-		"许可 CC BY 4.0 · 已修改（青色主题重染为暖金派生主题）",
-		"",
-		"Kenney UI Pack 2.0 · CC0 1.0 · https://kenney.nl/assets",
-		"Open Game SFX Index · 音效 CC0 1.0 · 索引代码 MIT",
-		"Juhani Junkala — 5 Action Chiptunes · CC0 1.0",
-		"PVFX Foundry 1.3.0 · 限定范围 CC0（pixelfx 工具 MIT，仅作 credit）",
-		"",
-		"未采用的资源不进入发行包；完整清单见 docs/ASSET_LICENSES.md。",
+	info.text = "逐项署名：素材 / 作者 / 来源 / 许可 / 修改 / 使用位置。列表可上下滚动，窄屏自动换行。"
+	# 改成可滚动清单：许可条目会随版本增加，塞进一个 Label 早就在窄屏上溢出过。
+	for child in detail_list.get_children():
+		detail_list.remove_child(child)
+		child.queue_free()
+	set_pinned_back("back_settings", "‹ 返回设置")
+	detail_scroll.scroll_vertical = 0
+	detail_list.add_theme_constant_override("separation", 6)
+	var credit_rows: Array = [
+		{
+			"name": "Pixel UI Sci-Fi Free",
+			"author": "heyheythere", "url": "https://heyheythere.itch.io/pixel-ui-scifi-free",
+			"license": "CC BY 4.0", "modified": "青色主题重染为暖金派生主题",
+			"used": "设置/暂停/结算等界面按钮与图标",
+		},
+		{
+			"name": "Kenney UI Pack 2.0",
+			"author": "Kenney", "url": "https://kenney.nl/assets",
+			"license": "CC0 1.0", "modified": "未修改",
+			"used": "基础界面底图与九宫格",
+		},
+		{
+			"name": "Open Game SFX Index",
+			"author": "Open Game Art 社区索引", "url": "https://opengameart.org",
+			"license": "音效 CC0 1.0 · 索引代码 MIT", "modified": "部分音效做了裁剪与音量归一",
+			"used": "技能、敌人、设施、撤离反馈音",
+		},
+		{
+			"name": "5 Action Chiptunes",
+			"author": "Juhani Junkala", "url": "https://juhanijunkala.com",
+			"license": "CC0 1.0", "modified": "按挑战做了移调与段落截取（不再新增素材）",
+			"used": "战斗/撤离/主菜单/结算 BGM",
+		},
+		{
+			"name": "PVFX Foundry 1.3.0",
+			"author": "PVFX Foundry", "url": "https://pixelfx.dev",
+			"license": "限定范围 CC0（pixelfx 工具 MIT，仅作署名）", "modified": "未修改",
+			"used": "命中、爆裂、拾取等像素特效",
+		},
 	]
-	info.text = "\n".join(credit_lines)
-	show_cards([{"id":"back_settings","tag":"BACK","name":"返回设置","desc":"","color":Color("697386")}])
+	for row in credit_rows:
+		var entry: Dictionary = row
+		detail_list.add_child(make_label("● " + str(entry["name"]), 11, Color("c9a45b")))
+		detail_list.add_child(make_label("作者：%s" % str(entry["author"]), 9, Color("aab4c4")))
+		detail_list.add_child(make_label("来源：%s" % str(entry["url"]), 9, Color("8fb8d8")))
+		detail_list.add_child(make_label("许可：%s" % str(entry["license"]), 9, Color("c9d6e6")))
+		detail_list.add_child(make_label("修改：%s" % str(entry["modified"]), 9, Color("94a0b2")))
+		detail_list.add_child(make_label("使用：%s" % str(entry["used"]), 9, Color("94a0b2")))
+		detail_list.add_child(make_label("", 6, Color("00000000")))
+	detail_list.add_child(make_label("未采用的资源不进入发行包；完整清单与文件级映射见 docs/ASSET_LICENSES.md。", 9, Color("7d8798")))
+	detail_scroll.visible = true
+	card_scroll.visible = false
+	relic_scroll.visible = false
+	overlay.visible = true
 func show_layout_editor() -> void:
 	choosing = true
 	release_sticks()
@@ -6551,6 +6635,11 @@ func update_facilities(delta: float) -> void:
 	for i in facility_nodes.size():
 		if not facility_nodes[i].used and pos.distance_to(facility_nodes[i].pos) < 58.0:
 			nearby_facility = i; break
+	# 1.2 六类撤离设施：靠近判定 + 每帧状态机（引导/区域/出口）。
+	facility_site_near = -1
+	if mode_id == "extraction" and not facility_sites.is_empty():
+		facility_site_near = FacilitySites.nearest_interactive(facility_sites, pos)
+		_apply_facility_site_events(FacilitySites.tick(facility_sites, pos, delta))
 	nearby_trial_node = -1
 	nearby_trial_repair = -1
 	if not trial_state.is_empty():
@@ -6638,7 +6727,7 @@ func update_facilities(delta: float) -> void:
 			else:
 				burst_button.text = "群刃 %d%%" % int(round(trace / maxf(cap, 1.0) * 100.0))
 				burst_button.disabled = true
-	facility_button.visible = (nearby_facility >= 0 or extraction_interact != "" or nearby_trial_node >= 0 or nearby_trial_repair >= 0) and not choosing and not paused and not dead
+	facility_button.visible = (nearby_facility >= 0 or facility_site_near >= 0 or extraction_interact != "" or nearby_trial_node >= 0 or nearby_trial_repair >= 0) and not choosing and not paused and not dead
 	if nearby_trial_node >= 0:
 		var trial_nodes: Array = trial_state.get("nodes", [])
 		var trial_node: Dictionary = trial_nodes[nearby_trial_node]
@@ -6653,8 +6742,45 @@ func update_facilities(delta: float) -> void:
 		facility_button.text = "交互 · 信标终端"
 	elif extraction_interact == "pad":
 		facility_button.text = "交互 · 撤离平台"
+	elif facility_site_near >= 0:
+		facility_button.text = "交互 · " + FacilitySites.hud_line(facility_sites[facility_site_near])
 	elif nearby_facility >= 0:
 		facility_button.text = "交互 · " + str(Catalog.FACILITIES[facility_nodes[nearby_facility].id].name)
+
+## 六类撤离设施的效果落地：状态机只产出事件，主流程负责改规则/刷区域/发经验/发声。
+## 这样设施模块不需要认识 main.gd 的任何字段，也不会绕开既有系统另造一套伤害或音效。
+func _apply_facility_site_events(out: Dictionary) -> void:
+	for audio_key in (out.get("audio", []) as Array):
+		if str(audio_key) != "":
+			sfx(str(audio_key))
+	for raw_event in (out.get("events", []) as Array):
+		var event: Dictionary = raw_event
+		match str(event.get("kind", "")):
+			"beacon_scale":
+				var rules: Dictionary = extraction_flow.get("rules", {})
+				var scaled := float(rules.get("beacon_seconds", 8.0)) * float(event.get("scale", 1.0))
+				rules["beacon_seconds"] = maxf(scaled, float(event.get("min_seconds", 4.0)))
+				say("电力节点接通：信标充能时间缩短。")
+			"burn_zone":
+				add_zone((event["pos"] as Vector2), float(event.get("radius", 130.0)),
+					float(event.get("damage", 1.0)), float(event.get("life", 5.0)),
+					float(event.get("slow", 0.15)), 0.0, Color("ff8b43"), "facility_furnace")
+				say("熔炉阀门开启：高温蒸汽清理了这片区域。")
+			"spawn_block":
+				facility_spawn_block = maxf(facility_spawn_block, float(event.get("seconds", 20.0)))
+				say("警报塔已静默：敌人暂时停止增援。")
+			"reveal":
+				facility_reveal_left = maxf(facility_reveal_left, float(event.get("seconds", 8.0)))
+				facility_scan_left = maxf(facility_scan_left, 3.0)
+				xp += int(event.get("xp", 12))
+				say("监控终端接入：设施与敌情已标记。")
+			"transfer_online":
+				var bonus := float(event.get("countdown_bonus", 30.0))
+				var flow_rules: Dictionary = extraction_flow.get("rules", {})
+				flow_rules["countdown_seconds"] = float(flow_rules.get("countdown_seconds", 90.0)) + bonus
+				say("转移撤离点上线：撤离倒计时延长 %.0f 秒。" % bonus)
+			_:
+				pass
 
 func open_facility() -> void:
 	if nearby_trial_node >= 0 or nearby_trial_repair >= 0:
@@ -6662,6 +6788,24 @@ func open_facility() -> void:
 		return
 	if extraction_interact != "":
 		_extraction_interact()
+		return
+	# 1.2 六类设施：按键即开始引导（不再是"选一张卡→瞬间生效"）。
+	if facility_site_near >= 0:
+		var started := FacilitySites.begin_channel(facility_sites, facility_site_near, pos)
+		if bool(started.get("ok", false)):
+			facility_channel_index = facility_site_near
+			var channel_audio := str(started.get("audio", ""))
+			if channel_audio != "":
+				sfx(channel_audio)
+			say("%s：引导中，离开范围或受击会中断。" % str((facility_sites[facility_site_near] as Dictionary).get("name", "设施")))
+		else:
+			match str(started.get("reason", "")):
+				"used":
+					say("这处设施本局已经用过了。")
+				"already_channeling":
+					say("正在引导中。")
+				_:
+					say("距离太远，无法操作。")
 		return
 	if nearby_facility < 0: return
 	active_facility = str(facility_nodes[nearby_facility].id)
@@ -8212,6 +8356,62 @@ func _draw_flame_nodes() -> void:
 		draw_rect(Rect2(seed_pos + Vector2(-34, -46), Vector2(68.0 * ratio, 5)), Color("ff9c45"))
 		draw_arc(seed_pos, 34.0, 0, TAU, 24, Color("ff9c45"), 2.0)
 
+## 1.2 主题 Boss 的像素剪影（P1-01 代码侧）。
+##
+## 目标：两名 Boss 不再共用「放大坦克 + 红环」，而是各自有可辨认的躯干、部件和状态：
+##   - 熔炉监管者：铸铁胸腔 + 吊臂 + 喷管；核心暴露时胸腔整块亮起，重启时指示灯转青。
+##   - 零号监管 AI：悬浮菱形核心 + 三段断裂监测环；假身没有核心光点、整体半透明。
+## 所有部件都由 draw_rect / draw_polyline / draw_arc 拼出，不新增贴图，也不改命中判定。
+func draw_boss_silhouette(e: Dictionary) -> void:
+	var at: Vector2 = e.pos
+	var size := float(e.size)
+	var exposed := float(e.get("boss_expose_time", 0.0)) > 0.0
+	var reboot := float(e.get("boss_reboot_time", 0.0)) > 0.0
+	var decoy := bool(e.get("decoy", false))
+	var boss_id := str(e.get("boss_id", ""))
+	var spec: Dictionary = BossProfiles.get_boss(boss_id)
+	var base := Color(str(spec.get("color", "ff8b43")))
+	if boss_id == "furnace_overseer":
+		draw_rect(Rect2(at + Vector2(-size * 0.60, -size * 0.50), Vector2(size * 1.20, size * 1.06)), Color("1d1512"))
+		draw_rect(Rect2(at + Vector2(-size * 0.50, -size * 0.74), Vector2(size * 1.00, size * 0.22)), Color("3a2a24"))
+		var swing := sin(time * 1.6) * size * 0.14
+		draw_rect(Rect2(at + Vector2(-size * 0.98, -size * 0.30 + swing), Vector2(size * 0.34, size * 0.14)), base)
+		draw_rect(Rect2(at + Vector2(size * 0.64, -size * 0.30 - swing), Vector2(size * 0.34, size * 0.14)), base)
+		draw_rect(Rect2(at + Vector2(-size * 0.16, -size * 0.94), Vector2(size * 0.32, size * 0.20)), Color("4a332a"))
+		draw_rect(Rect2(at + Vector2(-size * 0.42, size * 0.52), Vector2(size * 0.84, size * 0.10)), Color("2b2320"))
+		for rivet in 3:
+			draw_rect(Rect2(at + Vector2(-size * 0.34 + float(rivet) * size * 0.28, size * 0.30), Vector2(size * 0.06, size * 0.06)), Color("6b4a3a"))
+		var glow := 0.45 + 0.22 * sin(time * 3.2)
+		if exposed:
+			glow = 0.95
+		draw_rect(Rect2(at + Vector2(-size * 0.28, -size * 0.14), Vector2(size * 0.56, size * 0.40)), Color(base.r, base.g, base.b, glow))
+		if exposed:
+			draw_rect(Rect2(at + Vector2(-size * 0.12, -size * 0.04), Vector2(size * 0.24, size * 0.20)), Color("fff0c2"))
+		draw_circle(at + Vector2(0, -size * 0.60), 3.0, Color("7fd6ff") if reboot else Color("ffd05e"))
+		return
+	var spin: float = float(time) * 1.1
+	var rim := base if not decoy else Color(base.r, base.g, base.b, 0.45)
+	var core := PackedVector2Array([
+		at + Vector2(0, -size * 0.52), at + Vector2(size * 0.46, 0),
+		at + Vector2(0, size * 0.52), at + Vector2(-size * 0.46, 0),
+	])
+	draw_colored_polygon(core, Color("0c161d", 0.9 if decoy else 1.0))
+	var closed := PackedVector2Array([core[0], core[1], core[2], core[3], core[0]])
+	draw_polyline(closed, rim, 2.0)
+	var ring_radius := size * (0.72 if reboot else 0.92)
+	for seg in 3:
+		var start := spin + TAU * float(seg) / 3.0
+		draw_arc(at, ring_radius, start, start + TAU / 3.0 - 0.35, 12, Color(rim.r, rim.g, rim.b, 0.55), 2.0)
+	if decoy:
+		draw_arc(at, size * 0.22, 0.0, TAU, 12, Color(0.10, 0.14, 0.18, 0.85), 2.0)
+	else:
+		draw_circle(at, size * 0.20, Color(base.r, base.g, base.b, 0.95 if exposed else 0.7))
+		if exposed:
+			draw_circle(at, size * 0.10, Color("eafaff"))
+	var hover := sin(time * 2.4) * 2.0
+	draw_rect(Rect2(at + Vector2(-size * 0.30, size * 0.56 + hover), Vector2(size * 0.14, size * 0.10)), Color("28414c"))
+	draw_rect(Rect2(at + Vector2(size * 0.16, size * 0.56 - hover), Vector2(size * 0.14, size * 0.10)), Color("28414c"))
+
 func _draw() -> void:
 	draw_space()
 	if hero == "lappland" and lappland_focus_id != "":
@@ -8228,6 +8428,16 @@ func _draw() -> void:
 			break
 	if mode_id == "extraction" and not extraction_flow.is_empty():
 		draw_extraction_markers()
+		# 六类撤离设施：各自形状/状态色/引导进度环，全部走同一个绘制入口。
+		FacilitySites.draw_all(self, facility_sites, time, facility_reveal_left)
+		# 监控终端/电力节点给出的扫描窗口：把附近敌人位置标出来（只画圈，不改实体）。
+		if facility_scan_left > 0.0:
+			for scanned in enemies:
+				var scanned_pos: Vector2 = scanned.pos
+				if scanned_pos.distance_to(pos) > 520.0:
+					continue
+				draw_arc(scanned_pos, float(scanned.get("size", 10.0)) + 6.0, 0.0, TAU, 16,
+					Color(0.5, 0.85, 1.0, 0.45), 1.0)
 	if active_event != "":
 		var marker_radius := 180.0 if active_event == "storm" else (130.0 if active_event == "seal" else 24.0)
 		soft_disc(event_pos, marker_radius, Color(1.0, 0.78, 0.2), 0.10, 4); draw_arc(event_pos,marker_radius,0,TAU,32,Color("ffc62e"),3)
@@ -8439,7 +8649,11 @@ func _draw() -> void:
 			box(e.pos, 9, Color("ffb03a"))
 			box(e.pos, 4, Color("fff0c2"))
 		else:
-			sprite(e.kind, e.pos, e.size * 1.5, tint)
+			if str(e.get("boss_id", "")) == "furnace_overseer" or str(e.get("boss_id", "")) == "warden_zero_ai":
+				# 1.2 主题 Boss：用矩形/多边形拼独立轮廓与部件，不新增美术资源。
+				draw_boss_silhouette(e)
+			else:
+				sprite(e.kind, e.pos, e.size * 1.5, tint)
 		if str(e.get("boss_name", "")) == "无脉之核":
 			# Hand-authored chunky pixel silhouette; no smooth vector dependency.
 			draw_rect(Rect2(e.pos + Vector2(-20, -20), Vector2(40, 40)), Color("351321"))

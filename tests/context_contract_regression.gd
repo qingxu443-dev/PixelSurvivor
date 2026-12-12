@@ -169,7 +169,9 @@ func _test_challenge_definition() -> void:
 
 
 func _test_extraction_rules() -> void:
-	expect(ExtractionRules.PLACEHOLDER, "rules are explicitly marked as placeholder values")
+	expect(not ExtractionRules.PLACEHOLDER, "rules are frozen into the 1.2 baseline")
+	expect(ExtractionRules.FREEZE_TAG != "", "rules carry a freeze tag")
+	expect(ExtractionRules.BALANCE_VERIFIED == false, "rules are frozen as content baseline, not proven balance")
 	var rules := ExtractionRules.defaults()
 	expect(ExtractionRules.validate(rules).is_empty(), "default rules validate")
 	expect(ExtractionRules.total_window(rules) > 0.0, "three-phase total window is computable")

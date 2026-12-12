@@ -51,7 +51,8 @@ func _test_validation_and_pressure() -> void:
 	expect(Director.pressure("hold") < Director.pressure("countdown"), "countdown pressure peaks")
 	expect(Director.pressure("resolved") == 0.0, "resolved phase has no pressure")
 	expect(Director.pressure("unknown") == 0.0, "unknown phase has no pressure")
-	expect(Director.PLACEHOLDER, "all encounter numbers are marked placeholder")
+	expect(not Director.PLACEHOLDER, "encounter numbers are frozen into the 1.2 baseline")
+	expect(Director.FREEZE_TAG != "", "encounter director carries a freeze tag")
 	expect(Director.ELITE_ARCHETYPES.size() == 3, "three 1.2 elite archetypes are declared")
 
 

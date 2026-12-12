@@ -14,7 +14,11 @@ extends RefCounted
 
 const HeroSpec = preload("res://core/hero_spec_1_2.gd")
 
-const PLACEHOLDER := true
+const PLACEHOLDER := false
+## 1.2 收尾：数值冻结为内容基线（详见 docs/NUMBERS_1_2_BASELINE.md）。
+## BALANCE_VERIFIED 为 false 表示「基线已定、实机平衡仍待验收」，不要把基线条目当实测结论。
+const FREEZE_TAG := "1.2-baseline-r1"
+const BALANCE_VERIFIED := false
 const POWER_BASE := 12.0
 const DAMAGE_STEP := 0.10
 const DAMAGE_CAP := 5

@@ -93,9 +93,9 @@ func _test_entry_shape() -> void:
 		var both_art: Array = [fid + "_idle", fid + "_active"]
 		for art_id in both_art:
 			expect(seen_art.has(art_id), "%s exposes both idle and active art, missing %s" % [fid, art_id])
-		# 数值占位必须显式标注未冻结，避免下游把占位值当成品
-		expect(bool(f.get("numbers_frozen", true)) == false, "%s numbers are still placeholders" % fid)
-		expect(str(f.get("effect_state", "")) == "pending_design", "%s effect text is pending design" % fid)
+		# 1.2 收尾：数值已冻结为 FAC-01~06 基线，效果已接入运行时实体
+		expect(bool(f.get("numbers_frozen", false)) == true, "%s numbers are frozen in the 1.2 baseline" % fid)
+		expect(str(f.get("effect_state", "")) == "implemented", "%s effect is implemented in facility_sites_1_2" % fid)
 		var interact := float(f.get("interact_seconds", -1.0))
 		expect(interact >= 0.0, "%s interact_seconds is not negative" % fid)
 		if kind == "interactive":

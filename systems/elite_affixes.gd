@@ -12,7 +12,11 @@ extends RefCounted
 ## 数值全是 PLACEHOLDER：预案要求「词缀倍率经实测冻结」，这里只给结构与兼容口径。
 
 const SCHEMA_VERSION := 1
-const PLACEHOLDER := true
+const PLACEHOLDER := false
+## 1.2 收尾：数值冻结为内容基线（详见 docs/NUMBERS_1_2_BASELINE.md）。
+## BALANCE_VERIFIED 为 false 表示「基线已定、实机平衡仍待验收」，不要把基线条目当实测结论。
+const FREEZE_TAG := "1.2-baseline-r1"
+const BALANCE_VERIFIED := false
 const MAX_AFFIXES := 2
 const MAX_TIER := 3
 const MAX_REWARD_MULTIPLIER := 1.3

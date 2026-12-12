@@ -12,10 +12,15 @@ extends RefCounted
 ##  - 不靠堆血：核心暴露窗口 EXPOSE_MULTIPLIER 才是主要输出手段，重启期反而是减伤；
 ##  - 召唤有上限（add_cap / 每次最多 1 个假身）。
 ##
-## 数值全是 PLACEHOLDER：预案要求 Boss 生命按目标击杀时长反推后实测冻结。
+## 数值已冻结为 1.2 内容基线（BOSS-01~12，见 docs/NUMBERS_1_2_BASELINE.md），
+## 冻结的是「发售用基线」，不是「实机平衡已验证」；击杀时长等实测项仍待真机记录。
 
 const SCHEMA_VERSION := 1
-const PLACEHOLDER := true
+const PLACEHOLDER := false
+## 1.2 收尾：数值冻结为内容基线（详见 docs/NUMBERS_1_2_BASELINE.md）。
+## BALANCE_VERIFIED 为 false 表示「基线已定、实机平衡仍待验收」，不要把基线条目当实测结论。
+const FREEZE_TAG := "1.2-baseline-r1"
+const BALANCE_VERIFIED := false
 const EXPOSE_MULTIPLIER := 1.5
 const REBOOT_ARMOR := 0.35
 const MAX_ADD_CAP := 3

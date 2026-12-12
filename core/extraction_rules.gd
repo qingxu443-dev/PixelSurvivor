@@ -1,10 +1,15 @@
 extends RefCounted
 
 ## 1.2 WP1 — 限时撤离规则的可调配置契约。
-## 重要：本常量的所有数值都是「初始占位值」，不是冻结数值。
-## DEC-01~15 冻结前不得把下面的任何数字当作最终平衡值或写进验收标准。
+## 1.2 收尾：本常量的数值已冻结为 1.2 内容基线（FREEZE_TAG），
+## 冻结口径与来源见 docs/NUMBERS_1_2_BASELINE.md 的 EXT-01~08。
+## BALANCE_VERIFIED 仍为 false：基线定稿不等于实机平衡结论。
 
-const PLACEHOLDER := true
+const PLACEHOLDER := false
+## 1.2 收尾：数值冻结为内容基线（详见 docs/NUMBERS_1_2_BASELINE.md）。
+## BALANCE_VERIFIED 为 false 表示「基线已定、实机平衡仍待验收」，不要把基线条目当实测结论。
+const FREEZE_TAG := "1.2-baseline-r1"
+const BALANCE_VERIFIED := false
 const SCHEMA_VERSION := 1
 
 const DEFAULT_RULES := {

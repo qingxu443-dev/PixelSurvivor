@@ -434,3 +434,55 @@ git reset --hard 1eee928   # 丢弃全部 1.2 提交（仅用于放弃整条线�
 - 本地全量 **59/59 PASS，103.8 s**；静态审计 0 failure（`gdscript_sanity` 132 文件、`regression_audit` 153/153、`asset_integrity` 15 检查）。
 
 **仍未覆盖**：Android 真机完整验收（PO-01）、数值基线冻结（PO-02，全部 `PLACEHOLDER` 需实测）、六类设施逐项验收与城区路线（P1-02/03）、音频环境循环与混音（P2-01）、Release 签名构建（P2-04）。
+
+---
+
+## 17. 1.2 收尾批次（2026-12-12）
+
+按《版本收尾总清单》逐项施工，**能在代码与自动化层面收口的全部落地**；结论与逐项状态见 `docs/CHECKLIST_1_2_STATUS.md`，数值口径见 `docs/NUMBERS_1_2_BASELINE.md`。
+
+**17.1 六类撤离设施从「目录」变成「局内实体」（P1-02）**
+
+- 新增 `systems/facility_sites_1_2.gd`：六类设施各自一条冻结档案（半径、引导时长、冷却、效果参数），与 `data/content_catalog.gd` 的 ID 双向校验。
+- 落位：优先吃布局层的 `facility_spots`（每图最多 4 个），不足时环形补位并 `snap_to_open` 避墙，互不重叠。
+- 交互：靠近显示「交互 · 名称」；按住引导（2.5 s / 1.5 s / 2.0 s，按类型），离开范围或受击即中断；已用设施拒绝重复触发。
+- 效果落在真实数据上：信标充能 ×0.8（下限 4 s）、熔炉热区 130 px/5 s/减速 15%、警报塔静默 20 s 且**受击拉响立刻恢复刷怪**、监控终端 8 s 揭示 + 3 s 敌方扫描 + 12 经验、干扰区每 0.5 s 刷新减速、转移点上线只加一次 30 s。
+- 视听：进入/引导/完成/失败/区域进出各走设施状态音，不新增素材。
+- 清理：切场、死亡、结算、重开统一 `reset`，不残留计时器与音效。
+- 回归：`tests/facility_sites_1_2_regression.gd`（70 断言）；目录回归同步把六条改为「已冻结/已实现」。
+
+**17.2 数值基线冻结（P0-02）**
+
+- 新增 `data/numbers_1_2.gd`：`1.2-baseline-r1` 共 36 条（EXT/THR/DIF/ELT/BOSS/FAC/RES），每条带单位、可调开关、上下限、影响对象、来源文件；`live_value()` 直接读各模块真实常量，`validate()` 校验唯一性与边界。
+- 8 个模块（撤离规则、Boss、威胁预算、遭遇导演、英雄平衡、英雄规格、精英词缀、藏品）`PLACEHOLDER` 全部翻为 `false`，并写入 `FREEZE_TAG` 与 `BALANCE_VERIFIED=false`——**语义是「内容基线冻结、实机平衡未验证」，不再有未注明的占位值**。
+- 新增 `tests/numbers_baseline_1_2_regression.gd`：逐条比对代码实值与台账（容差 0.001），并验证冻结语义（`PLACEHOLDER=false` 且 `BALANCE_VERIFIED=false` 且 tag 一致），214 断言。
+
+**17.3 两名撤离 Boss 的独立表现（P1-01 代码侧）**
+
+- 敌人绘制分支按 `boss_id` 调 `draw_boss_silhouette()`，不再和普通敌人共用「放大坦克 + 红环」。
+- 熔炉监管者：铸铁胸腔 + 肩甲 + 两条随时间摆动的吊臂 + 双喷管 + 底座铆钉；胸腔熔光呼吸，核心暴露时整块亮起并出现白色内芯，重启期顶部指示灯转青。
+- 零号监管 AI：菱形核心 + 闭合描边 + 三段带缺口旋转监测环（重启时半径收窄）；真身有核心光点（暴露更亮），假身只有暗孔且半透明，底部两台推进器交错浮动。
+- 仍为程序化绘制，美术终稿与真机遮挡可读性列入待验收。
+
+**17.4 Credits 改为可滚动逐项署名（P2-02）**
+
+- `show_credits()` 由「一个 Label 塞 9 行」改为 detail 滚动列表，逐组输出：名称 / 作者 / 来源 URL / 许可 / 修改说明 / 使用位置；覆盖 5 组素材，CC BY 4.0 署名行保留，末尾指向 `docs/ASSET_LICENSES.md`，返回键固定在设置页。
+
+**17.5 发布构建链路（P2-04）**
+
+- `export_presets.cfg`：Debug 版本抬到 `1.2` / code `3`；新增 `Android Release` 预设（`build/PixelSurvivor-release.apk`、signed、arm64）。
+- 新增 `.github/workflows/android-release.yml`：手动触发；**四个 keystore Secrets 缺一即失败**，绝不产出「看起来像正式包」的产物；还原 keystore → `keytool` 验别名 → sed 覆盖版本 → `--export-release` → `apksigner verify` + `apkanalyzer` 校验包名/版本 → 上传 APK + SHA256。
+- `godot-validation.yml` 的 Debug 版本断言与产物名同步到 1.2/3，避免 CI 与实际预设漂移。
+- `dev/1.2` 与 `main` 保持分离（`main` 仍是 1.1 发布线），合并策略待决策。
+
+**验证**
+
+- 新增两条 CI 步骤（设施运行时、数值台账），全量 59 → **61 步**。
+- 本地通过：`facility_sites_1_2`（70）、`facility_catalog`（213）、`numbers_baseline_1_2`（214，36 条）、`boss_profile_1_2`（358）、`extraction_mode`（40）、`map_layout_1_2`（56）、`audio_1_2`（11 挑战 / 12 音效键）、`runtime_smoke`（10 场景），以及受影响的契约/导演/英雄平衡/英雄规格/撤离流程回归。
+- `--headless --quit-after 3` 启动无 `SCRIPT ERROR`。
+
+**仍未覆盖（全部需要真机或你的密钥，无法用代码替代）**
+
+- P0-01 Android 真机完整验收与 30 分钟长局；P0-03/P0-04 三档构筑平衡实测；P0-05 两项试炼真机通关。
+- P1-03 房间战术职责标注与路线风险提示 UI；P1-04 美术资源导入工程与真机分辨率验收。
+- P2-01 真机混音与循环听感；P2-04 keystore 配置后实跑签名发布、干净环境安装验证、`dev/1.2 → main` 合并决策。

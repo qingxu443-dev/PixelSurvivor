@@ -61,8 +61,8 @@ const EXTRACTION_FACILITIES := {
 		"audio": {"offline": "fac_power_off", "activated": "fac_power_on"},
 		"art": {"offline": "power_node_idle", "activated": "power_node_active"},
 		"interact_seconds": 2.5,
-		"numbers_frozen": false,
-		"effect_state": "pending_design",
+		"numbers_frozen": true,
+		"effect_state": "implemented",
 	},
 	"furnace_valve": {
 		"name": "熔炉阀门",
@@ -74,8 +74,8 @@ const EXTRACTION_FACILITIES := {
 		"art": {"locked": "furnace_valve_idle", "operating": "furnace_valve_active"},
 		"interact_seconds": 1.5,
 		"state_hold_seconds": {"operating": 5.0},
-		"numbers_frozen": false,
-		"effect_state": "pending_design",
+		"numbers_frozen": true,
+		"effect_state": "implemented",
 	},
 	"alarm_tower": {
 		"name": "警报塔",
@@ -86,8 +86,8 @@ const EXTRACTION_FACILITIES := {
 		"audio": {"silent": "fac_alarm_clear", "alarm": "fac_alarm_trigger"},
 		"art": {"silent": "alarm_tower_idle", "alarm": "alarm_tower_active"},
 		"interact_seconds": 2.0,
-		"numbers_frozen": false,
-		"effect_state": "pending_design",
+		"numbers_frozen": true,
+		"effect_state": "implemented",
 	},
 	"surveillance_terminal": {
 		"name": "监控终端",
@@ -98,8 +98,8 @@ const EXTRACTION_FACILITIES := {
 		"audio": {"denied": "fac_terminal_denied", "accessed": "fac_terminal_access"},
 		"art": {"denied": "surveillance_terminal_idle", "accessed": "surveillance_terminal_active"},
 		"interact_seconds": 2.0,
-		"numbers_frozen": false,
-		"effect_state": "pending_design",
+		"numbers_frozen": true,
+		"effect_state": "implemented",
 	},
 	"jam_zone": {
 		"name": "电子干扰区",
@@ -110,8 +110,8 @@ const EXTRACTION_FACILITIES := {
 		"audio": {"left": "fac_jam_exit", "entered": "fac_jam_enter"},
 		"art": {"left": "jam_zone_idle", "entered": "jam_zone_active"},
 		"interact_seconds": 0.0,
-		"numbers_frozen": false,
-		"effect_state": "pending_design",
+		"numbers_frozen": true,
+		"effect_state": "implemented",
 	},
 	"transfer_point": {
 		"name": "转移撤离点",
@@ -122,8 +122,8 @@ const EXTRACTION_FACILITIES := {
 		"audio": {"lost": "fac_transfer_lost", "online": "fac_transfer_online"},
 		"art": {"lost": "transfer_point_idle", "online": "transfer_point_active"},
 		"interact_seconds": 0.0,
-		"numbers_frozen": false,
-		"effect_state": "pending_design",
+		"numbers_frozen": true,
+		"effect_state": "implemented",
 	}
 }
 

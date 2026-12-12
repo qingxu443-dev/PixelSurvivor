@@ -275,6 +275,28 @@ jobs:
             echo "1.2 facility catalog regression reported failures."
             exit 1
           fi
+      - name: Run 1.2 facility runtime regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/facility_sites_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "FACILITY SITES 1.2 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'FACILITY SITES FAILURE:|FACILITY SITES 1.2 REGRESSION FAILED:'; then
+            echo "1.2 facility runtime regression reported failures."
+            exit 1
+          fi
+      - name: Run 1.2 numbers baseline regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/numbers_baseline_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "NUMBERS 1.2 BASELINE PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'NUMBERS BASELINE FAILURE:|NUMBERS 1.2 BASELINE FAILED:'; then
+            echo "1.2 numbers baseline regression reported failures."
+            exit 1
+          fi
       - name: Run 1.2 mission graph regression
         shell: bash
         run: |
@@ -781,13 +803,13 @@ jobs:
           test -s build/PixelSurvivor-debug.apk
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose build/PixelSurvivor-debug.apk
           apkanalyzer manifest application-id build/PixelSurvivor-debug.apk | grep -Fx 'com.qingxu443.pixelsurvivor'
-          apkanalyzer manifest version-code build/PixelSurvivor-debug.apk | grep -Fx '2'
-          apkanalyzer manifest version-name build/PixelSurvivor-debug.apk | grep -Fx '1.1'
+          apkanalyzer manifest version-code build/PixelSurvivor-debug.apk | grep -Fx '3'
+          apkanalyzer manifest version-name build/PixelSurvivor-debug.apk | grep -Fx '1.2'
           sha256sum build/PixelSurvivor-debug.apk | tee build/PixelSurvivor-debug.apk.sha256
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: PixelSurvivor-1.1-Android-debug
+          name: PixelSurvivor-1.2-Android-debug
           path: |
             build/PixelSurvivor-debug.apk
             build/PixelSurvivor-debug.apk.sha256

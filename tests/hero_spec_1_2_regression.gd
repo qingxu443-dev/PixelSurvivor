@@ -50,7 +50,8 @@ func _test_id_freeze_and_specs() -> void:
 	expect(HeroSpec.CHALLENGE_WINTER_RETURN == "winter_return" and HeroSpec.CHALLENGE_MOONHUNT == "moonhunt", "stable challenge ids are frozen")
 	for banned in HeroSpec.BANNED_NAMES:
 		expect(not JSON.stringify(all).contains(str(banned)), "banned draft name is absent: " + str(banned))
-	expect(HeroSpec.PLACEHOLDER, "all hero numbers are marked placeholder")
+	expect(not HeroSpec.PLACEHOLDER, "hero numbers are frozen into the 1.2 baseline")
+	expect(HeroSpec.FREEZE_TAG != "", "hero spec carries a freeze tag")
 
 
 func _test_growth_structures() -> void:

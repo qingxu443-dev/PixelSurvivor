@@ -13,7 +13,11 @@ extends RefCounted
 ## 所有数值仅为 PLACEHOLDER，未冻结前不得当最终平衡值。
 
 const SCHEMA_VERSION := 1
-const PLACEHOLDER := true
+const PLACEHOLDER := false
+## 1.2 收尾：数值冻结为内容基线（详见 docs/NUMBERS_1_2_BASELINE.md）。
+## BALANCE_VERIFIED 为 false 表示「基线已定、实机平衡仍待验收」，不要把基线条目当实测结论。
+const FREEZE_TAG := "1.2-baseline-r1"
+const BALANCE_VERIFIED := false
 
 ## ── 稳定 ID 冻结（依据 WP0 对 data.gd / mode_registry.gd 的命名规范审计）──
 ## 既有 ID 全为小写 snake_case 短标识（mage / semmelweis / crimson_circulation）。

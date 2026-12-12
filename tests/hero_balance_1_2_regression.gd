@@ -58,7 +58,8 @@ func _test_formulas() -> void:
 	expect(is_equal_approx(Balance.bp(1, 0), 12.0), "level 1 branch equals raw power")
 	expect(is_equal_approx(Balance.bp(2, 0), 13.44), "level 2 branch adds 12%")
 	expect(is_equal_approx(Balance.bp(5, 0), 20.16), "level 5 branch adds the awakening step (12 x 1.68)")
-	expect(Balance.PLACEHOLDER, "balance numbers are marked placeholder")
+	expect(not Balance.PLACEHOLDER, "balance numbers are frozen into the 1.2 baseline")
+	expect(Balance.FREEZE_TAG != "", "balance model carries a freeze tag")
 
 
 func _test_existing_band() -> void:
