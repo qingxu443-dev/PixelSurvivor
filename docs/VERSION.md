@@ -12,11 +12,11 @@ Last updated: 2026-12-13（batch 26）
 | 版本号 / 代码 | **1.2 / 3**（`export_presets.cfg`；测试有版本断言） |
 | 引擎 | **Godot 4.7.2.stable**（CI `setup-godot@v2` 固定，本地复验一致） |
 | 分支 | `dev/1.2`（远端已存在；未合 `main`） |
-| 当前提交 | **`2e000b8`**（batch 26 音频修复落地后的审计快照；HEAD 会前进，权威值以 `git rev-parse dev/1.2` 为准） |
+| 当前提交 | 以 `git rev-parse dev/1.2` 为准；本文**不锁具体 SHA**（审计快照写在各批次 `AUDIT_*` / `CI_BATCH_*` 文档） |
 | 本地全量套件 | **83 个 GDScript 套件**（`for f in tests/*.gd` 全跑） |
 | 主门禁 | `godot-validation.yml`：**62 个显式套件步骤** + 内容/主题/VFX 探针 + **5 项 Python 静态审计**（source / regression / gdscript_sanity / upgrade / asset_integrity）；另有 Android debug APK 导出 job |
 | 专项门禁 | `hero-r9-gaps-tests.yml` 8 套件；`audio-1-2-tests.yml` 4 套件；`presentation-1-2-check.yml` 5 套件；`audio-spectrum-1-2.yml` 1 项频谱审计；`art-land-1-2.yml` 资源落地 |
-| 最新 CI 结论 | `PixelSurvivor Godot validation` **#427 SUCCESS**；`Audio spectrum 1.2 gate` **#2 SUCCESS**（均在 `2e000b8`） |
+| CI 结论 | 以 Actions 为准，本文不锁 run 号；batch 26 记录见 `docs/CI_BATCH_26.md`（`#427`/`#428` 均 SUCCESS；APK 取最近一次全绿运行的 `PixelSurvivor-1.2-Android-debug` artifact） |
 | 状态 | **候选版本 待验收** |
 | 未完成（阻塞发版） | Android 真机验收（含音频与新角色听感，见 `ANDROID_ACCEPTANCE_1_2_R9.md`）；实机平衡 `BALANCE_VERIFIED=false`；Release keystore Secrets |
 | 发布状态 | 未发布、未合 `main`；`android-release.yml` 缺 Secrets 会明确失败（设计如此） |
