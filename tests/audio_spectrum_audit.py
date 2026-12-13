@@ -118,3 +118,5 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# batch 26 gate: 见 docs/AUDIT_1_2_BATCH26.md；改动 BGM/移调/常驻底噪都会在这里变红。
