@@ -1,0 +1,81 @@
+name: PixelSurvivor 1.2 batch27 events gate
+
+# 主门禁 godot-validation.yml 体量大，batch 27 新增的两个套件放在这里独立跑，
+# 保证撤离事件池与场景接线每次推送都有门禁。
+
+on:
+  push:
+    branches:
+      - dev/1.2
+    paths:
+      - 'tests/extraction_events_1_2.gd'
+      - 'tests/extraction_events_scene_1_2.gd'
+      - 'tests/achievements_archive_1_2_regression.gd'
+      - 'systems/**'
+      - 'data/**'
+      - 'main.gd'
+      - '.github/workflows/batch27-events.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: batch27-events
+  cancel-in-progress: true
+
+jobs:
+  events:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Godot 4 validation engine
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+
+      - name: Warm import cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee "$(mktemp)" || true
+
+      - name: Run extraction event pool suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/extraction_events_1_2.gd 2>&1 | tee "$log"
+          grep -q "EXTRACTION EVENTS: ALL PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'EXTRACTION EVENTS FAILURE:'; then
+            echo "extraction event pool reported failures."
+            exit 1
+          fi
+
+      - name: Run extraction event scene wiring
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/extraction_events_scene_1_2.gd 2>&1 | tee "$log"
+          grep -q "ALL PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'FAILURE:'; then
+            echo "extraction event scene wiring reported failures."
+            exit 1
+          fi
+
+      - name: Run achievements and archive regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/achievements_archive_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "ALL PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'FAILURE:'; then
+            echo "achievements/archive regression reported failures."
+            exit 1
+          fi
