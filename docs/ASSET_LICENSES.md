@@ -221,7 +221,7 @@
 | `jingle_defeat.ogg` | `music-jingles/jingles_SAX07.ogg` | 1.74 s | 阵亡 / 撤离失败 | `241c8570fbde` | `5e92ba7898c8` | CC0-1.0 | https://kenney.nl/assets/music-jingles |
 | `jingle_boss_intro.ogg` | `music-jingles/jingles_STEEL07.ogg` | 1.58 s | 首领登场 | `206b5cb18870` | `cb5f1cbc0c1c` | CC0-1.0 | https://kenney.nl/assets/music-jingles |
 | `jingle_unlock.ogg` | `music-jingles/jingles_PIZZI14.ogg` | 0.93 s | 节点 / 藏品解锁 | `b6c0e64f9e69` | `57750f189ab9` | CC0-1.0 | https://kenney.nl/assets/music-jingles |
-| `jingle_levelup.ogg` | `music-jingles/jingles_NES13.ogg` | 1.07 s | 升级三选一 | `da3b3d2334dc` | `69909c8cb231` | CC0-1.0 | https://kenney.nl/assets/music-jingles |
+| `jingle_levelup.ogg` | `music-jingles/jingles_PIZZI06.ogg` | 0.70 s | 升级三选一（batch 28 换掉原先的 NES13 芯片音） | `6389d8d473c7` | `2a26d197acd9` | CC0-1.0 | https://kenney.nl/assets/music-jingles |
 | `jingle_chest.ogg` | `music-jingles/jingles_NES16.ogg` | 0.54 s | 开补给箱 | `f39a24acc1a4` | `8cb7df4b2a85` | CC0-1.0 | https://kenney.nl/assets/music-jingles |
 
 ### 使用位置与当前状态

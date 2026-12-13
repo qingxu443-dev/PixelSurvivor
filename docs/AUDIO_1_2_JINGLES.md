@@ -21,7 +21,7 @@
 | `jingle_defeat` | 阵亡 / 撤离失败（`finish_run(false)`） | `jingles_SAX07.ogg` | 1.74 s | 9 | −6 dB |
 | `jingle_boss_intro` | 首领起身（`spawn_boss()`） | `jingles_STEEL07.ogg` | 1.58 s | 8 | −5 dB |
 | `jingle_unlock` | 节点解锁 / 藏品解锁（`crimson_unlock` 两处） | `jingles_PIZZI14.ogg` | 0.93 s | 6 | −7 dB |
-| `jingle_levelup` | 升级三选一弹出（`level_up()`） | `jingles_NES13.ogg` | 1.07 s | 4 | −8 dB |
+| `jingle_levelup` | 升级三选一弹出（`level_up()`） | `jingles_PIZZI06.ogg`（batch 28 由 NES13 换入） | 0.70 s | 4 | −8 dB |
 | `jingle_chest` | 开补给箱（`open_chest()`） | `jingles_NES16.ogg` | 0.54 s | 3 | −9 dB |
 
 选曲口径：通关/升级/开箱走芯片音组（NES）保持像素底噪；首领登场走金属组（STEEL）

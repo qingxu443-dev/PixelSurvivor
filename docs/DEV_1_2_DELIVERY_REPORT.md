@@ -954,3 +954,17 @@ batch 22 之后继续把规格里可独立验证、且不需要重跑数值校�
 
 验收口径：本地 85 套件全量通过；CI 主门禁新增两个显式步骤（见 `docs/CI_BATCH_27.md`）。
 真机项：`ANDROID_ACCEPTANCE_1_2_R9.md` 新增 P25（事件池）、P26（局内地图）、P27（可访问性/档案）。
+
+## batch 28 交付（2026-12-13）
+
+| 领域 | 文件 | 内容 |
+| --- | --- | --- |
+| HUD 布局 | `systems/hud_layout_1_2.gd` | 右上角一列（计数 + 目标面板），按钮固定列左侧；`center_span()` 收拢中间信息带；矩形关系可单测 |
+| HUD 重排 | `main.gd::draw_hud` / `apply_touch_layout` | 计数行与目标面板同列同宽；模式名/事件/Boss 血条/区域横幅进中间带；左栏面板高度按内容；暂停/地图按钮避让 |
+| 长正文 | `main.gd` | `info` 外套可滚动容器，`_fit_info_scroll()` 限制高度并支持触屏拖动 |
+| 触屏滚动 | `systems/touch_scroll_1_2.gd` | ScrollContainer 的 ScreenDrag / PanGesture 支持，接在卡片行、藏品列表、详情列表、正文 |
+| 音频 | `assets/audio/sfx/*.ogg`、`tools/audio_1_2/tame_sfx.py` | 升级乐句换成 PIZZI06；11 条世界/设施音二次降噪（先滤波再补增益）；`audio_spectrum_audit.py` 增加 17 文件门禁 |
+| 测试 | `tests/hud_layout_1_2.gd`、`tests/touch_scroll_1_2.gd`、`tests/ui_layout_1_2.gd` | 60 + 9 + 9 断言 |
+| 文档 | `docs/AUDIT_1_2_BATCH28.md`、`CHECKLIST_1_2_STATUS.md`、`ASSET_LICENSES.md`、`AUDIO_1_2_JINGLES.md` | 根因、改法、音频指标与授权同步 |
+
+真机项见 `ANDROID_ACCEPTANCE_1_2_R9.md` §9（P28-1…P28-5）。

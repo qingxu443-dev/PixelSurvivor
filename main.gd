@@ -51,6 +51,8 @@ const Achievements1_2 = preload("res://systems/achievements_1_2.gd")
 const WarArchive = preload("res://systems/war_archive.gd")
 const MapLayout = preload("res://systems/map_layout_1_2.gd")
 const MapNavigation = preload("res://systems/map_navigation.gd")
+const HudLayout12 = preload("res://systems/hud_layout_1_2.gd")
+const TouchScroll12 = preload("res://systems/touch_scroll_1_2.gd")
 
 ## 精灵特效总开关。设为 false 就退回纯程序化绘制，用来隔离渲染问题。
 const VFX_SPRITES := true
@@ -449,6 +451,7 @@ var map_button: Button
 var overlay: ColorRect
 var title: Label
 var info: Label
+var info_scroll: ScrollContainer
 var relic_scroll: ScrollContainer
 var relic_list: VBoxContainer
 var overlay_column: VBoxContainer
@@ -697,14 +700,27 @@ func _ready() -> void:
 	card_hbar.add_theme_stylebox_override("grabber_highlight", bar_grab)
 	card_hbar.add_theme_stylebox_override("grabber_pressed", bar_grab)
 	column.add_child(card_scroll)
+	TouchScroll12.attach(card_scroll)
 	card_row = HBoxContainer.new()
 	card_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	card_row.add_theme_constant_override("separation", 6)
 	card_scroll.add_child(card_row)
 	var panel_width = minf(540.0, maxf(280.0, get_viewport_rect().size.x - 56.0))
+	# batch 28：结算页会一次写十几行统计，原来直接把 Label 塞进居中面板，
+	# 在 360 高的手机上整页高度能到 486 px，上下都被裁掉。这里套一层可纵向滚动的
+	# 容器，高度在上限内自适应（短文本不多占空白），长文本靠拖动/滚轮读完。
+	info_scroll = ScrollContainer.new()
+	info_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	info_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	info_scroll.custom_minimum_size = Vector2(panel_width, 0)
+	info_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	style_scrollbar(info_scroll, true)
+	column.add_child(info_scroll)
+	TouchScroll12.attach(info_scroll)
 	info = make_label("", 10, Color("c8cbe0"))
 	info.custom_minimum_size = Vector2(panel_width, 0)
-	column.add_child(info)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info_scroll.add_child(info)
 	relic_scroll = ScrollContainer.new()
 	relic_scroll.custom_minimum_size = Vector2(panel_width, 92)
 	relic_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -712,6 +728,7 @@ func _ready() -> void:
 	relic_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	style_scrollbar(relic_scroll, true)
 	column.add_child(relic_scroll)
+	TouchScroll12.attach(relic_scroll)
 	relic_list = VBoxContainer.new()
 	relic_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	relic_scroll.add_child(relic_list)
@@ -724,6 +741,7 @@ func _ready() -> void:
 	style_scrollbar(detail_scroll, true)
 	detail_scroll.visible = false
 	column.add_child(detail_scroll)
+	TouchScroll12.attach(detail_scroll)
 	detail_list = VBoxContainer.new()
 	detail_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_scroll.add_child(detail_list)
@@ -1170,6 +1188,20 @@ func apply_touch_layout() -> void:
 	pause_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	pause_button.position = pause_center - pause_size / 2.0
 	pause_button.size = pause_size
+	# batch 28：右上角 HUD 现在是一整列（计数行 + 撤离目标面板），暂停/地图按钮
+	# 统一贴到列的左侧，别再压进面板里；用户自定义的纵向位置保留。
+	var hud_column: Rect2 = (HudLayout12.top_right(get_viewport_rect().size.x)["column"] as Rect2)
+	if HudLayout12.overlaps(Rect2(pause_button.position, pause_size), hud_column):
+		pause_button.position.x = hud_column.position.x - pause_size.x - HudLayout12.GAP
+	pause_button.position.x = maxf(pause_button.position.x, 4.0)
+	pause_button.position.y = maxf(pause_button.position.y, 4.0)
+	if is_instance_valid(map_button):
+		map_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		map_button.size = Vector2(pause_size.x, maxf(28.0, pause_size.y * 0.82))
+		map_button.position = Vector2(pause_button.position.x, pause_button.position.y + pause_button.size.y + HudLayout12.GAP)
+		var extraction_rect: Rect2 = (HudLayout12.top_right(get_viewport_rect().size.x)["extraction"] as Rect2)
+		if HudLayout12.overlaps(Rect2(map_button.position, map_button.size), extraction_rect):
+			map_button.position.x = extraction_rect.position.x - map_button.size.x - HudLayout12.GAP
 	facility_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	facility_button.position = facility_center - facility_size / 2.0
 	facility_button.size = facility_size
@@ -8695,6 +8727,17 @@ func ui_button_style(tint: Color, depth: bool = true, inset: float = 9.0) -> Sty
 
 
 ## 细滚动条：默认主题那根 12 px 的亮灰长条，在 640×360 的弹窗里比内容还显眼。
+## batch 28：正文高度自适应。短文本按内容高，长文本最多占屏幕减去标题/卡片后的余量，
+## 再靠 info_scroll 纵向滚动读完；360 高的手机上结算页不再被上下裁掉。
+func _fit_info_scroll(view_height: float = -1.0) -> void:
+	if not is_instance_valid(info_scroll) or not is_instance_valid(info):
+		return
+	var screen_h := view_height if view_height > 0.0 else get_viewport_rect().size.y
+	var content_h := maxf(14.0, info.get_combined_minimum_size().y)
+	var cap := maxf(72.0, screen_h - 214.0)
+	info_scroll.custom_minimum_size.y = minf(content_h, cap)
+	info_scroll.scroll_vertical = clampi(info_scroll.scroll_vertical, 0, int(maxf(0.0, content_h - cap)))
+
 func style_scrollbar(scroll: ScrollContainer, vertical: bool = true) -> void:
 	var bar: ScrollBar = scroll.get_v_scroll_bar() if vertical else scroll.get_h_scroll_bar()
 	bar.custom_minimum_size = Vector2(3, 0) if vertical else Vector2(0, 3)
@@ -8807,6 +8850,7 @@ func card_style(color: Color, fill: Color) -> StyleBoxFlat:
 	return style
 
 func show_cards(offers: Array) -> void:
+	_fit_info_scroll()
 	if pinned_back_requested:
 		pinned_back_requested = false
 	else:
@@ -9258,9 +9302,19 @@ func draw_hud() -> void:
 	if hero == "":
 		return
 	var width = hud.size.x
+	var center_span: Rect2 = HudLayout12.center_span(width)
 	hud.draw_rect(Rect2(0, 0, width, 4), Color("14182e"))
 	hud.draw_rect(Rect2(0, 0, width * clampf(float(xp) / xp_need, 0.0, 1.0), 4), Color("4de1ff"))
-	panel_shape(Rect2(6, 10, 200, 42))
+	# 左栏面板高度按实际有几行（生命 / 护盾 / 临时生命 / 血液）决定，
+	# 没有护盾时不留下大片空白，有护盾时也不会画到面板外面。
+	var left_panel_h := 42.0
+	if not chest_shields.is_empty():
+		left_panel_h += 12.0
+	if not temp_hearts.is_empty():
+		left_panel_h += 12.0
+	if hero == "semmelweis":
+		left_panel_h += 26.0
+	panel_shape(Rect2(6, 10, 200, left_panel_h))
 	text_at(Vector2(16, 23), "%s  Lv.%d" % [Data.CHARACTERS[hero].name, level], 11)
 	for i in max_hp:
 		hud.draw_rect(Rect2(16 + i * 12, 30, 10, 12), Color("ff5468") if i < hp else Color("3a3f5c"))
@@ -9281,7 +9335,8 @@ func draw_hud() -> void:
 		elif sem_blood >= SEM_BLOOD_MAX:
 			blood_label = "领域就绪"
 		text_at(Vector2(16, 90), blood_label, 9, Color("ffc9d3"))
-	panel_shape(Rect2(width / 2 - 50, 10, 100, 30))
+	var timer_rect := Rect2(center_span.position.x + (center_span.size.x - 100.0) * 0.5, 10, 100, 30)
+	panel_shape(timer_rect)
 	var hud_kind := "elapsed"
 	if mode_id == "challenge":
 		hud_kind = str(ModeRegistry.CHALLENGES[challenge_id].get("hud", "timer"))
@@ -9304,23 +9359,25 @@ func draw_hud() -> void:
 			"medium": ex_color = Color("ffc62e")
 			"high": ex_color = Color("ff875c")
 			"critical": ex_color = Color("ff5468")
-		panel_shape(Rect2(width - 232, 10, 226, 86))
-		text_at(Vector2(width - 220, 22), str(ex_hud.get("label", "")), 10, ex_color)
-		hud.draw_rect(Rect2(width - 220, 40, 204, 8), Color("14182e"))
-		hud.draw_rect(Rect2(width - 220, 40, 204.0 * clampf(float(ex_hud.get("progress", 0.0)), 0.0, 1.0), 8), ex_color)
+		# batch 28：右上角改成一列（计数行 + 目标面板），不再和暂停/地图按钮互相压字。
+		var ex_rect: Rect2 = (HudLayout12.top_right(width)["extraction"] as Rect2)
+		panel_shape(ex_rect)
+		text_at(Vector2(ex_rect.position.x + 12, ex_rect.position.y + 12), str(ex_hud.get("label", "")), 10, ex_color)
+		hud.draw_rect(Rect2(ex_rect.position.x + 12, ex_rect.position.y + 30, ex_rect.size.x - 22, 8), Color("14182e"))
+		hud.draw_rect(Rect2(ex_rect.position.x + 12, ex_rect.position.y + 30, (ex_rect.size.x - 22) * clampf(float(ex_hud.get("progress", 0.0)), 0.0, 1.0), 8), ex_color)
 		var ex_phase := str(ex_hud.get("phase", ""))
 		var ex_detail := "信标就绪" if bool(ex_hud.get("can_start_beacon", false)) else "守点区 %d px" % int(float((extraction_flow.get("rules", {}) as Dictionary).get("hold_radius", 96.0)))
 		if ex_phase == RunContext.PHASE_COUNTDOWN:
 			ex_detail = "撤离倒计时 " + format_time(float(ex_hud.get("countdown_remaining", 0.0)))
-		text_at(Vector2(width - 220, 56), ex_detail, 9, Color("cdd6e6"))
-		text_at(Vector2(width - 220, 70), "主任务：%s · 干扰 %d 次" % ["已完成" if MissionGraph.main_done(extraction_mission) else "未完成", int(ex_hud.get("interrupt_count", 0))], 9, Color("cdd6e6"))
+		text_at(Vector2(ex_rect.position.x + 12, ex_rect.position.y + 46), ex_detail, 9, Color("cdd6e6"))
+		text_at(Vector2(ex_rect.position.x + 12, ex_rect.position.y + 60), "主任务：%s · 干扰 %d 次" % ["已完成" if MissionGraph.main_done(extraction_mission) else "未完成", int(ex_hud.get("interrupt_count", 0))], 9, Color("cdd6e6"))
 		# 城区分区：当前区域名 + 颜色，换区时顶部再给一句「为什么危险」的提示。
 		if city_area_role != "":
-			text_at(Vector2(width - 220, 84), "区域：%s" % city_area_role, 9, city_area_color)
+			text_at(Vector2(ex_rect.position.x + 12, ex_rect.position.y + 74), "区域：%s" % city_area_role, 9, city_area_color)
 		if city_area_banner_left > 0.0 and city_area_hint != "":
 			var banner_alpha := clampf(city_area_banner_left / 0.8, 0.0, 1.0)
-			text_at(Vector2(width / 2 - 160, 54), city_area_role + " · " + city_area_hint, 10,
-				Color(city_area_color, banner_alpha), 320, HORIZONTAL_ALIGNMENT_CENTER)
+			text_at(Vector2(center_span.position.x, 68), city_area_role + " · " + city_area_hint, 9,
+				Color(city_area_color, banner_alpha), center_span.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	var time_text := format_time(time)
 	if hud_kind == "waves":
 		time_text = "第 %d / %d 波" % [maxi(1, challenge_wave), int(ModeRegistry.CHALLENGES[challenge_id].get("waves", 5))]
@@ -9328,15 +9385,15 @@ func draw_hud() -> void:
 		var limit := float(ModeRegistry.CHALLENGES[challenge_id].get("time", 0.0))
 		if limit > 0.0:
 			time_text = format_time(maxf(0.0, limit - time))
-	text_at(Vector2(width / 2 - 50, 32), time_text, 20, Color.WHITE, 100, HORIZONTAL_ALIGNMENT_CENTER)
+	text_at(Vector2(timer_rect.position.x, 32), time_text, 20, Color.WHITE, 100, HORIZONTAL_ALIGNMENT_CENTER)
 	var mode_label = "常规"
 	if mode_id == "infinite": mode_label = "无限·阶段 %d" % (int(time/300.0)+1)
 	elif mode_id == "challenge": mode_label = str(ModeRegistry.CHALLENGES.get(challenge_id, {}).get("name", "挑战"))
 	elif mode_id == "extraction": mode_label = "限时撤离"
 	if mode_id == "challenge" and challenge_id == "crimson_circulation" and crimson_runner != null:
 		mode_label += " · 节点 %d/3" % crimson_runner.active_node_count()
-	text_at(Vector2(width / 2 - 105, 52), mode_label + " · " + str(ModeRegistry.MAPS[map_id].name), 8, Color("c8cbe0"), 210, HORIZONTAL_ALIGNMENT_CENTER)
-	if active_event != "": text_at(Vector2(width/2-110,72),"事件："+str(Catalog.EVENTS[active_event].name)+" · "+str(ceil(event_time))+"s",10,Color("ffc62e"),220,HORIZONTAL_ALIGNMENT_CENTER)
+	text_at(Vector2(center_span.position.x, 52), mode_label + " · " + str(ModeRegistry.MAPS[map_id].name), 8, Color("c8cbe0"), center_span.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	if active_event != "": text_at(Vector2(center_span.position.x,72),"事件："+str(Catalog.EVENTS[active_event].name)+" · "+str(ceil(event_time))+"s",9,Color("ffc62e"),center_span.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 	# §20.4 撤离事件 HUD：名称 + 剩余时间；救援事件额外给进度百分比（不只靠颜色）。
 	if mode_id == "extraction" and ext_event_id != "":
 		var ext_data: Dictionary = Catalog.EXTRACTION_EVENTS.get(ext_event_id, {})
@@ -9344,17 +9401,19 @@ func draw_hud() -> void:
 		var ext_text := "撤离事件：%s · %s" % [str(ext_data.get("name", ext_event_id)), format_time(ext_left)]
 		if ext_event_id == "distress_signal":
 			ext_text = "求救信号 · 救援 %d%% · %s" % [int(clampf(ext_event_progress / 6.0, 0.0, 1.0) * 100.0), format_time(ext_left)]
-		text_at(Vector2(width/2-130, 116), ext_text, 10, Color("ffc62e"), 260, HORIZONTAL_ALIGNMENT_CENTER)
-	if facility_seal_active: text_at(Vector2(width/2-100,112),"封印防守 · "+str(ceil(facility_seal_timer))+"s",10,Color("e8a800"),200,HORIZONTAL_ALIGNMENT_CENTER)
+		text_at(Vector2(center_span.position.x, 116), ext_text, 9, Color("ffc62e"), center_span.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	if facility_seal_active: text_at(Vector2(center_span.position.x,112),"封印防守 · "+str(ceil(facility_seal_timer))+"s",9,Color("e8a800"),center_span.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 	for enemy in enemies:
 		if enemy.get("boss",false):
 			var boss_bar_label := str(enemy.boss_name)
 			if int(enemy.get("weak_nodes", 0)) > 0:
 				boss_bar_label += "  ·  弱点节点 " + str(enemy.get("weak_nodes", 0))
-			hud.draw_rect(Rect2(width/2-100,82,200,6),Color("392b3b")); hud.draw_rect(Rect2(width/2-100,82,200.0*maxf(0.0,enemy.hp/enemy.max_life),6),Color("ef5364")); text_at(Vector2(width/2-100,98),boss_bar_label,9,Color("ffb7c0"),200,HORIZONTAL_ALIGNMENT_CENTER); break
-	panel_shape(Rect2(width - 118, 10, 112, 30))
-	text_at(Vector2(width - 108, 30), "击败  %d" % kills, 14)
-	text_at(Vector2(width - 108, 50), "能量碎片 %d" % energy_fragments, 9, Color("55d9e8"), 108, HORIZONTAL_ALIGNMENT_LEFT)
+			hud.draw_rect(Rect2(center_span.position.x,82,center_span.size.x,6),Color("392b3b")); hud.draw_rect(Rect2(center_span.position.x,82,center_span.size.x*maxf(0.0,enemy.hp/enemy.max_life),6),Color("ef5364")); text_at(Vector2(center_span.position.x,98),boss_bar_label,9,Color("ffb7c0"),center_span.size.x,HORIZONTAL_ALIGNMENT_CENTER); break
+	# batch 28：计数行与目标面板同一列、同宽；击败在左，碎片在下一行，字号分层。
+	var kill_rect: Rect2 = (HudLayout12.top_right(width)["kills"] as Rect2)
+	panel_shape(kill_rect)
+	text_at(Vector2(kill_rect.position.x + 12, kill_rect.position.y + 28), "击败  %d" % kills, 14)
+	text_at(Vector2(kill_rect.position.x + 12, kill_rect.position.y + 42), "能量碎片 %d" % energy_fragments, 9, Color("55d9e8"))
 	# 藏品栏：边框颜色代表状态
 	var index = 0
 	for id in relics:

@@ -58,10 +58,10 @@ const TABLE := {
 	},
 	"jingle_levelup": {
 		"file": "res://assets/audio/sfx/jingle_levelup.ogg",
-		"source": "music-jingles/jingles_NES13.ogg",
-		"cue": "level_up", "priority": 4, "length": 1.07,
+		"source": "music-jingles/jingles_PIZZI06.ogg",
+		"cue": "level_up", "priority": 4, "length": 0.70,
 		"volume_db": -8.0,
-		"desc": "升级提示（芯片音，短、亮，不盖住升级三选一的操作）",
+		"desc": "升级提示（batch 28 由 NES13 芯片音换成拨弦短句：同一条素材包里谱心 680→287 Hz，实机反馈『刺耳』消失）",
 	},
 	"jingle_chest": {
 		"file": "res://assets/audio/sfx/jingle_chest.ogg",

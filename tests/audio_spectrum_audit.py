@@ -34,6 +34,17 @@ WIN = 8192
 
 BGM = ["title", "combat", "extraction", "extraction_hold", "ending"]
 SFX = ["lappland_burst", "lappland_burst_end", "swing"]
+# batch 28：实机一直反馈"高频电子音"，最刺耳的是会反复触发的世界/设施音。
+# 这些文件由 tools/audio_1_2/tame_sfx.py 从归档母带重制，这里同时卡素材侧，
+# 防止以后有人直接塞回原始高亮文件。
+TAMED = [
+    "shot_mage", "shot_smg", "shot_rail", "explode", "level", "pickup",
+    "world_gate_open", "world_gate_close", "fac_power_on", "fac_power_off",
+    "fac_alarm_trigger", "fac_jam_enter", "foe_bomber_arm", "foe_jammer_cast",
+    "fac_terminal_access", "extraction_elite", "world_facility_hum",
+]
+TAMED_HF_MAX = 5.0
+TAMED_CENTROID_MAX = 2600.0
 
 
 def stats(path, win=WIN):
@@ -82,6 +93,19 @@ def main():
             failures.append("%s high-frequency energy %.2f%% >= 20%%" % (name, st["hf"]))
         if st["sec"] > 1.0:
             failures.append("%s length %.2fs > 1.0s (should be a short hit)" % (name, st["sec"]))
+
+    print("--- tamed sfx (batch 28) ---")
+    for name in TAMED:
+        path = os.path.join(SFX_DIR, name + ".ogg")
+        if not os.path.exists(path):
+            failures.append("%s missing" % name)
+            continue
+        st = stats(path, win=4096)
+        print(f"{name:<20s} hf>8k {st['hf']:5.2f}pct  centroid {st['centroid']:4.0f} Hz")
+        if st["hf"] > TAMED_HF_MAX:
+            failures.append("%s high-frequency energy %.2f%% > %.1f%%" % (name, st["hf"], TAMED_HF_MAX))
+        if st["centroid"] > TAMED_CENTROID_MAX:
+            failures.append("%s spectral centroid %.0f Hz > %.0f" % (name, st["centroid"], TAMED_CENTROID_MAX))
 
     print("--- config ---")
     run_audio = open(os.path.join(ROOT, "systems", "run_audio_1_2.gd"), encoding="utf-8").read()
