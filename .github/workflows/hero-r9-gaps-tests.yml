@@ -51,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           log="$(mktemp)"
-          godot --headless --path . --script res://tests/peschta_batch23_regression.gd 2>&1 | tee "$log"
+          godot --headless --path . --script res://tests/peschta_batch23_regression.gd 2>&1 | tee "$log" | tee -a /tmp/ci.log
           grep -q "PESCHTA BATCH23 REGRESSION PASS" "$log"
           if ! bash tests/ci_strict_grep.sh "$log" 'PESCHTA BATCH23 FAILURE:|PESCHTA BATCH23 REGRESSION FAILED:'; then
             echo "1.2 Peschta batch 23 regression reported failures."
@@ -63,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           log="$(mktemp)"
-          godot --headless --path . --script res://tests/peschta_r9_gaps_regression.gd 2>&1 | tee "$log"
+          godot --headless --path . --script res://tests/peschta_r9_gaps_regression.gd 2>&1 | tee "$log" | tee /tmp/ci.log
           grep -q "PESCHTA R9 GAPS REGRESSION PASS" "$log"
           if ! bash tests/ci_strict_grep.sh "$log" 'PESCHTA R9 GAPS FAILURE:|PESCHTA R9 GAPS REGRESSION FAILED:'; then
             echo "1.2 Peschta R9 gap regression reported failures."
