@@ -1,6 +1,7 @@
 name: PixelSurvivor 1.2 Peschta spec gaps
 
-# 佩施塔/拉普兰德专项回归：batch 22 缺口、batch 23 剩余机制、batch 24 的 18 节点与 12 进化。
+# 佩施塔/拉普兰德专项回归：batch 22 缺口、batch 23 剩余机制、batch 24 的 18 节点与 12 进化、
+# batch 25 的真实获取链路 / 战斗边界 / 平衡矩阵。
 # 单独成 workflow，避免把主 validation 流水线继续撑大。
 
 on:
@@ -13,6 +14,9 @@ on:
       - 'tests/peschta_batch24_regression.gd'
       - 'tests/lappland_batch24_regression.gd'
       - 'tests/balance_probe_1_2.gd'
+      - 'tests/hero_acquisition_1_2.gd'
+      - 'tests/combat_boundary_1_2.gd'
+      - 'tests/balance_matrix_1_2.gd'
       - 'systems/lappland_blades.gd'
       - 'systems/peschta_companion.gd'
       - 'core/hero_spec_1_2.gd'
@@ -103,5 +107,41 @@ jobs:
           grep -q "BALANCE PROBE PASS" "$log"
           if ! bash tests/ci_strict_grep.sh "$log" 'BALANCE PROBE FAILURE:|BALANCE PROBE FAILED:'; then
             echo "1.2 balance probe reported failures."
+            exit 1
+          fi
+
+      - name: Run hero acquisition regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          timeout 300s godot --headless --path . --script res://tests/hero_acquisition_1_2.gd 2>&1 | tee "$log"
+          grep -q "HERO ACQUISITION REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'HERO ACQUISITION FAILURE:|HERO ACQUISITION REGRESSION FAILED:'; then
+            echo "1.2 hero acquisition regression reported failures."
+            exit 1
+          fi
+
+      - name: Run combat boundary regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          timeout 300s godot --headless --path . --script res://tests/combat_boundary_1_2.gd 2>&1 | tee "$log"
+          grep -q "COMBAT BOUNDARY REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'COMBAT BOUNDARY FAILURE:|COMBAT BOUNDARY REGRESSION FAILED:'; then
+            echo "1.2 combat boundary regression reported failures."
+            exit 1
+          fi
+
+      - name: Run balance matrix regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          timeout 300s godot --headless --path . --script res://tests/balance_matrix_1_2.gd 2>&1 | tee "$log"
+          grep -q "BALANCE MATRIX PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'BALANCE MATRIX FAILURE:|BALANCE MATRIX FAILED:'; then
+            echo "1.2 balance matrix regression reported failures."
             exit 1
           fi
