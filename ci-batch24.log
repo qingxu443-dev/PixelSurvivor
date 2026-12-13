@@ -1,7 +1,31 @@
 Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
-PESCHTA R9 GAPS REGRESSION PASS (73 assertions)
-WARNING: 4 ObjectDB instances were leaked at exit (run with `--verbose` for details).
-   at: cleanup (core/object/object.cpp:2536)
-ERROR: 2 resources still in use at exit (run with --verbose for details).
-   at: clear (core/io/resource.cpp:822)
+SCRIPT ERROR: Invalid access to property or key 'events' on a base object of type 'Dictionary'.
+          at: try_blood_counter (res://systems/peschta_companion.gd:575)
+          GDScript backtrace (most recent call first):
+              [0] try_blood_counter (res://systems/peschta_companion.gd:575)
+              [1] peschta_release_counter (res://main.gd:3155)
+              [2] _test_behaviour (res://tests/peschta_batch24_regression.gd:162)
+              [3] _spawn_game (res://tests/peschta_batch24_regression.gd:53)
+ERROR: PESCHTA BATCH24 FAILURE: resentment blade hits the focused target
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] expect (res://tests/peschta_batch24_regression.gd:20)
+       [1] _test_behaviour (res://tests/peschta_batch24_regression.gd:163)
+       [2] _spawn_game (res://tests/peschta_batch24_regression.gd:53)
+SCRIPT ERROR: Invalid access to property or key 'events' on a base object of type 'Dictionary'.
+          at: try_grudge_burst (res://systems/peschta_companion.gd:547)
+          GDScript backtrace (most recent call first):
+              [0] try_grudge_burst (res://systems/peschta_companion.gd:547)
+              [1] peschta_release_grudge (res://main.gd:3143)
+              [2] _test_behaviour (res://tests/peschta_batch24_regression.gd:171)
+              [3] _spawn_game (res://tests/peschta_batch24_regression.gd:53)
+ERROR: PESCHTA BATCH24 FAILURE: hundred grudges paints three ring segments
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] expect (res://tests/peschta_batch24_regression.gd:20)
+       [1] _test_behaviour (res://tests/peschta_batch24_regression.gd:172)
+       [2] _spawn_game (res://tests/peschta_batch24_regression.gd:53)
+PESCHTA BATCH24 REGRESSION FAILED: 2
+  - resentment blade hits the focused target
+  - hundred grudges paints three ring segments
