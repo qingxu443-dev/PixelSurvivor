@@ -3,7 +3,7 @@ extends SceneTree
 ## 1.2 数值平衡静态探针：用真实运行时的基础攻击力/生命，乘以规格里的攻击间隔与系数，
 ## 推算两名新英雄对两名 Boss 的理论击杀时长，并检查两者不出现量级差。
 ## 口径：这是数学一致性验证，不能替代真机长局数据，BALANCE_VERIFIED 仍保持 false。
-## batch 24 复跑标记：R9 套件修正后重新跑一次专项 CI。
+## batch 24 复跑标记 2：事件数组容错后重跑专项 CI。
 
 const HeroSpec = preload("res://core/hero_spec_1_2.gd")
 const BossProfiles = preload("res://systems/boss_profiles_1_2.gd")
