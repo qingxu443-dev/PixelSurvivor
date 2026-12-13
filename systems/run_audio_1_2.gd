@@ -37,19 +37,6 @@ const BGM_PROFILES := {
 	"signal_silence": {"track": "extraction", "pitch": 1.0, "start_ratio": 0.62, "loop_ratio": 0.62, "volume_db": -16.0, "mood": "信号静默"}
 }
 
-## 每张地图的环境底噪表（batch 26 起不再由音频导演常驻播放）：
-## 实机反馈“所有模式都有高频电子音”，常驻嗡鸣是主要嫌疑之一。
-## 保留表供 LoopAmbience 就地声源使用，导演不再全模式铺底。
-const AMBIENT_PATHS := {
-	"industrial": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 1.0},
-	"city": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 0.96},
-	"wastes": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 0.88},
-	"rift": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 1.08},
-	"crimson_clinic": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 0.92},
-	"winter_forest": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 0.84},
-	"moon_hunt": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 1.12}
-}
-
 ## 新角色与新敌人的音效键 -> 仓库既有文件。键名表达用途，换素材只改右边。
 const SFX_PATHS_1_2 := {
 	"peschta_form_shift": "res://assets/audio/sfx/world_gate_close.ogg",
@@ -103,13 +90,10 @@ const BGM_KEYS := ["combat", "extraction", "extraction_hold", "title", "ending"]
 
 ## 把一次 play_bgm(id) 解析成具体播放参数。挑战模式会落到逐挑战档案，
 ## 其它模式保持 1.1 行为。返回的 id 用于去重：同一挑战内重复调用不会重启动。
-static func resolve_bgm(id: String, mode_id: String, challenge_id: String, map_id: String) -> Dictionary:
-	var ambient := ambient_profile(map_id)
+static func resolve_bgm(id: String, mode_id: String, challenge_id: String, _map_id: String) -> Dictionary:
 	if id == "combat" and mode_id == "challenge" and BGM_PROFILES.has(challenge_id):
 		var profile: Dictionary = (BGM_PROFILES[challenge_id] as Dictionary).duplicate(true)
 		profile["id"] = "challenge:" + challenge_id
-		profile["ambient"] = str(ambient.get("path", ""))
-		profile["ambient_pitch"] = float(ambient.get("pitch", 1.0))
 		return profile
 	if id == "combat" or id == "extraction":
 		return {
@@ -118,16 +102,12 @@ static func resolve_bgm(id: String, mode_id: String, challenge_id: String, map_i
 			"pitch": 1.0,
 			"start_ratio": 0.0,
 			"loop_ratio": 0.0,
-			"volume_db": -16.0,
-			"ambient": str(ambient.get("path", "")),
-			"ambient_pitch": float(ambient.get("pitch", 1.0))
+			"volume_db": -16.0
 		}
 	if BGM_KEYS.has(id):
-		return {"id": id, "track": id, "pitch": 1.0, "start_ratio": 0.0, "loop_ratio": 0.0, "volume_db": -16.0, "ambient": "", "ambient_pitch": 1.0}
-	return {"id": "", "track": "", "pitch": 1.0, "start_ratio": 0.0, "loop_ratio": 0.0, "volume_db": -16.0, "ambient": "", "ambient_pitch": 1.0}
+		return {"id": id, "track": id, "pitch": 1.0, "start_ratio": 0.0, "loop_ratio": 0.0, "volume_db": -16.0}
+	return {"id": "", "track": "", "pitch": 1.0, "start_ratio": 0.0, "loop_ratio": 0.0, "volume_db": -16.0}
 
-static func ambient_profile(map_id: String) -> Dictionary:
-	return AMBIENT_PATHS.get(map_id, {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 1.0})
 
 static func signature(challenge_id: String) -> String:
 	var p: Dictionary = BGM_PROFILES.get(challenge_id, {})

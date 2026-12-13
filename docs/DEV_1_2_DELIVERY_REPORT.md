@@ -5,6 +5,16 @@
 > 口径原则：**CI 绿 ≠ Android 真机通过 ≠ 可发布**；所有数值均为占位提案，
 > 未冻结前不得当作最终值。
 
+## 口径更新（batch 25 / 26，最新）
+
+本文是**交付内容与批次历史的说明**，不是版本数字的来源。文内 §2、§6 等处的套件数、
+断言数、CI run 号均为**当时批次快照**；当前版本号、提交、门禁覆盖与最新 CI 结论**只以
+[`VERSION.md`](VERSION.md) 为准**，不要再拿本文的数字对外。
+
+截至 `2e000b8`（batch 26）的事实：本地 83 套件全绿；主门禁 62 套件 + 5 项静态审计；
+`Godot validation` #427 与 `Audio spectrum 1.2 gate` #2 均 SUCCESS；
+Android 真机验收仍未执行（清单见 `ANDROID_ACCEPTANCE_1_2_R9.md`，含 P21–P24 音频与新角色项）。
+
 ## 0. 一句话结论
 
 `dev/1.2` 已完成 WP0–WP11，并在其上追加八项交付：**限时撤离模式已接入主流程并可玩**、
@@ -55,7 +65,9 @@ WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗
 
 ## 2. 测试证据
 
-| 项目 | 1.1 基线 | `dev/1.2` 当前 |
+> 下表是 WP0–WP11 收尾时的快照。当前数字见 `VERSION.md`。
+
+| 项目 | 1.1 基线 | `dev/1.2` 当时 |
 |---|---|---|
 | CI Godot 脚本步骤 | 28 | **52**（新增 20 个 1.2 套件；`feedback_mapping_regression` 扩到 452 断言、`facility_catalog_regression` 213 断言、`enemy_roster_regression` 188 断言、`map_layout_1_2_regression` 46 断言） |
 | 本地全量回归 | 28/28 | **52/52 PASS**（Godot 4.7.2 headless，按 workflow 自身 `grep -q` + `ci_strict_grep.sh` 判定；地图接线后复跑 110.9 s） |

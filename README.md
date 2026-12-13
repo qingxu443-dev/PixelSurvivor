@@ -1,5 +1,7 @@
 # PixelSurvivor
 
+> **1.2 开发状态以 [`docs/VERSION.md`](docs/VERSION.md) 为准**。本文其余数字是 1.1 发布基线，不代表 `dev/1.2`。
+
 Godot 4 横屏移动端生存 roguelite。仓库包含完整工程源码、静态审计、自动化回归和版本设计文档。
 
 ## 分支说明

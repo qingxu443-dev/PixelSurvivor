@@ -71,10 +71,8 @@ func _check_bgm_assets() -> void:
 			var win: Array = expect[str(id)]
 			check(bgm_len >= float(win[0]) and bgm_len <= float(win[1]),
 				"bgm not the pack track (%s -> %.2fs, expect %.1f-%.1f)" % [path, bgm_len, float(win[0]), float(win[1])])
-	for map_id in ModeRegistry.MAPS:
-		var ambient: Dictionary = RunAudio.ambient_profile(str(map_id))
-		var path := str(ambient.get("path", ""))
-		check(path != "" and ResourceLoader.exists(path), "missing ambient for " + str(map_id))
+	# batch 26：常驻底噪已删除，环境声只由 main.gd 的 LoopAmbience 按距离触发；
+	# 那条 hum 素材在下面的 sfx_len 时长窗里继续守着，不会悄悄丢文件。
 
 func _check_sfx_assets() -> void:
 	for key in RunAudio.SFX_PATHS_1_2:

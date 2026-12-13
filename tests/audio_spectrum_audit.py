@@ -85,7 +85,7 @@ def main():
 
     print("--- config ---")
     run_audio = open(os.path.join(ROOT, "systems", "run_audio_1_2.gd"), encoding="utf-8").read()
-    block = run_audio[run_audio.index("BGM_PROFILES := {"):run_audio.index("AMBIENT_PATHS")]
+    block = run_audio[run_audio.index("BGM_PROFILES := {"):run_audio.index("const BGM_KEYS")]
     pitches = re.findall(r'"pitch":\s*([0-9.]+)', block)
     print("challenge profiles: %d, pitches: %s" % (len(pitches), ",".join(sorted(set(pitches)))))
     if len(pitches) != 11:

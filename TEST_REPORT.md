@@ -1,5 +1,7 @@
 # 测试报告
 
+> 本报告是 1.1 基线记录（27 套件）。1.2 的套件数、门禁覆盖与最新 CI 结论见 [`docs/VERSION.md`](docs/VERSION.md)。
+
 Last updated: 2026-12-11（1.1，Godot 4.7.2；测试源码 commit `b6f5240`；CI [#48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668) 全部成功）
 
 ## 执行环境

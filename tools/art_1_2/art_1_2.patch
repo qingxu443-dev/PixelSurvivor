@@ -1,34 +1,478 @@
+diff --git a/README.md b/README.md
+index 58460e1..c0e60d5 100644
+--- a/README.md
++++ b/README.md
+@@ -1,5 +1,7 @@
+ # PixelSurvivor
+ 
++> **1.2 开发状态以 [`docs/VERSION.md`](docs/VERSION.md) 为准**。本文其余数字是 1.1 发布基线，不代表 `dev/1.2`。
++
+ Godot 4 横屏移动端生存 roguelite。仓库包含完整工程源码、静态审计、自动化回归和版本设计文档。
+ 
+ ## 分支说明
+diff --git a/TEST_REPORT.md b/TEST_REPORT.md
+index c75be45..14ae5dd 100644
+--- a/TEST_REPORT.md
++++ b/TEST_REPORT.md
+@@ -1,5 +1,7 @@
+ # 测试报告
+ 
++> 本报告是 1.1 基线记录（27 套件）。1.2 的套件数、门禁覆盖与最新 CI 结论见 [`docs/VERSION.md`](docs/VERSION.md)。
++
+ Last updated: 2026-12-11（1.1，Godot 4.7.2；测试源码 commit `b6f5240`；CI [#48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668) 全部成功）
+ 
+ ## 执行环境
+diff --git a/docs/ANDROID_ACCEPTANCE_1_2_R9.md b/docs/ANDROID_ACCEPTANCE_1_2_R9.md
+index f708eb1..7103e7a 100644
+--- a/docs/ANDROID_ACCEPTANCE_1_2_R9.md
++++ b/docs/ANDROID_ACCEPTANCE_1_2_R9.md
+@@ -7,11 +7,11 @@
+ 
+ | 项 | 值 |
+ | --- | --- |
+-| 测试源码 commit | batch 25 提交（见 `docs/VERSION.md` 与 `docs/AUDIT_1_2_BATCH25.md`；勿用旧 batch 20 的 `fdf5b72`） |
++| 测试源码 commit | **batch 26**：`2e000b8`（见 `docs/VERSION.md`；勿用 batch 25 及更早产物） |
+ | 包名 | `com.qingxu443.pixelsurvivor` |
+ | 版本 / versionCode | 1.2 / 待填 |
+ | 引擎 | Godot 4.7.2.stable |
+-| 构建来源 | 对 batch 25 HEAD 重新运行的 `godot-validation`，取同一次的 `android-debug-export` job（artifact：`PixelSurvivor-1.2-Android-debug`）。旧 #411 产物不能用于本轮验收 |
++| 构建来源 | `Godot validation` **#427**（commit `2e000b8`）的 `android-debug-export` job，artifact：`PixelSurvivor-1.2-Android-debug`。batch 26 之前的包仍带旧 BGM/常驻底噪，**不能**用于音频验收 |
+ | APK SHA-256 | 待填（`certutil -hashfile PixelSurvivor-debug.apk SHA256`） |
+ | 签名 | CI 临时 debug keystore（非正式 release key） |
+ | 设备型号 / Android 版本 | 待填 |
+@@ -30,7 +30,7 @@
+ | 3 | 横屏布局 | 主菜单、角色选择、设置、档案页全部完整可见 | 待填 |
+ | 4 | 触控与热区 | 摇杆、技能、暂停、集火点击均不误触、不穿透 | 待填 |
+ | 5 | 滚动与返回 | 挑战列表、规则页可滑动到底；返回键行为一致 | 待填 |
+-| 6 | 音频 | 无爆音、无高频电子音、切后台自动暂停、回前台恢复 | 待填 |
++| 6 | 音频 | 无爆音、无高频电子音（细则见 P21）、切后台自动暂停、回前台恢复 | 待填 |
+ | 7 | 振动 | 受击/释放有反馈，可在设置关闭 | 待填 |
+ | 8 | 后台恢复 | 切后台 1 分钟回来，局面、计时、资源不重置也不快进 | 待填 |
+ | 9 | 帧率 | 中高密度敌群不低于项目既定下限（记录实测值） | 待填（写 FPS） |
+@@ -153,3 +153,45 @@
+ 
+ > 自动化侧的对应证据：`tests/hero_acquisition_1_2.gd`（144）、`tests/combat_boundary_1_2.gd`（158）、
+ > `tests/balance_matrix_1_2.gd`（60）。真机不通过时，先看这三套件是否已覆盖该路径，再决定补测试还是修代码。
++
++### 7.6 音频（P21，batch 26 新增）
++
++判定口径：**“高频电子音”指持续、尖锐、像机器啸叫/电流声的听感**，不是芯片音乐的方波音色本身。
++每项都要写“听到/没听到”，听到时记录模式、关卡、音量档位、扬声器还是耳机。
++
++| # | 项目 | 通过标准 | 结果 |
++| --- | --- | --- | --- |
++| P21-1 | 主菜单与准备界面 | 仅标题曲循环，无人声、无啸叫、无持续嗡鸣 | 待填 |
++| P21-2 | 生存 / 无限模式 | 只有 BGM；靠近设施才有低频运转声，离开即淡出；无 24 小时不断的机器嗡鸣 | 待填 |
++| P21-3 | 普通撤离 | BGM 正常；撤离阶段切换不爆音、不叠两层音乐 | 待填 |
++| P21-4 | 11 个挑战逐关 | 每关进入后 5 秒内音乐稳定；**相邻关卡不应听起来是同一段**；无升调造成的尖锐感 | 待填（逐关记 1–11） |
++| P21-5 | 拉普兰德技能 | 刃击/刃爆/收刃不刺耳；连续释放 10 次不出现叠加爆音 | 待填 |
++| P21-6 | 切后台 / 通知打断 | 音频自动暂停，回前台从原位置继续，不重启、不叠加 | 待填 |
++| P21-7 | 设置里的音效/音乐开关 | 关掉后立即静音；重新打开不需要重进关卡 | 待填 |
++| P21-8 | 扬声器与耳机 | 两种输出都不出现破音、电流声、单边声道 | 待填 |
++
++### 7.7 新角色音效（P22）
++
++| # | 项目 | 通过标准 | 结果 |
++| --- | --- | --- | --- |
++| P22-1 | 佩施塔形态切换 | 三种形态切换各有可区分音效，不静音、不串成同一音 | 待填 |
++| P22-2 | 诱饵 / 印记 | 释放诱饵、挂上猎印各有独立音效，冷却中重复点击不叠加 | 待填 |
++| P22-3 | 终局 / 遗恨 / 倒地 / 召回 | 四个关键事件音效都能听到，音量不压过 BGM | 待填 |
++| P22-4 | 拉普兰德集火与觉醒 | 集火切换、觉醒触发都有反馈；觉醒音效不刺耳 | 待填 |
++| P22-5 | 新敌人与 Boss | 无人机接近、Boss 登场/转阶段有独立音效，不与小怪混同 | 待填 |
++
++### 7.8 召唤物显示回归（P23）
++
++| # | 项目 | 通过标准 | 结果 |
++| --- | --- | --- | --- |
++| P23-1 | 佩施塔伙伴独立渲染 | 伙伴始终作为独立单位显示，不叠在角色贴图上、不丢帧 | 待填 |
++| P23-2 | 三形态外观 | 形态切换后外观立即变化，不残留上一形态 | 待填 |
++| P23-3 | 高密度同屏 | 伙伴 + 群刃 + 敌群同屏时不闪烁、不被错误裁剪 | 待填 |
++
++### 7.9 音频并发与性能（P24）
++
++| # | 项目 | 通过标准 | 结果 |
++| --- | --- | --- | --- |
++| P24-1 | 高密度战斗 | 大量音效同帧触发时不破音、不卡顿（记录 FPS 与是否有爆音） | 待填 |
++| P24-2 | 连续 30 分钟音频 | 长局后 BGM 不漂移、不静音、不出现越来越多层叠音 | 待填 |
++| P24-3 | 低电量 / 省电模式 | 系统降频时音频不明显卡顿或变调 | 待填 |
+diff --git a/docs/AUDIT_1_2_RUNTIME_BATCH26.md b/docs/AUDIT_1_2_RUNTIME_BATCH26.md
+new file mode 100644
+index 0000000..c6433b5
+--- /dev/null
++++ b/docs/AUDIT_1_2_RUNTIME_BATCH26.md
+@@ -0,0 +1,55 @@
++# batch 26 收尾：运行时审计与文档统一
++
++审计对象：`dev/1.2` @ `2e000b8`（batch 26 音频修复落地后）。
++目的：确认 batch 25/26 之后没有留下“改了一半”的运行时问题，并把 1.2 的版本口径收成一套。
++
++## 1. 代码侧审计结论
++
++| # | 检查 | 做法 | 结论 |
++|---|---|---|---|
++| A26-01 | 删除常驻底噪后的残留引用 | 全仓 `grep _ambient / _start_ambient / _stop_ambient / AmbientLoop / _sync_pause`（排除审计脚本） | 零命中 |
++| A26-02 | 失效的底噪配置 | `run_audio_1_2.gd` 的 `AMBIENT_PATHS`、`ambient_profile()`、`resolve_bgm()` 里的 `ambient*` 字段已无调用方 | **已删除**（含 7 张地图表与默认回退），避免后续误接 |
++| A26-03 | 共享音效流被置循环 | `main.gd::_setup_ambience()` | 已改为先 `duplicate()` 再 `loop=true`；`audio_spectrum_audit.py` 静态卡住这一行 |
++| A26-04 | 挑战 BGM 移调 | 11 条 `BGM_PROFILES` | pitch 全为 1.0；`_play_profile` clamp 0.99–1.01 |
++| A26-05 | 频谱门禁自身 | 删除 `AMBIENT_PATHS` 后，审计脚本仍按该字符串切片 | **发现并修复**：切到 `const BGM_KEYS`；否则 CI 会 `ValueError` 直接红 |
++| A26-06 | 测试口径同步 | `tests/audio_1_2_regression.gd` 仍校验环保噪文件存在 | 改为注释说明（hum 时长窗由 `sfx_len` 继续守着） |
++
++其余运行时面（冷却、索敌、死亡判定、撤离幂等、存档往返）由 batch 25 的三套件覆盖，本轮全量复跑未见回归。
++
++## 2. 本地验证
++
++| 项 | 结果 |
++|---|---|
++| Godot 全量套件 | **83/83 PASS** |
++| `source_audit` | PASS |
++| `regression_audit` | 153/153 PASS |
++| `gdscript_sanity` | PASS（168 文件） |
++| `upgrade_audit` | PASS |
++| `asset_integrity_audit` | 15 项 PASS |
++| `audio_spectrum_audit` | PASS（五首 BGM >8 kHz 全 0.00%，谱心 95–219 Hz） |
++
++## 3. 文档统一
++
++此前 1.2 的门禁数字散落在 VERSION / CHECKLIST / DEV 报告 / 音频文档里，同时存在
++“68 脚本 + 5 审计”“83 套件”“51/51”“66 个”等不同说法。本轮收敛为：
++
++- `docs/VERSION.md` 重写为**唯一口径**：版本 1.2/code 3、`dev/1.2`、本地 83 套件、
++  主门禁 62 套件 + 5 项静态审计、专项门禁逐项列表、最新 CI 结论、验收状态与阻塞项；
++  1.1 降为“已发布基线（历史）”。
++- `docs/CHECKLIST_1_2_STATUS.md`：P0-01 的自动化证据改为 #427 / 频谱门禁 #2，不再写旧 run 号。
++- `docs/DEV_1_2_DELIVERY_REPORT.md`：顶部加“口径更新”，明确本文数字为批次快照，版本数字只看 VERSION。
++- `README.md` / `TEST_REPORT.md`：顶部各加一行指引，声明自身是 1.1 基线。
++- `docs/ANDROID_ACCEPTANCE_1_2_R9.md`：构建信息改为 batch 26 的 #427；新增 P21–P24。
++
++## 4. 真机验收新增项（摘要）
++
++| 组 | 覆盖 |
++|---|---|
++| P21 音频（8 项） | 主菜单/生存/撤离/11 挑战逐关/拉普兰德技能/切后台/开关/扬声器与耳机；明确“高频电子音”的判定口径 |
++| P22 新角色音效（5 项） | 佩施塔形态切换、诱饵印记、终局遗恨召回、拉普兰德集火觉醒、新敌人与 Boss |
++| P23 召唤物显示回归（3 项） | 独立渲染、三形态外观、高密度同屏 |
++| P24 音频并发与性能（3 项） | 同帧大量音效、30 分钟长局、低电量降频 |
++
++## 5. 仍未完成（不写代码能解决）
++
++Android 真机安装与逐项记录、实机平衡（`BALANCE_VERIFIED=false`）、Release 签名 Secrets。
 diff --git a/docs/CHECKLIST_1_2_STATUS.md b/docs/CHECKLIST_1_2_STATUS.md
-index 8397200..bec39d4 100644
+index bec39d4..c94a3da 100644
 --- a/docs/CHECKLIST_1_2_STATUS.md
 +++ b/docs/CHECKLIST_1_2_STATUS.md
-@@ -135,3 +135,14 @@
- 6. 溢出伤害只按剩余生命计入统计；尸体不再吃伤害。
- 7. 撤离奖励在同一 run 内只能领取一次；战斗行为不得增加携带资源。
- 8. 满构筑 Boss 击杀时间低于 22 秒必须回报，作为调参依据。
+@@ -1,7 +1,7 @@
+ # PixelSurvivor 1.2 收尾总清单 · 逐项执行状态
+ 
+ 对照文档：《PixelSurvivor 1.2 版本收尾总清单｜未完成事项、角色强化与最终验收》
+-本文件状态基准：`dev/1.2` 本轮提交（见文末「提交与 CI」）。
++本文件状态基准：`dev/1.2`（版本与门禁口径统一以 `docs/VERSION.md` 为准，本文不再单独记测试数量）。
+ 状态用词沿用该文档 §0：**已有代码 / 已接入但待验证 / 待补完 / 待实测待平衡 / 自动化通过 / Android 真机通过 / 已发布**。
+ 
+ > 结论先说：**本轮把能在代码与自动化层面收口的项全部做完了**（P0-02、P1-02、P2-02，以及 P1-01 的代码侧表现、P2-04 的构建链路）。剩下没有一项是「写代码就能过」的：真机验收（P0-01、P0-03/04/05 的真机部分、P1-03/P1-04 的画面确认）、实机平衡（§5）、签名发布（需要你的 keystore）。因此版本状态仍是 **「候选版本待验收」**，不是「1.2 已完成」。
+@@ -10,7 +10,7 @@
+ 
+ | 项 | 状态 | 证据 | 还缺什么 |
+ | --- | --- | --- | --- |
+-| P0-01 Android 真机完整验收 | **待真机** | 自动化：全量 68 个 Godot 测试脚本 + 5 项 Python 审计的 CI（含 Debug APK 导出；godot-validation #397、audio-1-2-tests #6 均 SUCCESS） | 真机安装、冷启动全流程、双角色操作、两张撤离图、30 分钟长局、触控/遮挡/窄屏；按附录表逐项记录 |
++| P0-01 Android 真机完整验收 | **待真机** | 自动化：本地 83 套件全绿；`Godot validation` #427 SUCCESS（含 Debug APK 导出）、`Audio spectrum 1.2 gate` #2 SUCCESS（均在 `2e000b8`） | 真机安装、冷启动全流程、双角色操作、两张撤离图、30 分钟长局、触控/遮挡/窄屏；音频按 P21–P24 逐项记录 |
+ | P0-02 数值基线冻结 | **自动化通过**（平衡未测） | `data/numbers_1_2.gd`（36 条）、`docs/NUMBERS_1_2_BASELINE.md`、`tests/numbers_baseline_1_2_regression.gd`（214 断言）；8 个模块 `PLACEHOLDER=false` + `FREEZE_TAG` | 实机平衡数据（`BALANCE_VERIFIED=false`），击杀时长/撤离成功率/资源净收益 |
+ | P0-03 佩施塔实战验收与平衡 | **自动化通过**（真机待验，batch 14 补上旅伴世界内绘制） | 三形态主动切换、召回/终曲/百怨按钮、休眠 15 s 兜底、音效事件、`hero_spec_1_2` / `hero_pipeline_1_2` / `trial_*` 回归 | 真机：镜头缩放/特效密集下伙伴可见性；三档构筑（裸装/标准/高协同）对照数据 |
+ | P0-04 拉普兰德实战验收与平衡 | **自动化通过**（真机待验） | 四刃常驻相位、手动集火（触屏 + F）、目标失效回退、主动群刃 + 就绪/禁用 HUD、`lappland_focus_regression` | 真机：四刃辨识度、集火点选精度、`shot_mage` 与刃痕命中音叠音确认；三档 DPS 记录 |
+diff --git a/docs/DEV_1_2_DELIVERY_REPORT.md b/docs/DEV_1_2_DELIVERY_REPORT.md
+index 28565d0..b0fcf58 100644
+--- a/docs/DEV_1_2_DELIVERY_REPORT.md
++++ b/docs/DEV_1_2_DELIVERY_REPORT.md
+@@ -5,6 +5,16 @@
+ > 口径原则：**CI 绿 ≠ Android 真机通过 ≠ 可发布**；所有数值均为占位提案，
+ > 未冻结前不得当作最终值。
+ 
++## 口径更新（batch 25 / 26，最新）
 +
-+## batch 26：音频刺耳返工（2026-12-13）
++本文是**交付内容与批次历史的说明**，不是版本数字的来源。文内 §2、§6 等处的套件数、
++断言数、CI run 号均为**当时批次快照**；当前版本号、提交、门禁覆盖与最新 CI 结论**只以
++[`VERSION.md`](VERSION.md) 为准**，不要再拿本文的数字对外。
 +
-+| 项 | 状态 | 证据 |
-+| --- | --- | --- |
-+| 全模式常驻设施嗡鸣（B26-01） | 已修 | `systems/run_audio_director.gd` 删除 `_ambient` 与 `_start_ambient`；环境声只留 `main.gd::LoopAmbience`（按距离） |
-+| 挑战 BGM 升调（B26-02） | 已修 | 11 条 `BGM_PROFILES` 的 pitch 固定 1.0；`_play_profile` clamp 0.99–1.01 |
-+| 共享音效流被置循环（B26-03） | 已修 | `_setup_ambience()` 先 `duplicate()` 再 `loop=true` |
-+| BGM 母带降高频 | 已完成 | `tools/audio_1_2/tame_bgm.py`；五首 >8 kHz 全部归零、2–6.5 kHz 约减半 |
-+| 频谱门禁 | 已加 | `tests/audio_spectrum_audit.py` + `.github/workflows/audio-spectrum-1-2.yml` |
-+| 真机听感确认 | 待用户 | 必须用本轮之后构建的 APK；旧包仍带 batch 13 前的合成曲 |
++截至 `2e000b8`（batch 26）的事实：本地 83 套件全绿；主门禁 62 套件 + 5 项静态审计；
++`Godot validation` #427 与 `Audio spectrum 1.2 gate` #2 均 SUCCESS；
++Android 真机验收仍未执行（清单见 `ANDROID_ACCEPTANCE_1_2_R9.md`，含 P21–P24 音频与新角色项）。
++
+ ## 0. 一句话结论
+ 
+ `dev/1.2` 已完成 WP0–WP11，并在其上追加八项交付：**限时撤离模式已接入主流程并可玩**、
+@@ -55,7 +65,9 @@ WP11 的提交信息内含完整修改文件清单、测试命令与结果、遗
+ 
+ ## 2. 测试证据
+ 
+-| 项目 | 1.1 基线 | `dev/1.2` 当前 |
++> 下表是 WP0–WP11 收尾时的快照。当前数字见 `VERSION.md`。
++
++| 项目 | 1.1 基线 | `dev/1.2` 当时 |
+ |---|---|---|
+ | CI Godot 脚本步骤 | 28 | **52**（新增 20 个 1.2 套件；`feedback_mapping_regression` 扩到 452 断言、`facility_catalog_regression` 213 断言、`enemy_roster_regression` 188 断言、`map_layout_1_2_regression` 46 断言） |
+ | 本地全量回归 | 28/28 | **52/52 PASS**（Godot 4.7.2 headless，按 workflow 自身 `grep -q` + `ci_strict_grep.sh` 判定；地图接线后复跑 110.9 s） |
 diff --git a/docs/VERSION.md b/docs/VERSION.md
-index 7dc88bf..33c079a 100644
+index 33c079a..6c90fc1 100644
 --- a/docs/VERSION.md
 +++ b/docs/VERSION.md
-@@ -98,3 +98,10 @@ Last updated: 2026-12-13
- 1. 版本号与 commit 以本文为准；引擎版本以 CI 配置与本地复验为准。
- 2. `source-recovered / statically audited / headless green` ≠ `Android-exported / real-device tested / release-ready`。
- 3. 本文随版本更新；改版本号须同步 `export_presets.cfg` 的 `version/*` 与本文表格。
+@@ -1,107 +1,81 @@
+ # 版本说明
+ 
+-Last updated: 2026-12-13
+-
+-本文是当前版本的**唯一权威版本信息源**：版本号、引擎版本、分支/commit、CI 门禁与验收结论都以这里为准。
+-其他文档引用版本信息时应指向本文，避免各处数字不一致。
+-
+-## 当前开发版本（1.2）
+-
+-| 项 | 值 | 依据 |
+-|---|---|---|
+-| 版本号 / 代码 | **1.2 / 3** | `export_presets.cfg`（`version/name="1.2"`、`version/code=3`）；`tests/*` 有版本断言 |
+-| 开发分支 | `dev/1.2`（从 `dev/1.0` @ `1eee928` 拉出） | **已在远端**；HEAD 以 `git rev-parse dev/1.2` 为准 |
+-| CI 门禁 | `.github/workflows/godot-validation.yml` | Godot job **68 个测试脚本** + 5 项 Python 静态审计；角色专项 `hero-r9-gaps-tests.yml`（9 个套件，含 batch 25 的获取链路 / 战斗边界 / 平衡矩阵）；表现层另有 `presentation-1-2-check.yml`，美术落地 `art-land-1-2.yml`，音频专项 `audio-1-2-tests.yml`（4 个套件，含 jingle 回归）。仓库本地共 **83 个** GDScript 套件 |
+-| 状态 | **候选版本 待验收** | 自动化全绿；Android 真机验收、实机平衡（`BALANCE_VERIFIED=false`）、Release 签名未做 |
+-| 发布 | 未发布、未合 `main` | `android-release.yml` 缺 keystore Secrets 会直接失败（设计如此） |
+-
+-> batch 25：新增 `tests/hero_acquisition_1_2.gd`、`tests/combat_boundary_1_2.gd`、`tests/balance_matrix_1_2.gd`，
+-> 并把「真实获取链路」写入正式验收标准；审计结论见 `docs/AUDIT_1_2_BATCH25.md`。
+->
+-> 1.2 音频已收口：音效 / 循环底噪 / 逐挑战 BGM / 短乐句 jingle 全部入库并接线，说明见
+-> `docs/AUDIO_1_2_JINGLES.md`。1.2 未完成项与证据见 `docs/CHECKLIST_1_2_STATUS.md`、`docs/DEV_1_2_DELIVERY_REPORT.md`；
+-> 本文下面的「当前版本」一节描述的是**已发布的 1.1 基线**，不要拿它当 1.2 的口径。
+-
+-## 当前版本
+-
+-| 项 | 值 | 依据 |
+-|---|---|---|
+-| 版本号 | **1.1** | `export_presets.cfg` `version/name="1.1"` |
+-| 版本代码 | **2** | `export_presets.cfg` `version/code=2`（每次发布递增；1.0 为 code 1） |
+-| 项目名 | PixelSurvivor | `project.godot` `config/name` |
+-| Godot 引擎 | **4.7.2.stable** | CI `setup-godot@v2` 固定 4.7.2；本地复验同为 4.7.2 |
+-| 开发分支 | `dev/1.0` | 全部 1.1 改动与 CI 门禁所在分支 |
+-| 当前 HEAD | 以 `git rev-parse dev/1.0` 为准（本文档随版本更新，不写死会前进的 SHA） | 当前 1.1 Android 构建与 27 套件门禁验证的源码提交为 `b6f5240`；本次文档同步提交会继续推进 HEAD |
+-| CI 门禁 | `.github/workflows/godot-validation.yml` | Godot job 38 步骤（27 套件 + 主题审计探针 + 5 静态审计）；Android debug export job 14 步骤 |
+-| CI 结果 | [#48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668) `success`：Godot 38/38、Android 14/14 | 2026-12-11；测试源码 commit `b6f5240` |
+-| Android 测试包 | [PixelSurvivor-1.1-Android-debug](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668/artifacts/16483599956) | Debug APK，包名 `com.qingxu443.pixelsurvivor`，version 1.1/code 2；SHA-256 `7ae61dff068f12ea5d8273b4d7d7d9006bfeeccb360424caf2aa7eee88a750b7`；artifact 保留至 2027-01-10 |
++Last updated: 2026-12-13（batch 26）
+ 
+-## 分支状态
++本文是**唯一权威版本口径**：版本号、引擎版本、分支、门禁覆盖、CI 结论、验收状态都只在这里写一次。
++其他文档一律引用本文，不再各自维护一套数字；历史批次文档里出现的旧数字是**当时快照**，不作为当前口径。
+ 
+-| 分支 | 最新 commit | 说明 |
+-|---|---|---|
+-| `dev/1.0` | 当前 HEAD 以 `git rev-parse` 为准；测试源码 commit `b6f5240` | 开发主线，1.1 全部改动、27 套件 CI 与 Android debug 构建；未合并 `main` |
+-| `dev/1.2` | 以 `git rev-parse dev/1.2` 为准 | 1.2 全部改动（WP0–WP11 + 表现层批次）；**已在远端**，门禁为 68 个 Godot 脚本 + 5 项静态审计；未合 `main`，详见 `docs/DEV_1_2_DELIVERY_REPORT.md` |
+-| `main` | `57776f1` | 默认分支，停在 1.0 发布状态；**尚未同步 1.1**，与 `dev/1.0` 内容不同 |
+-| `ci-1.1-workflow` | `45a4a4e` | 原本地 CI 分支，2 个门禁提交已 cherry-pick 进 `dev/1.0` |
++## 1.2 当前口径
+ 
+-> `main` 与 `dev/1.0` 是**分叉**关系，不是简单落后：自 `643e415` 分开后，
+-> `dev/1.0` 独有 40 个提交、`main` 独有 15 个提交，diff 涉及 **318 个文件**；
+-> 直接合并会产生 8 个冲突文件（含 `.github/workflows/godot-validation.yml`、
+-> `main.gd`、`export_presets.cfg`），不可声称"内容一致"。
+-> 发布时须由 `dev/1.0` 显式同步到 `main`，本次尚未执行。
++| 项 | 值 |
++|---|---|
++| 版本号 / 代码 | **1.2 / 3**（`export_presets.cfg`；测试有版本断言） |
++| 引擎 | **Godot 4.7.2.stable**（CI `setup-godot@v2` 固定，本地复验一致） |
++| 分支 | `dev/1.2`（远端已存在；未合 `main`） |
++| 当前提交 | **`2e000b8`**（batch 26 音频修复落地后的审计快照；HEAD 会前进，权威值以 `git rev-parse dev/1.2` 为准） |
++| 本地全量套件 | **83 个 GDScript 套件**（`for f in tests/*.gd` 全跑） |
++| 主门禁 | `godot-validation.yml`：**62 个显式套件步骤** + 内容/主题/VFX 探针 + **5 项 Python 静态审计**（source / regression / gdscript_sanity / upgrade / asset_integrity）；另有 Android debug APK 导出 job |
++| 专项门禁 | `hero-r9-gaps-tests.yml` 8 套件；`audio-1-2-tests.yml` 4 套件；`presentation-1-2-check.yml` 5 套件；`audio-spectrum-1-2.yml` 1 项频谱审计；`art-land-1-2.yml` 资源落地 |
++| 最新 CI 结论 | `PixelSurvivor Godot validation` **#427 SUCCESS**；`Audio spectrum 1.2 gate` **#2 SUCCESS**（均在 `2e000b8`） |
++| 状态 | **候选版本 待验收** |
++| 未完成（阻塞发版） | Android 真机验收（含音频与新角色听感，见 `ANDROID_ACCEPTANCE_1_2_R9.md`）；实机平衡 `BALANCE_VERIFIED=false`；Release keystore Secrets |
++| 发布状态 | 未发布、未合 `main`；`android-release.yml` 缺 Secrets 会明确失败（设计如此） |
 +
-+## batch 26 音频修订（2026-12-13）
++## 文档分工
 +
-+- 移除全模式常驻设施嗡鸣，取消挑战 BGM 移调，修掉共享音效流被置循环的串音。
-+- 五首 BGM 重新母带：2.4 kHz 架式 -6 dB、3.2 kHz 峰值 -4 dB、6.5 kHz 低通、RMS -19 dBFS。
-+- 新增 `tests/audio_spectrum_audit.py` 与 `Audio spectrum 1.2 gate` 工作流。
-+- Godot 套件仍为 83 个，本地 83/83 PASS；静态审计新增频谱一项。
++| 文档 | 只负责 |
++|---|---|
++| `VERSION.md`（本文） | 版本号、提交、门禁覆盖、CI 结论、验收状态 |
++| `CHECKLIST_1_2_STATUS.md` | 1.2 剩余项与逐项状态 |
++| `DEV_1_2_DELIVERY_REPORT.md` | 已交付内容与逐批实现说明 |
++| `ANDROID_ACCEPTANCE_1_2_R9.md` | 真机验收步骤与判定标准 |
++| `AUDIT_1_2_BATCH25.md` / `AUDIT_1_2_BATCH26.md` | 各批次审计证据与结论 |
++| `AUDIO_1_2_*.md`、`ART_1_2_*.md` | 资产来源、母带、门禁细节 |
+ 
+-## 1.0 → 1.1 变更摘要
++## 已发布基线：1.1（历史，不作 1.2 口径）
+ 
+-| 领域 | 1.1 变更 |
++| 项 | 值 |
+ |---|---|
+-| 音频 | 统一音频管理（Music/SFX/UI 三总线、音量↔dB、静音记忆、节流、按 key 并发、优先级抢占、淡入淡出、异常值 sanitize、设置持久化）；新增独立 UI 音量；吸取经验音改为 100 ms 合成短音 |
+-| UI | Pixel UI Sci-Fi Free 暖金派生主题设为全局默认（`project_global.tres`，CJK 安全）；角色图鉴重做；卡高按换行自适应；`UI_VISUAL_SPEC.md` 固化规范 |
+-| 素材 | 17 音效 + 3 BGM + 7 UI 贴图接入、缺失静默降级；来源与授权入档；crisp 木纹包评估后不接入；113 引用零缺失的完整性审计 |
+-| 平衡 | 塞梅尔维斯两轮加强（叠层提速、每级收益、领域外清群、余血）；引力使控制转伤害 + 骑士/相位补强；难度倍率未动 |
+-| 角色动画 | 七角色各六帧动作表（待机/呼吸/攻击/技能/受击/行走），攻击与技能不再静态贴图 |
+-| 文本 | `data/skill_text.gd` 单一文案源，42 分支 × 0–9 级描述与实现对齐；彻查并修复 3 处"纸面升级" |
+-| CI | 引擎 4.4.1 → 4.7.2；27 个 Godot 套件 + 主题审计探针 + 5 静态审计；Android SDK/模板自动配置、debug APK 签名与 Manifest 校验；最新 #48709231668 两个 job 全绿 |
+-| 版本 | `version/name=1.1`、`version/code=2`；进度对照/README/测试报告/素材与状态文档同步到 12-11 事实 |
+-
+-## 1.1 → 1.2 开发中（`dev/1.2`）
+-
+-> **1.2 的 `version/*` 已冻结为 `1.2` / `code 3`，但它仍在开发分支上：未发布、未合 `main`。**
+-> `main` 停在 1.0 发布状态，1.1 也未回灌。完成定义与未交付项见
+-> [DEV_1_2_DELIVERY_REPORT.md](DEV_1_2_DELIVERY_REPORT.md)，当前状态见
+-> [CHECKLIST_1_2_STATUS.md](CHECKLIST_1_2_STATUS.md)。
+-
+-| 领域 | 1.2 已交付（`dev/1.2`） |
++| 版本 | 1.1 / code 2 |
++| 分支 / 提交 | `dev/1.0`，测试源码 `b6f5240` |
++| 门禁 | 27 个 Godot 套件 + 主题审计探针 + 5 项静态审计（Godot job 38 步骤） |
++| CI | [#48709231668](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668) `success`（2026-12-11） |
++| Android | [debug APK](https://github.com/qingxu443-dev/PixelSurvivor/actions/runs/48709231668/artifacts/16483599956)，version 1.1 / code 2 |
++
++## 分支状态
++
++| 分支 | 说明 |
+ |---|---|
+-| 数据契约 | `core/run_context.gd`、`core/reward_snapshot.gd`（`run_id + reward_id` 复合去重键）、`core/challenge_definition.gd`、`core/extraction_rules.gd` |
+-| 地图 | `systems/map_chunks.gd`（模块库 + 连接器）、`systems/map_generator.gd`（固定种子 + 生成后验证）、`systems/map_navigation.gd`（语义网格 BFS 可达性与动态障碍） |
+-| 撤离 | `systems/mission_graph.gd`（任务图 + 软锁保护）、`systems/extraction_flow.gd`（六阶段状态机 + HUD 数据 + 幂等结算）、`systems/encounter_director.gd`（精英原型 + Boss 弱点阶段） |
+-| 角色 | `core/hero_spec_1_2.gd`（佩施塔 6 分支/18 节点/12 互斥进化 + 唯一伙伴三形态；拉普兰德沿用项目无封顶成长 + 四刃集火）、`core/challenge_framework.gd`（通用解锁挑战框架） |
+-| 奖励与存档 | `systems/reward_ledger.gd`（藏品无上限 / 10 秒护盾兜底 / 承伤顺序守卫）、`core/save_migration_1_2.gd`（加法式迁移，可逆幂等） |
+-| 素材 | `core/extraction_feedback.gd` 事件映射（16 类事件 → 音效/图标/既有 VFX）；11 关独立战斗 BGM（逐挑战四元组）、12 条新角色音效、设施与敌人音效接入；BGM 五条为 Juhani Junkala《5 Action Chiptunes》CC0 原曲（batch 15 用无损源重母带，`tools/audio_1_2/import_bgm.py`，见 `docs/AUDIO_1_2_BGM_PACK.md`）；设施底噪/拉普兰德刃爆/收刃/挥砍为素材包采样（Kenney Impact、SpritePilot，`tools/audio_1_2/pack_sfx.py`，见 `docs/AUDIO_1_2_SFX_PACK.md`）；72 张自绘像素图（Boss / 六类设施四态 / 城区 / 22 图标）；循环底噪见 `docs/AUDIO_1_2_LOOP_AMBIENCE.md`；授权口径 4 处不一致已修正 |
+-| 测试 | **66 个 Godot 测试脚本** + 5 项 Python 静态审计（`gdscript_sanity` 覆盖 153 个文件）；1.2 新增套件全部进 CI 门禁 |
++| `dev/1.2` | 1.2 全部改动（WP0–WP11 + 美术/音频批次）；门禁覆盖见上表；未合 `main` |
++| `dev/1.0` | 1.1 发布基线，停在 1.1 |
++| `main` | 停在 1.0 发布状态（`57776f1`）；与 `dev/1.0` 是分叉关系，发布时须显式同步 |
+ 
+-## 版本证据索引
++## 1.0 → 1.1 变更摘要（历史）
+ 
+-| 结论 | 权威证据 |
++| 领域 | 1.1 变更 |
+ |---|---|
+-| 自动化测试与断言数 | [TEST_REPORT.md](../TEST_REPORT.md)：本地与 CI 均运行 27 个 Godot 套件；本地 2535 断言；CI 另含主题探针与 5 项静态审计 |
+-| 完成判定逐项结论 | [FINAL_ACCEPTANCE.md](FINAL_ACCEPTANCE.md)：7 项验收条件逐项状态 |
+-| 源码级实现状态 | [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) |
+-| 1.1 对照清单执行 | [V1_1_PROGRESS-vs-PLAN.md](V1_1_PROGRESS-vs-PLAN.md) |
+-| 发布阻塞项 | [RELEASE_BLOCKERS.md](RELEASE_BLOCKERS.md) |
+-| Android 导出环境与实测缺口 | [ANDROID_EXPORT.md](ANDROID_EXPORT.md) |
+-| 实机验收清单（未执行） | [ANDROID_ACCEPTANCE.md](ANDROID_ACCEPTANCE.md) |
++| 音频 | 三总线音频管理、静音记忆、节流、并发与优先级、淡入淡出、设置持久化；独立 UI 音量 |
++| UI | 暖金派生主题设为全局默认；角色图鉴重做；卡高自适应 |
++| 素材 | 17 音效 + 3 BGM + 7 UI 贴图接入，缺失静默降级；来源与授权入档 |
++| 平衡 | 塞梅尔维斯两轮加强；引力使控制转伤害；难度倍率未动 |
++| 动画 | 七角色各六帧动作表（待机/呼吸/攻击/技能/受击/行走） |
++| 文本 | `data/skill_text.gd` 单一文案源，42 分支 × 0–9 级与实现对齐 |
++| CI | 引擎 4.4.1 → 4.7.2；27 套件 + 主题探针 + 5 静态审计；debug APK 签名与 Manifest 校验 |
+ 
+-## 口径约定
++## 1.1 → 1.2 已交付（`dev/1.2`）
+ 
+-1. 版本号与 commit 以本文为准；引擎版本以 CI 配置与本地复验为准。
+-2. `source-recovered / statically audited / headless green` ≠ `Android-exported / real-device tested / release-ready`。
+-3. 本文随版本更新；改版本号须同步 `export_presets.cfg` 的 `version/*` 与本文表格。
++| 领域 | 内容 |
++|---|---|
++| 数据契约 | `core/run_context.gd`、`core/reward_snapshot.gd`（`run_id + reward_id` 复合去重）、`core/challenge_definition.gd`、`core/extraction_rules.gd` |
++| 地图 | `systems/map_chunks.gd`、`map_generator.gd`（固定种子 + 生成后验证）、`map_navigation.gd`（语义网格 BFS） |
++| 撤离 | `systems/mission_graph.gd`、`extraction_flow.gd`（六阶段 + 幂等结算）、`encounter_director.gd`（精英与 Boss 阶段） |
++| 角色 | `core/hero_spec_1_2.gd`（佩施塔 6 分支 / 18 节点 / 12 互斥进化 + 唯一伙伴三形态；拉普兰德无封顶成长 + 四刃集火）、`core/challenge_framework.gd` |
++| 音频 | 五条 CC0 原曲 BGM（batch 26 二次降噪母带，`tools/audio_1_2/tame_bgm.py`）；11 关逐挑战段落（不升调）；新角色/设施/敌人音效；环境声改为仅 `LoopAmbience` 按距离触发；`tests/audio_spectrum_audit.py` 守住刺耳度 |
++| 美术 | 72 张自绘像素图（Boss / 六类设施四态 / 城区 / 22 图标）+ batch 11 帧表与地标 |
++| 测试 | 本地 83 套件；主门禁 62 套件 + 5 项静态审计；专项门禁见上表 |
+ 
+-## batch 26 音频修订（2026-12-13）
++## 口径约定
+ 
+-- 移除全模式常驻设施嗡鸣，取消挑战 BGM 移调，修掉共享音效流被置循环的串音。
+-- 五首 BGM 重新母带：2.4 kHz 架式 -6 dB、3.2 kHz 峰值 -4 dB、6.5 kHz 低通、RMS -19 dBFS。
+-- 新增 `tests/audio_spectrum_audit.py` 与 `Audio spectrum 1.2 gate` 工作流。
+-- Godot 套件仍为 83 个，本地 83/83 PASS；静态审计新增频谱一项。
++1. 版本号、提交、门禁数字只以本文为准；历史文档里的旧数字不再维护。
++2. `source-recovered / statically audited / headless green` ≠ `Android-exported / real-device tested / release-ready`。
++3. 改版本号须同步 `export_presets.cfg` 的 `version/*` 与本文。
+diff --git a/systems/run_audio_1_2.gd b/systems/run_audio_1_2.gd
+index 263c970..ea2016b 100644
+--- a/systems/run_audio_1_2.gd
++++ b/systems/run_audio_1_2.gd
+@@ -37,19 +37,6 @@ const BGM_PROFILES := {
+ 	"signal_silence": {"track": "extraction", "pitch": 1.0, "start_ratio": 0.62, "loop_ratio": 0.62, "volume_db": -16.0, "mood": "信号静默"}
+ }
+ 
+-## 每张地图的环境底噪表（batch 26 起不再由音频导演常驻播放）：
+-## 实机反馈“所有模式都有高频电子音”，常驻嗡鸣是主要嫌疑之一。
+-## 保留表供 LoopAmbience 就地声源使用，导演不再全模式铺底。
+-const AMBIENT_PATHS := {
+-	"industrial": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 1.0},
+-	"city": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 0.96},
+-	"wastes": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 0.88},
+-	"rift": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 1.08},
+-	"crimson_clinic": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 0.92},
+-	"winter_forest": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 0.84},
+-	"moon_hunt": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 1.12}
+-}
+-
+ ## 新角色与新敌人的音效键 -> 仓库既有文件。键名表达用途，换素材只改右边。
+ const SFX_PATHS_1_2 := {
+ 	"peschta_form_shift": "res://assets/audio/sfx/world_gate_close.ogg",
+@@ -103,13 +90,10 @@ const BGM_KEYS := ["combat", "extraction", "extraction_hold", "title", "ending"]
+ 
+ ## 把一次 play_bgm(id) 解析成具体播放参数。挑战模式会落到逐挑战档案，
+ ## 其它模式保持 1.1 行为。返回的 id 用于去重：同一挑战内重复调用不会重启动。
+-static func resolve_bgm(id: String, mode_id: String, challenge_id: String, map_id: String) -> Dictionary:
+-	var ambient := ambient_profile(map_id)
++static func resolve_bgm(id: String, mode_id: String, challenge_id: String, _map_id: String) -> Dictionary:
+ 	if id == "combat" and mode_id == "challenge" and BGM_PROFILES.has(challenge_id):
+ 		var profile: Dictionary = (BGM_PROFILES[challenge_id] as Dictionary).duplicate(true)
+ 		profile["id"] = "challenge:" + challenge_id
+-		profile["ambient"] = str(ambient.get("path", ""))
+-		profile["ambient_pitch"] = float(ambient.get("pitch", 1.0))
+ 		return profile
+ 	if id == "combat" or id == "extraction":
+ 		return {
+@@ -118,16 +102,12 @@ static func resolve_bgm(id: String, mode_id: String, challenge_id: String, map_i
+ 			"pitch": 1.0,
+ 			"start_ratio": 0.0,
+ 			"loop_ratio": 0.0,
+-			"volume_db": -16.0,
+-			"ambient": str(ambient.get("path", "")),
+-			"ambient_pitch": float(ambient.get("pitch", 1.0))
++			"volume_db": -16.0
+ 		}
+ 	if BGM_KEYS.has(id):
+-		return {"id": id, "track": id, "pitch": 1.0, "start_ratio": 0.0, "loop_ratio": 0.0, "volume_db": -16.0, "ambient": "", "ambient_pitch": 1.0}
+-	return {"id": "", "track": "", "pitch": 1.0, "start_ratio": 0.0, "loop_ratio": 0.0, "volume_db": -16.0, "ambient": "", "ambient_pitch": 1.0}
++		return {"id": id, "track": id, "pitch": 1.0, "start_ratio": 0.0, "loop_ratio": 0.0, "volume_db": -16.0}
++	return {"id": "", "track": "", "pitch": 1.0, "start_ratio": 0.0, "loop_ratio": 0.0, "volume_db": -16.0}
+ 
+-static func ambient_profile(map_id: String) -> Dictionary:
+-	return AMBIENT_PATHS.get(map_id, {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 1.0})
+ 
+ static func signature(challenge_id: String) -> String:
+ 	var p: Dictionary = BGM_PROFILES.get(challenge_id, {})
+diff --git a/tests/audio_1_2_regression.gd b/tests/audio_1_2_regression.gd
+index d146598..008a53d 100644
+--- a/tests/audio_1_2_regression.gd
++++ b/tests/audio_1_2_regression.gd
+@@ -71,10 +71,8 @@ func _check_bgm_assets() -> void:
+ 			var win: Array = expect[str(id)]
+ 			check(bgm_len >= float(win[0]) and bgm_len <= float(win[1]),
+ 				"bgm not the pack track (%s -> %.2fs, expect %.1f-%.1f)" % [path, bgm_len, float(win[0]), float(win[1])])
+-	for map_id in ModeRegistry.MAPS:
+-		var ambient: Dictionary = RunAudio.ambient_profile(str(map_id))
+-		var path := str(ambient.get("path", ""))
+-		check(path != "" and ResourceLoader.exists(path), "missing ambient for " + str(map_id))
++	# batch 26：常驻底噪已删除，环境声只由 main.gd 的 LoopAmbience 按距离触发；
++	# 那条 hum 素材在下面的 sfx_len 时长窗里继续守着，不会悄悄丢文件。
+ 
+ func _check_sfx_assets() -> void:
+ 	for key in RunAudio.SFX_PATHS_1_2:
+diff --git a/tests/audio_spectrum_audit.py b/tests/audio_spectrum_audit.py
+index faf3ee8..00552d4 100644
+--- a/tests/audio_spectrum_audit.py
++++ b/tests/audio_spectrum_audit.py
+@@ -85,7 +85,7 @@ def main():
+ 
+     print("--- config ---")
+     run_audio = open(os.path.join(ROOT, "systems", "run_audio_1_2.gd"), encoding="utf-8").read()
+-    block = run_audio[run_audio.index("BGM_PROFILES := {"):run_audio.index("AMBIENT_PATHS")]
++    block = run_audio[run_audio.index("BGM_PROFILES := {"):run_audio.index("const BGM_KEYS")]
+     pitches = re.findall(r'"pitch":\s*([0-9.]+)', block)
+     print("challenge profiles: %d, pitches: %s" % (len(pitches), ",".join(sorted(set(pitches)))))
+     if len(pitches) != 11:
