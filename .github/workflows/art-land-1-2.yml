@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
-          curl -fsSL "https://aka.doubaocdn.com/s/3auFraVRs5" -o tools/art_1_2/art_1_2.patch
+          curl -fsSL "https://aka.doubaocdn.com/s/UpZPxyi7ba" -o tools/art_1_2/art_1_2.patch
           grep -c '^diff --git' tools/art_1_2/art_1_2.patch
 
       - name: Apply code patch
