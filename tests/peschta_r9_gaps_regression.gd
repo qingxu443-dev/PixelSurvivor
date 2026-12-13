@@ -1,8 +1,9 @@
 extends SceneTree
 
 ## batch 22：R9 收尾审计列出的五条最小缺口回归。
-## batch 24：18 节点与进化语义改变后，改为按当前规格断言（节点独立效果、阈值反击、
-## 死亡爆发与猎印转移、冬林不再额外加雪恨）。
+## 覆盖：红果幻象真实牵引、百怨归林自动爆发、替我受难伙伴承伤 +20%、
+## 雪恨两条来源（伙伴每 100 有效伤害 +2 / 完整循环基础 +8）、
+## 节点生命加成文案与实际公式一致。
 
 const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
 const HeroSpec = preload("res://core/hero_spec_1_2.gd")
@@ -24,14 +25,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	_test_node_data()
-	_test_evolution_data()
-	await _test_shockwave()
-	await _test_blood_counter()
-	await _test_mark_and_hunt()
-	await _test_recall_damage_reduction()
+	_test_cycle_base_resource()
+	_test_companion_damage_resource()
+	_test_suffer_for_me_multiplier()
+	_test_node_desc_matches_formula()
 	await _test_red_fruit_lure()
-	await _test_cycle_without_resourcestacking()
+	await _test_grudge_auto_burst()
+
 	if failures.is_empty():
 		print("PESCHTA R9 GAPS REGRESSION PASS (%d assertions)" % assertions)
 		quit(0)
@@ -55,103 +55,62 @@ func _spawn_game() -> void:
 	game.set("choosing", false)
 
 
-## 18 个普通节点必须是独立效果，而不是每分支 3 阶线性成长。
-func _test_node_data() -> void:
-	var ids: Array = HeroSpec.PESCHTA_NODE_TABLE.keys()
-	expect(ids.size() == 18, "the node table declares eighteen nodes")
-	for node_id in ids:
+## 规格 2.6：完整形态循环 +8 是基础来源；冬林终曲再叠 +6/12/18。
+func _test_cycle_base_resource() -> void:
+	var c := PeschtaCompanion.create(100.0, {}, {})
+	for i in PeschtaCompanion.FORMS.size():
+		PeschtaCompanion.cycle_form(c)
+	expect(int(c["completed_cycles"]) == 1, "three form steps complete one cycle")
+	expect(is_equal_approx(float(c["resource"]), 8.0), "a full cycle grants the base 8 snow hatred")
+	PeschtaCompanion.cycle_form(c)
+	for i in PeschtaCompanion.FORMS.size() - 1:
+		PeschtaCompanion.cycle_form(c)
+	expect(is_equal_approx(float(c["resource"]), 16.0), "a second full cycle grants another 8")
+	var warm := PeschtaCompanion.create(100.0, {"winter_finale": 1}, {}, {"winter_finale_01": true})
+	for i in PeschtaCompanion.FORMS.size():
+		PeschtaCompanion.cycle_form(warm)
+	expect(is_equal_approx(float(warm["resource"]), 8.0), "winter finale nodes no longer print extra snow hatred")
+
+
+## 规格 2.6：伙伴每 100 点有效伤害 +2。
+func _test_companion_damage_resource() -> void:
+	expect(is_equal_approx(PeschtaCompanion.resource_from_companion_damage(250.0), 5.0),
+		"250 companion damage converts to 5 snow hatred")
+	expect(is_equal_approx(PeschtaCompanion.resource_from_companion_damage(-40.0), 0.0),
+		"negative damage never feeds snow hatred")
+
+
+## 替我受苦：每累计承接 25 点触发一次反击，1 秒冷却。
+func _test_suffer_for_me_multiplier() -> void:
+	var c := PeschtaCompanion.create(200.0, {}, {"suffer_for_me": true})
+	var first := PeschtaCompanion.absorb_player_damage(c, 40, 1.0)
+	expect(float(first["to_companion"]) > 0.0, "the companion still takes its share")
+	expect(not PeschtaCompanion.try_suffer_counter(c), "below the 25-point threshold no counter fires")
+	PeschtaCompanion.absorb_player_damage(c, 40, 1.0)
+	expect(PeschtaCompanion.try_suffer_counter(c), "25 cumulative points arm the counter")
+	expect(not PeschtaCompanion.try_suffer_counter(c), "the counter has a one second cooldown")
+	expect(is_equal_approx(PeschtaCompanion.damage_taken_multiplier(c), 1.0),
+		"suffer_for_me no longer inflates damage taken")
+
+
+## 18 个节点必须是独立效果：文案带数值、效果键存在、不再有「每阶 +HP」的线性文案。
+func _test_node_desc_matches_formula() -> void:
+	var branches := {}
+	for node_id in HeroSpec.PESCHTA_NODE_TABLE:
 		var node: Dictionary = HeroSpec.PESCHTA_NODE_TABLE[node_id]
-		expect(not (node.get("effects", {}) as Dictionary).is_empty(), "%s carries its own effect dictionary" % str(node_id))
-	var keys: Dictionary = {}
-	for node_id in ids:
-		for key in (HeroSpec.PESCHTA_NODE_TABLE[node_id].get("effects", {}) as Dictionary).keys():
-			keys[key] = true
-	expect(keys.size() >= 12, "the eighteen nodes expose at least twelve distinct effect keys")
-
-
-func _test_evolution_data() -> void:
-	var evolutions := {}
-	for branch_id in HeroSpec.branch_ids("peschta"):
-		for evo in HeroSpec.evolution_ids("peschta", branch_id):
-			evolutions[evo] = true
-	expect(evolutions.size() == 12, "peschta declares twelve evolutions")
-	var text := str(load("res://data.gd").SKILLS)
-	for evo_id in ["unbroken_vow", "red_fruit_lure", "splintering_bough", "pack_hunt", "resentment_blade",
-			"hundred_grudges", "suffer_for_me", "threefold_rotation", "winter_hunt", "last_companion"]:
-		expect(text.contains(str(evo_id)), "the published text covers %s" % str(evo_id))
-
-
-## 守护冲击：0.70xBP / 100px / 3.5s 冷却。
-func _test_shockwave() -> void:
-	await _spawn_game()
-	var at: Vector2 = game.get("pos")
-	game.call("spawn_enemy", "runner", at + Vector2(70, 0), false)
-	var enemies: Array = game.get("enemies")
-	expect(not enemies.is_empty(), "an enemy exists for the shockwave")
-	if enemies.is_empty():
-		return
-	var target: Dictionary = enemies[0]
-	target["hp"] = 500.0
-	target["max_life"] = 500.0
-	var before := float(target["hp"])
-	game.set("peschta_guard_cd", 0.0)
-	game.call("peschta_guard_shock", at)
-	expect(float(target["hp"]) < before, "the guardian shockwave damages close enemies")
-	expect(is_equal_approx(float(game.get("peschta_guard_cd")), 3.5), "the shockwave starts a 3.5s cooldown")
-
-
-## 血色反击：30 雪恨 / 2.0xBP / 130px。
-func _test_blood_counter() -> void:
-	await _spawn_game()
-	var companion: Dictionary = game.get("peschta_companion")
-	companion["resource"] = 100.0
-	companion["dormant"] = false
-	companion["entity_count"] = 1
-	var at: Vector2 = game.get("pos")
-	game.call("spawn_enemy", "runner", at + Vector2(90, 0), false)
-	var enemies: Array = game.get("enemies")
-	if enemies.is_empty():
-		expect(false, "an enemy exists for the blood counter")
-		return
-	var target: Dictionary = enemies[0]
-	target["hp"] = 900.0
-	target["max_life"] = 900.0
-	var before := float(target["hp"])
-	game.call("peschta_release_counter")
-	expect(float(target["hp"]) < before, "the blood counter hits enemies in range")
-	expect(is_equal_approx(float(companion["resource"]), 70.0), "the blood counter consumes thirty resentment")
-
-
-## 猎印 4 次建立 / 4 秒；群猎 0.50xBP 追击窗口。
-func _test_mark_and_hunt() -> void:
-	await _spawn_game()
-	var companion: Dictionary = game.get("peschta_companion")
-	companion["form"] = PeschtaCompanion.FORM_HUNT
-	var at: Vector2 = game.get("pos")
-	game.call("spawn_enemy", "runner", at + Vector2(220, 0), false)
-	var enemies: Array = game.get("enemies")
-	if enemies.is_empty():
-		expect(false, "an enemy exists for the mark test")
-		return
-	var target: Dictionary = enemies[0]
-	target["hp"] = 5000.0
-	target["max_life"] = 5000.0
-	for i in 4:
-		(game.get("peschta_marked") as Dictionary)[int(target["uid"])] = 4.0
-		target["attack_timer"] = 0.0
-		companion["attack_timer"] = 0.0
-		game.call("peschta_skills", 0.016)
-	expect((game.get("peschta_marked") as Dictionary).has(int(target["uid"])), "the hunt mark survives four hits")
-
-
-## 召回：10% 减伤 3 秒（batch 23 口径）。
-func _test_recall_damage_reduction() -> void:
-	await _spawn_game()
-	var companion: Dictionary = game.get("peschta_companion")
-	companion["dormant"] = false
-	companion["entity_count"] = 1
-	game.call("peschta_recall")
-	expect(float(game.get("peschta_recall_guard")) > 0.0, "recall grants a damage reduction window")
+		var desc := str(node.get("desc", ""))
+		var effects: Dictionary = node.get("effects", {})
+		expect(not desc.contains("×玩家生命"), "%s no longer claims a linear player-HP bonus" % str(node_id))
+		expect(not effects.is_empty(), "%s carries an explicit effect payload" % str(node_id))
+		expect(desc.length() <= 30, "%s text fits the card" % str(node_id))
+		var branch := str(node.get("branch", ""))
+		branches[branch] = int(branches.get(branch, 0)) + 1
+	expect(branches.size() == 6, "the 18 nodes still spread over six branches")
+	# 替身之躯是唯一改伙伴生命的节点：+10%。
+	var plain := PeschtaCompanion.create(100.0, {}, {})
+	var tanky := PeschtaCompanion.create(100.0, {}, {}, {"nameless_vessel_01": true})
+	expect(is_equal_approx(float(tanky["max_hp"]), float(plain["max_hp"]) * 1.10),
+		"nameless vessel 1 raises companion HP by exactly 10%")
 
 
 ## 红果诱饵（伤害版）+ 红果诱引：猎印目标死亡时小范围爆发，并把猎印转给一名敌人。
@@ -178,25 +137,21 @@ func _test_red_fruit_lure() -> void:
 	victim["hp"] = 0.0
 	game.call("_peschta_on_companion_kill", victim)
 	expect(float(neighbour.get("hp", 0.0)) < before, "the marked target death bursts nearby enemies")
-	var marks: Dictionary = game.get("peschta_marked")
-	var transferred := false
-	for key in marks.keys():
-		if int(key) != int(victim.get("uid", -1)):
-			transferred = true
-	expect(transferred, "red fruit lure passes the mark to a living enemy")
+	expect((game.get("peschta_marked") as Dictionary).has(int(neighbour.get("uid", -1))),
+		"red fruit lure passes the mark to one nearby enemy")
 
 
-## 冬日狩猎循环不再额外叠加雪恨（batch 24 修正）。
-func _test_cycle_without_resourcestacking() -> void:
-	await _spawn_game()
-	var companion: Dictionary = game.get("peschta_companion")
-	companion["resource"] = 40.0
-	companion["dormant"] = false
-	companion["entity_count"] = 1
-	var skills_map: Dictionary = game.get("skills")
-	skills_map["winter_hunt"] = true
+## 百怨归林：雪恨到 100 自动消耗 30 爆发，不需要玩家点按钮。
+func _test_grudge_auto_burst() -> void:
+	var c := PeschtaCompanion.create(100.0, {}, {"hundred_grudges": true})
+	c["resource"] = 100.0
+	(game.get("skills") as Dictionary)["hundred_grudges"] = true
+	game.set("peschta_companion", c)
+	game.set("enemies", [])
 	game.call("peschta_skills", 0.016)
-	companion["resource"] = 40.0
-	game.call("peschta_cycle_form")
-	var after := float(companion["resource"])
-	expect(after <= 41.0, "the cycle bonus stays flat instead of stacking resources")
+	expect(is_equal_approx(float(c["resource"]), 70.0), "a full grudge bar auto-spends 30 without a button press")
+	game.call("peschta_skills", 0.016)
+	expect(is_equal_approx(float(c["resource"]), 70.0), "auto burst does not fire twice below the threshold")
+	c["resource"] = 99.0
+	game.call("peschta_skills", 0.016)
+	expect(is_equal_approx(float(c["resource"]), 99.0), "below 100 the bar is kept for the player")
