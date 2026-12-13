@@ -1,0 +1,105 @@
+name: PixelSurvivor 1.2 batch28 UI and audio gate
+
+# batch 28：HUD 右上角重排、触屏滚动、长正文高度、升级乐句与降噪。
+# 主门禁已很大，这批新套件单独成门禁，和 batch27-events.yml 同一策略。
+
+on:
+  push:
+    branches:
+      - dev/1.2
+    paths:
+      - 'tests/hud_layout_1_2.gd'
+      - 'tests/touch_scroll_1_2.gd'
+      - 'tests/ui_layout_1_2.gd'
+      - 'tests/audio_spectrum_audit.py'
+      - 'tests/jingles_1_2_regression.gd'
+      - 'systems/hud_layout_1_2.gd'
+      - 'systems/touch_scroll_1_2.gd'
+      - 'systems/jingle_1_2.gd'
+      - 'main.gd'
+      - 'assets/audio/**'
+      - 'tools/audio_1_2/**'
+      - '.github/workflows/batch28-ui-audio.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: batch28-ui-audio
+  cancel-in-progress: true
+
+jobs:
+  ui_audio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Godot 4 validation engine
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+
+      - name: Warm import cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee "$(mktemp)" || true
+
+      - name: Run HUD layout suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/hud_layout_1_2.gd 2>&1 | tee "$log"
+          grep -q "ALL PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'FAILURE:'; then
+            echo "hud layout suite reported failures."
+            exit 1
+          fi
+
+      - name: Run touch scroll suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/touch_scroll_1_2.gd 2>&1 | tee "$log"
+          grep -q "ALL PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'FAILURE:'; then
+            echo "touch scroll suite reported failures."
+            exit 1
+          fi
+
+      - name: Run UI layout suite on real scene
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/ui_layout_1_2.gd 2>&1 | tee "$log"
+          grep -q "ALL PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'FAILURE:'; then
+            echo "ui layout suite reported failures."
+            exit 1
+          fi
+
+      - name: Run level-up jingle regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/jingles_1_2_regression.gd 2>&1 | tee "$log"
+          grep -q "ALL PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'FAILURE:'; then
+            echo "jingle regression reported failures."
+            exit 1
+          fi
+
+      - name: Run audio spectrum and tamed SFX audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet numpy
+          python3 tests/audio_spectrum_audit.py
