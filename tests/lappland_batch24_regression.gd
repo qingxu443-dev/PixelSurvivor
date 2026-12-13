@@ -126,10 +126,13 @@ func _test_behaviour() -> void:
 	var skills: Dictionary = game.get("skills")
 	for id in ["blood_echo_field", "silent_domain", "eclipse_backlash", "blade_finale", "endless_chase", "moonlit_combo"]:
 		skills[id] = true
+	# 直接构造带齐进化的状态，避免依赖开局是否创建拉普兰德状态。
+	var evolutions := {}
+	for id in ["blood_echo_field", "silent_domain", "eclipse_backlash", "blade_finale", "endless_chase", "moonlit_combo"]:
+		evolutions[id] = true
+	var fixed_state = LapplandBlades.create({}, evolutions)
+	game.set("lappland_state", fixed_state)
 	game.call("lappland_skills", 0.016)
-	for id in skills:
-		if id in ["blood_echo_field", "silent_domain", "eclipse_backlash", "blade_finale", "endless_chase", "moonlit_combo"]:
-			(game.get("lappland_state") as Dictionary)["evolutions"][id] = true
 	var at: Vector2 = game.get("pos")
 	game.call("spawn_enemy", "runner", at + Vector2(240, 0), false)
 	game.call("spawn_enemy", "runner", at + Vector2(240, 40), false)
