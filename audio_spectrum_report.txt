@@ -1,0 +1,16 @@
+status=success
+--- bgm ---
+title            hf>8k  0.00pct  centroid  146 Hz  rms -16.2 dB  11.3s
+combat           hf>8k  0.00pct  centroid  174 Hz  rms -16.2 dB  74.3s
+extraction       hf>8k  0.00pct  centroid  190 Hz  rms -16.2 dB  72.8s
+extraction_hold  hf>8k  0.00pct  centroid  219 Hz  rms -16.2 dB  81.9s
+ending           hf>8k  0.00pct  centroid   95 Hz  rms -16.3 dB  44.7s
+--- sfx ---
+lappland_burst       hf>8k  0.00pct  centroid   95 Hz  0.55s
+lappland_burst_end   hf>8k  0.00pct  centroid 1150 Hz  0.25s
+swing                hf>8k  0.13pct  centroid  728 Hz  0.18s
+--- config ---
+challenge profiles: 11, pitches: 1.0
+director ambient removed: yes
+ambience stream duplicated: yes
+AUDIO SPECTRUM AUDIT PASS
