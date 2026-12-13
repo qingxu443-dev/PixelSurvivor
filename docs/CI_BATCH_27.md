@@ -24,7 +24,7 @@ Last updated: 2026-12-13
 
 ## 3. 远端校验
 
-- `git ls-remote` 读回 `dev/1.2` = `6a53964`（落地提交）；
+- 代码落地提交 `6a53964`，文档落地提交 `5944979`（`git ls-remote` 读回 `dev/1.2`）；
 - `raw.githubusercontent.com/.../systems/extraction_events_1_2.gd` 返回 200，首行 `extends RefCounted`；
 - 远端 `main.gd` 中 `EXTRACTION_EVENTS` 出现 3 次（preload、调度器初始化、事件池分支）。
 
@@ -39,3 +39,7 @@ Last updated: 2026-12-13
 - Android debug APK：由主门禁的导出 job 产出，取最近一次全绿 run 的 `PixelSurvivor-1.2-Android-debug` artifact；
 - 真机听感与触控：见 `docs/ANDROID_ACCEPTANCE_1_2_R9.md` §8；
 - 实机平衡：`BALANCE_VERIFIED=false`，需要真机数据回填。
+
+## 6. 主门禁重跑
+
+主门禁 `godot-validation.yml`（62 个显式套件步骤 + 内容/主题/VFX 探针 + 5 项 Python 静态审计）由本文档的推送触发重跑，结论以 Actions 最新一次运行为准；本文不锁 run 号，避免与 `docs/VERSION.md` 的口径约定冲突。
