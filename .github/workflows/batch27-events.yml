@@ -1,7 +1,7 @@
 name: PixelSurvivor 1.2 batch27 events gate
 
-# 主门禁 godot-validation.yml 体量大，batch 27 新增的两个套件放在这里独立跑，
-# 保证撤离事件池与场景接线每次推送都有门禁。
+# 主门禁 godot-validation.yml 体量大，batch 27 新增套件放在这里独立跑，
+# 保证撤离事件池与成就档案每次推送都有门禁。
 
 on:
   push:
@@ -62,8 +62,8 @@ jobs:
           set -euo pipefail
           log="$(mktemp)"
           godot --headless --path . --script res://tests/extraction_events_scene_1_2.gd 2>&1 | tee "$log"
-          grep -q "ALL PASS" "$log"
-          if ! bash tests/ci_strict_grep.sh "$log" 'FAILURE:'; then
+          grep -q "EXTRACTION EVENT SCENE: ALL PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'EXTRACTION EVENT SCENE FAILURE:'; then
             echo "extraction event scene wiring reported failures."
             exit 1
           fi
@@ -74,8 +74,8 @@ jobs:
           set -euo pipefail
           log="$(mktemp)"
           godot --headless --path . --script res://tests/achievements_archive_1_2_regression.gd 2>&1 | tee "$log"
-          grep -q "ALL PASS" "$log"
-          if ! bash tests/ci_strict_grep.sh "$log" 'FAILURE:'; then
+          grep -q "ACHIEVEMENT/ARCHIVE 1.2 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'REGRESSION FAIL'; then
             echo "achievements/archive regression reported failures."
             exit 1
           fi
