@@ -91,7 +91,7 @@ jobs:
           set -euo pipefail
           log="$(mktemp)"
           godot --headless --path . --script res://tests/jingles_1_2_regression.gd 2>&1 | tee "$log"
-          grep -q "ALL PASS" "$log"
+          grep -q "JINGLES 1.2 PASS" "$log"
           if ! bash tests/ci_strict_grep.sh "$log" 'FAILURE:'; then
             echo "jingle regression reported failures."
             exit 1
