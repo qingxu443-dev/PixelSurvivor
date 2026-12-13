@@ -1,6 +1,6 @@
 name: PixelSurvivor 1.2 Peschta spec gaps
 
-# 佩施塔专项回归：batch 22 的五条最小缺口 + batch 23 的规格剩余机制。
+# 佩施塔/拉普兰德专项回归：batch 22 缺口、batch 23 剩余机制、batch 24 的 18 节点与 12 进化。
 # 单独成 workflow，避免把主 validation 流水线继续撑大。
 
 on:
@@ -10,6 +10,10 @@ on:
     paths:
       - 'tests/peschta_r9_gaps_regression.gd'
       - 'tests/peschta_batch23_regression.gd'
+      - 'tests/peschta_batch24_regression.gd'
+      - 'tests/lappland_batch24_regression.gd'
+      - 'tests/balance_probe_1_2.gd'
+      - 'systems/lappland_blades.gd'
       - 'systems/peschta_companion.gd'
       - 'core/hero_spec_1_2.gd'
       - 'main.gd'
@@ -42,26 +46,38 @@ jobs:
           godot --headless --editor --path . --quit 2>&1 | tee "$(mktemp)" || true
           godot --headless --editor --path . --quit 2>&1 | tee "$(mktemp)"
 
-      - name: Run Peschta batch 23 regression
+      - name: Run Peschta batch 24 regression
         shell: bash
         run: |
           set -euo pipefail
           log="$(mktemp)"
-          godot --headless --path . --script res://tests/peschta_batch23_regression.gd 2>&1 | tee "$log"
-          grep -q "PESCHTA BATCH23 REGRESSION PASS" "$log"
-          if ! bash tests/ci_strict_grep.sh "$log" 'PESCHTA BATCH23 FAILURE:|PESCHTA BATCH23 REGRESSION FAILED:'; then
-            echo "1.2 Peschta batch 23 regression reported failures."
+          godot --headless --path . --script res://tests/peschta_batch24_regression.gd 2>&1 | tee "$log"
+          grep -q "PESCHTA BATCH24 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'PESCHTA BATCH24 FAILURE:|PESCHTA BATCH24 REGRESSION FAILED:'; then
+            echo "1.2 Peschta batch 24 regression reported failures."
             exit 1
           fi
 
-      - name: Run Peschta R9 gap regression
+      - name: Run Lappland batch 24 regression
         shell: bash
         run: |
           set -euo pipefail
           log="$(mktemp)"
-          godot --headless --path . --script res://tests/peschta_r9_gaps_regression.gd 2>&1 | tee "$log"
-          grep -q "PESCHTA R9 GAPS REGRESSION PASS" "$log"
-          if ! bash tests/ci_strict_grep.sh "$log" 'PESCHTA R9 GAPS FAILURE:|PESCHTA R9 GAPS REGRESSION FAILED:'; then
-            echo "1.2 Peschta R9 gap regression reported failures."
+          godot --headless --path . --script res://tests/lappland_batch24_regression.gd 2>&1 | tee "$log"
+          grep -q "LAPPLAND BATCH24 REGRESSION PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'LAPPLAND BATCH24 FAILURE:|LAPPLAND BATCH24 REGRESSION FAILED:'; then
+            echo "1.2 Lappland batch 24 regression reported failures."
+            exit 1
+          fi
+
+      - name: Run balance probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          godot --headless --path . --script res://tests/balance_probe_1_2.gd 2>&1 | tee "$log"
+          grep -q "BALANCE PROBE PASS" "$log"
+          if ! bash tests/ci_strict_grep.sh "$log" 'BALANCE PROBE FAILURE:|BALANCE PROBE FAILED:'; then
+            echo "1.2 balance probe reported failures."
             exit 1
           fi
