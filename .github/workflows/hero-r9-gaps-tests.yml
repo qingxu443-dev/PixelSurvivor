@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   peschta-r9-gaps:
@@ -63,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           log="$(mktemp)"
-          godot --headless --path . --script res://tests/peschta_r9_gaps_regression.gd 2>&1 | tee "$log" | tee /tmp/ci.log
+          godot --headless --path . --script res://tests/peschta_r9_gaps_regression.gd 2>&1 | tee "$log"
           grep -q "PESCHTA R9 GAPS REGRESSION PASS" "$log"
           if ! bash tests/ci_strict_grep.sh "$log" 'PESCHTA R9 GAPS FAILURE:|PESCHTA R9 GAPS REGRESSION FAILED:'; then
             echo "1.2 Peschta R9 gap regression reported failures."
@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           log="$(mktemp)"
-          godot --headless --path . --script res://tests/peschta_batch24_regression.gd 2>&1 | tee "$log" | tee /tmp/ci.log
+          godot --headless --path . --script res://tests/peschta_batch24_regression.gd 2>&1 | tee "$log"
           grep -q "PESCHTA BATCH24 REGRESSION PASS" "$log"
           if ! bash tests/ci_strict_grep.sh "$log" 'PESCHTA BATCH24 FAILURE:|PESCHTA BATCH24 REGRESSION FAILED:'; then
             echo "1.2 Peschta batch 24 regression reported failures."
@@ -87,7 +87,7 @@ jobs:
         run: |
           set -euo pipefail
           log="$(mktemp)"
-          godot --headless --path . --script res://tests/lappland_batch24_regression.gd 2>&1 | tee "$log" | tee /tmp/ci.log
+          godot --headless --path . --script res://tests/lappland_batch24_regression.gd 2>&1 | tee "$log"
           grep -q "LAPPLAND BATCH24 REGRESSION PASS" "$log"
           if ! bash tests/ci_strict_grep.sh "$log" 'LAPPLAND BATCH24 FAILURE:|LAPPLAND BATCH24 REGRESSION FAILED:'; then
             echo "1.2 Lappland batch 24 regression reported failures."
@@ -99,24 +99,9 @@ jobs:
         run: |
           set -euo pipefail
           log="$(mktemp)"
-          godot --headless --path . --script res://tests/balance_probe_1_2.gd 2>&1 | tee "$log" | tee /tmp/ci.log
+          godot --headless --path . --script res://tests/balance_probe_1_2.gd 2>&1 | tee "$log"
           grep -q "BALANCE PROBE PASS" "$log"
           if ! bash tests/ci_strict_grep.sh "$log" 'BALANCE PROBE FAILURE:|BALANCE PROBE FAILED:'; then
             echo "1.2 balance probe reported failures."
             exit 1
-          fi
-
-      - name: Publish failure log
-        if: always()
-        run: |
-          set -euo pipefail
-          if [ -s /tmp/ci.log ]; then
-            git config user.name "ci-log-bot"
-            git config user.email "ci-log-bot@users.noreply.github.com"
-            git fetch origin ci-log || true
-            git checkout -f -B ci-log origin/ci-log || git checkout -f -B ci-log || true
-            cp /tmp/ci.log ci-batch24.log
-            git add -f ci-batch24.log
-            git commit -m "ci: batch24 log" || true
-            git push -f origin ci-log || true
           fi
