@@ -1,0 +1,56 @@
+name: Audio spectrum 1.2 gate
+
+# batch 26：实机反复报“所有模式都有高频电子音”。
+# 素材频谱本身干净，问题在播放链路（全模式常驻嗡鸣 + 挑战曲目升调）。
+# 这个门禁同时卡素材（ffmpeg + numpy 频谱）和配置（源码文本断言），
+# 以后谁再给挑战 BGM 加移调、或把常驻底噪加回来，都会直接红。
+
+on:
+  push:
+    branches:
+      - dev/1.2
+    paths:
+      - 'assets/audio/bgm/*.ogg'
+      - 'assets/audio/sfx/lappland_*.ogg'
+      - 'assets/audio/sfx/swing.ogg'
+      - 'systems/run_audio_1_2.gd'
+      - 'systems/run_audio_director.gd'
+      - 'main.gd'
+      - 'tests/audio_spectrum_audit.py'
+      - 'tools/audio_1_2/tame_bgm.py'
+      - '.github/workflows/audio-spectrum-1-2.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  spectrum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install analysis deps
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet --break-system-packages numpy
+      - name: Run audio spectrum audit
+        run: |
+          set -euo pipefail
+          python3 tests/audio_spectrum_audit.py | tee /tmp/spectrum.log
+          grep -q "AUDIO SPECTRUM AUDIT PASS" /tmp/spectrum.log
+      - name: Publish result
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            echo "status=${{ job.status }}"
+            cat /tmp/spectrum.log 2>/dev/null || true
+          } > audio_spectrum_report.txt
+          git config user.name qingxu443-dev
+          git config user.email qingxu443-dev@users.noreply.github.com
+          git add -f audio_spectrum_report.txt
+          git commit -m "chore: audio spectrum report" || true
+          git push -f origin HEAD:audio-spectrum-report || true

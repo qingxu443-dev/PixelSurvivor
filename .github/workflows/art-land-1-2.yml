@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
-          curl -fsSL "https://aka.doubaocdn.com/s/evz0XilJjM" -o tools/art_1_2/art_1_2.patch
+          curl -fsSL "https://aka.doubaocdn.com/s/3auFraVRs5" -o tools/art_1_2/art_1_2.patch
           grep -c '^diff --git' tools/art_1_2/art_1_2.patch
 
       - name: Apply code patch
@@ -72,7 +72,7 @@ jobs:
             echo "nothing to commit"
             exit 0
           fi
-          git commit -m "feat(1.2): batch 25 acquisition, combat boundary and balance audits"
+          git commit -m "fix(1.2): batch 26 tame bgm and remove global ambient hum"
           git push
 
       - name: Report status
