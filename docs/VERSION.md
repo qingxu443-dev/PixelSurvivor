@@ -14,8 +14,8 @@ Last updated: 2026-12-13（batch 27）
 | 分支 | `dev/1.2`（远端已存在；未合 `main`） |
 | 当前提交 | 以 `git rev-parse dev/1.2` 为准；本文**不锁具体 SHA**（审计快照写在各批次 `AUDIT_*` / `CI_BATCH_*` 文档） |
 | 本地全量套件 | **85 个 GDScript 套件**（`for f in tests/*.gd` 全跑） |
-| 主门禁 | `godot-validation.yml`：**64 个显式套件步骤** + 内容/主题/VFX 探针 + **5 项 Python 静态审计**（source / regression / gdscript_sanity / upgrade / asset_integrity）；另有 Android debug APK 导出 job |
-| 专项门禁 | `hero-r9-gaps-tests.yml` 8 套件；`audio-1-2-tests.yml` 4 套件；`presentation-1-2-check.yml` 5 套件；`audio-spectrum-1-2.yml` 1 项频谱审计；`art-land-1-2.yml` 资源落地 |
+| 主门禁 | `godot-validation.yml`：**62 个显式套件步骤** + 内容/主题/VFX 探针 + **5 项 Python 静态审计**（source / regression / gdscript_sanity / upgrade / asset_integrity）；另有 Android debug APK 导出 job |
+| 专项门禁 | `hero-r9-gaps-tests.yml` 8 套件；`audio-1-2-tests.yml` 4 套件；`presentation-1-2-check.yml` 5 套件；`audio-spectrum-1-2.yml` 1 项频谱审计；`art-land-1-2.yml` 资源落地；**`batch27-events.yml` 3 套件**（撤离事件池 / 事件场景接线 / 成就档案回归；batch 27 起新套件单独成门禁，主门禁不再逐批膨胀） |
 | CI 结论 | 以 Actions 为准，本文不锁 run 号；batch 26 记录见 `docs/CI_BATCH_26.md`，batch 27 记录见 `docs/CI_BATCH_27.md`；APK 取最近一次全绿运行的 `PixelSurvivor-1.2-Android-debug` artifact |
 | 状态 | **候选版本 待验收** |
 | 未完成（阻塞发版） | Android 真机验收（含音频与新角色听感，见 `ANDROID_ACCEPTANCE_1_2_R9.md`）；实机平衡 `BALANCE_VERIFIED=false`；Release keystore Secrets |
