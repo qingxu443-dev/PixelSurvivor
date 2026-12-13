@@ -98,3 +98,10 @@ Last updated: 2026-12-13
 1. 版本号与 commit 以本文为准；引擎版本以 CI 配置与本地复验为准。
 2. `source-recovered / statically audited / headless green` ≠ `Android-exported / real-device tested / release-ready`。
 3. 本文随版本更新；改版本号须同步 `export_presets.cfg` 的 `version/*` 与本文表格。
+
+## batch 26 音频修订（2026-12-13）
+
+- 移除全模式常驻设施嗡鸣，取消挑战 BGM 移调，修掉共享音效流被置循环的串音。
+- 五首 BGM 重新母带：2.4 kHz 架式 -6 dB、3.2 kHz 峰值 -4 dB、6.5 kHz 低通、RMS -19 dBFS。
+- 新增 `tests/audio_spectrum_audit.py` 与 `Audio spectrum 1.2 gate` 工作流。
+- Godot 套件仍为 83 个，本地 83/83 PASS；静态审计新增频谱一项。

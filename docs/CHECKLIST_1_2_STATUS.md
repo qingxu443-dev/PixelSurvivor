@@ -135,3 +135,14 @@
 6. 溢出伤害只按剩余生命计入统计；尸体不再吃伤害。
 7. 撤离奖励在同一 run 内只能领取一次；战斗行为不得增加携带资源。
 8. 满构筑 Boss 击杀时间低于 22 秒必须回报，作为调参依据。
+
+## batch 26：音频刺耳返工（2026-12-13）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| 全模式常驻设施嗡鸣（B26-01） | 已修 | `systems/run_audio_director.gd` 删除 `_ambient` 与 `_start_ambient`；环境声只留 `main.gd::LoopAmbience`（按距离） |
+| 挑战 BGM 升调（B26-02） | 已修 | 11 条 `BGM_PROFILES` 的 pitch 固定 1.0；`_play_profile` clamp 0.99–1.01 |
+| 共享音效流被置循环（B26-03） | 已修 | `_setup_ambience()` 先 `duplicate()` 再 `loop=true` |
+| BGM 母带降高频 | 已完成 | `tools/audio_1_2/tame_bgm.py`；五首 >8 kHz 全部归零、2–6.5 kHz 约减半 |
+| 频谱门禁 | 已加 | `tests/audio_spectrum_audit.py` + `.github/workflows/audio-spectrum-1-2.yml` |
+| 真机听感确认 | 待用户 | 必须用本轮之后构建的 APK；旧包仍带 batch 13 前的合成曲 |
