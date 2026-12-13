@@ -1,0 +1,54 @@
+name: PixelSurvivor 1.2 batch27 landing
+
+# 云主机侧没有 git 凭据，沿用 art-land 的做法：
+# runner 下载本地生成的补丁并应用，再用 GITHUB_TOKEN 提交到 dev/1.2。
+# 补丁不包含 .github/workflows/**（GITHUB_TOKEN 没有 workflows 写权限）。
+
+on:
+  push:
+    paths:
+      - 'tools/batch27/trigger'
+      - '.github/workflows/batch27-land.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: batch27-land
+  cancel-in-progress: false
+
+jobs:
+  land:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: dev/1.2
+
+      - name: Fetch batch 27 patch
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://aka.doubaocdn.com/s/kBGP2i1MXi" -o "$RUNNER_TEMP/batch27.patch"
+          grep -c '^diff --git' "$RUNNER_TEMP/batch27.patch"
+
+      - name: Apply patch and push
+        run: |
+          set -euo pipefail
+          patch_file="$RUNNER_TEMP/batch27.patch"
+          if git apply --check "$patch_file"; then
+            git apply "$patch_file"
+          elif git apply --reverse --check "$patch_file"; then
+            echo "patch already applied"
+            exit 0
+          else
+            echo "patch does not apply cleanly" >&2
+            git apply --check --verbose "$patch_file" || true
+            exit 1
+          fi
+          git config user.name "batch27-bot"
+          git config user.email "batch27-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "feat(1.2): batch 27 撤离事件池、局内地图与可访问性补缺"
+          git push origin HEAD:dev/1.2
