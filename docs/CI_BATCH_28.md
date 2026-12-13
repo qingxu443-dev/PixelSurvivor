@@ -25,6 +25,18 @@ Last updated: 2026-12-13
 
 > 说明：`semmelweis_simulation.gd` 是数据表生成器而不是断言套件，批处理脚本按“输出含 PASS”判定时会被记为未通过；实际行为正常，故未改动该套件。
 
+## 门禁自身修过的两个坑
+
+1. `jingles_1_2_regression.gd` 打印的是 `JINGLES 1.2 PASS: 74 assertions`，不含 `ALL PASS`，所以第一次跑门禁在升级音那步假红；改成匹配 `JINGLES 1.2 PASS`。
+2. ubuntu 24.04 的 `pip install numpy` 需要 `--break-system-packages`，频谱审计还要 `ffmpeg`；补上安装步骤后门禁转绿。
+
+## 门禁结论
+
+| 工作流 | 结论 | 提交 |
+| --- | --- | --- |
+| `batch28-ui-audio.yml` | **success**（第 3 次运行） | `42b63b8` |
+| `godot-validation.yml`（主门禁） | **success** | `6e84a89` |
+
 ## 落地
 
 - 代码与文档：`70dfda0`（landing workflow 应用 `batch28` 补丁，34 个文件）
