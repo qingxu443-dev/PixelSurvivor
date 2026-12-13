@@ -1,4 +1,4 @@
-name: PixelSurvivor 1.2 batch27 landing
+name: PixelSurvivor 1.2 batch28 landing
 
 # 云主机侧没有 git 凭据，沿用 art-land 的做法：
 # runner 下载本地生成的补丁并应用，再用 GITHUB_TOKEN 提交到 dev/1.2。
@@ -7,7 +7,7 @@ name: PixelSurvivor 1.2 batch27 landing
 on:
   push:
     paths:
-      - 'tools/batch27/trigger'
+      - 'tools/batch28/trigger'
       - '.github/workflows/batch27-land.yml'
   workflow_dispatch:
 
@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: batch27-land
+  group: batch28-land
   cancel-in-progress: false
 
 jobs:
@@ -27,16 +27,16 @@ jobs:
           fetch-depth: 0
           ref: dev/1.2
 
-      - name: Fetch batch 27 docs patch
+      - name: Fetch batch 28 patch
         run: |
           set -euo pipefail
-          curl -fsSL "https://aka.doubaocdn.com/s/JzYsslw6sv" -o "$RUNNER_TEMP/docs.patch"
-          grep -c '^diff --git' "$RUNNER_TEMP/docs.patch"
+          curl -fsSL "https://aka.doubaocdn.com/s/y3iTNUALYr" -o "$RUNNER_TEMP/batch28.patch"
+          grep -c '^diff --git' "$RUNNER_TEMP/batch28.patch"
 
       - name: Apply patch and push
         run: |
           set -euo pipefail
-          patch_file="$RUNNER_TEMP/docs.patch"
+          patch_file="$RUNNER_TEMP/batch28.patch"
           if git apply --check "$patch_file"; then
             git apply "$patch_file"
           elif git apply --reverse --check "$patch_file"; then
@@ -47,8 +47,8 @@ jobs:
             git apply --check --verbose "$patch_file" || true
             exit 1
           fi
-          git config user.name "batch27-bot"
-          git config user.email "batch27-bot@users.noreply.github.com"
+          git config user.name "batch28-bot"
+          git config user.email "batch28-bot@users.noreply.github.com"
           git add -A
-          git commit -m "docs(1.2): batch 27 CI 记录与门禁口径修正（主门禁 62 步 + 事件门禁）"
+          git commit -m "feat(1.2): batch 28 HUD 重排、触屏滚动与音频二次降噪"
           git push origin HEAD:dev/1.2
