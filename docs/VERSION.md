@@ -1,6 +1,6 @@
 # 版本说明
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 
 本文是当前版本的**唯一权威版本信息源**：版本号、引擎版本、分支/commit、CI 门禁与验收结论都以这里为准。
 其他文档引用版本信息时应指向本文，避免各处数字不一致。
@@ -11,10 +11,13 @@ Last updated: 2026-12-12
 |---|---|---|
 | 版本号 / 代码 | **1.2 / 3** | `export_presets.cfg`（`version/name="1.2"`、`version/code=3`）；`tests/*` 有版本断言 |
 | 开发分支 | `dev/1.2`（从 `dev/1.0` @ `1eee928` 拉出） | **已在远端**；HEAD 以 `git rev-parse dev/1.2` 为准 |
-| CI 门禁 | `.github/workflows/godot-validation.yml` | Godot job **68 个测试脚本** + 5 项 Python 静态审计；表现层另有 `presentation-1-2-check.yml`，美术落地 `art-land-1-2.yml`，音频专项 `audio-1-2-tests.yml`（4 个套件，含 jingle 回归） |
+| CI 门禁 | `.github/workflows/godot-validation.yml` | Godot job **68 个测试脚本** + 5 项 Python 静态审计；角色专项 `hero-r9-gaps-tests.yml`（9 个套件，含 batch 25 的获取链路 / 战斗边界 / 平衡矩阵）；表现层另有 `presentation-1-2-check.yml`，美术落地 `art-land-1-2.yml`，音频专项 `audio-1-2-tests.yml`（4 个套件，含 jingle 回归）。仓库本地共 **83 个** GDScript 套件 |
 | 状态 | **候选版本 待验收** | 自动化全绿；Android 真机验收、实机平衡（`BALANCE_VERIFIED=false`）、Release 签名未做 |
 | 发布 | 未发布、未合 `main` | `android-release.yml` 缺 keystore Secrets 会直接失败（设计如此） |
 
+> batch 25：新增 `tests/hero_acquisition_1_2.gd`、`tests/combat_boundary_1_2.gd`、`tests/balance_matrix_1_2.gd`，
+> 并把「真实获取链路」写入正式验收标准；审计结论见 `docs/AUDIT_1_2_BATCH25.md`。
+>
 > 1.2 音频已收口：音效 / 循环底噪 / 逐挑战 BGM / 短乐句 jingle 全部入库并接线，说明见
 > `docs/AUDIO_1_2_JINGLES.md`。1.2 未完成项与证据见 `docs/CHECKLIST_1_2_STATUS.md`、`docs/DEV_1_2_DELIVERY_REPORT.md`；
 > 本文下面的「当前版本」一节描述的是**已发布的 1.1 基线**，不要拿它当 1.2 的口径。

@@ -3353,6 +3353,8 @@ func _lappland_focus_at_screen(at: Vector2) -> bool:
 ## 拉普兰德：四刃追击、集火优先、刃痕与月痕、群刃解放。
 func lappland_skills(delta: float) -> void:
 	if lappland_state.is_empty(): return
+	# batch 25：升级卡选中的分支与进化必须当帧进入战斗状态。
+	LapplandBlades.sync(lappland_state, lappland_levels(), lappland_evolutions())
 	LapplandBlades.tick(lappland_state, delta)
 	# 手动集火优先；手动目标失效（死亡或离开射程）后才回到自动。
 	if lappland_focus_manual:

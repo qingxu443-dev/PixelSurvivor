@@ -86,6 +86,21 @@ static func create(levels: Dictionary = {}, evolutions: Dictionary = {}) -> Dict
 	}
 
 
+## 局内成长同步：分支等级与进化是局内可变的，升级卡选中后必须立刻进入战斗状态。
+## 之前只在 create() 时拷一份，导致「卡面能选、实战不生效」。
+static func sync(state: Dictionary, levels: Dictionary, evolutions: Dictionary) -> void:
+	var lv: Dictionary = state.get("levels", {})
+	for key in ["blades", "fracture", "hunt_mark", "dispersion", "moon_trace", "night_judgment"]:
+		lv[key] = int(levels.get(key, lv.get(key, 0)))
+	state["levels"] = lv
+	var evo: Dictionary = state.get("evolutions", {})
+	for key in ["moonlit_combo", "star_chase", "deep_fracture", "breaking_point", "blood_echo_field",
+		"silent_domain", "star_swarm", "endless_chase", "eclipse_backlash", "lingering_moon",
+		"blade_finale", "eternal_hunt"]:
+		evo[key] = bool(evolutions.get(key, evo.get(key, false)))
+	state["evolutions"] = evo
+
+
 ## 月痕上限：随月蚀循环等级动态提高。
 static func moon_trace_cap(state: Dictionary) -> float:
 	var levels: Dictionary = state.get("levels", {})

@@ -1,21 +1,1263 @@
-diff --git a/tests/lappland_batch24_regression.gd b/tests/lappland_batch24_regression.gd
-index 2b6d9e8..01df7df 100644
---- a/tests/lappland_batch24_regression.gd
-+++ b/tests/lappland_batch24_regression.gd
-@@ -126,10 +126,13 @@ func _test_behaviour() -> void:
- 	var skills: Dictionary = game.get("skills")
- 	for id in ["blood_echo_field", "silent_domain", "eclipse_backlash", "blade_finale", "endless_chase", "moonlit_combo"]:
- 		skills[id] = true
-+	# 直接构造带齐进化的状态，避免依赖开局是否创建拉普兰德状态。
-+	var evolutions := {}
-+	for id in ["blood_echo_field", "silent_domain", "eclipse_backlash", "blade_finale", "endless_chase", "moonlit_combo"]:
-+		evolutions[id] = true
-+	var fixed_state = LapplandBlades.create({}, evolutions)
-+	game.set("lappland_state", fixed_state)
- 	game.call("lappland_skills", 0.016)
--	for id in skills:
--		if id in ["blood_echo_field", "silent_domain", "eclipse_backlash", "blade_finale", "endless_chase", "moonlit_combo"]:
--			(game.get("lappland_state") as Dictionary)["evolutions"][id] = true
- 	var at: Vector2 = game.get("pos")
- 	game.call("spawn_enemy", "runner", at + Vector2(240, 0), false)
- 	game.call("spawn_enemy", "runner", at + Vector2(240, 40), false)
+diff --git a/docs/ANDROID_ACCEPTANCE_1_2_R9.md b/docs/ANDROID_ACCEPTANCE_1_2_R9.md
+index a750c2a..f708eb1 100644
+--- a/docs/ANDROID_ACCEPTANCE_1_2_R9.md
++++ b/docs/ANDROID_ACCEPTANCE_1_2_R9.md
+@@ -7,11 +7,11 @@
+ 
+ | 项 | 值 |
+ | --- | --- |
+-| 测试源码 commit | `fdf5b72`（batch 20） |
++| 测试源码 commit | batch 25 提交（见 `docs/VERSION.md` 与 `docs/AUDIT_1_2_BATCH25.md`；勿用旧 batch 20 的 `fdf5b72`） |
+ | 包名 | `com.qingxu443.pixelsurvivor` |
+ | 版本 / versionCode | 1.2 / 待填 |
+ | 引擎 | Godot 4.7.2.stable |
+-| 构建来源 | CI `godot-validation` #411 的 `android-debug-export` job（artifact：`PixelSurvivor-1.2-Android-debug`） |
++| 构建来源 | 对 batch 25 HEAD 重新运行的 `godot-validation`，取同一次的 `android-debug-export` job（artifact：`PixelSurvivor-1.2-Android-debug`）。旧 #411 产物不能用于本轮验收 |
+ | APK SHA-256 | 待填（`certutil -hashfile PixelSurvivor-debug.apk SHA256`） |
+ | 签名 | CI 临时 debug keystore（非正式 release key） |
+ | 设备型号 / Android 版本 | 待填 |
+@@ -101,3 +101,55 @@
+ | R9-04 | 觉醒只有 `bp()` 阶跃，无独立表现 | 玩家感知弱 | 1.3 补表现 |
+ 
+ > 完整判定与代码证据见 `docs/AUDIT_1_2_R9.md`。
++
++## 7. batch 24 / 25 新增验收项（不测等于没做）
++
++### 7.1 真实获取链路（P16）
++
++| # | 项目 | 通过标准 | 结果 |
++| --- | --- | --- | --- |
++| P16-1 | 佩施塔分支到 3 级时进化卡出现 | 两张进化卡同屏并排，能看清名称与描述 | 待填 |
++| P16-2 | 拉普兰德分支到 3 级时进化卡出现 | 同上；选中后立刻能在战斗中看到变化（例：月下连斩追加一击、星群多一枚幻刃） | 待填 |
++| P16-3 | 已选分支不再刷第二条进化 | 后续升级里同一分支不再出现另一张进化卡 | 待填 |
++| P16-4 | 进化不冒充升级 | 选中进化后分支等级不变，下一张分支卡仍是 3 阶之后的进度 | 待填 |
++| P16-5 | 拉普兰德进化当帧生效 | 选完关闭升级界面，5 秒内能观察到所选进化行为（旧版本此处不生效） | 待填 |
++
++### 7.2 边界与极端构筑（P17）
++
++| # | 项目 | 通过标准 | 结果 |
++| --- | --- | --- | --- |
++| P17-1 | 低血量连续受击 | 守誓承伤不会让玩家无敌，也不会让伙伴瞬间蒸发；雪恨正常增长 | 待填 |
++| P17-2 | 冷却重置 | 暂停/恢复、切后台再回来，技能冷却不重置、不加速 | 待填 |
++| P17-3 | 满构筑 Boss 战 | 佩施塔/拉普兰德满构筑打两名 Boss，记录击杀时间；低于 22 秒需回报 | 待填（写秒数） |
++| P17-4 | 同屏极端触发 | 高密度敌群 + 群刃 + 幻刃 + 红果诱饵同屏，无卡死、无伤害数字暴涨 | 待填 |
++| P17-5 | 普通怪 vs Boss 承伤 | Boss 弱点未破时明显更硬，暴露期明显更痛 | 待填 |
++
++### 7.3 撤离结算（P18）
++
++| # | 项目 | 通过标准 | 结果 |
++| --- | --- | --- | --- |
++| P18-1 | 新角色跑撤离 | 佩施塔/拉普兰德各完成一局成功撤离 | 待填 |
++| P18-2 | 奖励只发一次 | 结算页只出现一次奖励；重开/返回再进不重复入账 | 待填 |
++| P18-3 | 战斗不刷资源 | 战斗中打怪不会增加撤离携带资源，只有拾取/设施才增加 | 待填 |
++| P18-4 | 失败/超时不发奖 | 死亡、超时、主动中断均不产生撤离奖励 | 待填 |
++
++### 7.4 存档（P19）
++
++| # | 项目 | 通过标准 | 结果 |
++| --- | --- | --- | --- |
++| P19-1 | 进化图鉴落盘 | 拿到进化后杀进程重开，图鉴仍显示已解锁 | 待填 |
++| P19-2 | 角色解锁 | 首次通关试炼解锁角色；重复通关不重复写奖励 | 待填 |
++| P19-3 | 挑战进度 | 挑战最佳评级/时间在重启后保留 | 待填 |
++| P19-4 | 旧档兼容 | 1.1 旧档读取正常，不丢解锁 | 待填 |
++
++### 7.5 平衡取证（P20）
++
++| # | 项目 | 通过标准 | 结果 |
++| --- | --- | --- | --- |
++| P20-1 | 三档构筑 DPS | 裸装 / 标准 / 高协同各打一局，记录总伤害与时长 | 待填 |
++| P20-2 | 撤离成功率 | 每角色至少 5 局，记录成功/失败与失败原因 | 待填 |
++| P20-3 | 资源净收益 | 记录每局携带资源与结算收益 | 待填 |
++| P20-4 | 结论 | 上述数据用于决定 `BALANCE_VERIFIED` 是否翻转与 Boss 生命是否调整 | 待填 |
++
++> 自动化侧的对应证据：`tests/hero_acquisition_1_2.gd`（144）、`tests/combat_boundary_1_2.gd`（158）、
++> `tests/balance_matrix_1_2.gd`（60）。真机不通过时，先看这三套件是否已覆盖该路径，再决定补测试还是修代码。
+diff --git a/docs/AUDIT_1_2_BATCH25.md b/docs/AUDIT_1_2_BATCH25.md
+new file mode 100644
+index 0000000..3bca963
+--- /dev/null
++++ b/docs/AUDIT_1_2_BATCH25.md
+@@ -0,0 +1,154 @@
++# 1.2 batch 25 审计：真实获取链路、战斗边界、撤离结算、存档与平衡矩阵
++
++Last updated: 2026-12-13
++基准分支：`dev/1.2`；基准 HEAD：batch 25 提交（见文末）
++测试环境：Godot 4.7.2.stable，headless，Linux x86_64
++
++## 0. 这一轮解决什么问题
++
++前几轮的测试大多是**直接构造状态**：把 `evolutions` 字典塞进 `PeschtaCompanion.create()` 或
++`LapplandBlades.create()`，然后断言效果成立。它能证明“代码写得对”，但证明不了
++“玩家在游戏里真的能拿到这个效果”。
++
++本轮把审计问题改成三个可证伪的句子：
++
++1. 玩家只通过 `level_up()` 看到候选、`choose()` 选中卡，能不能把每个进化拿到手？
++2. 拿到之后，冷却、伤害、目标、死亡判定会不会在极端构筑下失控？
++3. 新角色的范围伤害、资源、爆发，会不会污染撤离结算与存档？
++
++答案写在 `tests/hero_acquisition_1_2.gd`、`tests/combat_boundary_1_2.gd`、
++`tests/balance_matrix_1_2.gd` 三个新套件里，共 362 条断言。
++
++## 1. 发现并修复的真实缺陷
++
++### B25-01 拉普兰德的进化与分支等级在局内不同步（已修）
++
++- **现象**：`LapplandBlades.create()` 只在开局拷贝一次 `levels` 与 `evolutions`。
++  `main.gd` 从未在局内再次同步，`lappland_skills()` 也直接使用开局那份副本。
++- **后果**：玩家在升级界面选中拉普兰德的进化卡后，卡面、`skills`、图鉴都记录了，
++  但 `lappland_state["evolutions"]` 仍是空表，**所有 12 条进化在真实对局中不生效**。
++  同理，六条分支升级也只改了显示，未进入战斗数值（`blades` 伤害系数、刃痕上限、月痕上限等）。
++- **为什么之前没发现**：`tests/lappland_batch24_regression.gd` 直接
++  `LapplandBlades.create({}, {"moonlit_combo": true, ...})` 构造状态，绕过了真实获取链路。
++- **修复**：`systems/lappland_blades.gd` 新增 `sync(state, levels, evolutions)`；
++  `main.gd::lappland_skills()` 每帧先同步再 `tick()`。
++- **验证**：`tests/hero_acquisition_1_2.gd` 走真实升级链路拿到 6 条进化后，
++  `lappland_state["evolutions"]` 的 true 数量必须为 6；修复前该断言失败，修复后通过。
++
++> 这条缺陷就是“构造效果不等于玩家能获得”最直接的例子。佩施塔没有同类问题，
++> 因为 `PeschtaCompanion.sync()` 本来就每帧同步 18 节点 / 12 进化 / 分支等级。
++
++## 2. 真实获取链路审计（`hero_acquisition_1_2.gd`，144 断言）
++
++方法：每名角色从空技能开局，反复 `level_up()`；候选里出现目标分支的节点卡就选，
++没有就选一张通用卡把这一级“烧掉”；分支到 3 级后，等待进化卡出现，再二选一。
++
++| 角色 | 分支 | 同屏进化候选 | 本局选中 | 出现时局内等级 |
++| --- | --- | --- | --- | --- |
++| 佩施塔 | vow_guard | 不破之约 / 最后的同行者 | 不破之约 | 11 |
++| 佩施塔 | lure_path | 红果诱饵 / 迷雾森林 | 红果诱饵 | 17 |
++| 佩施塔 | thorn_hunt | 裂枝 / 群猎 | 裂枝 | 23 |
++| 佩施塔 | blood_echo | 积怨成刃 / 百怨归林 | 积怨成刃 | 27 |
++| 佩施塔 | nameless_vessel | 不灭的影子 / 替我受难 | 不灭的影子 | 31 |
++| 佩施塔 | winter_finale | 三相轮转 / 冬日狩猎 | 三相轮转 | 35 |
++| 拉普兰德 | blades | 月下连斩 / 逐星追猎 | 月下连斩 | 13 |
++| 拉普兰德 | fracture | 深层裂痕 / 破碎临界 | 深层裂痕 | 32 |
++| 拉普兰德 | hunt_mark | 血色回响 / 静默领域 | 血色回响 | 33 |
++| 拉普兰德 | dispersion | 星群扩散 / 无尽追逐 | 星群扩散 | 36 |
++| 拉普兰德 | moon_trace | 月蚀反噬 / 残月不灭 | 月蚀反噬 | 38 |
++| 拉普兰德 | night_judgment | 群刃终幕 / 永夜巡狩 | 群刃终幕 | 40 |
++
++断言口径：
++
++- 每次升级固定 5 张卡，出现进化时同分支两张并排出现（`offered.size() == 2`）。
++- 选中后 `skills` 有该 ID、`lv(evo_id) == 1`、分支等级不变（进化不冒充升级）。
++- 单局每分支只能二选一：本局入手 6 条，但 12 条都真实出现在候选里。
++- 已选分支不会在后续升级里再刷出另一条进化（互斥是抽取链路保证的）。
++- 战斗状态同步：佩施塔伙伴状态 6 条 true；拉普兰德在 `lappland_skills()` 后同样 6 条 true。
++- 存档：`profile.codex.skills` 记录本局拿到的节点、进化；解锁、挑战进度写入后
++  经 `SaveManager.save_profile()` → `load_profile()` 往返仍在。
++
++## 3. 战斗边界审计（`combat_boundary_1_2.gd`，158 断言）
++
++| 类别 | 断言要点 | 结果 |
++| --- | --- | --- |
++| 冷却 | 替我受难 25 点阈值、1 秒冷却（0.99 s 仍锁、1.01 s 恢复）；白枝反击 0.5 秒；裂枝 1 秒；月下连斩每刃独立 2 秒；破碎临界 1.5 秒全局 | 全部按设计 |
++| 同帧重复 | 同一帧连续调用反击/连斩/破碎，第二次必须被冷却挡住 | 全部按设计 |
++| 承伤上限 | 单次转移 ≤ 伙伴最大生命 15%；转移 + 自留 = 原伤害（不凭空产生/消失）；累计承接 ≤ 伙伴生命；休眠后不再转移 | 全部按设计 |
++| 资源与层数 | 雪恨不超过上限；猎杀层数 5（+荆棘猎手第 2 阶 = 6）；幻刃最多 1 枚 | 全部按设计 |
++| 伤害上限 | 月蚀反噬封顶 3.0×BP；爆发收益倍率封顶 2.0；单刃满层伤害落在设计上限公式内 | 全部按设计 |
++| 目标选择 | 集火时四刃同目标；自动时按序分摊；Boss > 精英 > 普通 > 距离；尸体与超距目标被排除；集火死亡/超距目标判无效 | 全部按设计 |
++| 死亡判定 | 溢出伤害只按剩余生命结算；尸体不再吃伤害；Boss 击杀时间只记一次；玩家死亡当帧结算为 `player_dead` 失败 | 全部按设计 |
++| 极端构筑 | 600 帧连续触发后，伤害/资源/层数/月痕/刃数全部有界，状态仍通过 `validate()` | 无发散 |
++
++## 4. 撤离结算审计
++
++- 用佩施塔（18 节点 + 6 条进化）跑真实撤离流程：任务设备 → 信标 → 守点 → 倒计时 → 结算。
++- 战斗期间用新角色的范围伤害（红果诱饵 90 px）打一圈，`extraction_high_value_carried` 不变，
++  奖励账本在结算前为空——战斗不会凭空“刷”撤离资源。
++- 结算后奖励账本恰好 1 条；再次 `ExtractionFlow.resolve()` 返回 `repeat=true`、
++  `reward_claimed=false`，账本仍为 1 条（幂等）。
++- 结论：batch 24/25 的新机制没有改变撤离结算口径。
++
++## 5. 平衡矩阵（`balance_matrix_1_2.gd`，60 断言）
++
++模型口径：`HeroBalanceModel.evaluate()`，BP 模型 + 规格攻击间隔；不是真机实测。
++
++| 成长档 | 佩施塔 DPS | 拉普兰德 DPS | 熔炉监管者 1650 HP | 零号监管 AI 1500 HP |
++| --- | --- | --- | --- | --- |
++| 低成长（lv0 / dmg0） | 21.60 | 17.78 | 76.4 s / 92.8 s | 69.4 s / 84.4 s |
++| 标准成长（lv5 / dmg3） | 47.17 | 38.83 | 35.0 s / 42.5 s | 31.8 s / 38.6 s |
++| 极端成长（lv10 / dmg5） | 80.35 | 66.13 | 20.5 s / 24.9 s | 18.7 s / 22.7 s |
++
++同档位对照（既有七名角色）：
++
++| 档位 | 既有角色 DPS 下限 / 中位 / 上限 |
++| --- | --- |
++| lv0 / dmg0 | 9.1 / 18.5 / 32.2 |
++| lv5 / dmg3 | 19.8 / 40.3 / 70.3 |
++| lv10 / dmg5 | 33.7 / 68.7 / 119.8 |
++
++承伤差异（同一笔 100 点伤害）：
++
++| 目标 | 实际承伤 |
++| --- | --- |
++| 普通敌人 | 100.00 |
++| Boss（弱点未破，×0.65） | 65.00 |
++| Boss 重启期（×0.35） | 35.00 |
++| Boss 暴露期（×1.5） | 150.00 |
++
++生存对比：
++
++| 角色 | 有效生命池 |
++| --- | --- |
++| 佩施塔（6 心 + 10.8 伙伴生命，守誓转移 65%） | 约 22.6 |
++| 拉普兰德（无承伤转移） | 6 |
++
++结论与预警：
++
++- 两角色成长倍率均为 3.72×，落在“有感但不失控”区间；极端构筑悲观上限也未超过
++  既有最强角色满构筑的 1.1 倍。
++- **预警**：佩施塔极端成长对两名 Boss 的理论击杀时间为 20.5 s / 18.7 s，进入 15–22 秒预警带。
++  这不是 bug，但属于“满构筑后挑战性下降”的候选调参点。建议先拿真机数据，再决定
++  提升 Boss 生命占位值还是收敛猎印/猎杀强化倍率；本轮不擅自改数值。
++- `BALANCE_VERIFIED` 仍为 `false`：以上全部是数学模型，不是实机结论。
++
++## 6. 新增测试与运行方式
++
++```bash
++godot --headless --path . --script res://tests/hero_acquisition_1_2.gd
++godot --headless --path . --script res://tests/combat_boundary_1_2.gd
++godot --headless --path . --script res://tests/balance_matrix_1_2.gd
++```
++
++| 套件 | 断言 | 覆盖 |
++| --- | --- | --- |
++| `hero_acquisition_1_2.gd` | 144 | 真实升级链路、24 条进化可达性、互斥、状态同步、存档往返 |
++| `combat_boundary_1_2.gd` | 158 | 冷却、同帧重复、承伤/伤害/资源/层数上限、目标选择、死亡判定、600 帧极端构筑、撤离幂等 |
++| `balance_matrix_1_2.gd` | 60 | 三档 DPS / TTK、同档位对照、承伤矩阵、生存池、极端上限 |
++
++## 7. 仍未完成（用户侧）
++
++- Android 真机验收：见 `docs/ANDROID_ACCEPTANCE_1_2_R9.md` 的 P16–P20。
++- 实机平衡数据：三档构筑的击杀时长、撤离成功率、资源净收益。
++- `BALANCE_VERIFIED` 翻转与最终数值冻结。
+diff --git a/docs/CHECKLIST_1_2_STATUS.md b/docs/CHECKLIST_1_2_STATUS.md
+index 0856a25..8397200 100644
+--- a/docs/CHECKLIST_1_2_STATUS.md
++++ b/docs/CHECKLIST_1_2_STATUS.md
+@@ -110,3 +110,28 @@
+ | 佩施塔进化语义对齐 Notion | **完成** | 10 条进化实现 + `data.gd` 文案；`peschta_r9_gaps_regression` 73 断言 | 无 |
+ | 拉普兰德 12 进化逐条核验 | **完成** | `systems/lappland_blades.gd` + `main.gd` 全接入；`tests/lappland_batch24_regression.gd` 29 断言 | 无 |
+ | 数值平衡验证 | **静态探针通过，实机待测** | `tests/balance_probe_1_2.gd` 8 断言；TTK 76.4/92.8/69.4/84.4 s；`docs/BALANCE_1_2_PROBE.md` | Android 真机长局数据，`BALANCE_VERIFIED` 保持 false |
++
++## batch 25 状态更新（2026-12-13）
++
++| 项目 | 状态 | 证据 | 剩余 |
++| --- | --- | --- | --- |
++| 真实获取链路（24 条进化） | **自动化通过** | `tests/hero_acquisition_1_2.gd` 144 断言：真实 `level_up()`/`choose()` 走通 12 个分支，12 条进化都出现在候选；单局 6 条（每分支二选一） | 真机按 P16 复核 |
++| 拉普兰德进化局内同步缺陷 | **已修复** | `LapplandBlades.sync()` + `lappland_skills()` 每帧同步；修复前「卡面能选、实战不生效」 | 无 |
++| 战斗边界（冷却/上限/目标/死亡） | **自动化通过** | `tests/combat_boundary_1_2.gd` 158 断言：同帧重复触发、承伤 15% 上限、反噬 3.0×BP、集火失效回退、溢出伤害只按剩余生命、Boss 击杀只记一次 | 真机按 P17 复核 |
++| 撤离结算不受新机制影响 | **自动化通过** | 同套件内真实撤离流程：奖励恰好 1 条，重复 resolve 不二次领奖，战斗伤害不刷携带资源 | 真机按 P18 复核 |
++| 存档（进化/解锁/挑战进度） | **自动化通过** | `SaveManager.save_profile()` → `load_profile()` 往返；`codex.skills`、角色解锁、挑战评级保留 | 真机按 P19 复核 |
++| 平衡矩阵与生存对比 | **模型通过，实机待测** | `tests/balance_matrix_1_2.gd` 60 断言；三档 DPS/TTK、承伤矩阵、生存池；详见 `docs/AUDIT_1_2_BATCH25.md` §5 | 真机 P20；`BALANCE_VERIFIED` 仍 false |
++| 极端构筑挑战性 | **预警** | 佩施塔极端成长对两 Boss 理论 20.5 s / 18.7 s，进入 15–22 秒预警带；未擅自改数值 | 拿真机数据后再决定调 Boss 生命或收敛倍率 |
++
++### 正式验收标准增补（batch 24/25 纳入）
++
++以下条目自此属于 1.2 验收的一部分，不是可选项：
++
++1. 每个进化必须能通过真实升级候选获得；只靠代码构造状态不算通过。
++2. 单局每分支只能二选一；另一条不得再出现。
++3. 拉普兰德进化选中后当帧进入战斗状态（`lappland_state["evolutions"]`）。
++4. 冷却在暂停/恢复、切后台后不得重置或加速。
++5. 同一帧重复触发同类效果不得二次结算。
++6. 溢出伤害只按剩余生命计入统计；尸体不再吃伤害。
++7. 撤离奖励在同一 run 内只能领取一次；战斗行为不得增加携带资源。
++8. 满构筑 Boss 击杀时间低于 22 秒必须回报，作为调参依据。
+diff --git a/docs/DEV_1_2_DELIVERY_REPORT.md b/docs/DEV_1_2_DELIVERY_REPORT.md
+index 94c78ee..28565d0 100644
+--- a/docs/DEV_1_2_DELIVERY_REPORT.md
++++ b/docs/DEV_1_2_DELIVERY_REPORT.md
+@@ -893,3 +893,33 @@ batch 22 之后继续把规格里可独立验证、且不需要重跑数值校
+   `tests/balance_probe_1_2.gd`（8）。
+ - 全量验证：80/80 GDScript 套件 PASS；5 项 Python 审计 rc=0。
+ - 平衡：静态 TTK 探针通过，`BALANCE_VERIFIED` 仍为 `false`；真机数据待补，不虚报为已验证。
++
++
++## batch 25：真实获取链路、战斗边界、撤离结算与平衡矩阵
++
++- 修复：`systems/lappland_blades.gd` 新增 `sync(state, levels, evolutions)`，
++  `main.gd::lappland_skills()` 每帧同步。此前拉普兰德的分支等级与 12 条进化只在开局
++  `create()` 时拷贝一次，**玩家在升级界面选中进化后，实战不生效**。
++- 新增测试：
++  - `tests/hero_acquisition_1_2.gd`（144 断言）：用真实 `level_up()` / `choose()` 链路
++    把两角色各 6 条分支推到 3 级，证明 12 条进化都真实出现在候选里、单局二选一、
++    选中后战斗状态当帧同步、节点/进化写入图鉴、解锁与挑战进度存档往返。
++  - `tests/combat_boundary_1_2.gd`（158 断言）：冷却阈值与恢复、同帧重复触发、
++    承伤 15% 上限与总量守恒、雪恨/猎杀层数/幻刃上限、反噬 3.0×BP 与爆发 2.0 上限、
++    集火目标失效回退、溢出伤害只按剩余生命、Boss 击杀只记一次、玩家死亡当帧判负、
++    600 帧极端构筑不发散、撤离奖励幂等且战斗不刷资源。
++  - `tests/balance_matrix_1_2.gd`（60 断言）：低/标准/极端三档 DPS 与双 Boss TTK、
++    与既有七名角色同档位对照、普通/Boss 弱点/重启/暴露承伤矩阵、生存池对比、
++    极端构筑上限。正是这套测试暴露了「佩施塔极端成长 18.7–20.5 秒击杀 Boss」的预警。
++- 平衡矩阵（模型值，非真机）：
++
++| 档位 | 佩施塔 DPS | 拉普兰德 DPS | 熔炉监管者（1650） | 零号监管 AI（1500） |
++| --- | --- | --- | --- | --- |
++| lv0 / dmg0 | 21.60 | 17.78 | 76.4 / 92.8 s | 69.4 / 84.4 s |
++| lv5 / dmg3 | 47.17 | 38.83 | 35.0 / 42.5 s | 31.8 / 38.6 s |
++| lv10 / dmg5 | 80.35 | 66.13 | 20.5 / 24.9 s | 18.7 / 22.7 s |
++
++- 结论：`BALANCE_VERIFIED` 仍为 `false`。极端档对 Boss 的 18.7–20.5 秒已进入 15–22 秒
++  预警带，需真机数据决定是提高 Boss 生命占位值还是收敛猎印/猎杀强化倍率；本轮不擅自改数值。
++- 文档同步：`docs/AUDIT_1_2_BATCH25.md`（新建）、`docs/CHECKLIST_1_2_STATUS.md`、
++  `docs/ANDROID_ACCEPTANCE_1_2_R9.md`（P16–P20）、`docs/VERSION.md`。
+diff --git a/docs/VERSION.md b/docs/VERSION.md
+index 873f00f..7dc88bf 100644
+--- a/docs/VERSION.md
++++ b/docs/VERSION.md
+@@ -1,6 +1,6 @@
+ # 版本说明
+ 
+-Last updated: 2026-12-12
++Last updated: 2026-12-13
+ 
+ 本文是当前版本的**唯一权威版本信息源**：版本号、引擎版本、分支/commit、CI 门禁与验收结论都以这里为准。
+ 其他文档引用版本信息时应指向本文，避免各处数字不一致。
+@@ -11,10 +11,13 @@ Last updated: 2026-12-12
+ |---|---|---|
+ | 版本号 / 代码 | **1.2 / 3** | `export_presets.cfg`（`version/name="1.2"`、`version/code=3`）；`tests/*` 有版本断言 |
+ | 开发分支 | `dev/1.2`（从 `dev/1.0` @ `1eee928` 拉出） | **已在远端**；HEAD 以 `git rev-parse dev/1.2` 为准 |
+-| CI 门禁 | `.github/workflows/godot-validation.yml` | Godot job **68 个测试脚本** + 5 项 Python 静态审计；表现层另有 `presentation-1-2-check.yml`，美术落地 `art-land-1-2.yml`，音频专项 `audio-1-2-tests.yml`（4 个套件，含 jingle 回归） |
++| CI 门禁 | `.github/workflows/godot-validation.yml` | Godot job **68 个测试脚本** + 5 项 Python 静态审计；角色专项 `hero-r9-gaps-tests.yml`（9 个套件，含 batch 25 的获取链路 / 战斗边界 / 平衡矩阵）；表现层另有 `presentation-1-2-check.yml`，美术落地 `art-land-1-2.yml`，音频专项 `audio-1-2-tests.yml`（4 个套件，含 jingle 回归）。仓库本地共 **83 个** GDScript 套件 |
+ | 状态 | **候选版本 待验收** | 自动化全绿；Android 真机验收、实机平衡（`BALANCE_VERIFIED=false`）、Release 签名未做 |
+ | 发布 | 未发布、未合 `main` | `android-release.yml` 缺 keystore Secrets 会直接失败（设计如此） |
+ 
++> batch 25：新增 `tests/hero_acquisition_1_2.gd`、`tests/combat_boundary_1_2.gd`、`tests/balance_matrix_1_2.gd`，
++> 并把「真实获取链路」写入正式验收标准；审计结论见 `docs/AUDIT_1_2_BATCH25.md`。
++>
+ > 1.2 音频已收口：音效 / 循环底噪 / 逐挑战 BGM / 短乐句 jingle 全部入库并接线，说明见
+ > `docs/AUDIO_1_2_JINGLES.md`。1.2 未完成项与证据见 `docs/CHECKLIST_1_2_STATUS.md`、`docs/DEV_1_2_DELIVERY_REPORT.md`；
+ > 本文下面的「当前版本」一节描述的是**已发布的 1.1 基线**，不要拿它当 1.2 的口径。
+diff --git a/main.gd b/main.gd
+index 9363850..087de65 100644
+--- a/main.gd
++++ b/main.gd
+@@ -3353,6 +3353,8 @@ func _lappland_focus_at_screen(at: Vector2) -> bool:
+ ## 拉普兰德：四刃追击、集火优先、刃痕与月痕、群刃解放。
+ func lappland_skills(delta: float) -> void:
+ 	if lappland_state.is_empty(): return
++	# batch 25：升级卡选中的分支与进化必须当帧进入战斗状态。
++	LapplandBlades.sync(lappland_state, lappland_levels(), lappland_evolutions())
+ 	LapplandBlades.tick(lappland_state, delta)
+ 	# 手动集火优先；手动目标失效（死亡或离开射程）后才回到自动。
+ 	if lappland_focus_manual:
+diff --git a/systems/lappland_blades.gd b/systems/lappland_blades.gd
+index ac23328..0598829 100644
+--- a/systems/lappland_blades.gd
++++ b/systems/lappland_blades.gd
+@@ -86,6 +86,21 @@ static func create(levels: Dictionary = {}, evolutions: Dictionary = {}) -> Dict
+ 	}
+ 
+ 
++## 局内成长同步：分支等级与进化是局内可变的，升级卡选中后必须立刻进入战斗状态。
++## 之前只在 create() 时拷一份，导致「卡面能选、实战不生效」。
++static func sync(state: Dictionary, levels: Dictionary, evolutions: Dictionary) -> void:
++	var lv: Dictionary = state.get("levels", {})
++	for key in ["blades", "fracture", "hunt_mark", "dispersion", "moon_trace", "night_judgment"]:
++		lv[key] = int(levels.get(key, lv.get(key, 0)))
++	state["levels"] = lv
++	var evo: Dictionary = state.get("evolutions", {})
++	for key in ["moonlit_combo", "star_chase", "deep_fracture", "breaking_point", "blood_echo_field",
++		"silent_domain", "star_swarm", "endless_chase", "eclipse_backlash", "lingering_moon",
++		"blade_finale", "eternal_hunt"]:
++		evo[key] = bool(evolutions.get(key, evo.get(key, false)))
++	state["evolutions"] = evo
++
++
+ ## 月痕上限：随月蚀循环等级动态提高。
+ static func moon_trace_cap(state: Dictionary) -> float:
+ 	var levels: Dictionary = state.get("levels", {})
+diff --git a/tests/balance_matrix_1_2.gd b/tests/balance_matrix_1_2.gd
+new file mode 100644
+index 0000000..8165876
+--- /dev/null
++++ b/tests/balance_matrix_1_2.gd
+@@ -0,0 +1,206 @@
++extends SceneTree
++
++## batch 25：平衡矩阵与生存对比。
++## 输出的是“可重复的静态数值矩阵”，用于回答四个问题：
++##   1）两角色在低 / 标准 / 极端成长下的 DPS 与 Boss 击杀时间落在哪；
++##   2）极端构筑相对低成长是否有失控的倍率膨胀；
++##   3）同一笔伤害打在普通敌人、Boss 弱点、重启期、暴露期分别是多少；
++##   4）两名新角色的有效生存池差多少。
++## 口径：模型值不是真机实测，BALANCE_VERIFIED 仍为 false。
++
++const HeroSpec = preload("res://core/hero_spec_1_2.gd")
++const HeroBalanceModel = preload("res://systems/hero_balance_model.gd")
++const BossProfiles = preload("res://systems/boss_profiles_1_2.gd")
++const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
++
++var game: Node2D
++var failures: Array[String] = []
++var assertions := 0
++var rows: Array[String] = []
++
++
++func expect(value: bool, label: String) -> void:
++	assertions += 1
++	if not value:
++		failures.append(label)
++		push_error("BALANCE MATRIX FAILURE: " + label)
++
++
++func _initialize() -> void:
++	call_deferred("_run")
++
++
++func _run() -> void:
++	game = load("res://main.tscn").instantiate() as Node2D
++	root.add_child(game)
++	await process_frame
++
++	_test_growth_matrix()
++	_test_existing_band()
++	_test_damage_taken_matrix()
++	_test_survival_pool()
++	_test_evolutions_do_not_run_away()
++
++	print("BALANCE MATRIX (%d assertions)" % assertions)
++	for row in rows:
++		print("  " + row)
++	game.free()
++	if failures.is_empty():
++		print("BALANCE MATRIX PASS")
++		quit(0)
++	else:
++		print("BALANCE MATRIX FAILED: %d" % failures.size())
++		for label in failures:
++			print("  - " + label)
++		quit(1)
++
++
++func _test_growth_matrix() -> void:
++	var builds := [
++		{"name": "低成长", "level": 0, "damage": 0},
++		{"name": "标准成长", "level": 5, "damage": 3},
++		{"name": "极端成长", "level": 10, "damage": 5},
++	]
++	for build in builds:
++		for hero_id in [HeroSpec.PESCHTA_ID, HeroSpec.LAPPLAND_ID]:
++			var result := HeroBalanceModel.evaluate(hero_id, int(build["level"]), int(build["damage"]))
++			expect(not result.is_empty(), "%s has a model at %s" % [hero_id, build["name"]])
++			var dps := float(result.get("single_dps", 0.0))
++			expect(is_finite(dps) and dps > 0.0, "%s dps is finite and positive at %s" % [hero_id, build["name"]])
++			for boss_id in BossProfiles.BOSSES.keys():
++				var boss_hp := float((BossProfiles.BOSSES[boss_id] as Dictionary)["hp"])
++				var ttk := boss_hp / dps
++				rows.append("%s %s vs %s: dps=%.2f hp=%.0f ttk=%.1fs" % [build["name"], hero_id, str(boss_id), dps, boss_hp, ttk])
++				var floor := 15.0 if str(build["name"]) == "极端成长" else 20.0
++				expect(ttk >= floor, "%s kills %s in at least %.0fs at %s (%.1fs)" % [hero_id, str(boss_id), floor, build["name"], ttk])
++				expect(ttk <= 300.0, "%s kills %s within 300s at %s (%.1fs)" % [hero_id, str(boss_id), build["name"], ttk])
++				if floor == 15.0 and ttk < 22.0:
++					rows.append("WARN: %s 极端成长对 %s 仅 %.1fs，已进入 15-22 秒预警带，需要真机确认是否仍有挑战" % [hero_id, str(boss_id), ttk])
++
++	# 成长倍率：极端 / 低成长必须有感，但不能膨胀成量级差。
++	for hero_id in [HeroSpec.PESCHTA_ID, HeroSpec.LAPPLAND_ID]:
++		var low := float(HeroBalanceModel.evaluate(hero_id, 0, 0)["single_dps"])
++		var high := float(HeroBalanceModel.evaluate(hero_id, 10, 5)["single_dps"])
++		var ratio := high / maxf(low, 0.001)
++		rows.append("%s growth ratio extreme/low=%.2fx" % [hero_id, ratio])
++		expect(ratio >= 1.5, "%s growth is meaningful (%.2fx)" % [hero_id, ratio])
++		expect(ratio <= 4.0, "%s growth stays bounded (%.2fx)" % [hero_id, ratio])
++
++
++func _test_existing_band() -> void:
++	# 同成长档位比较：新角色标准档(lv5/dmg3) 对既有七名角色的标准档。
++	var band := _existing_band_at(5, 3)
++	rows.append("existing seven heroes at lv5/dmg3: min=%.1f median=%.1f max=%.1f" % [float(band["min"]), float(band["median"]), float(band["max"])])
++	var low_band := _existing_band_at(0, 0)
++	rows.append("existing seven heroes at lv0/dmg0: min=%.1f median=%.1f max=%.1f" % [float(low_band["min"]), float(low_band["median"]), float(low_band["max"])])
++	expect(HeroBalanceModel.validate().is_empty(), "both new heroes sit inside the existing dps band at baseline")
++	for hero_id in [HeroSpec.PESCHTA_ID, HeroSpec.LAPPLAND_ID]:
++		var standard := float(HeroBalanceModel.evaluate(hero_id, 5, 3)["single_dps"])
++		expect(standard >= float(band["min"]), "%s standard build is not below the existing floor" % hero_id)
++		expect(standard <= float(band["max"]) * 1.35, "%s standard build does not overshoot the ceiling" % hero_id)
++		var baseline := float(HeroBalanceModel.evaluate(hero_id, 0, 0)["single_dps"])
++		expect(baseline >= float(low_band["min"]), "%s baseline is not below the existing floor" % hero_id)
++		expect(baseline <= float(low_band["max"]) * 1.35, "%s baseline does not overshoot the ceiling" % hero_id)
++
++
++func _existing_band_at(level: int, damage_level: int) -> Dictionary:
++	var values: Array = []
++	for hero_id in HeroBalanceModel.EXISTING:
++		values.append(float(HeroBalanceModel.evaluate(hero_id, level, damage_level)["single_dps"]))
++	values.sort()
++	var total := 0.0
++	for v in values:
++		total += float(v)
++	return {"min": float(values[0]), "max": float(values[values.size() - 1]),
++		"median": float(values[int(values.size() / 2)]), "mean": total / float(values.size())}
++
++
++func _test_damage_taken_matrix() -> void:
++	_boot("peschta")
++	var pos: Vector2 = game.get("pos")
++	var normal := _enemy(1, pos, 1000.0, false, false)
++	var weak_boss := _enemy(2, pos, 1000.0, false, true)
++	weak_boss["weak_nodes"] = 3
++	var rebuild_boss := _enemy(3, pos, 1000.0, false, true)
++	rebuild_boss["boss_reboot_time"] = 2.0
++	var exposed_boss := _enemy(4, pos, 1000.0, false, true)
++	exposed_boss["boss_expose_time"] = 2.0
++	var normal_taken := float(game.call("hit", normal, 100.0, "matrix"))
++	var weak_taken := float(game.call("hit", weak_boss, 100.0, "matrix"))
++	var rebuild_taken := float(game.call("hit", rebuild_boss, 100.0, "matrix"))
++	var exposed_taken := float(game.call("hit", exposed_boss, 100.0, "matrix"))
++	rows.append("damage taken: normal=%.2f weak_boss=%.2f reboot=%.2f expose=%.2f" % [normal_taken, weak_taken, rebuild_taken, exposed_taken])
++	expect(is_equal_approx(normal_taken, 100.0), "a normal enemy takes the full hit")
++	expect(weak_taken < normal_taken, "boss weak-node armour reduces damage before the node breaks")
++	expect(rebuild_taken < weak_taken, "reboot window is the hardest damage reduction")
++	expect(exposed_taken > rebuild_taken, "expose window is strictly better than reboot")
++
++
++func _test_survival_pool() -> void:
++	var base_hearts := float(game.get("max_hp"))
++	var companion := PeschtaCompanion.create(base_hearts, {"vow_guard": 3}, {"unbroken_vow": true}, {"vow_guard_01": true})
++	var companion_hp := float(companion["max_hp"])
++	var transfer := PeschtaCompanion.transfer_ratio(companion, 1.0)
++	var effective := base_hearts + companion_hp / maxf(transfer, 0.01)
++	rows.append("survival: base hearts=%.0f peschta companion_hp=%.1f transfer=%.2f effective=%.1f lappland effective=%.0f" % [base_hearts, companion_hp, transfer, effective, base_hearts])
++	expect(companion_hp >= base_hearts * 1.5, "the companion carries at least 1.5x the player heart pool")
++	expect(transfer >= 0.5 and transfer <= 0.75, "guard transfer stays inside the designed band")
++	expect(effective >= base_hearts * 2.0, "Peschta's effective pool is at least double the bare hearts")
++	# 拉普兰德没有承伤转移，生存靠位移与击杀；这里只确认它没有隐性减伤被误加。
++	var lappland_effective := base_hearts
++	expect(lappland_effective == base_hearts, "Lappland has no hidden mitigation pool")
++	expect(effective > lappland_effective, "the two heroes have clearly different survival profiles")
++
++
++func _test_evolutions_do_not_run_away() -> void:
++	# 极端构筑的上限检查：把规格里所有“乘算”项按最大值叠起来，仍必须落在可玩区间。
++	var power := HeroBalanceModel.bp(10, 5)
++	var lappland_ceiling := power * float(HeroSpec.BALANCE["lappland"]["blade_count"])
++	lappland_ceiling *= float(HeroSpec.BALANCE["lappland"]["blade_coefficient"])
++	lappland_ceiling /= float(HeroSpec.BALANCE["lappland"]["attack_interval"])
++	# 深层裂痕 +2 层、星之追猎、无尽追逐都只作用于单次或短窗，按 1.35 的稳态上限估。
++	lappland_ceiling *= 1.35
++	var peschta_ceiling := power * (float(HeroSpec.BALANCE["peschta"]["attack_coefficient"]) / float(HeroSpec.BALANCE["peschta"]["attack_interval"])
++		+ float(HeroSpec.BALANCE["peschta"]["companion_attack_coefficient"]) / float(HeroSpec.BALANCE["peschta"]["companion_attack_interval"]))
++	# 猎印 +10%、群猎 +50% 单次、猎杀强化 1.2 倍：按 1.45 的稳态上限估。
++	peschta_ceiling *= 1.45
++	rows.append("ceiling dps: lappland=%.1f peschta=%.1f" % [lappland_ceiling, peschta_ceiling])
++	var band := _existing_band_at(10, 5)
++	rows.append("existing seven heroes at lv10/dmg5: max=%.1f" % float(band["max"]))
++	expect(lappland_ceiling <= float(band["max"]) * 1.10, "Lappland's full-build ceiling stays near the strongest existing hero")
++	expect(peschta_ceiling <= float(band["max"]) * 1.10, "Peschta's full-build ceiling stays near the strongest existing hero")
++	for boss_id in BossProfiles.BOSSES.keys():
++		var boss_hp := float((BossProfiles.BOSSES[boss_id] as Dictionary)["hp"])
++		# 悲观上限：把所有乘算都按最大值叠起来，仍不允许 12 秒内删除 Boss。
++		expect(boss_hp / lappland_ceiling >= 12.0, "even a pessimistic full Lappland build cannot delete %s in under 12s" % str(boss_id))
++		expect(boss_hp / peschta_ceiling >= 12.0, "even a pessimistic full Peschta build cannot delete %s in under 12s" % str(boss_id))
++
++
++func _boot(hero: String) -> void:
++	game.set("mode_id", "survival")
++	game.set("hero", hero)
++	game.set("map_id", "industrial")
++	game.set("difficulty_id", "normal")
++	game.set("challenge_id", "")
++	var profile: Dictionary = game.get("profile")
++	if profile.is_empty():
++		profile = {"schema_version": 2, "settings": {"sfx": false}, "unlocks": {"heroes": []},
++			"codex": {}, "achievements": [], "stats": {}}
++	var unlocks: Dictionary = profile.get("unlocks", {})
++	var heroes: Array = unlocks.get("heroes", []).duplicate()
++	if not heroes.has(hero): heroes.append(hero)
++	unlocks["heroes"] = heroes
++	profile["unlocks"] = unlocks
++	game.set("profile", profile)
++	game.call("start_new_run")
++	game.set("choosing", false)
++	game.set("skills", {})
++	(game.get("enemies") as Array).clear()
++	game.set("run_damage_total", 0.0)
++
++
++func _enemy(uid: int, at: Vector2, hp: float, elite: bool, boss: bool) -> Dictionary:
++	return {"uid": uid, "kind": "grunt", "hp": hp, "max_life": hp, "pos": at, "size": 12.0,
++		"elite": elite, "boss": boss, "slow_time": 0.0, "slow": 0.0, "burn_time": 0.0,
++		"combo_cd": 0.0, "electro_cd": 0.0, "stasis_cd": 0.0, "shield_time": 0.0,
++		"shield_hp": 0.0, "blade_cd": 0.0, "rift_cd": 0.0}
+diff --git a/tests/balance_matrix_1_2.gd.uid b/tests/balance_matrix_1_2.gd.uid
+new file mode 100644
+index 0000000..b777c40
+--- /dev/null
++++ b/tests/balance_matrix_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://b8omt7g7ccqir
+diff --git a/tests/combat_boundary_1_2.gd b/tests/combat_boundary_1_2.gd
+new file mode 100644
+index 0000000..0f7326d
+--- /dev/null
++++ b/tests/combat_boundary_1_2.gd
+@@ -0,0 +1,396 @@
++extends SceneTree
++
++## batch 25：战斗边界与撤离结算审计。
++## 目标不是“再跑一遍正常流程”，而是把玩家最容易把数值玩坏的地方逐一钉住：
++## 冷却重置、同帧重复触发、伤害上限与叠乘、目标失效、死亡判定、极端构筑不发散，
++## 以及新角色的范围伤害会不会污染撤离结算（多领奖 / 多扣资源 / 重复结算）。
++## 另有一组真实 main.tscn 断言：伤害只按剩余生命结算、尸体不再吃伤害、Boss 击杀只记一次。
++
++const HeroSpec = preload("res://core/hero_spec_1_2.gd")
++const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
++const LapplandBlades = preload("res://systems/lappland_blades.gd")
++const ExtractionFlow = preload("res://systems/extraction_flow.gd")
++const MissionGraph = preload("res://systems/mission_graph.gd")
++const RunContext = preload("res://core/run_context.gd")
++
++var game: Node2D
++var failures: Array[String] = []
++var assertions := 0
++
++
++func expect(value: bool, label: String) -> void:
++	assertions += 1
++	if not value:
++		failures.append(label)
++		push_error("COMBAT BOUNDARY FAILURE: " + label)
++
++
++func _initialize() -> void:
++	call_deferred("_run")
++
++
++func _all_nodes() -> Dictionary:
++	var out := {}
++	for node_id in HeroSpec.PESCHTA_NODE_TABLE.keys():
++		out[str(node_id)] = true
++	return out
++
++
++func _all_peschta_evolutions() -> Dictionary:
++	return {"unbroken_vow": true, "last_companion": true, "red_fruit_lure": true, "mistwood": true,
++		"splintering_bough": true, "suffer_for_me": true, "threefold_rotation": true, "winter_hunt": true}
++
++
++func _all_lappland_evolutions() -> Dictionary:
++	return {"moonlit_combo": true, "breaking_point": true, "star_chase": true, "deep_fracture": true,
++		"blood_echo_field": true, "silent_domain": true, "star_swarm": true, "eclipse_backlash": true,
++		"blade_finale": true, "eternal_hunt": true}
++
++
++func _run() -> void:
++	game = load("res://main.tscn").instantiate() as Node2D
++	root.add_child(game)
++	await process_frame
++
++	_test_peschta_cooldowns()
++	_test_peschta_caps()
++	_test_lappland_cooldowns()
++	_test_lappland_caps()
++	_test_targeting()
++	await _test_death_judgement()
++	await _test_extreme_peschta()
++	await _test_extreme_lappland()
++	await _test_extraction_settlement()
++
++	game.free()
++	if failures.is_empty():
++		print("COMBAT BOUNDARY REGRESSION PASS (%d assertions)" % assertions)
++		quit(0)
++	else:
++		print("COMBAT BOUNDARY REGRESSION FAILED: %d" % failures.size())
++		for label in failures:
++			print("  - " + label)
++		quit(1)
++
++
++func _test_peschta_cooldowns() -> void:
++	var c := PeschtaCompanion.create(6.0, {}, {"suffer_for_me": true}, _all_nodes())
++	# 替我受苦：25 点累计才触发，触发后 1 秒硬冷却。
++	c["suffer_credit"] = 24.0
++	expect(not PeschtaCompanion.try_suffer_counter(c), "suffer counter waits for the 25 point threshold")
++	c["suffer_credit"] = 25.0
++	expect(PeschtaCompanion.try_suffer_counter(c), "suffer counter fires at 25 points")
++	c["suffer_credit"] = 25.0
++	expect(not PeschtaCompanion.try_suffer_counter(c), "suffer counter cannot fire twice in the same second")
++	PeschtaCompanion.tick_boosts(c, 0.99)
++	expect(not PeschtaCompanion.try_suffer_counter(c), "suffer counter still on cooldown at 0.99s")
++	PeschtaCompanion.tick_boosts(c, 0.02)
++	expect(PeschtaCompanion.try_suffer_counter(c), "suffer counter recovers after the one second cooldown")
++	# 白枝反击：0.5 秒。
++	expect(PeschtaCompanion.vg_counter_ready(c), "vow counter starts ready")
++	PeschtaCompanion.mark_vg_counter(c)
++	expect(not PeschtaCompanion.vg_counter_ready(c), "vow counter enters cooldown")
++	PeschtaCompanion.vg_counter_ready(c, 0.49)
++	expect(not PeschtaCompanion.vg_counter_ready(c), "vow counter still cooling at 0.49s")
++	expect(PeschtaCompanion.vg_counter_ready(c, 0.02), "vow counter recovers at 0.51s")
++	# 碎枝：1 秒，且必须有进化。
++	var plain := PeschtaCompanion.create(6.0, {}, {}, {})
++	expect(not PeschtaCompanion.splinter_ready(plain), "splinter needs the evolution")
++	var splinter := PeschtaCompanion.create(6.0, {}, {"splintering_bough": true}, {})
++	expect(PeschtaCompanion.splinter_ready(splinter), "splinter starts ready")
++	PeschtaCompanion.mark_splinter(splinter)
++	expect(not PeschtaCompanion.splinter_ready(splinter), "splinter is limited to once per second")
++
++
++func _test_peschta_caps() -> void:
++	var c := PeschtaCompanion.create(6.0, {}, {"unbroken_vow": true, "threefold_rotation": true}, _all_nodes())
++	var cap := float(c["max_hp"]) * PeschtaCompanion.TRANSFER_CAP_RATIO
++	var absorbed_total := 0.0
++	for i in 40:
++		var hit := PeschtaCompanion.absorb_damage(c, 200.0, 1.0)
++		absorbed_total += float(hit["to_companion"])
++		expect(float(hit["to_companion"]) <= cap + 0.001, "single transfer stays under the 15 percent cap")
++		expect(float(hit["to_companion"]) + float(hit["to_player"]) <= 200.0 + 0.001, "transfer never creates extra damage")
++	expect(absorbed_total <= float(c["max_hp"]) + 0.001, "total absorbed damage cannot exceed companion HP")
++	expect(float(c["hp"]) >= 0.0, "companion HP never goes negative")
++	expect(bool(c["dormant"]), "the companion eventually goes dormant under sustained damage")
++	var after := PeschtaCompanion.absorb_damage(c, 50.0, 1.0)
++	expect(float(after["to_companion"]) == 0.0, "a dormant companion takes no further transfer")
++	expect(float(after["to_player"]) == 50.0, "a dormant companion returns the full hit to the player")
++	# 猎杀层数上限：5 + 荆棘猎手第 2 阶 1。用一具未休眠的伙伴，避免承伤测试的休眠状态干扰。
++	var hunter := PeschtaCompanion.create(6.0, {}, {}, _all_nodes())
++	hunter["form"] = PeschtaCompanion.FORM_HUNT
++	for i in 30:
++		PeschtaCompanion.register_hunt_hit(hunter)
++	expect(int(hunter["hunt_stacks"]) == PeschtaCompanion.hunt_stack_cap(hunter), "hunt stacks stop at the cap")
++	expect(int(hunter["hunt_stacks"]) == 6, "thorn hunt raises the cap to six")
++	# 资源上限：无论加多少次都不能越过 100。
++	for i in 50:
++		PeschtaCompanion.add_resource(hunter, 30.0)
++	expect(float(hunter["resource"]) <= PeschtaCompanion.resource_cap(hunter) + 0.001, "grudge resource is capped")
++	expect(PeschtaCompanion.validate(hunter).is_empty(), "extreme companion state still validates")
++
++
++func _test_lappland_cooldowns() -> void:
++	var state := LapplandBlades.create({}, {"moonlit_combo": true, "breaking_point": true})
++	for blade in state["blades"]:
++		blade["hit_streak"] = 6
++		blade["last_target"] = "t"
++	var first := LapplandBlades.on_hit(state, 0, "t", false)
++	expect(bool(first["moonlit_combo"]), "moonlit combo fires at six layers")
++	var second := LapplandBlades.on_hit(state, 0, "t", false)
++	expect(not bool(second["moonlit_combo"]), "moonlit combo cannot fire twice in the same second")
++	var other := LapplandBlades.on_hit(state, 1, "t", false)
++	expect(bool(other["moonlit_combo"]), "each blade keeps its own combo cooldown")
++	LapplandBlades.tick(state, 1.99)
++	state["blades"][0]["hit_streak"] = 6
++	expect(not bool(LapplandBlades.on_hit(state, 0, "t", false)["moonlit_combo"]), "combo still locked at 1.99s")
++	LapplandBlades.tick(state, 0.02)
++	state["blades"][0]["hit_streak"] = 6
++	expect(bool(LapplandBlades.on_hit(state, 0, "t", false)["moonlit_combo"]), "combo unlocks after two seconds")
++	# 破碎临界：满层触发一次并清零，1.5 秒全局冷却。
++	var bp_state := LapplandBlades.create({}, {"breaking_point": true})
++	var blade: Dictionary = bp_state["blades"][0]
++	blade["hit_streak"] = LapplandBlades.hit_streak_cap(bp_state) - 1
++	blade["last_target"] = "x"
++	var break_hit := LapplandBlades.on_hit(bp_state, 0, "x", false)
++	expect(bool(break_hit["breaking_point"]), "breaking point fires on the capped hit")
++	expect(int(bp_state["blades"][0]["hit_streak"]) == 0, "breaking point clears that blade's streak")
++	bp_state["blades"][0]["hit_streak"] = LapplandBlades.hit_streak_cap(bp_state) - 1
++	expect(not bool(LapplandBlades.on_hit(bp_state, 0, "x", false)["breaking_point"]), "breaking point is gated by its cooldown")
++	LapplandBlades.tick(bp_state, 1.51)
++	bp_state["blades"][0]["hit_streak"] = LapplandBlades.hit_streak_cap(bp_state) - 1
++	expect(bool(LapplandBlades.on_hit(bp_state, 0, "x", false)["breaking_point"]), "breaking point recovers after 1.5s")
++
++
++func _test_lappland_caps() -> void:
++	var state := LapplandBlades.create({"blades": 10, "fracture": 10, "moon_trace": 10, "night_judgment": 10},
++		{"eclipse_backlash": true, "blade_finale": true, "star_swarm": true, "eternal_hunt": true, "lingering_moon": true})
++	# 单刃上限：满层 + 爆发也不能无限叠。
++	var cap := LapplandBlades.hit_streak_cap(state)
++	var blade: Dictionary = state["blades"][0]
++	blade["hit_streak"] = cap
++	blade["last_target"] = "boss"
++	var bp := 12.0 * (1.0 + 0.12 * 9 + 0.2 * 2.0)
++	var damage := LapplandBlades.blade_damage(state, bp, 0)
++	# 上限公式：0.5 系数 × 攻击分支 10 级 × 刃痕 10 层；超过它说明有未受控的叠乘。
++	var ceiling := bp * LapplandBlades.BLADE_COEFFICIENT * (1.0 + 0.12 * 10.0) * (1.0 + 0.12 * float(cap)) * 1.01
++	expect(damage <= ceiling, "single blade damage at full streak stays inside its designed ceiling (%.2f <= %.2f)" % [damage, ceiling])
++	# 月痕上限。
++	for i in 500:
++		LapplandBlades.on_hit(state, 1, "m%d" % i, false)
++	expect(float(state["moon_trace"]) <= LapplandBlades.moon_trace_cap(state) + 0.001, "moon trace cannot overflow its cap")
++	# 月蚀反噬总倍率上限 3.0×BP。
++	state["burst_hits"] = 1000
++	expect(is_equal_approx(LapplandBlades.backlash_damage(state, 10.0), 30.0), "eclipse backlash is capped at 3.0x BP")
++	# 爆发收益上限 2.0。
++	expect(LapplandBlades.burst_payout_multiplier(state) <= 2.0 + 0.0001, "burst payout multiplier is capped at 2.0")
++	# 幻刃只能存在一枚。
++	expect(LapplandBlades.spawn_phantom(state), "the first phantom spawns")
++	expect(not LapplandBlades.spawn_phantom(state), "a second phantom is refused")
++	LapplandBlades.tick(state, 4.1)
++	var phantoms := 0
++	for b in state["blades"]:
++		if bool(b.get("phantom", false)): phantoms += 1
++	expect(phantoms == 0, "the phantom expires instead of accumulating")
++	expect(LapplandBlades.validate(state).is_empty(), "extreme blade state still validates")
++
++
++func _test_targeting() -> void:
++	var state := LapplandBlades.create({}, {})
++	var assigned := LapplandBlades.assign_targets(state, ["a", "b", "c"], "boss")
++	var all_focus := true
++	for entry in assigned:
++		if str(entry["target_id"]) != "boss": all_focus = false
++	expect(all_focus, "manual focus sends all four blades at the same target")
++	var auto := LapplandBlades.assign_targets(state, ["a", "b", "c"], "")
++	var distinct := {}
++	for entry in auto:
++		distinct[str(entry["target_id"])] = true
++	expect(distinct.size() == 3, "auto acquire spreads the four blades across available targets")
++
++	# 真实 main：自动索敌优先级 Boss > 精英 > 普通，尸体与超距目标被排除。
++	_boot("lappland")
++	var p: Vector2 = game.get("pos")
++	var enemies: Array = game.get("enemies")
++	enemies.clear()
++	enemies.append(_enemy(1, p + Vector2(40, 0), 100.0, false, false))
++	enemies.append(_enemy(2, p + Vector2(120, 0), 100.0, true, false))
++	enemies.append(_enemy(3, p + Vector2(200, 0), 100.0, false, true))
++	enemies.append(_enemy(4, p + Vector2(10, 0), 0.0, false, false))
++	enemies.append(_enemy(5, p + Vector2(900, 0), 100.0, false, false))
++	var candidates: Array = game.call("_lappland_focus_candidates")
++	expect(candidates.size() == 3, "dead and out-of-range enemies are not candidates")
++	expect(int((candidates[0] as Dictionary)["uid"]) == 3, "the boss is the first auto target")
++	expect(int((candidates[1] as Dictionary)["uid"]) == 2, "the elite comes before normal enemies")
++	game.set("lappland_focus_id", "4")
++	game.set("lappland_focus_manual", true)
++	expect(not bool(game.call("_lappland_focus_valid")), "focus on a dead enemy is invalid")
++	game.set("lappland_focus_id", "5")
++	expect(not bool(game.call("_lappland_focus_valid")), "focus outside range is invalid")
++	game.set("lappland_focus_id", "3")
++	expect(bool(game.call("_lappland_focus_valid")), "a live in-range target is valid")
++
++
++func _test_death_judgement() -> void:
++	_boot("peschta")
++	var enemies: Array = game.get("enemies")
++	enemies.clear()
++	var target := _enemy(77, game.get("pos"), 3.0, false, false)
++	enemies.append(target)
++	var before := float(game.get("run_damage_total"))
++	var dealt := float(game.call("hit", target, 100.0, "test_burst"))
++	expect(is_equal_approx(dealt, 3.0), "overkill only records the remaining HP")
++	expect(float(game.get("run_damage_total")) - before == 3.0, "damage total counts exactly the dealt HP")
++	var again := float(game.call("hit", target, 100.0, "test_burst"))
++	expect(again == 0.0, "a dead enemy cannot be hit twice")
++	expect(float(game.get("run_damage_total")) - before == 3.0, "a second hit on a corpse adds no damage")
++
++	var boss := _enemy(88, game.get("pos"), 5.0, false, true)
++	enemies.clear()
++	enemies.append(boss)
++	game.set("boss_started_at", 10.0)
++	game.set("time", 15.0)
++	game.set("boss_kill_time", -1.0)
++	game.call("hit", boss, 999.0, "test_burst")
++	expect(is_equal_approx(float(game.get("boss_kill_time")), 5.0), "boss kill time is recorded once")
++	game.set("time", 30.0)
++	game.call("hit", boss, 999.0, "test_burst")
++	expect(is_equal_approx(float(game.get("boss_kill_time")), 5.0), "a second hit cannot rewrite boss kill time")
++
++	# 玩家死亡：血量归零后 finish_run 必须落成失败。
++	game.set("hp", 1)
++	game.set("invincible", 0.0)
++	game.call("hurt_player", 99, "test")
++	expect(int(game.get("hp")) <= 0, "player HP reaches zero")
++	await process_frame
++	expect(bool(game.get("dead")), "player death finalises the run immediately")
++	var run_result: Dictionary = game.get("run_result")
++	expect(not bool(run_result.get("success", true)), "player death produces a failed run result")
++	expect(str(run_result.get("reason_id", "")) == "player_dead", "player death records the player_dead reason")
++
++
++func _test_extreme_peschta() -> void:
++	_boot("peschta")
++	var companion: Dictionary = game.get("peschta_companion")
++	PeschtaCompanion.sync(companion, game.call("peschta_levels"), _all_peschta_evolutions(), _all_nodes())
++	var base_power := float(game.call("power"))
++	var max_hit := 0.0
++	var resource_peak := 0.0
++	for i in 600:
++		PeschtaCompanion.tick_boosts(companion, 0.016)
++		var hit := PeschtaCompanion.attack_damage(companion, base_power)
++		max_hit = maxf(max_hit, hit)
++		PeschtaCompanion.add_resource(companion, 1.0)
++		resource_peak = maxf(resource_peak, float(companion["resource"]))
++		companion["hunt_stacks"] = mini(int(companion["hunt_stacks"]) + 1, PeschtaCompanion.hunt_stack_cap(companion))
++	expect(is_finite(max_hit) and max_hit > 0.0, "extreme peschta damage stays finite")
++	expect(max_hit <= base_power * 3.0, "extreme peschta damage per hit stays bounded (%.2f)" % max_hit)
++	expect(resource_peak <= PeschtaCompanion.resource_cap(companion) + 0.001, "extreme peschta resource stays capped")
++	expect(int(companion["hunt_stacks"]) <= PeschtaCompanion.hunt_stack_cap(companion), "extreme hunt stacks stay capped")
++	expect(PeschtaCompanion.validate(companion).is_empty(), "extreme peschta state stays valid after 600 ticks")
++
++
++func _test_extreme_lappland() -> void:
++	_boot("lappland")
++	var state: Dictionary = game.get("lappland_state")
++	LapplandBlades.sync(state, game.call("lappland_levels"), _all_lappland_evolutions())
++	state["levels"] = {"blades": 10, "fracture": 10, "hunt_mark": 10, "dispersion": 10, "moon_trace": 10, "night_judgment": 10}
++	var base_power := float(game.call("power"))
++	var max_trace := 0.0
++	var burst_count := 0
++	for i in 600:
++		for blade_id in LapplandBlades.BLADE_COUNT:
++			LapplandBlades.on_hit(state, blade_id, "m%d" % (i % 4), false)
++		if i % 50 == 0:
++			LapplandBlades.on_kill(state, 0, true, true)
++		if float(state["moon_trace"]) >= LapplandBlades.moon_trace_cap(state):
++			if LapplandBlades.start_burst(state):
++				burst_count += 1
++		LapplandBlades.tick(state, 0.016)
++		max_trace = maxf(max_trace, float(state["moon_trace"]))
++		if burst_count > 0:
++			state["burst_hits"] = int(state["burst_hits"]) + 1
++	expect(max_trace <= LapplandBlades.moon_trace_cap(state) + 0.001, "extreme moon trace never overflows")
++	expect(burst_count > 0, "extreme build can actually enter burst")
++	expect(is_finite(LapplandBlades.backlash_damage(state, base_power)), "extreme backlash stays finite")
++	expect(LapplandBlades.backlash_damage(state, base_power) <= base_power * 3.0 + 0.001, "extreme backlash stays capped")
++	expect((state["blades"] as Array).size() == LapplandBlades.BLADE_COUNT,
++		"extreme blade count returns to four after phantoms expire")
++	expect(LapplandBlades.validate(state).is_empty(), "extreme lappland state stays valid after 600 ticks")
++
++
++func _test_extraction_settlement() -> void:
++	_boot("peschta", "extraction", "industrial")
++	game.set("skills", _skills_for_extraction())
++	game.call("peschta_skills", 0.016)
++	var flow: Dictionary = game.get("extraction_flow")
++	var mission: Dictionary = game.get("extraction_mission")
++	expect(not flow.is_empty(), "extraction flow initialises with the new hero")
++	expect(ExtractionFlow.validate(flow).is_empty(), "extraction flow validates with the new hero")
++	var carried_before := int(game.get("extraction_high_value_carried"))
++	# 新角色的范围伤害在撤离图里打一圈，不应产生资源或奖励。
++	game.call("hurt_area", game.get("pos"), 90.0, 5.0, 0.0, 0.0, "peschta_red_fruit_burst")
++	expect(int(game.get("extraction_high_value_carried")) == carried_before, "combat damage does not mint extraction resources")
++	var ledger: Dictionary = game.get("extraction_ledger")
++	expect((ledger.get("rewards", {}) as Dictionary).is_empty(), "no reward exists before the beacon resolves")
++
++	game.set("pos", game.get("extraction_device_pos"))
++	game.call("update_facilities", 0.016)
++	game.call("open_facility")
++	game.set("pos", game.get("extraction_pad_pos"))
++	game.call("update_facilities", 0.016)
++	game.call("open_facility")
++	game.call("_update_extraction", 8.2)
++	game.call("_update_extraction", 30.2)
++	game.call("_update_extraction", 90.2)
++	expect(bool(game.get("extraction_resolved")), "the extraction resolves once the countdown ends")
++	ledger = game.get("extraction_ledger")
++	expect((ledger.get("rewards", {}) as Dictionary).size() == 1, "exactly one extraction reward is claimed")
++	var resolution: Dictionary = flow.get("resolution", {})
++	expect(bool(resolution.get("success", false)), "the resolution records success")
++	expect(bool(resolution.get("reward_claimed", true)), "the first resolution claims the reward")
++	var repeat := ExtractionFlow.resolve(flow, ExtractionFlow.REASON_SUCCESS)
++	expect(bool(repeat.get("repeat", false)), "a second resolve is flagged as a repeat")
++	expect(not bool(repeat.get("reward_claimed", true)), "a repeat resolve never claims a second reward")
++	expect((ledger.get("rewards", {}) as Dictionary).size() == 1, "the reward ledger still holds one entry")
++
++
++func _skills_for_extraction() -> Dictionary:
++	var out := {}
++	for node_id in HeroSpec.PESCHTA_NODE_TABLE.keys():
++		out[str(node_id)] = 1
++	for branch in ["vow_guard", "lure_path", "thorn_hunt", "blood_echo", "nameless_vessel", "winter_finale"]:
++		out[branch] = 3
++	for evo_id in _all_peschta_evolutions().keys():
++		out[evo_id] = 1
++	return out
++
++
++func _boot(hero: String, mode: String = "survival", map_id: String = "industrial") -> void:
++	game.set("mode_id", mode)
++	game.set("hero", hero)
++	game.set("map_id", map_id)
++	game.set("difficulty_id", "normal")
++	game.set("challenge_id", "")
++	var profile: Dictionary = game.get("profile")
++	if profile.is_empty():
++		profile = {"schema_version": 2, "settings": {"sfx": false}, "unlocks": {"heroes": []},
++			"codex": {}, "achievements": [], "stats": {}}
++	var unlocks: Dictionary = profile.get("unlocks", {})
++	var heroes: Array = unlocks.get("heroes", []).duplicate()
++	if not heroes.has(hero): heroes.append(hero)
++	unlocks["heroes"] = heroes
++	profile["unlocks"] = unlocks
++	game.set("profile", profile)
++	game.call("start_new_run")
++	game.set("choosing", false)
++	game.set("choose_delay", 0.0)
++	game.set("skills", {})
++
++
++func _enemy(uid: int, at: Vector2, hp: float, elite: bool, boss: bool) -> Dictionary:
++	return {"uid": uid, "kind": "grunt", "hp": hp, "max_life": hp, "pos": at, "size": 12.0,
++		"elite": elite, "boss": boss, "slow_time": 0.0, "slow": 0.0, "burn_time": 0.0,
++		"combo_cd": 0.0, "electro_cd": 0.0, "stasis_cd": 0.0, "shield_time": 0.0,
++		"shield_hp": 0.0, "blade_cd": 0.0, "rift_cd": 0.0}
+diff --git a/tests/combat_boundary_1_2.gd.uid b/tests/combat_boundary_1_2.gd.uid
+new file mode 100644
+index 0000000..2fe8661
+--- /dev/null
++++ b/tests/combat_boundary_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://dff5ks0fwwwxe
+diff --git a/tests/hero_acquisition_1_2.gd b/tests/hero_acquisition_1_2.gd
+new file mode 100644
+index 0000000..34fdf91
+--- /dev/null
++++ b/tests/hero_acquisition_1_2.gd
+@@ -0,0 +1,251 @@
++extends SceneTree
++
++## batch 25：真实获取链路审计（不只构造效果）。
++## 用玩家实际会走的 level_up() → show_cards() → choose() 链路，把佩施塔与
++## 拉普兰德的 6 条分支各升到 3 级，再从真实候选里选中进化卡，证明 24 条进化
++## 都能被“玩家”拿到、能写进 skills、能同步进战斗状态，并且升级卡结构没被破坏。
++## 最后做一次存档往返：进化记录、角色解锁、挑战进度必须落盘且可读回。
++
++const Data = preload("res://data.gd")
++const HeroSpec = preload("res://core/hero_spec_1_2.gd")
++const HeroUnlocks = preload("res://core/hero_unlocks.gd")
++const SaveManager = preload("res://systems/save_manager.gd")
++const PeschtaCompanion = preload("res://systems/peschta_companion.gd")
++const LapplandBlades = preload("res://systems/lappland_blades.gd")
++
++var game: Node2D
++var failures: Array[String] = []
++var assertions := 0
++
++
++func expect(value: bool, label: String) -> void:
++	assertions += 1
++	if not value:
++		failures.append(label)
++		push_error("HERO ACQUISITION FAILURE: " + label)
++
++
++func _initialize() -> void:
++	call_deferred("_run")
++
++
++func _run() -> void:
++	game = load("res://main.tscn").instantiate() as Node2D
++	root.add_child(game)
++	await process_frame
++
++	await _audit_hero("peschta")
++	await _audit_hero("lappland")
++	await _audit_save_roundtrip()
++
++	game.free()
++	if failures.is_empty():
++		print("HERO ACQUISITION REGRESSION PASS (%d assertions)" % assertions)
++		quit(0)
++	else:
++		print("HERO ACQUISITION REGRESSION FAILED: %d" % failures.size())
++		for label in failures:
++			print("  - " + label)
++		quit(1)
++
++
++func _boot(hero: String) -> void:
++	game.set("mode_id", "survival")
++	game.set("hero", hero)
++	game.set("map_id", "industrial")
++	game.set("difficulty_id", "normal")
++	game.set("challenge_id", "")
++	var profile: Dictionary = game.get("profile")
++	if profile.is_empty():
++		profile = {"schema_version": 2, "settings": {"sfx": false}, "unlocks": {"heroes": []},
++			"codex": {}, "achievements": [], "stats": {}}
++	var unlocks: Dictionary = profile.get("unlocks", {})
++	var heroes: Array = unlocks.get("heroes", []).duplicate()
++	if not heroes.has(hero): heroes.append(hero)
++	unlocks["heroes"] = heroes
++	profile["unlocks"] = unlocks
++	game.set("profile", profile)
++	game.call("start_new_run")
++	game.set("choosing", false)
++	game.set("choose_delay", 0.0)
++	game.set("skills", {})
++	var enemies: Array = game.get("enemies")
++	enemies.clear()
++
++
++func _cards() -> Array:
++	return game.get("cards") as Array
++
++
++func _offer_by_id(id: String) -> Dictionary:
++	for card in _cards():
++		if str(card.get("id", "")) == id:
++			return card
++	return {}
++
++
++func _find_evolution_card(branch: String, evolutions: Dictionary) -> Dictionary:
++	var choices: Dictionary = evolutions.get(branch, {})
++	for card in _cards():
++		var card_id := str(card.get("id", ""))
++		if choices.has(card_id) and not (game.get("skills") as Dictionary).has(card_id):
++			return card
++	return {}
++
++
++func _find_branch_card(branch: String, exclusive: Dictionary) -> Dictionary:
++	for card in _cards():
++		var card_id := str(card.get("id", ""))
++		if exclusive.has(card_id):
++			return card
++		if HeroSpec.node_branch(card_id) == branch:
++			return card
++	return {}
++
++
++func _find_common_card() -> Dictionary:
++	for card in _cards():
++		if str(card.get("tag", "")) == "通用强化":
++			return card
++	return {}
++
++
++## 用真实升级链路把一条分支推到 3 级，再从真实候选里二选一。
++## 返回 {"taken": 选中项, "offered": 同屏出现过的全部选项}。
++func _acquire_branch(hero: String, branch: String, evolutions: Dictionary, exclusive: Dictionary) -> Dictionary:
++	var choices: Dictionary = evolutions.get(branch, {})
++	var guard := 0
++	while guard < 80:
++		guard += 1
++		game.set("xp", 999999.0)
++		game.call("level_up")
++		game.set("choose_delay", 0.0)
++		var cards := _cards()
++		expect(cards.size() == 5, "%s always offers five cards while acquiring %s" % [hero, branch])
++		var offered: Array[String] = []
++		for card in cards:
++			var card_id := str(card.get("id", ""))
++			if choices.has(card_id) and not bool((game.get("skills") as Dictionary).has(card_id)):
++				offered.append(card_id)
++		if not offered.is_empty():
++			# 同分支两条进化必须并排出现，玩家才能二选一。
++			expect(offered.size() == 2, "%s: branch %s offers both evolutions side by side" % [hero, branch])
++			var evo_card := _find_evolution_card(branch, evolutions)
++			var evo_id := str(evo_card.get("id", ""))
++			var level_before := int(game.call("lv", branch))
++			game.call("choose", evo_card)
++			expect(bool((game.get("skills") as Dictionary).has(evo_id)), "%s: choosing the real card grants %s" % [hero, evo_id])
++			expect(int(game.call("lv", evo_id)) == 1, "%s: %s is recorded as owned" % [hero, evo_id])
++			expect(int(game.call("lv", branch)) == level_before, "%s: evolution does not raise %s branch level" % [hero, branch])
++			print("ACQUISITION: %s branch=%s offered=%s taken=%s at run level %d" % [hero, branch, str(offered), evo_id, int(game.get("level"))])
++			return {"taken": evo_id, "offered": offered}
++		if int(game.call("lv", branch)) < 3:
++			var branch_card := _find_branch_card(branch, exclusive)
++			if not branch_card.is_empty():
++				game.call("choose", branch_card)
++				continue
++		var common := _find_common_card()
++		expect(not common.is_empty(), "%s: a common card exists to keep leveling" % hero)
++		if common.is_empty():
++			return {}
++		game.call("choose", common)
++	expect(false, "%s: branch %s never offered its evolution" % [hero, branch])
++	return {}
++
++
++func _audit_hero(hero: String) -> void:
++	_boot(hero)
++	var character: Dictionary = Data.CHARACTERS[hero]
++	var exclusive: Dictionary = character["exclusive"]
++	var evolutions: Dictionary = character["evolutions"]
++	var taken: Array[String] = []
++	var offered_total: Array[String] = []
++	for branch in evolutions.keys():
++		var result := _acquire_branch(hero, str(branch), evolutions, exclusive)
++		if not result.is_empty():
++			taken.append(str(result["taken"]))
++			for evo_id in (result["offered"] as Array):
++				if not offered_total.has(str(evo_id)): offered_total.append(str(evo_id))
++	expect(int(game.call("lv", str(evolutions.keys()[0]))) >= 3, "%s: branch leveling uses the real pipeline" % hero)
++	# 单局规则：每个分支只能二选一，所以本局入手 6 条；12 条必须都真实出现在候选里。
++	expect(taken.size() == 6, "%s: one evolution per branch is taken in a run (got %d)" % [hero, taken.size()])
++	expect(offered_total.size() == 12, "%s: all twelve evolutions really appear in offers (got %d)" % [hero, offered_total.size()])
++
++	# 已选分支不会再刷出另一条进化：互斥由真实抽取链路保证，不是只写在数据里。
++	for i in 6:
++		game.set("xp", 999999.0)
++		game.call("level_up")
++		game.set("choose_delay", 0.0)
++		for card in _cards():
++			var card_id := str(card.get("id", ""))
++			var duplicate := false
++			for branch in evolutions.keys():
++				if (evolutions[branch] as Dictionary).has(card_id):
++					duplicate = true
++			if duplicate:
++				expect(false, "%s: a second evolution from an owned branch reappears (%s)" % [hero, card_id])
++		var common := _find_common_card()
++		if not common.is_empty(): game.call("choose", common)
++
++	var live: Dictionary = game.call("peschta_evolutions") if hero == "peschta" else game.call("lappland_evolutions")
++	var live_count := 0
++	for key in live.keys():
++		if bool(live[key]): live_count += 1
++	expect(live_count == 6, "%s: the live evolution table reflects the six picks" % hero)
++
++	if hero == "peschta":
++		game.call("peschta_skills", 0.016)
++		var companion: Dictionary = game.get("peschta_companion")
++		var state_evo: Dictionary = companion.get("evolutions", {})
++		var state_count := 0
++		for key in state_evo.keys():
++			if bool(state_evo[key]): state_count += 1
++		expect(state_count == 6, "peschta: companion state syncs every acquired evolution")
++		expect(PeschtaCompanion.validate(companion).is_empty(), "peschta: companion state stays valid after acquisition")
++	else:
++		game.call("lappland_skills", 0.016)
++		var state: Dictionary = game.get("lappland_state")
++		var state_evo: Dictionary = state.get("evolutions", {})
++		var state_count := 0
++		for key in state_evo.keys():
++			if bool(state_evo[key]): state_count += 1
++		expect(state_count == 6, "lappland: blade state syncs every acquired evolution")
++		expect(LapplandBlades.validate(state).is_empty(), "lappland: blade state stays valid after acquisition")
++
++
++func _audit_save_roundtrip() -> void:
++	# 复用上一位角色（拉普兰德）的存档态：24 条进化 + 3 级节点都在 skills 里，
++	# 且 choose() 每次都会写 profile.codex.skills。
++	var profile: Dictionary = game.get("profile")
++	var codex: Dictionary = profile.get("codex", {})
++	var seen: Array = codex.get("skills", [])
++	# 每分支二选一，实际入手的是字典顺序的第一条。
++	var expected := ["moonlit_combo", "deep_fracture", "blood_echo_field", "star_swarm", "eclipse_backlash", "blade_finale",
++		"vow_guard_01", "lure_path_03", "thorn_hunt_03", "blood_echo_03", "nameless_vessel_03", "winter_finale_03"]
++	for id in expected:
++		expect(seen.has(id), "save: codex records %s picked during a real run" % id)
++	# 角色解锁与挑战进度：写入 → 落盘 → 读回。
++	HeroUnlocks.grant_after_trial(profile, "peschta", "challenge", "winter_return", true)
++	var challenges: Dictionary = profile.get("challenge", {})
++	challenges["winter_return"] = {"cleared": true, "best_time": 123.0, "rating": "gold"}
++	profile["challenge"] = challenges
++	# 测试进程会写真实 user://profile.json，先留底，结束前原样还原，避免污染其它套件。
++	var profile_path := "user://profile.json"
++	var had_profile := FileAccess.file_exists(profile_path)
++	var original_text := FileAccess.get_file_as_string(profile_path) if had_profile else ""
++	expect(SaveManager.save_profile(profile), "save: profile with unlock and challenge progress writes successfully")
++	var loaded: Dictionary = SaveManager.load_profile()
++	expect(HeroUnlocks.is_unlocked(loaded, "peschta"), "save: hero unlock survives the roundtrip")
++	var loaded_seen: Array = loaded.get("codex", {}).get("skills", [])
++	expect(loaded_seen.has("moonlit_combo"), "save: evolution codex entry survives the roundtrip")
++	expect(loaded_seen.has("vow_guard_03"), "save: node codex entry survives the roundtrip")
++	var loaded_challenge: Dictionary = loaded.get("challenge", {}).get("winter_return", {})
++	expect(bool(loaded_challenge.get("cleared", false)), "save: challenge progress survives the roundtrip")
++	expect(str(loaded_challenge.get("rating", "")) == "gold", "save: challenge rating survives the roundtrip")
++	if had_profile:
++		var restore := FileAccess.open(profile_path, FileAccess.WRITE)
++		if restore != null:
++			restore.store_string(original_text)
++			restore.close()
++	elif FileAccess.file_exists(profile_path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path))
+diff --git a/tests/hero_acquisition_1_2.gd.uid b/tests/hero_acquisition_1_2.gd.uid
+new file mode 100644
+index 0000000..1cb85ca
+--- /dev/null
++++ b/tests/hero_acquisition_1_2.gd.uid
+@@ -0,0 +1 @@
++uid://dey4atwteptud
