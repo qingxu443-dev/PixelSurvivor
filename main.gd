@@ -16,6 +16,7 @@ const ThreatBudget = preload("res://systems/threat_budget.gd")
 const EliteAffixes = preload("res://systems/elite_affixes.gd")
 const BossProfiles = preload("res://systems/boss_profiles_1_2.gd")
 const FacilitySites = preload("res://systems/facility_sites_1_2.gd")
+const ExtractionEvents = preload("res://systems/extraction_events_1_2.gd")
 const LoopAmbience = preload("res://systems/loop_ambience_1_2.gd")
 const Jingle12 = preload("res://systems/jingle_1_2.gd")
 const BossSheet = preload("res://systems/boss_sheet_1_2.gd")
@@ -117,6 +118,17 @@ var jingle_elapsed := 0.0
 const BGM_BASE_DB := -16.0
 var ambience_tick := 0.0
 var settings_vibration := true
+## §34 可访问性：强光/闪光强度（0 关闭 / 1 减弱 / 2 标准）与屏幕震动开关。
+var settings_flash_level := 2
+var settings_screen_shake := true
+var shake_time := 0.0
+var shake_power := 0.0
+## 撤离规则说明是否已经主动看过（只用于决定首次是否自动弹出，不阻止再次查看）。
+var extraction_rules_seen := false
+## §11.2 局内地图：可随时开关，未探索区域只画暗底，不泄露细节。
+var map_overlay_open := false
+var map_explored: Dictionary = {}
+var map_explore_timer := 0.0
 var joystick_scale := 1.0
 var joystick_offset := Vector2.ZERO
 var touch_layout: Dictionary = {}
@@ -188,6 +200,22 @@ var extraction_pad_pos := Vector2.ZERO
 var extraction_interact := ""
 var extraction_resolved := false
 var extraction_spawn_timer := 0.0
+# ===== 1.2 WP6 撤离随机事件池（预案 §20.4）=====
+# 调度器只管「抽哪几个、什么时候开始」；效果由 _update_extraction_events 应用。
+var ext_event_state: Dictionary = {}
+var ext_event_id := ""
+var ext_event_stage := ""            # warning / active
+var ext_event_time := 0.0
+var ext_event_pos := Vector2.ZERO
+var ext_event_uid := -1
+var ext_event_progress := 0.0
+var ext_event_away := 0.0
+var ext_event_wave := 0.0
+var ext_event_site := -1
+var ext_event_rewarded := false
+var ext_event_last_pos := Vector2.ZERO
+## 本局事件序列（复盘/日志用，不直接展示给玩家）。
+var dev_events: Array = []
 ## 威胁预算用：滞留判定锚点与累计时间，以及"刚刚清空"的边沿标记。
 var threat_idle_anchor := Vector2.ZERO
 var threat_idle_time := 0.0
@@ -417,6 +445,7 @@ var aim_stick = Vector2.ZERO
 var camera: Camera2D
 var hud: Control
 var pause_button: Button
+var map_button: Button
 var overlay: ColorRect
 var title: Label
 var info: Label
@@ -462,6 +491,9 @@ func _ready() -> void:
 			HeroUnlocks.revoke(profile, str(hero_id))
 	settings_sfx = bool(profile.get("settings", {}).get("sfx", true))
 	settings_vibration = bool(profile.get("settings", {}).get("vibration", true))
+	settings_flash_level = clampi(int(profile.get("settings", {}).get("flash_level", 2)), 0, 2)
+	settings_screen_shake = bool(profile.get("settings", {}).get("screen_shake", true))
+	extraction_rules_seen = bool(profile.get("settings", {}).get("extraction_rules_seen", false))
 	joystick_scale = clampf(float(profile.get("settings", {}).get("joystick_scale",1.0)),0.75,1.35)
 	var saved_offset = profile.get("settings", {}).get("joystick_offset",[0.0,0.0])
 	if saved_offset is Array and saved_offset.size() >= 2: joystick_offset = Vector2(float(saved_offset[0]),float(saved_offset[1])).clamp(Vector2(-70,-50),Vector2(70,50))
@@ -508,6 +540,21 @@ func _ready() -> void:
 	pause_button.offset_bottom = 80
 	pause_button.pressed.connect(toggle_pause)
 	layer.add_child(pause_button)
+	# §11.2 局内地图按钮：只在撤离局显示；关闭后不暂停、不重置摇杆。
+	map_button = Button.new()
+	map_button.text = "地图"
+	map_button.icon = ui_tex.get("icon_map")
+	map_button.add_theme_constant_override("icon_max_width", 11)
+	map_button.add_theme_font_size_override("font_size", 12)
+	map_button.focus_mode = Control.FOCUS_NONE
+	map_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	map_button.offset_left = -82
+	map_button.offset_right = -18
+	map_button.offset_top = 84
+	map_button.offset_bottom = 112
+	map_button.visible = false
+	map_button.pressed.connect(toggle_map_overlay)
+	layer.add_child(map_button)
 	facility_button = Button.new()
 	facility_button.text = "交互"
 	facility_button.icon = ui_tex.get("icon_interact")
@@ -1280,6 +1327,8 @@ func _input(event: InputEvent) -> void:
 		if event.pressed and not event.echo:
 			if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
 				toggle_pause()
+			elif event.keycode == KEY_M:
+				toggle_map_overlay()
 			elif choosing:
 				if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
 					if not cards.is_empty():
@@ -1361,7 +1410,8 @@ func toggle_pause() -> void:
 	title.text = "// 作战暂停"
 	show_pause_cards()
 	sfx("pause")
-	info.text = "已装配藏品 · %d 件" % relics.size()
+	# §93.4 复盘：把本局种子放在暂停页，出问题时可原样复现地图与事件序列。
+	info.text = "已装配藏品 · %d 件 · 本局种子 %d" % [relics.size(), int(run_config.get("seed", 0))]
 	for child in relic_list.get_children():
 		relic_list.remove_child(child)
 		child.queue_free()
@@ -1390,6 +1440,11 @@ func toggle_pause() -> void:
 
 # ================= 主循环 =================
 func _process(delta: float) -> void:
+	# 地图按钮只在撤离局的可操作阶段出现；进菜单/暂停时收起，避免遮挡。
+	if is_instance_valid(map_button):
+		var want_map_button := mode_id == "extraction" and not choosing and not paused and not dead
+		if map_button.visible != want_map_button:
+			map_button.visible = want_map_button
 	if audio_mgr != null:
 		audio_mgr.update_fade(delta)
 	_update_ambience(delta)
@@ -1405,6 +1460,8 @@ func _process(delta: float) -> void:
 		phase_mark_timer = maxf(0.0, phase_mark_timer - delta)
 		if phase_mark_timer <= 0.0: phase_mark_uid = -1
 		time += delta
+		_update_shake(delta)
+		_update_map_exploration(delta)
 		message_time -= delta
 		flame_wall_speed_time = maxf(0.0, flame_wall_speed_time - delta)
 		update_mode_rules(delta)
@@ -1673,6 +1730,8 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
 		else:
 			hp -= 1
 			run_hp_damage += 1
+			# 受击震屏：强度跟随本局受伤量级，可在设置里关闭（§34）。
+			_add_shake(3.0 + float(amount) * 0.6)
 			if hero == "semmelweis" and sem_domain_time > 0.0:
 				sem_domain_clean = false
 	if hp <= 0 and relics.has("phoenix"):
@@ -5402,8 +5461,28 @@ func show_mode_select() -> void:
 		elif id == "challenge": accent = Color("b78bff")
 		elif id == "extraction": accent = Color("69b9a2")
 		offers.append({"id":"mode:"+id,"tag":id.to_upper(),"name":item.name,"desc":item.desc,"color":accent})
+	offers.append({"id":"extraction_rules","tag":"GUIDE","name":"撤离规则说明","desc":"任务、物资、撤离点与失败损失（可随时再看）","color":Color("69b9a2")})
 	offers.append({"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")})
 	show_cards(offers)
+
+
+## §34 新手理解：撤离规则的短说明。首次进入自动弹出，可从模式入口再次查看。
+func show_extraction_rules(first_time: bool) -> void:
+	choosing = true
+	title.text = "// 撤离规则"
+	info.text = "目标：先到信标终端完成主任务，再去撤离台启动信标；守点 30 秒后进入 90 秒撤离倒计时。
+物资：带出的回收物在结算时入账；阵亡或超时，本局收益作废。
+撤离点：信标只能启动一次；守点期间离开撤离区会中断进度（不会清空，但要重新站回来）。
+事件：每局会随机出现 2～3 个撤离事件，奖励与风险并存，可打可绕。
+提示：倒计时结束前必须留在撤离区内，否则判定撤离失败。"
+	var offers := [
+		{"id":"rules_continue","tag":"START","name":"开始选购角色","desc":"已了解，继续","color":Color("69b9a2")},
+		{"id":"rules_skip","tag":"SKIP","name":"跳过说明","desc":"下次进入不再自动弹出","color":Color("697386")},
+	]
+	if not first_time:
+		offers = [{"id":"rules_back","tag":"BACK","name":"返回模式选择","desc":"","color":Color("697386")}]
+	show_cards(offers)
+
 
 func show_challenge_select() -> void:
 	choosing = true
@@ -5690,7 +5769,7 @@ func start_new_run() -> void:
 	enemies.clear(); shots.clear(); enemy_shots.clear(); zones.clear(); turrets.clear(); trails.clear(); gems.clear(); chests.clear(); hearts.clear(); fx.clear(); delayed_zones.clear(); boss_volley_queue.clear(); next_uid = 0; _vfx_cd.clear()
 	time = 0.0; kills = 0; spawn_timer = 0.0; ring_timer = RING_INTERVAL; chest_open_pending = false; choosing = false; paused = false; dead = false; choose_delay = 0.0; message = ""; message_time = 0.0
 	if audio_mgr != null: audio_mgr.on_new_run()
-	event_timer = 180.0; active_event = ""; event_time = 0.0; event_pos = Vector2.ZERO; event_state = ""; event_wave_timer = 0.0; event_waves_spawned = 0; event_target_uid = -1; event_seen.clear(); storm_active = false; energy_fragments = 0; facility_guard_uid = -1; facility_guard_pos = Vector2.ZERO; facility_seal_active = false; facility_seal_timer = 0.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = Vector2.ZERO; pending_chest_relic_bonus = false; map_hazard_timer = 24.0; map_hazards.clear(); facility_nodes.clear(); nearby_facility = -1; active_facility = ""; facility_sites.clear(); facility_site_near = -1; facility_channel_index = -1; facility_spawn_block = 0.0; facility_reveal_left = 0.0; facility_scan_left = 0.0; city_route.clear(); city_area_id = -1; city_area_role = ""; city_area_hint = ""; city_area_banner_left = 0.0; map_floor_tex = null; map_wall_cap_tex = null; map_decals.clear(); hero_move_dir = Vector2.ZERO; hero_anim_phase = 0.0; temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0; temporary_bonus_time = 0.0
+	event_timer = 180.0; active_event = ""; event_time = 0.0; event_pos = Vector2.ZERO; event_state = ""; event_wave_timer = 0.0; event_waves_spawned = 0; event_target_uid = -1; event_seen.clear(); storm_active = false; energy_fragments = 0; facility_guard_uid = -1; ext_event_state = {}; ext_event_id = ""; ext_event_stage = ""; ext_event_time = 0.0; ext_event_pos = Vector2.ZERO; ext_event_uid = -1; ext_event_progress = 0.0; ext_event_away = 0.0; ext_event_wave = 0.0; ext_event_site = -1; ext_event_rewarded = false; ext_event_last_pos = Vector2.ZERO; dev_events.clear(); map_explored.clear(); map_explore_timer = 0.0; map_overlay_open = false; facility_guard_pos = Vector2.ZERO; facility_seal_active = false; facility_seal_timer = 0.0; facility_seal_wave_timer = 0.0; facility_seal_waves = 0; facility_seal_pos = Vector2.ZERO; pending_chest_relic_bonus = false; map_hazard_timer = 24.0; map_hazards.clear(); facility_nodes.clear(); nearby_facility = -1; active_facility = ""; facility_sites.clear(); facility_site_near = -1; facility_channel_index = -1; facility_spawn_block = 0.0; facility_reveal_left = 0.0; facility_scan_left = 0.0; city_route.clear(); city_area_id = -1; city_area_role = ""; city_area_hint = ""; city_area_banner_left = 0.0; map_floor_tex = null; map_wall_cap_tex = null; map_decals.clear(); hero_move_dir = Vector2.ZERO; hero_anim_phase = 0.0; temporary_damage_bonus = 0.0; temporary_area_bonus = 0.0; temporary_bonus_time = 0.0
 	for facility_id in Catalog.FACILITIES:
 		if facility_nodes.size() >= 3: break
 		var facility_pos = (pos + Vector2.from_angle(randf()*TAU)*randf_range(260.0,480.0)).clamp(Vector2(60,60),MAP.size-Vector2(60,60))
@@ -5811,6 +5890,8 @@ func _start_extraction_run() -> void:
 	extraction_flow = ExtractionFlow.create(extraction_ctx, rules, extraction_mission)
 	extraction_ledger = RewardLedger.create(str(run_config.run_id))
 	extraction_director = EncounterDirector.create(str(run_config.run_id), int(run_config.seed), _director_overrides())
+	# 撤离随机事件池：按 run seed 抽 2～3 个，时间轴与冷却由调度器推进（§20.4）。
+	ext_event_state = ExtractionEvents.create(int(run_config.seed), map_id, difficulty_id)
 	# 威胁预算：撤离模式的敌人压力统一从这本账支出（§29.2 / §91.3）。
 	EncounterDirector.attach_budget(extraction_director, ThreatBudget.create("extraction:" + map_id, difficulty_id))
 	threat_idle_anchor = pos
@@ -6054,6 +6135,8 @@ func _update_extraction(delta: float) -> void:
 	if extraction_flow.is_empty() or extraction_resolved:
 		return
 	_update_threat_budget(delta)
+	# §20.4 撤离随机事件池：一局 2～3 个，同一时刻最多一个。
+	_update_extraction_events(delta)
 	# 1.2 六类设施的派生态：增援封锁窗口、情报揭示窗口、敌方扫描窗口。
 	facility_spawn_block = maxf(facility_spawn_block - delta, 0.0)
 	facility_reveal_left = maxf(facility_reveal_left - delta, 0.0)
@@ -6097,6 +6180,220 @@ func _update_extraction(delta: float) -> void:
 			_:
 				pass
 
+## ===== 1.2 WP6 撤离随机事件池（预案 §20.4）=====
+##
+## 五类事件：失联补给箱 / 临时电力故障 / 精英巡逻队 / 求救信号 / 撤离点异常。
+## 调度器负责抽取与节奏（一局 2～3 个、每个一次、事件间冷却），本段负责把
+## 「开始提示 → 进行状态 → 成功 / 失败 / 超时」落到真实世界状态上。
+
+func _update_extraction_events(delta: float) -> void:
+	if ext_event_state.is_empty():
+		return
+	if ext_event_id == "":
+		var started := ExtractionEvents.update(ext_event_state, delta)
+		if started.has("start"):
+			_begin_ext_event(str(started["start"]))
+		return
+	if ext_event_stage == "warning":
+		ext_event_time -= delta
+		if ext_event_time <= 0.0:
+			_activate_ext_event()
+		return
+	_tick_ext_event(delta)
+
+
+func _begin_ext_event(id: String) -> void:
+	var data: Dictionary = Catalog.EXTRACTION_EVENTS.get(id, {})
+	if data.is_empty():
+		_finish_ext_event("failure")
+		return
+	# 撤离点异常只在「终端已完成、信标具备启动条件」时才有意义；
+	# 否则信号本来就是断的，事件既无风险也无收益，直接顺延而不是假装发生。
+	if id == "extraction_delay" and not MissionGraph.main_done(extraction_mission):
+		ext_event_state["active"] = false
+		ext_event_state["index"] = int(ext_event_state.get("index", 0)) - 1
+		ext_event_state["next_at"] = float(ext_event_state.get("elapsed", 0.0)) + 45.0
+		return
+	ext_event_id = id
+	ext_event_stage = "warning"
+	ext_event_time = float(data.get("warning", 4.0))
+	ext_event_uid = -1
+	ext_event_progress = 0.0
+	ext_event_away = 0.0
+	ext_event_wave = 0.0
+	ext_event_site = -1
+	ext_event_rewarded = false
+	if id == "power_fault":
+		ext_event_site = _pick_fault_site()
+		if ext_event_site >= 0:
+			ext_event_pos = Vector2((facility_sites[ext_event_site] as Dictionary)["pos"])
+	elif id == "extraction_delay":
+		ext_event_pos = extraction_pad_pos
+	else:
+		ext_event_pos = _pick_ext_event_point()
+	say("撤离事件：%s · %s" % [str(data.get("name", id)), str(data.get("effect", ""))])
+
+
+func _activate_ext_event() -> void:
+	ext_event_stage = "active"
+	var data: Dictionary = Catalog.EXTRACTION_EVENTS.get(ext_event_id, {})
+	ext_event_time = float(data.get("duration", 30.0))
+	match ext_event_id:
+		"supply_cache":
+			ext_event_uid = spawn_elite(ext_event_pos)
+			for i in 2:
+				spawn_enemy(pick_kind(), ext_event_pos + Vector2.from_angle(randf() * TAU) * randf_range(46.0, 84.0))
+			say("失联补给箱已落地：清掉守卫再开箱。")
+		"power_fault":
+			if ext_event_site < 0 or not FacilitySites.apply_fault(facility_sites, ext_event_site, ext_event_time):
+				_finish_ext_event("failure")
+				return
+			var site: Dictionary = facility_sites[ext_event_site]
+			say("%s 断电：靠近后按交互抢修，可拿额外奖励。" % str(site.get("name", "设施")))
+		"elite_patrol":
+			ext_event_uid = spawn_elite(ext_event_pos)
+			for i in 3:
+				spawn_enemy(pick_kind(), ext_event_pos + Vector2.from_angle(randf() * TAU) * randf_range(50.0, 90.0))
+			say("精英巡逻队进入路线交汇处：击败精英拿高价值奖励。")
+		"distress_signal":
+			for i in 2:
+				spawn_enemy(pick_kind(), ext_event_pos + Vector2.from_angle(randf() * TAU) * randf_range(50.0, 90.0))
+			say("收到求救信号：在信号点停留 6 秒完成救援，期间会持续引怪。")
+		"extraction_delay":
+			ExtractionFlow.set_signal_available(extraction_flow, false)
+			sfx("extraction_beacon_interrupt")
+			for i in 2:
+				spawn_enemy(pick_kind(), extraction_pad_pos + Vector2.from_angle(randf() * TAU) * randf_range(90.0, 140.0))
+			say("撤离点异常：信号中断，信标暂时无法启动。")
+
+
+func _tick_ext_event(delta: float) -> void:
+	match ext_event_id:
+		"supply_cache":
+			if ext_event_uid >= 0 and _enemy_by_uid(ext_event_uid).is_empty():
+				chests.append({"pos": ext_event_pos, "taken": false, "relic_bonus": true})
+				say("补给箱守卫已清除，高价值补给箱已解锁。")
+				_finish_ext_event("success")
+				return
+			if ext_event_uid < 0:
+				chests.append({"pos": ext_event_pos, "taken": false, "relic_bonus": true})
+				_finish_ext_event("success")
+				return
+			ext_event_time -= delta
+			if ext_event_time <= 0.0:
+				say("补给箱自毁，守卫撤离。")
+				_finish_ext_event("timeout")
+		"power_fault":
+			# 抢修/超时的判定在 _apply_facility_site_events 里，用设施模块的真实事件驱动，
+			# 避免这里提前把"已恢复"当成"抢修成功"。
+			ext_event_time -= delta
+			if ext_event_time <= 0.0:
+				_finish_ext_event("timeout")
+		"elite_patrol":
+			if ext_event_uid >= 0 and _enemy_by_uid(ext_event_uid).is_empty():
+				chests.append({"pos": ext_event_pos, "taken": false, "relic_bonus": true})
+				energy_fragments += 2
+				say("巡逻队精英已击破：高价值箱与能量碎片 2 已入账。")
+				_finish_ext_event("success")
+				return
+			ext_event_time -= delta
+			if ext_event_time <= 0.0:
+				say("巡逻队撤离了这片区域。")
+				_finish_ext_event("timeout")
+		"distress_signal":
+			ext_event_time -= delta
+			if pos.distance_to(ext_event_pos) <= 46.0:
+				ext_event_progress += delta
+				ext_event_away = 0.0
+			else:
+				ext_event_away += delta
+				if ext_event_away >= 6.0:
+					say("离开太久，求救信号消失。")
+					_finish_ext_event("failure")
+					return
+			ext_event_wave -= delta
+			if ext_event_wave <= 0.0 and ext_event_progress < 6.0:
+				ext_event_wave = 5.0
+				for i in 2:
+					spawn_enemy(pick_kind(), ext_event_pos + Vector2.from_angle(randf() * TAU) * randf_range(50.0, 96.0))
+			if ext_event_progress >= 6.0:
+				xp += 30
+				add_temp(1)
+				energy_fragments += 1
+				say("救援完成：幸存者留下经验与补给。")
+				_finish_ext_event("success")
+				return
+			if ext_event_time <= 0.0:
+				say("求救信号中断。")
+				_finish_ext_event("timeout")
+		"extraction_delay":
+			ext_event_time -= delta
+			if ext_event_time <= 0.0:
+				ExtractionFlow.set_signal_available(extraction_flow, MissionGraph.main_done(extraction_mission))
+				xp += 15
+				say("撤离点恢复：信号已稳定。")
+				_finish_ext_event("success")
+
+
+func _finish_ext_event(outcome: String) -> void:
+	if ext_event_id == "extraction_delay":
+		ExtractionFlow.set_signal_available(extraction_flow, MissionGraph.main_done(extraction_mission))
+	if ext_event_uid >= 0:
+		enemies = enemies.filter(func(enemy): return int(enemy.get("uid", -1)) != ext_event_uid)
+	var entry := ExtractionEvents.finish(ext_event_state, outcome)
+	if not entry.is_empty():
+		dev_log_event(str(entry.get("id", "")), outcome)
+	ext_event_id = ""
+	ext_event_stage = ""
+	ext_event_time = 0.0
+	ext_event_uid = -1
+	ext_event_progress = 0.0
+	ext_event_away = 0.0
+	ext_event_wave = 0.0
+	ext_event_site = -1
+	ext_event_rewarded = false
+
+
+## 断电目标：优先电力节点（与"供电"语义一致），没有可用节点时退到监控/警报塔。
+func _pick_fault_site() -> int:
+	var preferred: Array = ["power_node", "surveillance_terminal", "alarm_tower"]
+	for kind in preferred:
+		var index := FacilitySites.find(facility_sites, str(kind))
+		if index < 0:
+			continue
+		var site: Dictionary = facility_sites[index]
+		if bool(site.get("used", false)) or float(site.get("fault_left", 0.0)) > 0.0:
+			continue
+		return index
+	return -1
+
+
+## 事件落点：离玩家 260～420 px，且尽量离上一次事件 400 px 以上（同区不连叠）。
+func _pick_ext_event_point() -> Vector2:
+	var best := Vector2.ZERO
+	var best_score := -INF
+	for i in 8:
+		var raw: Vector2 = pos + Vector2.from_angle(randf() * TAU) * randf_range(260.0, 420.0)
+		raw = raw.clamp(Vector2(60.0, 60.0), MAP.size - Vector2(60.0, 60.0))
+		var candidate: Vector2 = MapLayout.snap_to_open(world_map, raw, 16.0)
+		if candidate == Vector2.ZERO:
+			candidate = raw
+		var spacing := 400.0 if ext_event_last_pos == Vector2.ZERO else minf(candidate.distance_to(ext_event_last_pos), 400.0)
+		var score := spacing - absf(candidate.distance_to(pos) - 330.0) * 0.2
+		if score > best_score:
+			best_score = score
+			best = candidate
+	ext_event_last_pos = best
+	return best
+
+
+## 复盘用：事件序列写入开发者日志（不弹给玩家）。
+func dev_log_event(id: String, outcome: String) -> void:
+	if id == "":
+		return
+	dev_events.append({"id": id, "outcome": outcome, "at": time})
+
+
 ## 撤离结算：写结算快照并按复合去重键入账，重复结算不重复发奖。
 func _resolve_extraction(success: bool, reason: String) -> void:
 	if extraction_resolved:
@@ -6123,6 +6420,10 @@ func _extraction_interact() -> void:
 			if MissionGraph.interact(extraction_mission, "main", extraction_ctx):
 				RunContext.transition(extraction_ctx, RunContext.PHASE_OBJECTIVE)
 				ExtractionFlow.set_signal_available(extraction_flow, true)
+				# 撤离点异常期间即使终端完成，信号也要保持中断，等事件结束再恢复。
+				if ext_event_id == "extraction_delay" and ext_event_stage == "active":
+					ExtractionFlow.set_signal_available(extraction_flow, false)
+					say("终端已启动，但撤离点信号仍不稳定。")
 				# 主任务完成即加压一档：拿到目标后压力上台阶，而不是原样继续。
 				if not extraction_director.is_empty():
 					ThreatBudget.add_pressure(extraction_director.get("budget", {}), "mission")
@@ -6199,6 +6500,15 @@ func _extraction_interact() -> void:
 ## 撤离台用"内环 + 十字"而不是只靠颜色，色弱与低亮度下也能读出范围。
 func draw_extraction_markers() -> void:
 	var pulse := 0.5 + 0.5 * sin(time * 3.0)
+	# §20.4 事件落点：预警阶段橙色细环，进行阶段黄色粗环；
+	# 颜色之外再加内外双环与十字，避免只靠色相区分（§34 双通道表达）。
+	if ext_event_id != "":
+		var ev_color := Color("ffc62e") if ext_event_stage == "active" else Color("ff9c45")
+		var ev_radius := 26.0 if ext_event_stage == "active" else 20.0
+		draw_arc(ext_event_pos, ev_radius + pulse * 6.0, 0.0, TAU, 24, ev_color, 2.0)
+		draw_arc(ext_event_pos, ev_radius * 0.4, 0.0, TAU, 16, ev_color, 2.0)
+		draw_line(ext_event_pos + Vector2(-12, 0), ext_event_pos + Vector2(12, 0), ev_color, 2.0)
+		draw_line(ext_event_pos + Vector2(0, -12), ext_event_pos + Vector2(0, 12), ev_color, 2.0)
 	soft_disc(extraction_device_pos, 26.0, Color(0.41, 0.73, 0.64), 0.16, 3)
 	draw_arc(extraction_device_pos, 20.0 + pulse * 5.0, 0.0, TAU, 24, Color(0.41, 0.73, 0.64, 0.85), 2.0)
 	draw_rect(Rect2(extraction_device_pos - Vector2(6, 6), Vector2(12, 12)), Color("bff0dd"))
@@ -6225,7 +6535,39 @@ func show_base() -> void:
 	title.text = "// 远征基地"
 	var stats = profile.get("stats", {})
 	info.text = "出击次数 %d · 胜利 %d · 累计击杀 %d\n基地目前提供内容查看与存档状态；不提供永久战斗属性加成。" % [int(stats.get("runs",0)),int(stats.get("wins",0)),int(stats.get("kills",0))]
-	show_cards([{"id":"codex","tag":"ARCHIVE","name":"内容档案","desc":"查看已发现内容", "color":Color("55d9e8")},{"id":"achievements","tag":"RECORD","name":"成就与纪录","desc":"查看远征成果", "color":Color("ffd23f")},{"id":"challenge_archive","tag":"CHALLENGES","name":"挑战档案","desc":"各挑战各难度的评级与徽记", "color":Color("b78bff")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
+	show_cards([{"id":"codex","tag":"ARCHIVE","name":"内容档案","desc":"查看已发现内容", "color":Color("55d9e8")},{"id":"achievements","tag":"RECORD","name":"成就与纪录","desc":"查看远征成果", "color":Color("ffd23f")},{"id":"war_archive","tag":"ARCHIVE","name":"战区档案","desc":"撤离次数、回收纪录与最近远征", "color":Color("69b9a2")},{"id":"challenge_archive","tag":"CHALLENGES","name":"挑战档案","desc":"各挑战各难度的评级与徽记", "color":Color("b78bff")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
+
+
+## §10 局外战区档案：撤离成败、累计/最高单局回收、角色分布与最近远征。
+func show_war_archive() -> void:
+	var archive := WarArchive.ensure(profile)
+	title.text = "// 战区档案"
+	var success := int(archive.get("extraction_success", 0))
+	var fail := int(archive.get("extraction_fail", 0))
+	var total := success + fail
+	var rate := 0.0 if total <= 0 else float(success) * 100.0 / float(total)
+	var best_run: Dictionary = archive.get("resources_best_run", {})
+	var best_text := "暂无记录"
+	if not best_run.is_empty():
+		var best_map := str(ModeRegistry.MAPS.get(str(best_run.get("map", "")), {}).get("name", best_run.get("map", "")))
+		var best_hero := str(Data.CHARACTERS.get(str(best_run.get("hero", "")), {}).get("name", best_run.get("hero", "")))
+		best_text = "%d 件 · %s · %s · %s" % [int(best_run.get("resources", 0)), best_map, best_hero, format_time(float(best_run.get("time", 0.0)))]
+	var history: Array = archive.get("history", [])
+	var lines: Array[String] = []
+	lines.append("撤离 %d 次：成功 %d · 失败 %d · 成功率 %.0f%%" % [total, success, fail, rate])
+	lines.append("累计回收 %d 件 · 最高单局回收 %s" % [int(archive.get("resources_total", 0)), best_text])
+	lines.append("主任务 %d · 支线 %d · 精英 %d · Boss %d" % [int(archive.get("missions_main", 0)), int(archive.get("missions_side", 0)), int(archive.get("elite_kills", 0)), int(archive.get("boss_kills", 0))])
+	if not history.is_empty():
+		lines.append("—— 最近远征 ——")
+		for i in range(maxi(0, history.size() - 5), history.size()):
+			var entry: Dictionary = history[i]
+			var map_name := str(ModeRegistry.MAPS.get(str(entry.get("map", "")), {}).get("name", entry.get("map", "")))
+			var hero_name := str(Data.CHARACTERS.get(str(entry.get("hero", "")), {}).get("name", entry.get("hero", "")))
+			lines.append("%s · %s · %s · 击杀 %d · %s" % [map_name, hero_name, format_time(float(entry.get("time", 0.0))), int(entry.get("kills", 0)), "撤离成功" if bool(entry.get("success", false)) else "未撤离"])
+	else:
+		lines.append("还没有远征记录。完成一局撤离后会写在这里。")
+	info.text = "\n".join(lines)
+	show_cards([{"id":"war_archive_back","tag":"BACK","name":"返回基地","desc":"","color":Color("697386")}])
 
 func show_codex() -> void:
 	title.text = "// 战术档案"
@@ -6576,6 +6918,11 @@ func show_achievements() -> void:
 		if names.has(id):
 			continue
 		var unlocked := ach.has(id)
+		var hidden := bool(Achievements1_2.DEFINITIONS[id].get("hidden", false))
+		# §9.2 隐藏成就：未解锁前只显示"隐藏"，不泄露名称与条件。
+		if hidden and not unlocked:
+			offers.append({"id":"achievement_entry","tag":"隐藏","name":"？？？","desc":"达成后才会揭示。","color":Color("697386")})
+			continue
 		offers.append({"id":"achievement_entry","tag":"已解锁" if unlocked else "未解锁","name":str(Achievements1_2.DEFINITIONS[id]["name"]),"desc":"已达成" if unlocked else "继续远征以达成此目标。","color":Color("ffd23f") if unlocked else Color("697386")})
 	var total_ach := Achievements1_2.DEFINITIONS.size()
 	info.text = "已解锁成就：%d / %d · 累计出击 %d · 胜利 %d · 击杀 %d" % [ach.size(), total_ach, int(profile.stats.get("runs",0)), int(profile.stats.get("wins",0)), int(profile.stats.get("kills",0))]
@@ -6682,6 +7029,116 @@ func show_records() -> void:
 	offers.append({"id":"back_achievements","tag":"BACK","name":"返回成就","desc":"","color":Color("697386")})
 	show_cards(offers)
 
+func _flash_level_name() -> String:
+	return ["关闭", "减弱", "标准"][clampi(settings_flash_level, 0, 2)]
+
+
+## 受击/爆炸震屏。只动 Camera2D 的 offset，HUD 在 CanvasLayer 上不受影响。
+func _add_shake(power: float) -> void:
+	if not settings_screen_shake or camera == null:
+		return
+	shake_power = maxf(shake_power, clampf(power, 0.0, 12.0))
+	shake_time = maxf(shake_time, 0.18)
+
+
+func _update_shake(delta: float) -> void:
+	if shake_time <= 0.0:
+		if camera != null and camera.offset != Vector2.ZERO:
+			camera.offset = Vector2.ZERO
+		shake_power = 0.0
+		return
+	shake_time = maxf(0.0, shake_time - delta)
+	var falloff := shake_time / 0.18
+	camera.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake_power * falloff
+
+
+## 地图探索：只点亮玩家附近 2 格，远处保持暗底（§11.2 未探索遮罩）。
+func _update_map_exploration(delta: float) -> void:
+	if mode_id != "extraction" or world_map.is_empty():
+		return
+	map_explore_timer -= delta
+	if map_explore_timer > 0.0:
+		return
+	map_explore_timer = 0.4
+	var center := Vector2i(int(pos.x / MapLayout.CELL), int(pos.y / MapLayout.CELL))
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			map_explored[Vector2i(center.x + dx, center.y + dy)] = true
+
+
+func toggle_map_overlay() -> void:
+	if mode_id != "extraction":
+		return
+	map_overlay_open = not map_overlay_open
+	if is_instance_valid(map_button):
+		map_button.text = "关闭" if map_overlay_open else "地图"
+	ui_click()
+
+
+## §11.2 地图浮层：图例区分玩家/任务/设施/撤离点/事件，关键提示永远可见。
+func _draw_map_overlay(screen_width: float, screen_height: float) -> void:
+	var cells: Array = world_map.get("cells", [])
+	if cells.is_empty():
+		return
+	var rows := cells.size()
+	var cols := str(cells[0]).length()
+	var panel_w := screen_width * 0.86
+	var panel_h := screen_height * 0.72
+	var cell_px := minf((panel_w - 24.0) / float(cols), (panel_h - 78.0) / float(rows))
+	var map_px := Vector2(float(cols), float(rows)) * cell_px
+	var origin := Vector2((screen_width - map_px.x) * 0.5, (screen_height - map_px.y) * 0.5 + 10.0)
+	panel_shape(Rect2(origin - Vector2(14, 34), map_px + Vector2(28, 66)))
+	text_at(origin + Vector2(0, -18), "区域地图 · 按 M 或点「关闭」返回（战斗未暂停）", 10, Color("cdd6e6"))
+	for y in range(rows):
+		var row := str(cells[y])
+		for x in range(cols):
+			if not map_explored.has(Vector2i(x, y)):
+				continue
+			var ch := row.substr(x, 1)
+			var color := Color("233a44")
+			if ch == "#":
+				color = Color("39425e")
+			elif ch == "?":
+				color = Color("2f6b62")
+			elif ch == "S":
+				color = Color("3a4a6b")
+			hud.draw_rect(Rect2(origin + Vector2(x, y) * cell_px, Vector2(cell_px + 0.4, cell_px + 0.4)), color)
+	# 关键提示不随探索隐藏：终端、撤离台、设施、事件。
+	_draw_map_pin(origin, cell_px, extraction_device_pos, Color("69b9a2"), "终端")
+	_draw_map_pin(origin, cell_px, extraction_pad_pos, Color("ffd23f"), "撤离台")
+	for site in facility_sites:
+		_draw_map_pin(origin, cell_px, Vector2((site as Dictionary)["pos"]), Color("c9a45b"), "")
+	if ext_event_id != "":
+		_draw_map_pin(origin, cell_px, ext_event_pos, Color("ff875c"), "事件")
+	# 玩家
+	var player_at: Vector2 = origin + (pos / MapLayout.CELL) * cell_px
+	hud.draw_rect(Rect2(player_at - Vector2(3, 3), Vector2(6, 6)), Color("bfe4ff"))
+	# 距离与方向：给数字和箭头，避免只有一个无法判断远近的图标。
+	var info_lines: Array[String] = []
+	info_lines.append("距终端 %s %s · 距撤离台 %s %s" % [
+		str(int(pos.distance_to(extraction_device_pos))), _map_dir_arrow(pos.direction_to(extraction_device_pos)),
+		str(int(pos.distance_to(extraction_pad_pos))), _map_dir_arrow(pos.direction_to(extraction_pad_pos))])
+	info_lines.append("图例：■玩家 ●终端 ◆撤离台 ▣设施 !事件 · 暗区=未探索")
+	text_at(origin + Vector2(0, map_px.y + 8.0), "\n".join(info_lines), 9, Color("cdd6e6"))
+
+
+func _draw_map_pin(origin: Vector2, cell_px: float, world_pos: Vector2, color: Color, label: String) -> void:
+	var at := origin + (world_pos / MapLayout.CELL) * cell_px
+	hud.draw_circle(at, 4.0, color)
+	hud.draw_arc(at, 6.0, 0.0, TAU, 12, color, 1.0)
+	if label != "":
+		text_at(at + Vector2(8, -5), label, 8, color)
+
+
+func _map_dir_arrow(dir: Vector2) -> String:
+	var ang := dir.angle()
+	if absf(ang) <= PI * 0.25:
+		return "→"
+	if absf(ang) >= PI * 0.75:
+		return "←"
+	return "↓" if ang > 0.0 else "↑"
+
+
 func show_settings() -> void:
 	title.text = "// 系统设置"
 	var music_pct := int(round(audio_mgr.music_volume * 100.0)) if audio_mgr != null else 70
@@ -6695,7 +7152,7 @@ func show_settings() -> void:
 	{"id":"sfx_vol_down","tag":"SFX","name":"音效音量 -10%","desc":"当前 %d%%" % sfx_pct,"color":Color("63b6c7")},
 	{"id":"sfx_vol_up","tag":"SFX","name":"音效音量 +10%","desc":"当前 %d%%" % sfx_pct,"color":Color("63b6c7")},
 	{"id":"ui_vol_down","tag":"UI","name":"界面音量 -10%","desc":"当前 %d%%" % ui_pct,"color":Color("8fd0a0")},
-	{"id":"ui_vol_up","tag":"UI","name":"界面音量 +10%","desc":"当前 %d%%" % ui_pct,"color":Color("8fd0a0")},{"id":"toggle_vibration","tag":"HAPTIC","name":"震动："+("开启" if settings_vibration else "关闭"),"desc":"仅在支持震动的设备生效","color":Color("8b96aa")},{"id":"stick_size_down","tag":"CONTROL","name":"缩小摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"stick_size_up","tag":"CONTROL","name":"放大摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"aim_left","tag":"LAYOUT","name":"瞄准区左移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_right","tag":"LAYOUT","name":"瞄准区右移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_up","tag":"LAYOUT","name":"瞄准区上移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_down","tag":"LAYOUT","name":"瞄准区下移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"layout_reset","tag":"LAYOUT","name":"恢复默认触控布局","desc":"尺寸与位置恢复默认","color":Color("697386")},{"id":"layout_editor","tag":"LAYOUT","name":"编辑触控布局","desc":"拖动移动区、瞄准区与界面按钮；预览后保存","color":Color("55d9e8")},{"id":"backup_create","tag":"BACKUP","name":"立即创建备份","desc":"手动保存当前本地档案","color":Color("8b96aa")},{"id":"backup_restore","tag":"RESTORE","name":"恢复历史备份","desc":"选择备份并二次确认","color":Color("e8a800")},{"id":"credits","tag":"CREDITS","name":"素材与许可（Credits）","desc":"第三方素材署名与许可条款","color":Color("c9a45b")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
+	{"id":"ui_vol_up","tag":"UI","name":"界面音量 +10%","desc":"当前 %d%%" % ui_pct,"color":Color("8fd0a0")},{"id":"toggle_vibration","tag":"HAPTIC","name":"震动："+("开启" if settings_vibration else "关闭"),"desc":"仅在支持震动的设备生效","color":Color("8b96aa")},{"id":"toggle_flash","tag":"ACCESS","name":"闪光强度："+_flash_level_name(),"desc":"降低爆炸、受击与技能闪光；关闭后只保留轮廓提示","color":Color("8b96aa")},{"id":"toggle_screen_shake","tag":"ACCESS","name":"屏幕震动："+("开启" if settings_screen_shake else "关闭"),"desc":"关闭后镜头不再随受击与爆炸抖动","color":Color("8b96aa")},{"id":"stick_size_down","tag":"CONTROL","name":"缩小摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"stick_size_up","tag":"CONTROL","name":"放大摇杆","desc":"当前 %.0f%%" % (joystick_scale*100.0),"color":Color("8b96aa")},{"id":"aim_left","tag":"LAYOUT","name":"瞄准区左移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_right","tag":"LAYOUT","name":"瞄准区右移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_up","tag":"LAYOUT","name":"瞄准区上移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"aim_down","tag":"LAYOUT","name":"瞄准区下移","desc":"调整右下摇杆位置","color":Color("8b96aa")},{"id":"layout_reset","tag":"LAYOUT","name":"恢复默认触控布局","desc":"尺寸与位置恢复默认","color":Color("697386")},{"id":"layout_editor","tag":"LAYOUT","name":"编辑触控布局","desc":"拖动移动区、瞄准区与界面按钮；预览后保存","color":Color("55d9e8")},{"id":"backup_create","tag":"BACKUP","name":"立即创建备份","desc":"手动保存当前本地档案","color":Color("8b96aa")},{"id":"backup_restore","tag":"RESTORE","name":"恢复历史备份","desc":"选择备份并二次确认","color":Color("e8a800")},{"id":"credits","tag":"CREDITS","name":"素材与许可（Credits）","desc":"第三方素材署名与许可条款","color":Color("c9a45b")},{"id":"back_menu","tag":"BACK","name":"返回主菜单","desc":"","color":Color("697386")}])
 
 ## 1.2 P2-02 Credits：游戏内可见的素材署名入口，覆盖 CC BY 4.0 的强制署名行。
 func show_credits() -> void:
@@ -7202,7 +7659,9 @@ func update_mode_rules(delta: float) -> void:
 	update_events(delta)
 
 func update_events(delta: float) -> void:
-	if mode_id == "challenge" or boss_spawned:
+	# 1.1 生存向事件池只服务生存/挑战；撤离模式改用独立的 §20.4 事件池，
+	# 两套同时在撤离局里跑会让玩家一局遇到 8 个事件，节奏完全失真。
+	if mode_id == "challenge" or mode_id == "extraction" or boss_spawned:
 		return
 	event_timer -= delta
 	if active_event == "":
@@ -7467,6 +7926,17 @@ func _apply_facility_site_events(out: Dictionary) -> void:
 				var flow_rules: Dictionary = extraction_flow.get("rules", {})
 				flow_rules["countdown_seconds"] = float(flow_rules.get("countdown_seconds", 90.0)) + bonus
 				say("转移撤离点上线：撤离倒计时延长 %.0f 秒。" % bonus)
+			# §20.4 临时电力故障：抢修成功/超时由设施模块的真实状态驱动。
+			"fault_repair":
+				if ext_event_id == "power_fault":
+					energy_fragments += 1
+					xp += 25
+					say("抢修成功：获得能量碎片 1 与经验 25。")
+					_finish_ext_event("success")
+			"fault_timeout":
+				if ext_event_id == "power_fault":
+					say("电力自行恢复，但没拿到抢修奖励。")
+					_finish_ext_event("timeout")
 			_:
 				pass
 
@@ -7924,7 +8394,7 @@ func _finalize_run(success: bool, reason: String) -> void:
 		HeroUnlocks.revoke(profile, hero)
 		SaveMigration.ensure(profile)
 	title.text = "// 远征完成" if success else "// 信号丢失"
-	info.text = "%s\n%s · %s · %s\n生存 %s · 等级 %d · 击杀 %d" % [reason,ModeRegistry.MODES[mode_id].name,ModeRegistry.MAPS[map_id].name,Data.CHARACTERS[hero].name,format_time(time),level,kills]
+	info.text = "%s\n%s · %s · %s\n生存 %s · 等级 %d · 击杀 %d\n本局种子 %d（可复现同一地图与事件）" % [reason,ModeRegistry.MODES[mode_id].name,ModeRegistry.MAPS[map_id].name,Data.CHARACTERS[hero].name,format_time(time),level,kills,int(run_config.get("seed", 0))]
 	var result_cards := []
 	if mode_id == "challenge":
 		var rating_names := {"clear":"通关", "bronze":"铜章", "silver":"银章", "gold":"金章", "failed":"未评级", "none":"未评级"}
@@ -8487,11 +8957,24 @@ func choose(offer: Dictionary) -> void:
 	if id == "achievements": show_achievements(); return
 	if id == "challenge_archive": show_challenge_archive(); return
 	if id == "records": show_records(); return
+	if id == "war_archive": show_war_archive(); return
+	if id == "war_archive_back": show_base(); return
 	if id == "settings": show_settings(); return
 	if id == "credits": show_credits(); return
 	if id == "layout_editor": show_layout_editor(); return
 	if id == "toggle_vibration":
 		settings_vibration = not settings_vibration; profile.settings.vibration = settings_vibration; _save_profile_checked(); show_settings(); return
+	if id == "toggle_flash":
+		settings_flash_level = (settings_flash_level + 1) % 3
+		profile.settings.flash_level = settings_flash_level
+		_save_profile_checked(); show_settings(); return
+	if id == "toggle_screen_shake":
+		settings_screen_shake = not settings_screen_shake
+		profile.settings.screen_shake = settings_screen_shake
+		if not settings_screen_shake:
+			shake_time = 0.0; shake_power = 0.0
+			if camera != null: camera.offset = Vector2.ZERO
+		_save_profile_checked(); show_settings(); return
 	if id == "stick_size_down":
 		joystick_scale = maxf(0.75,joystick_scale-0.1); profile.settings.joystick_scale = joystick_scale; _save_profile_checked(); show_settings(); return
 	if id == "stick_size_up":
@@ -8534,6 +9017,9 @@ func choose(offer: Dictionary) -> void:
 				audio_mgr.load_settings(profile.get("settings", {}))
 				audio_mgr.set_sfx_enabled(settings_sfx)
 			settings_vibration = bool(profile.get("settings", {}).get("vibration", true))
+			settings_flash_level = clampi(int(profile.get("settings", {}).get("flash_level", 2)), 0, 2)
+			settings_screen_shake = bool(profile.get("settings", {}).get("screen_shake", true))
+			extraction_rules_seen = bool(profile.get("settings", {}).get("extraction_rules_seen", false))
 			joystick_scale = clampf(float(profile.get("settings", {}).get("joystick_scale", 1.0)), 0.75, 1.35)
 			var restored_offset: Array = profile.get("settings", {}).get("joystick_offset", [0.0, 0.0])
 			joystick_offset = Vector2(float(restored_offset[0]), float(restored_offset[1])) if restored_offset.size() >= 2 else Vector2.ZERO
@@ -8572,9 +9058,21 @@ func choose(offer: Dictionary) -> void:
 	if id.begins_with("mode:"):
 		mode_id = id.trim_prefix("mode:")
 		difficulty_id = "normal"
-		if mode_id == "challenge": show_challenge_select()
-		else: show_heroes()
+		if mode_id == "challenge":
+			show_challenge_select()
+		elif mode_id == "extraction" and not extraction_rules_seen:
+			# 首次进入撤离模式：先给短说明，可跳过；不阻断后续选择。
+			show_extraction_rules(true)
+		else:
+			show_heroes()
 		return
+	if id == "extraction_rules": show_extraction_rules(false); return
+	if id == "rules_continue" or id == "rules_skip":
+		extraction_rules_seen = true
+		profile.settings.extraction_rules_seen = true
+		_save_profile_checked()
+		show_heroes(); return
+	if id == "rules_back": show_mode_select(); return
 	if id.begins_with("challenge:"):
 		challenge_id = id.trim_prefix("challenge:"); show_challenge_detail(); return
 	if id.begins_with("hero_locked:"):
@@ -8839,6 +9337,14 @@ func draw_hud() -> void:
 		mode_label += " · 节点 %d/3" % crimson_runner.active_node_count()
 	text_at(Vector2(width / 2 - 105, 52), mode_label + " · " + str(ModeRegistry.MAPS[map_id].name), 8, Color("c8cbe0"), 210, HORIZONTAL_ALIGNMENT_CENTER)
 	if active_event != "": text_at(Vector2(width/2-110,72),"事件："+str(Catalog.EVENTS[active_event].name)+" · "+str(ceil(event_time))+"s",10,Color("ffc62e"),220,HORIZONTAL_ALIGNMENT_CENTER)
+	# §20.4 撤离事件 HUD：名称 + 剩余时间；救援事件额外给进度百分比（不只靠颜色）。
+	if mode_id == "extraction" and ext_event_id != "":
+		var ext_data: Dictionary = Catalog.EXTRACTION_EVENTS.get(ext_event_id, {})
+		var ext_left := maxf(0.0, ext_event_time)
+		var ext_text := "撤离事件：%s · %s" % [str(ext_data.get("name", ext_event_id)), format_time(ext_left)]
+		if ext_event_id == "distress_signal":
+			ext_text = "求救信号 · 救援 %d%% · %s" % [int(clampf(ext_event_progress / 6.0, 0.0, 1.0) * 100.0), format_time(ext_left)]
+		text_at(Vector2(width/2-130, 116), ext_text, 10, Color("ffc62e"), 260, HORIZONTAL_ALIGNMENT_CENTER)
 	if facility_seal_active: text_at(Vector2(width/2-100,112),"封印防守 · "+str(ceil(facility_seal_timer))+"s",10,Color("e8a800"),200,HORIZONTAL_ALIGNMENT_CENTER)
 	for enemy in enemies:
 		if enemy.get("boss",false):
@@ -8881,6 +9387,8 @@ func draw_hud() -> void:
 		hud.draw_rect(Rect2(8, 188, 112, 6), Color("392b3b"))
 		hud.draw_rect(Rect2(8, 188, 112.0 * float(seeds_done) / 3.0, 6), Color("ff9c45"))
 		text_at(Vector2(8, 204), "灾厄火种 %d/3 · 核心防护 %d 层" % [seeds_done, 3 - seeds_done], 9, Color("ffb07a"))
+	if map_overlay_open:
+		_draw_map_overlay(width, hud.size.y)
 		if flame_branches != null:
 			var branch_line := ""
 			if lv("fc_resonance") > 0:
@@ -10282,7 +10790,11 @@ func _draw_fx_flash(f: Dictionary) -> void:
 	var col: Color = f.get("color", Color.WHITE)
 	var radius: float = float(f.get("radius", 0.0)) * (0.70 + 0.30 * (1.0 - k))
 	# 覆盖面照样一眼可见，但边缘不再是硬切的一圈，收尾也不会"啪"地消失。
-	soft_disc(Vector2(f.get("pos", Vector2.ZERO)), radius, col, col.a * k * 0.45, 5)
+	# §34 强光强度：0 关闭 / 1 减弱 / 2 标准。关闭时仍保留轮廓，不让危险提示只剩声音。
+	var flash_scale: float = [0.0, 0.45, 1.0][clampi(settings_flash_level, 0, 2)]
+	if flash_scale <= 0.0:
+		return
+	soft_disc(Vector2(f.get("pos", Vector2.ZERO)), radius, col, col.a * k * 0.45 * float(flash_scale), 5)
 
 
 ## 画一帧精灵特效。任何一步拿不到数据就返回，绝不让 _draw 中断。

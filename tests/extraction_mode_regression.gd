@@ -45,6 +45,11 @@ func _run() -> void:
 	_click_card("start_run")
 	_expect(str(game.get("title").text).contains("选择作战模式"), "mode selection title")
 	_click_card("mode:extraction")
+	# 1.2 §34：首次进入撤离模式会先弹规则说明（可跳过）；已看过的档不会再出现。
+	for card in (game.get("cards") as Array):
+		if str(card.get("id", "")) == "rules_continue":
+			_click_card("rules_continue")
+			break
 	_expect(str(game.get("title").text).contains("选择出战角色"), "hero selection follows the extraction mode")
 	_click_card("hero:mage")
 	_click_card("map:industrial")

@@ -33,6 +33,73 @@ const EVENTS := {
 	"fracture":{"name":"空间裂变","when":"相位遗迹优先","warning":"裂隙路径提前 3 秒显示","effect":"穿越裂隙触发经验奖励与伏击。","reward":"击败伏击精英提高机制藏品权重。","failure":"放弃无惩罚。"}
 }
 
+## 1.2 WP6 —— 撤离模式专用随机事件池（预案 §20.4）。
+##
+## 与上面的 EVENTS 分开存放的原因：
+##  1. `EVENTS` 是 1.1 常规关卡的生存向事件（空投/风暴/封印/悬赏/裂变），
+##     `tests/content_audit.gd` 对它的大小有硬断言，混进来会直接打红；
+##  2. 撤离事件的效果全部围绕「任务、物资、撤离点」展开，不能漏进生存模式。
+##
+## `weight` 是地图权重（工业区偏电力/撤离压力，城区偏巡逻/救援），
+## 具体抽取与冷却在 systems/extraction_events_1_2.gd。
+const EXTRACTION_EVENTS := {
+	"supply_cache": {
+		"name": "失联补给箱",
+		"kind": "point",
+		"warning": 4.0,
+		"duration": 45.0,
+		"cooldown": 80.0,
+		"effect": "补给箱限时出现，守卫会增援；清掉守卫后开箱。",
+		"reward": "高价值物资 + 藏品三选一",
+		"failure": "45 秒后自毁，不扣资源。",
+		"weight": {"industrial": 1.2, "city": 1.0},
+	},
+	"power_fault": {
+		"name": "临时电力故障",
+		"kind": "facility",
+		"warning": 3.0,
+		"duration": 25.0,
+		"cooldown": 90.0,
+		"effect": "一处设施断电，靠近重启；重启成功给额外奖励。",
+		"reward": "能量碎片 1 + 经验 25",
+		"failure": "超时自动恢复，无额外奖励。",
+		"weight": {"industrial": 1.4, "city": 0.9},
+	},
+	"elite_patrol": {
+		"name": "精英巡逻队",
+		"kind": "patrol",
+		"warning": 5.0,
+		"duration": 60.0,
+		"cooldown": 85.0,
+		"effect": "路线交汇处出现精英巡逻队，击败后获得高价值奖励。",
+		"reward": "高价值箱 + 能量碎片 2",
+		"failure": "超时后巡逻队撤离。",
+		"weight": {"industrial": 1.0, "city": 1.3},
+	},
+	"distress_signal": {
+		"name": "求救信号",
+		"kind": "rescue",
+		"warning": 3.0,
+		"duration": 30.0,
+		"cooldown": 95.0,
+		"effect": "可选择绕路救援：在信号点停留 6 秒，期间持续刷怪。",
+		"reward": "经验 30 + 临时生命 1 + 能量碎片 1",
+		"failure": "离开信号点 6 秒或超时后信号消失。",
+		"weight": {"industrial": 0.8, "city": 1.4},
+	},
+	"extraction_delay": {
+		"name": "撤离点异常",
+		"kind": "pad",
+		"warning": 5.0,
+		"duration": 20.0,
+		"cooldown": 100.0,
+		"effect": "撤离台信号中断，信标暂时无法启动；其他任务照常。",
+		"reward": "恢复后立即可以撤离，额外经验 15",
+		"failure": "不适用；20 秒后自动恢复。",
+		"weight": {"industrial": 1.3, "city": 1.1},
+	},
+}
+
 const FACILITIES := {
 	"altar":{"name":"强化祭坛","effect":"支付 1 HP（不会降至 1 HP 以下），获得 120 秒伤害 +12% 或范围 +15%。","limit":"每局一次。"},
 	"repair":{"name":"维修装置","effect":"消耗 1 能量碎片，回复 2 HP 或获得 2 点临时生命。","limit":"每个装置一次。"},

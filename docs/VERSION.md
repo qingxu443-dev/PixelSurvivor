@@ -1,6 +1,6 @@
 # 版本说明
 
-Last updated: 2026-12-13（batch 26）
+Last updated: 2026-12-13（batch 27）
 
 本文是**唯一权威版本口径**：版本号、引擎版本、分支、门禁覆盖、CI 结论、验收状态都只在这里写一次。
 其他文档一律引用本文，不再各自维护一套数字；历史批次文档里出现的旧数字是**当时快照**，不作为当前口径。
@@ -13,10 +13,10 @@ Last updated: 2026-12-13（batch 26）
 | 引擎 | **Godot 4.7.2.stable**（CI `setup-godot@v2` 固定，本地复验一致） |
 | 分支 | `dev/1.2`（远端已存在；未合 `main`） |
 | 当前提交 | 以 `git rev-parse dev/1.2` 为准；本文**不锁具体 SHA**（审计快照写在各批次 `AUDIT_*` / `CI_BATCH_*` 文档） |
-| 本地全量套件 | **83 个 GDScript 套件**（`for f in tests/*.gd` 全跑） |
-| 主门禁 | `godot-validation.yml`：**62 个显式套件步骤** + 内容/主题/VFX 探针 + **5 项 Python 静态审计**（source / regression / gdscript_sanity / upgrade / asset_integrity）；另有 Android debug APK 导出 job |
+| 本地全量套件 | **85 个 GDScript 套件**（`for f in tests/*.gd` 全跑） |
+| 主门禁 | `godot-validation.yml`：**64 个显式套件步骤** + 内容/主题/VFX 探针 + **5 项 Python 静态审计**（source / regression / gdscript_sanity / upgrade / asset_integrity）；另有 Android debug APK 导出 job |
 | 专项门禁 | `hero-r9-gaps-tests.yml` 8 套件；`audio-1-2-tests.yml` 4 套件；`presentation-1-2-check.yml` 5 套件；`audio-spectrum-1-2.yml` 1 项频谱审计；`art-land-1-2.yml` 资源落地 |
-| CI 结论 | 以 Actions 为准，本文不锁 run 号；batch 26 记录见 `docs/CI_BATCH_26.md`（`#427`/`#428` 均 SUCCESS；APK 取最近一次全绿运行的 `PixelSurvivor-1.2-Android-debug` artifact） |
+| CI 结论 | 以 Actions 为准，本文不锁 run 号；batch 26 记录见 `docs/CI_BATCH_26.md`，batch 27 记录见 `docs/CI_BATCH_27.md`；APK 取最近一次全绿运行的 `PixelSurvivor-1.2-Android-debug` artifact |
 | 状态 | **候选版本 待验收** |
 | 未完成（阻塞发版） | Android 真机验收（含音频与新角色听感，见 `ANDROID_ACCEPTANCE_1_2_R9.md`）；实机平衡 `BALANCE_VERIFIED=false`；Release keystore Secrets |
 | 发布状态 | 未发布、未合 `main`；`android-release.yml` 缺 Secrets 会明确失败（设计如此） |
@@ -29,7 +29,7 @@ Last updated: 2026-12-13（batch 26）
 | `CHECKLIST_1_2_STATUS.md` | 1.2 剩余项与逐项状态 |
 | `DEV_1_2_DELIVERY_REPORT.md` | 已交付内容与逐批实现说明 |
 | `ANDROID_ACCEPTANCE_1_2_R9.md` | 真机验收步骤与判定标准 |
-| `AUDIT_1_2_BATCH25.md` / `AUDIT_1_2_BATCH26.md` | 各批次审计证据与结论 |
+| `AUDIT_1_2_BATCH25.md` / `AUDIT_1_2_BATCH26.md` / `AUDIT_1_2_BATCH27.md` | 各批次审计证据与结论 |
 | `AUDIO_1_2_*.md`、`ART_1_2_*.md` | 资产来源、母带、门禁细节 |
 
 ## 已发布基线：1.1（历史，不作 1.2 口径）

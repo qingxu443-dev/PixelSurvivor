@@ -935,3 +935,22 @@ batch 22 之后继续把规格里可独立验证、且不需要重跑数值校�
   预警带，需真机数据决定是提高 Boss 生命占位值还是收敛猎印/猎杀强化倍率；本轮不擅自改数值。
 - 文档同步：`docs/AUDIT_1_2_BATCH25.md`（新建）、`docs/CHECKLIST_1_2_STATUS.md`、
   `docs/ANDROID_ACCEPTANCE_1_2_R9.md`（P16–P20）、`docs/VERSION.md`。
+
+## batch 27：对照预案补缺（事件池 / 局内地图 / 可访问性 / 档案）
+
+| 交付 | 文件 | 说明 |
+| --- | --- | --- |
+| 撤离事件表 | `data/content_catalog.gd` | `EXTRACTION_EVENTS` 5 条（失联补给箱 / 临时电力故障 / 精英巡逻队 / 求救信号 / 撤离点异常），与 1.1 的 `EVENTS` 分离 |
+| 事件调度器 | `systems/extraction_events_1_2.gd` | 按 run seed 确定性抽 2–3 个；每事件一局一次；`cooldown` 与最小间隔；地图/难度权重；复盘日志 |
+| 事件接线 | `main.gd` | 五事件的预警/进行/成功/失败/超时；撤离局停用 1.1 事件池；事件序列写入 `dev_events` |
+| 设施断电 | `systems/facility_sites_1_2.gd` | `apply_fault` / `fault_left` / 4 秒抢修 / 超时恢复；抢修不消耗设施次数 |
+| 局内地图 | `main.gd` | 全屏地图浮层 + HUD 按钮 + `M` 键；未探索遮罩；终端/撤离台/设施/事件标记；距离与方向；不暂停、不重置输入 |
+| 规则说明 | `main.gd` | 首次进入可跳过；模式入口可再次查看 |
+| 可访问性 | `main.gd` | 闪光强度三档；屏幕震动开关（`Camera2D.offset`）；受击震屏 |
+| 种子复盘 | `main.gd` | 暂停页 / 结算页显示 run seed |
+| 战区档案 | `systems/war_archive.gd` + `main.gd` | `resources_best` / `resources_best_run`；基地新增档案页（成功率、累计/最高回收、最近 5 局） |
+| 隐藏成就 | `systems/achievements_1_2.gd` + `main.gd` | 3 项标 `hidden`，未解锁只显示「？？？」 |
+| 测试 | `tests/extraction_events_1_2.gd`（427 断言）、`tests/extraction_events_scene_1_2.gd`（16 断言） | 纯逻辑 + 真实 `main.tscn` 两层 |
+
+验收口径：本地 85 套件全量通过；CI 主门禁新增两个显式步骤（见 `docs/CI_BATCH_27.md`）。
+真机项：`ANDROID_ACCEPTANCE_1_2_R9.md` 新增 P25（事件池）、P26（局内地图）、P27（可访问性/档案）。

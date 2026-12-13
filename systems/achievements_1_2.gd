@@ -34,14 +34,14 @@ const DEFINITIONS := {
 	"full_search":            {"name": "全面搜查", "group": "探索"},
 	"elite_cleanup":          {"name": "精英清理", "group": "战斗"},
 	"beacon_guard":           {"name": "信标守卫", "group": "撤离"},
-	"zero_supply_expert":     {"name": "零物资专家", "group": "挑战"},
+	"zero_supply_expert":     {"name": "零物资专家", "group": "挑战", "hidden": true},
 	"high_risk_contractor":   {"name": "高危承包人", "group": "挑战"},
 	"silent_operation":       {"name": "静默行动", "group": "挑战"},
 	"all_rounder":            {"name": "多面手", "group": "构筑"},
-	"damage_less_record":     {"name": "无损记录", "group": "撤离"},
+	"damage_less_record":     {"name": "无损记录", "group": "撤离", "hidden": true},
 	# —— 1.2 Boss 终结（撤离模式两名主题 Boss，按 boss_id 累计）——
 	"furnace_overseer_kill":  {"name": "监管者终结", "group": "战斗"},
-	"warden_zero_kill":       {"name": "零号终结", "group": "战斗"},
+	"warden_zero_kill":       {"name": "零号终结", "group": "战斗", "hidden": true},
 }
 
 

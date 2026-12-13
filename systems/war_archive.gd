@@ -24,7 +24,7 @@ static func ensure(profile: Dictionary) -> Dictionary:
 	var a: Dictionary = archive
 	if int(a.get("schema_version", 0)) != SCHEMA_VERSION:
 		a["schema_version"] = SCHEMA_VERSION
-	for key in ["total_entries", "extraction_success", "extraction_fail", "map_best", "missions_main", "missions_side", "elite_kills", "boss_kills", "resources_total", "hero_runs", "hero_extractions", "history"]:
+	for key in ["total_entries", "extraction_success", "extraction_fail", "map_best", "missions_main", "missions_side", "elite_kills", "boss_kills", "resources_total", "resources_best", "resources_best_run", "hero_runs", "hero_extractions", "history"]:
 		if not a.has(key):
 			a[key] = _blank()[key]
 	return a
@@ -42,6 +42,9 @@ static func _blank() -> Dictionary:
 		"elite_kills": 0,
 		"boss_kills": 0,
 		"resources_total": 0,
+		# §10 局外档案：不只是累计回收，还要能回答"我最好的一局带回多少"。
+		"resources_best": 0,
+		"resources_best_run": {},
 		"hero_runs": {},
 		"hero_extractions": {},
 		"history": [],
@@ -74,7 +77,18 @@ static func record(profile: Dictionary, result: Dictionary) -> Dictionary:
 		a["missions_side"] = int(a["missions_side"]) + 1
 	a["elite_kills"] = int(a["elite_kills"]) + int(result.get("elite_kills", 0))
 	a["boss_kills"] = int(a["boss_kills"]) + int(result.get("boss_kills", 0))
-	a["resources_total"] = int(a["resources_total"]) + int(result.get("resources_carried", 0))
+	var carried := int(result.get("resources_carried", 0))
+	a["resources_total"] = int(a["resources_total"]) + carried
+	if carried > int(a.get("resources_best", 0)):
+		a["resources_best"] = carried
+		a["resources_best_run"] = {
+			"map": map_id,
+			"mode": mode_id,
+			"hero": str(result.get("hero", "")),
+			"time": time,
+			"resources": carried,
+			"success": success,
+		}
 	var hero := str(result.get("hero", ""))
 	var hero_runs: Dictionary = a.get("hero_runs", {})
 	hero_runs[hero] = int(hero_runs.get(hero, 0)) + 1

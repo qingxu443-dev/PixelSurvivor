@@ -146,3 +146,22 @@
 | BGM 母带降高频 | 已完成 | `tools/audio_1_2/tame_bgm.py`；五首 >8 kHz 全部归零、2–6.5 kHz 约减半 |
 | 频谱门禁 | 已加 | `tests/audio_spectrum_audit.py` + `.github/workflows/audio-spectrum-1-2.yml` |
 | 真机听感确认 | 待用户 | 必须用本轮之后构建的 APK；旧包仍带 batch 13 前的合成曲 |
+
+
+## batch 27：对照预案补缺（2026-12-13）
+
+对照《1.2 版本更新预案》逐章复核后，补做的代码级缺口。**模块（第 7/22/90 节）仍按你的裁决不做。**
+
+| 缺口 | 预案 | 状态 | 证据 |
+| --- | --- | --- | --- |
+| 撤离随机事件池 | §20.4 | **完成** | `data/content_catalog.gd::EXTRACTION_EVENTS`（5 条）+ `systems/extraction_events_1_2.gd`（按 seed 抽 2–3 个、每事件一次、冷却 + 抖动）；`tests/extraction_events_1_2.gd` 427 断言 |
+| 五个事件真实接线 | §20.4 | **完成** | `main.gd::_update_extraction_events`：补给箱守卫/断电抢修/巡逻精英/救援进度/撤离信号中断；`tests/extraction_events_scene_1_2.gd` 16 断言跑通真实 `main.tscn` |
+| 临时电力故障的设施层语义 | §20.4 | **完成** | `FacilitySites.apply_fault/fault_left`：断电 → 4 秒抢修 → 额外奖励；超时自动恢复且无奖励；不消耗设施次数 |
+| 局内地图界面 | §11.2 | **完成** | `main.gd::_draw_map_overlay` + 地图按钮 / `M` 键；图例、未探索遮罩、终端/撤离台/设施/事件标记、距离与方向；开关不暂停、不重置输入 |
+| 撤离规则说明 | §34 | **完成** | 首次进入自动弹出、可跳过；模式入口「撤离规则说明」可随时再看 |
+| 闪光强度 / 屏幕震动开关 | §34 | **完成** | 设置新增「闪光强度（关闭/减弱/标准）」与「屏幕震动」；受击震屏走 `Camera2D.offset`，HUD 不抖 |
+| 随机种子展示与复盘 | §93.4 | **完成** | 暂停页与结算页显示本局种子；事件序列写入 `dev_events`（不弹给玩家） |
+| 最高单局回收记录 | §10 | **完成** | `war_archive.gd` 新增 `resources_best` / `resources_best_run`；基地新增「战区档案」页面（撤离成功率、累计/最高回收、最近 5 局） |
+| 隐藏成就不提前暴露 | §9.2 | **完成** | 3 项成就标 `hidden`，未解锁时成就页只显示「？？？」与「达成后才会揭示」 |
+
+> 仍只能由你完成：Android 真机 P0-01 与 P16–P26、实机平衡数据回填、Release keystore。

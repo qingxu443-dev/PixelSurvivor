@@ -28,6 +28,9 @@ const FREEZE_TAG := "1.2-baseline-r1"
 const INTERACT_RADIUS := 58.0
 ## 引导被中断的容差：玩家离开交互半径这么多就判定中断，防止边缘抖动反复开关。
 const CHANNEL_LEAVE_MARGIN := 10.0
+## 断电事件（§20.4 临时电力故障）：重启引导时长；短于常规使用引导，
+## 因为玩家是在高压窗口里做抢修，不能要求站桩太久。
+const FAULT_REPAIR_SECONDS := 4.0
 
 ## 六类设施的冻结参数。`kind` 与目录表的 states 一一对应。
 const PROFILES := {
@@ -157,6 +160,9 @@ static func _make_site(kind: String, at: Vector2, map_id: String) -> Dictionary:
 		"hold_left": 0.0,
 		"tick": 0.0,
 		"reveal_left": 0.0,
+		# 断电事件：>0 表示设施被强制断电，期间只能"抢修"（见 begin_channel/_complete）。
+		"fault_left": 0.0,
+		"fault_total": 0.0,
 		"audio": (data.get("audio", {}) as Dictionary).duplicate(true),
 		"art": (data.get("art", {}) as Dictionary).duplicate(true),
 		"profile": prof,
@@ -207,6 +213,14 @@ static func begin_channel(sites: Array, index: int, at: Vector2) -> Dictionary:
 		return {"ok": false, "reason": "used", "audio": ""}
 	if bool(site.get("channeling", false)):
 		return {"ok": false, "reason": "already_channeling", "audio": ""}
+	# 断电期间：交互语义从"使用设备"变成"抢修设备"，时长用 FAULT_REPAIR_SECONDS。
+	if float(site.get("fault_left", 0.0)) > 0.0:
+		if at.distance_to(site["pos"]) > INTERACT_RADIUS + CHANNEL_LEAVE_MARGIN:
+			return {"ok": false, "reason": "too_far", "audio": ""}
+		site["channeling"] = true
+		site["channel"] = 0.0
+		site["channel_total"] = FAULT_REPAIR_SECONDS
+		return {"ok": true, "reason": "fault_repair", "audio": ""}
 	if at.distance_to(site["pos"]) > INTERACT_RADIUS + CHANNEL_LEAVE_MARGIN:
 		return {"ok": false, "reason": "too_far", "audio": ""}
 	var total := float(site.get("channel_total", 0.0))
@@ -256,6 +270,11 @@ static func tick(sites: Array, at: Vector2, delta: float) -> Dictionary:
 					if not (done["audio"] as Array).is_empty():
 						(out["audio"] as Array).append_array(done["audio"])
 		# 2) 有持续时间的状态
+		if float(site.get("fault_left", 0.0)) > 0.0:
+			site["fault_left"] = maxf(float(site["fault_left"]) - delta, 0.0)
+			if float(site["fault_left"]) <= 0.0:
+				_restore_faulted(site)
+				(out["events"] as Array).append({"kind": "fault_timeout", "site": kind})
 		if float(site.get("hold_left", 0.0)) > 0.0:
 			site["hold_left"] = maxf(float(site["hold_left"]) - delta, 0.0)
 			if float(site["hold_left"]) <= 0.0 and kind == "furnace_valve":
@@ -298,6 +317,10 @@ static func _complete(sites: Array, index: int, at: Vector2) -> Dictionary:
 	var prof: Dictionary = site["profile"]
 	site["channeling"] = false
 	site["channel"] = 0.0
+	# 断电抢修：不消耗设施次数，恢复默认状态并产出"抢修成功"事件。
+	if float(site.get("fault_total", 0.0)) > 0.0:
+		_restore_faulted(site)
+		return {"events": [{"kind": "fault_repair", "site": kind}], "audio": []}
 	site["used"] = true
 	var events: Array = []
 	var audio: Array = []
@@ -331,6 +354,42 @@ static func _complete(sites: Array, index: int, at: Vector2) -> Dictionary:
 		_:
 			pass
 	return {"events": events, "audio": audio}
+
+
+## §20.4 临时电力故障：强制一处设施断电。返回是否成功施加。
+## 只对可交互且未使用的设施生效；已经用掉的设施不再被断电，避免"奖励被吞"。
+static func apply_fault(sites: Array, index: int, seconds: float) -> bool:
+	if index < 0 or index >= sites.size():
+		return false
+	var site: Dictionary = sites[index]
+	if bool(site.get("used", false)) or float(site.get("fault_left", 0.0)) > 0.0:
+		return false
+	if str(site.get("kind", "")) == "jam_zone" or str(site.get("kind", "")) == "transfer_point":
+		return false
+	site["fault_left"] = maxf(seconds, 1.0)
+	site["fault_total"] = maxf(seconds, 1.0)
+	site["channeling"] = false
+	site["channel"] = 0.0
+	return true
+
+
+static func faulted(sites: Array, index: int) -> bool:
+	if index < 0 or index >= sites.size():
+		return false
+	return float((sites[index] as Dictionary).get("fault_total", 0.0)) > 0.0
+
+
+static func _restore_faulted(site: Dictionary) -> void:
+	site["fault_left"] = 0.0
+	site["fault_total"] = 0.0
+	site["channeling"] = false
+	site["channel"] = 0.0
+	var kind := str(site.get("kind", ""))
+	var prof: Dictionary = site.get("profile", {})
+	site["channel_total"] = float(prof.get("channel", 0.0))
+	var data: Dictionary = Catalog.extraction_facility(kind)
+	var states: Array = (data.get("states", []) as Array)
+	site["state"] = str(data.get("default_state", states[0] if not states.is_empty() else "idle"))
 
 
 ## 撤离点是否"通电"：转移撤离点在线时，撤离判定接受它作为第二出口。

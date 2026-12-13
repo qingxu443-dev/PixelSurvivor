@@ -28,6 +28,12 @@ func _initialize() -> void:
 func _test_achievement_definitions() -> void:
 	expect(Achievements1_2.validate_definitions().is_empty(), "achievement definitions are valid")
 	expect(Achievements1_2.DEFINITIONS.size() >= 19, "at least 19 achievements defined (8 base + 11 1.2)")
+	# §9.2 隐藏成就：至少 3 项标记 hidden，未解锁前不展示名称。
+	var hidden := 0
+	for id in Achievements1_2.DEFINITIONS:
+		if bool(Achievements1_2.DEFINITIONS[id].get("hidden", false)):
+			hidden += 1
+	expect(hidden >= 3, "at least three hidden achievements are defined")
 
 func _test_achievement_idempotency() -> void:
 	var profile := {"achievements": [], "stats": {"runs": 1, "wins": 1, "kills": 150, "max_level": 12, "elite_kills": 3, "boss_kills": 1, "heroes_used": []}, "codex": {"extraction_wins": 1}}
@@ -69,6 +75,16 @@ func _test_archive_record() -> void:
 	expect(int(archive.get("total_entries", 0)) == 1, "archive records one entry")
 	expect(float(archive.get("map_best", {}).get("industrial", 0.0)) == 300.0, "archive records map best time")
 	expect(WarArchive.hero_extraction_rate(profile, "mage") == 1.0, "mage has 100% extraction rate")
+	# §10：最高单局回收必须单独记录，并保留那一局的地图/角色/时间。
+	WarArchive.record(profile, {"success": true, "mode_id": "extraction", "map_id": "city", "hero": "warden", "time": 260.0, "kills": 40, "resources_carried": 5})
+	var best_archive: Dictionary = profile.get("war_archive", {})
+	expect(int(best_archive.get("resources_best", 0)) == 5, "archive records best single-run recovery")
+	expect(int(best_archive.get("resources_total", 0)) == 7, "archive keeps cumulative recovery")
+	var best_run: Dictionary = best_archive.get("resources_best_run", {})
+	expect(str(best_run.get("map", "")) == "city" and str(best_run.get("hero", "")) == "warden", "best run keeps map and hero")
+	# 低回收局不得覆盖最高纪录。
+	WarArchive.record(profile, {"success": false, "mode_id": "extraction", "map_id": "industrial", "hero": "mage", "time": 120.0, "resources_carried": 1})
+	expect(int(profile["war_archive"].get("resources_best", 0)) == 5, "lower recovery does not overwrite best")
 	# 历史摘要设上限，超出淘汰最旧。
 	for i in range(WarArchive.HISTORY_LIMIT + 5):
 		WarArchive.record(profile, {"success": false, "mode_id": "survival", "map_id": "industrial", "hero": "mage", "time": 100.0, "kills": 10})
