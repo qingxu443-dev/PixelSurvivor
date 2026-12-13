@@ -38,9 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           exec > >(tee -a "$RUNNER_TEMP/land.log") 2>&1
-          # 固定指向本批（batch 24 R9 回归修复：红果诱引断言与节点同步解耦）的补丁产物；
+          # 固定指向本批（batch 24 R9 回归修复：内联带红果诱引节点的伙伴）的补丁产物；
           # 已应用的会被下一步的 reverse-check 拦住。
-          curl -fsSL "https://aka.doubaocdn.com/s/yGmbo7zMo1" -o tools/art_1_2/art_1_2.patch
+          curl -fsSL "https://aka.doubaocdn.com/s/l25YUNv2Un" -o tools/art_1_2/art_1_2.patch
           grep -c '^diff --git' tools/art_1_2/art_1_2.patch
 
       - name: Apply code patch
@@ -79,7 +79,7 @@ jobs:
             echo "nothing to commit"
             exit 0
           fi
-          git commit -m "test(1.2): make red fruit lure assertion deterministic"
+          git commit -m "test(1.2): build lure companion inline for R9 regression"
           git push
 
       - name: Report status
