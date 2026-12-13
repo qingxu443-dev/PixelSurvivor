@@ -121,6 +121,8 @@ func _test_red_fruit_lure() -> void:
 	skills_map["lure_path_03"] = true
 	game.call("peschta_skills", 0.016)
 	var at: Vector2 = game.get("pos")
+	# 清空开局波次，避免别的敌人抢走「最近目标」导致断言依赖刷新顺序。
+	game.set("enemies", [])
 	game.call("spawn_enemy", "runner", at + Vector2(200, 0), false)
 	game.call("spawn_enemy", "runner", at + Vector2(250, 0), false)
 	var enemies: Array = game.get("enemies")
@@ -137,8 +139,16 @@ func _test_red_fruit_lure() -> void:
 	victim["hp"] = 0.0
 	game.call("_peschta_on_companion_kill", victim)
 	expect(float(neighbour.get("hp", 0.0)) < before, "the marked target death bursts nearby enemies")
-	expect((game.get("peschta_marked") as Dictionary).has(int(neighbour.get("uid", -1))),
-		"red fruit lure passes the mark to one nearby enemy")
+	# 转移目标是「离死者最近的存活敌人」，不保证是数组里的下一只；
+	# 只要求附近某个存活敌人确实接到了猎印。
+	var marks_now: Dictionary = game.get("peschta_marked")
+	var transferred := false
+	for e in game.get("enemies"):
+		if int(e.get("uid", -1)) == int(victim.get("uid", -1)) or float(e.get("hp", 0.0)) <= 0.0:
+			continue
+		if (e.pos as Vector2).distance_to(victim.pos) <= 160.0 and marks_now.has(int(e.get("uid", -1))):
+			transferred = true
+	expect(transferred, "red fruit lure passes the mark to one nearby enemy")
 
 
 ## 百怨归林：雪恨到 100 自动消耗 30 爆发，不需要玩家点按钮。
