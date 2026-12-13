@@ -135,6 +135,13 @@ static func create(hero_max_hp: float, levels: Dictionary = {}, evolutions: Dict
 
 
 ## 节点集合归一化：只保留 18 个已知节点，忽略误传的字符串/数字。
+## 事件列表可能来自旧存档或测试手工构造的字典，缺失时补一个空数组再记录。
+static func _emit(c: Dictionary, event_name: String) -> void:
+	if not c.has("events") or not (c["events"] is Array):
+		c["events"] = []
+	(c["events"] as Array).append(event_name)
+
+
 static func normalize_nodes(nodes: Dictionary) -> Dictionary:
 	var out := {}
 	for node_id in nodes.keys():
@@ -212,7 +219,7 @@ static func set_form(c: Dictionary, form: String) -> bool:
 	if str(c.get("form", FORM_GUARD)) == form:
 		return false
 	c["form"] = form
-	(c["events"] as Array).append("form_changed")
+	_emit(c, "form_changed")
 	return true
 
 
@@ -233,8 +240,8 @@ static func cycle_form(c: Dictionary) -> String:
 			c["rotation_time"] = ROTATION_SECONDS
 		if bool((c.get("evolutions", {}) as Dictionary).get("winter_hunt", false)):
 			c["winter_hunt_time"] = WINTER_HUNT_SECONDS
-		(c["events"] as Array).append("full_cycle_complete")
-	(c["events"] as Array).append("form_changed")
+		_emit(c, "full_cycle_complete")
+	_emit(c, "form_changed")
 	return str(c["form"])
 
 
@@ -279,7 +286,7 @@ static func absorb_player_damage(c: Dictionary, amount: int, player_hp_ratio: fl
 		c["entity_count"] = 0
 		c["vow_stacks"] = 0
 		c["guard_credit"] = 0.0
-		(c["events"] as Array).append("companion_dormant")
+		_emit(c, "companion_dormant")
 	return result
 
 
@@ -366,7 +373,7 @@ static func try_suffer_counter(c: Dictionary) -> bool:
 		return false
 	c["suffer_credit"] = float(c.get("suffer_credit", 0.0)) - SUFFER_THRESHOLD
 	c["suffer_cd"] = SUFFER_COOLDOWN
-	(c["events"] as Array).append("suffer_counter")
+	_emit(c, "suffer_counter")
 	return true
 
 
@@ -399,7 +406,7 @@ static func damage_companion(c: Dictionary, amount: float) -> Dictionary:
 		c["dormant"] = true
 		c["entity_count"] = 0
 		c["vow_stacks"] = 0
-		(c["events"] as Array).append("companion_dormant")
+		_emit(c, "companion_dormant")
 		result["dormant"] = true
 	return result
 
@@ -440,7 +447,7 @@ static func recall(c: Dictionary) -> bool:
 	c["form"] = FORM_GUARD
 	c["cycle_progress"] = 0
 	c["recall_lock"] = true
-	(c["events"] as Array).append("companion_recalled")
+	_emit(c, "companion_recalled")
 	return true
 
 
@@ -544,7 +551,7 @@ static func try_grudge_burst(c: Dictionary) -> bool:
 	if float(c.get("resource", 0.0)) < 100.0:
 		return false
 	c["resource"] = float(c["resource"]) - 30.0
-	(c["events"] as Array).append("grudge_burst")
+	_emit(c, "grudge_burst")
 	return true
 
 
@@ -572,7 +579,7 @@ static func try_blood_counter(c: Dictionary) -> bool:
 	if not counter_ready(c):
 		return false
 	c["resource"] = float(c["resource"]) - COUNTER_COST
-	(c["events"] as Array).append("blood_counter")
+	_emit(c, "blood_counter")
 	return true
 
 
@@ -586,7 +593,7 @@ static func try_hunt_boost(c: Dictionary) -> bool:
 		return false
 	c["resource"] = float(c["resource"]) - HUNT_BOOST_COST
 	c["hunt_boost_time"] = HUNT_BOOST_SECONDS
-	(c["events"] as Array).append("hunt_boost")
+	_emit(c, "hunt_boost")
 	return true
 
 
@@ -616,7 +623,7 @@ static func try_finale(c: Dictionary) -> bool:
 		return false
 	c["resource"] = float(c["resource"]) - 60.0
 	c["pending_finale"] = true
-	(c["events"] as Array).append("winter_finale")
+	_emit(c, "winter_finale")
 	return true
 
 

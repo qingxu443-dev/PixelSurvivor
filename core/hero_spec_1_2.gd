@@ -203,6 +203,13 @@ const BALANCE := {
 const BLADE_COUNT := 4
 
 
+## 事件数组可能缺失（旧存档/手工构造），补空数组再记录，避免整局中断。
+static func _push_event(c: Dictionary, event_name: String) -> void:
+	if not c.has("events") or not (c["events"] is Array):
+		c["events"] = []
+	(c["events"] as Array).append(event_name)
+
+
 static func specs() -> Dictionary:
 	return {
 		PESCHTA_ID: {
@@ -362,8 +369,8 @@ static func cycle_form(c: Dictionary) -> bool:
 	c["cycle_progress"] = (int(c.get("cycle_progress", 0)) + 1) % COMPANION_FORMS.size()
 	if int(c["cycle_progress"]) == 0:
 		c["completed_cycles"] = int(c.get("completed_cycles", 0)) + 1
-		(c["events"] as Array).append("full_cycle_complete")
-	(c["events"] as Array).append("form_changed")
+		_push_event(c, "full_cycle_complete")
+	_push_event(c, "form_changed")
 	return float(c["hp"]) == hp_before and int(c["resource"]) == resource_before
 
 
@@ -398,7 +405,7 @@ static func damage_companion(c: Dictionary, amount: float) -> Dictionary:
 	if float(c["hp"]) <= 0.0:
 		c["dormant"] = true
 		c["entity_count"] = 0
-		(c["events"] as Array).append("companion_dormant")
+		_push_event(c, "companion_dormant")
 		result["dormant"] = true
 	return result
 
@@ -421,7 +428,7 @@ static func recall(c: Dictionary) -> bool:
 	c["form"] = FORM_GUARD
 	c["cycle_progress"] = 0
 	c["recall_lock"] = true
-	(c["events"] as Array).append("companion_recalled")
+	_push_event(c, "companion_recalled")
 	return true
 
 

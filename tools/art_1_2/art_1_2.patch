@@ -1,31 +1,157 @@
-diff --git a/tests/peschta_r9_gaps_regression.gd b/tests/peschta_r9_gaps_regression.gd
-index 7d4a8b8..81bd80d 100644
---- a/tests/peschta_r9_gaps_regression.gd
-+++ b/tests/peschta_r9_gaps_regression.gd
-@@ -120,10 +120,11 @@ func _test_red_fruit_lure() -> void:
- 	skills_map["red_fruit_lure"] = true
- 	skills_map["lure_path_03"] = true
- 	game.call("peschta_skills", 0.016)
--	# 不依赖技能字典到伙伴节点的同步顺序，直接给伙伴写入红果诱引节点。
--	var companion_now: Dictionary = game.get("peschta_companion")
--	if not companion_now.is_empty():
--		PeschtaCompanion.sync(companion_now, companion_now.get("levels", {}), companion_now.get("evolutions", {}), {"lure_path_03": true})
-+	# 直接构造带红果诱引节点的伙伴，避免依赖开局是否创建伙伴或同步顺序。
-+	var companion_fixed := PeschtaCompanion.create(100.0, {}, {}, {"lure_path_03": true})
-+	companion_fixed["entity_count"] = 1
-+	companion_fixed["dormant"] = false
-+	game.set("peschta_companion", companion_fixed)
- 	var at: Vector2 = game.get("pos")
- 	# 清空开局波次，避免别的敌人抢走「最近目标」导致断言依赖刷新顺序。
- 	game.set("enemies", [])
-@@ -145,10 +146,6 @@ func _test_red_fruit_lure() -> void:
- 	expect(float(neighbour.get("hp", 0.0)) < before, "the marked target death bursts nearby enemies")
- 	# 转移目标是「离死者最近的存活敌人」，不保证是数组里的下一只；
- 	# 只要求附近某个存活敌人确实接到了猎印。
--	var companion_debug: Dictionary = game.get("peschta_companion")
--	print("R9 DEBUG lure_node=%s marks=%s enemies=%d" % [str(PeschtaCompanion.has_node(companion_debug, "lure_path_03")), str((game.get("peschta_marked") as Dictionary).keys()), (game.get("enemies") as Array).size()])
--	for e in game.get("enemies"):
--		print("R9 DEBUG enemy uid=%d hp=%.1f dist=%.1f" % [int(e.get("uid", -1)), float(e.get("hp", 0.0)), (e.pos as Vector2).distance_to(victim.pos)])
- 	var marks_now: Dictionary = game.get("peschta_marked")
- 	var transferred := false
- 	for e in game.get("enemies"):
+diff --git a/core/hero_spec_1_2.gd b/core/hero_spec_1_2.gd
+index 646e0a2..cb1ca3f 100644
+--- a/core/hero_spec_1_2.gd
++++ b/core/hero_spec_1_2.gd
+@@ -203,6 +203,13 @@ const BALANCE := {
+ const BLADE_COUNT := 4
+ 
+ 
++## 事件数组可能缺失（旧存档/手工构造），补空数组再记录，避免整局中断。
++static func _push_event(c: Dictionary, event_name: String) -> void:
++	if not c.has("events") or not (c["events"] is Array):
++		c["events"] = []
++	(c["events"] as Array).append(event_name)
++
++
+ static func specs() -> Dictionary:
+ 	return {
+ 		PESCHTA_ID: {
+@@ -362,8 +369,8 @@ static func cycle_form(c: Dictionary) -> bool:
+ 	c["cycle_progress"] = (int(c.get("cycle_progress", 0)) + 1) % COMPANION_FORMS.size()
+ 	if int(c["cycle_progress"]) == 0:
+ 		c["completed_cycles"] = int(c.get("completed_cycles", 0)) + 1
+-		(c["events"] as Array).append("full_cycle_complete")
+-	(c["events"] as Array).append("form_changed")
++		_push_event(c, "full_cycle_complete")
++	_push_event(c, "form_changed")
+ 	return float(c["hp"]) == hp_before and int(c["resource"]) == resource_before
+ 
+ 
+@@ -398,7 +405,7 @@ static func damage_companion(c: Dictionary, amount: float) -> Dictionary:
+ 	if float(c["hp"]) <= 0.0:
+ 		c["dormant"] = true
+ 		c["entity_count"] = 0
+-		(c["events"] as Array).append("companion_dormant")
++		_push_event(c, "companion_dormant")
+ 		result["dormant"] = true
+ 	return result
+ 
+@@ -421,7 +428,7 @@ static func recall(c: Dictionary) -> bool:
+ 	c["form"] = FORM_GUARD
+ 	c["cycle_progress"] = 0
+ 	c["recall_lock"] = true
+-	(c["events"] as Array).append("companion_recalled")
++	_push_event(c, "companion_recalled")
+ 	return true
+ 
+ 
+diff --git a/systems/peschta_companion.gd b/systems/peschta_companion.gd
+index bc0d332..f41a62d 100644
+--- a/systems/peschta_companion.gd
++++ b/systems/peschta_companion.gd
+@@ -135,6 +135,13 @@ static func create(hero_max_hp: float, levels: Dictionary = {}, evolutions: Dict
+ 
+ 
+ ## 节点集合归一化：只保留 18 个已知节点，忽略误传的字符串/数字。
++## 事件列表可能来自旧存档或测试手工构造的字典，缺失时补一个空数组再记录。
++static func _emit(c: Dictionary, event_name: String) -> void:
++	if not c.has("events") or not (c["events"] is Array):
++		c["events"] = []
++	(c["events"] as Array).append(event_name)
++
++
+ static func normalize_nodes(nodes: Dictionary) -> Dictionary:
+ 	var out := {}
+ 	for node_id in nodes.keys():
+@@ -212,7 +219,7 @@ static func set_form(c: Dictionary, form: String) -> bool:
+ 	if str(c.get("form", FORM_GUARD)) == form:
+ 		return false
+ 	c["form"] = form
+-	(c["events"] as Array).append("form_changed")
++	_emit(c, "form_changed")
+ 	return true
+ 
+ 
+@@ -233,8 +240,8 @@ static func cycle_form(c: Dictionary) -> String:
+ 			c["rotation_time"] = ROTATION_SECONDS
+ 		if bool((c.get("evolutions", {}) as Dictionary).get("winter_hunt", false)):
+ 			c["winter_hunt_time"] = WINTER_HUNT_SECONDS
+-		(c["events"] as Array).append("full_cycle_complete")
+-	(c["events"] as Array).append("form_changed")
++		_emit(c, "full_cycle_complete")
++	_emit(c, "form_changed")
+ 	return str(c["form"])
+ 
+ 
+@@ -279,7 +286,7 @@ static func absorb_player_damage(c: Dictionary, amount: int, player_hp_ratio: fl
+ 		c["entity_count"] = 0
+ 		c["vow_stacks"] = 0
+ 		c["guard_credit"] = 0.0
+-		(c["events"] as Array).append("companion_dormant")
++		_emit(c, "companion_dormant")
+ 	return result
+ 
+ 
+@@ -366,7 +373,7 @@ static func try_suffer_counter(c: Dictionary) -> bool:
+ 		return false
+ 	c["suffer_credit"] = float(c.get("suffer_credit", 0.0)) - SUFFER_THRESHOLD
+ 	c["suffer_cd"] = SUFFER_COOLDOWN
+-	(c["events"] as Array).append("suffer_counter")
++	_emit(c, "suffer_counter")
+ 	return true
+ 
+ 
+@@ -399,7 +406,7 @@ static func damage_companion(c: Dictionary, amount: float) -> Dictionary:
+ 		c["dormant"] = true
+ 		c["entity_count"] = 0
+ 		c["vow_stacks"] = 0
+-		(c["events"] as Array).append("companion_dormant")
++		_emit(c, "companion_dormant")
+ 		result["dormant"] = true
+ 	return result
+ 
+@@ -440,7 +447,7 @@ static func recall(c: Dictionary) -> bool:
+ 	c["form"] = FORM_GUARD
+ 	c["cycle_progress"] = 0
+ 	c["recall_lock"] = true
+-	(c["events"] as Array).append("companion_recalled")
++	_emit(c, "companion_recalled")
+ 	return true
+ 
+ 
+@@ -544,7 +551,7 @@ static func try_grudge_burst(c: Dictionary) -> bool:
+ 	if float(c.get("resource", 0.0)) < 100.0:
+ 		return false
+ 	c["resource"] = float(c["resource"]) - 30.0
+-	(c["events"] as Array).append("grudge_burst")
++	_emit(c, "grudge_burst")
+ 	return true
+ 
+ 
+@@ -572,7 +579,7 @@ static func try_blood_counter(c: Dictionary) -> bool:
+ 	if not counter_ready(c):
+ 		return false
+ 	c["resource"] = float(c["resource"]) - COUNTER_COST
+-	(c["events"] as Array).append("blood_counter")
++	_emit(c, "blood_counter")
+ 	return true
+ 
+ 
+@@ -586,7 +593,7 @@ static func try_hunt_boost(c: Dictionary) -> bool:
+ 		return false
+ 	c["resource"] = float(c["resource"]) - HUNT_BOOST_COST
+ 	c["hunt_boost_time"] = HUNT_BOOST_SECONDS
+-	(c["events"] as Array).append("hunt_boost")
++	_emit(c, "hunt_boost")
+ 	return true
+ 
+ 
+@@ -616,7 +623,7 @@ static func try_finale(c: Dictionary) -> bool:
+ 		return false
+ 	c["resource"] = float(c["resource"]) - 60.0
+ 	c["pending_finale"] = true
+-	(c["events"] as Array).append("winter_finale")
++	_emit(c, "winter_finale")
+ 	return true
+ 
+ 
