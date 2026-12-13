@@ -103,3 +103,38 @@ combat 70–78 s、extraction 69–77 s、extraction_hold 78–86 s、ending 42�
   加一条 `ending` 目标重跑即可（脚本已把 Ending 的 sha 记在表里）。
 - 音效侧的 4 条自制品已在 batch 16 换成素材包采样（Kenney Impact / SpritePilot），
   详见 [AUDIO_1_2_SFX_PACK.md](AUDIO_1_2_SFX_PACK.md)；仓库里已没有合成音频的生成器。
+
+## batch 26：二次降噪母带（实机“高频电子音”返工）
+
+上一版母带（6 kHz 架式 -4 dB / 14 kHz 低通）仍被实机判为高频电子音。重新拆解后定位到三点：
+
+1. **素材不是坏转码**：五首 >8 kHz 能量本来就低于 1.2%，继续换文件没有意义；
+2. **刺耳来自 2–6 kHz 的芯片方波泛音**，挑战模式再升半音（pitch 1.0595）会更尖；
+3. **`run_audio_director.gd` 在所有模式常驻一条 -24 dB 的设施嗡鸣**，是唯一“每个模式都有”的持续音源。
+
+处理（只削高频，不改旋律与长度）：
+
+| 项 | batch 15 | batch 26 |
+| --- | --- | --- |
+| 2.4 kHz 架式 | 无 | -6 dB |
+| 低通 | 14 kHz | 6.5 kHz（4 阶） |
+| 3.2 kHz 峰值 EQ | 无 | -4 dB（Q 0.9） |
+| 目标 RMS | -18/-17 dBFS | -19 dBFS |
+| 挑战移调 | ±1 半音 | 固定 1.0 |
+
+重制工具：`tools/audio_1_2/tame_bgm.py`（就地重写，`--check` 只测不改）。
+实测（22050 Hz 单声道、8192 窗）：
+
+| 曲目 | >8 kHz | 2–6.5 kHz | 谱心 | RMS |
+| --- | --- | --- | --- | --- |
+| title | 0.59% → 0.00% | 2.15% → 0.92% | 282 → 145 Hz | -16.2 dB |
+| combat | 0.79% → 0.00% | 3.01% → 1.32% | 359 → 174 Hz | -16.2 dB |
+| extraction | 1.07% → 0.00% | 3.59% → 1.60% | 420 → 190 Hz | -16.2 dB |
+| extraction_hold | 1.13% → 0.00% | 4.20% → 1.92% | 468 → 219 Hz | -16.2 dB |
+| ending | 0.42% → 0.00% | 0.05% → 0.02% | 157 → 95 Hz | -16.3 dB |
+
+（表中的 RMS 是 22050 Hz 单声道下混后的读数；原始立体声 RMS 为 -19.1 dBFS。）
+
+门禁：`tests/audio_spectrum_audit.py` 同时卡素材（>8 kHz < 0.10%、谱心 < 400 Hz）
+和配置（11 个 profile 的 pitch 全为 1.0、导演里不得再有常驻底噪、
+`_setup_ambience` 必须先 `duplicate()` 再置 loop）。

@@ -1014,6 +1014,10 @@ func _setup_ambience() -> void:
 			continue  # 素材缺失就不建播放器，静默跳过而不是报错
 		var player := AudioStreamPlayer.new()
 		var stream: AudioStream = sfx_streams[key]
+		# 复制一份再置 loop：sfx_streams 里的流是一次性音效池共享的，
+		# 直接改原资源会让同键的一次性播放器也变循环（batch 26 修）。
+		if stream is AudioStreamOggVorbis:
+			stream = stream.duplicate()
 		# OggVorbis 用 loop 属性；音频是 ogg，这里加个存在性判断，换成 wav 也不会崩。
 		if stream.get("loop") != null:
 			stream.set("loop", true)

@@ -47,9 +47,11 @@ PLAN = {
     "extraction_hold": ("Juhani Junkala [Retro Game Music Pack] Level 3.wav", -18.0),
 }
 
-SHELF_HZ = 6000.0
-SHELF_DB = -4.0
-LOWPASS_HZ = 14000.0
+# batch 26：实机仍报“高频电子音”，母带改为 6.5 kHz 低通 + 2.4 kHz 架式 -6 dB，
+# 并把 RMS 收到 -19 dBFS；只削高频，不改旋律与长度。
+SHELF_HZ = 2400.0
+SHELF_DB = -6.0
+LOWPASS_HZ = 6500.0
 EDGE_SEC = 0.003
 SILENCE_DB = -52.0
 

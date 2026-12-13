@@ -41,8 +41,8 @@ func _check_challenge_coverage() -> void:
 		check(RunAudio.BGM_KEYS.has(str(p.get("track", ""))), "unknown track for %s" % str(id))
 		var pitch := float(p.get("pitch", 1.0))
 		check(pitch >= 0.80 and pitch <= 1.20, "pitch out of range: " + str(id))
-		# batch 13：±2 半音（0.8909 / 1.1225）会把芯片音色推到尖刺区，已收回 ±1
-		check(pitch >= 0.9439 - 0.001 and pitch <= 1.0595 + 0.001, "pitch too extreme: " + str(id))
+		# batch 26：实机仍报“高频电子音”，任何升调都会把芯片泛音推到刺耳区，一律固定 1.0
+		check(is_equal_approx(pitch, 1.0), "challenge bgm must not transpose: " + str(id))
 		for key in ["start_ratio", "loop_ratio"]:
 			var ratio := float(p.get(key, 0.0))
 			check(ratio >= 0.0 and ratio <= 0.85, "%s out of range: %s" % [str(key), str(id)])

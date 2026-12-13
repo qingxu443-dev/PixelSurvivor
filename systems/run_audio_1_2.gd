@@ -18,26 +18,28 @@ const SFX_TRACK_DIR := "res://assets/audio/sfx/"
 
 ## 每个挑战的听感设计：
 ##   track       —— 复用的源曲（combat / extraction / extraction_hold）
-##   pitch       —— 半音级移调，收敛到 ±1 半音（0.9439=-1, 1.0=0, 1.0595=+1）；
-##                  ±2 半音会把芯片音色推到尖刺区，batch 13 起不再使用
+##   pitch       —— 固定 1.0（batch 26）。芯片音色升半音就会把 2–6 kHz 方波泛音
+##                  推成刺耳电子音，实机反复反馈“高频电子音”，因此不再做任何移调；
+##                  区分挑战只靠 start_ratio / loop_ratio 截取不同段落
 ##   start_ratio —— 从曲子的哪一段开始（0..0.85）
 ##   loop_ratio  —— 循环回到哪一段（0..0.85），与 start 一起决定循环长度
 const BGM_PROFILES := {
 	"breakout": {"track": "combat", "pitch": 1.0, "start_ratio": 0.0, "loop_ratio": 0.0, "volume_db": -16.0, "mood": "正面冲锋"},
-	"trial": {"track": "combat", "pitch": 0.9439, "start_ratio": 0.18, "loop_ratio": 0.18, "volume_db": -16.0, "mood": "压迫围攻"},
-	"machine": {"track": "combat", "pitch": 1.0595, "start_ratio": 0.33, "loop_ratio": 0.33, "volume_db": -16.0, "mood": "机械推进"},
-	"phase_dodge": {"track": "extraction", "pitch": 1.0595, "start_ratio": 0.12, "loop_ratio": 0.12, "volume_db": -16.0, "mood": "裂隙疾走"},
-	"crimson_circulation": {"track": "extraction_hold", "pitch": 0.9439, "start_ratio": 0.22, "loop_ratio": 0.22, "volume_db": -16.0, "mood": "血色循环"},
-	"winter_return": {"track": "combat", "pitch": 0.9439, "start_ratio": 0.46, "loop_ratio": 0.46, "volume_db": -16.0, "mood": "寒林低鸣"},
-	"moonhunt": {"track": "extraction_hold", "pitch": 1.0595, "start_ratio": 0.30, "loop_ratio": 0.30, "volume_db": -16.0, "mood": "月下猎杀"},
-	"flame_calamity": {"track": "extraction", "pitch": 0.9439, "start_ratio": 0.40, "loop_ratio": 0.40, "volume_db": -16.0, "mood": "灼热灾厄"},
+	"trial": {"track": "combat", "pitch": 1.0, "start_ratio": 0.18, "loop_ratio": 0.18, "volume_db": -16.0, "mood": "压迫围攻"},
+	"machine": {"track": "combat", "pitch": 1.0, "start_ratio": 0.33, "loop_ratio": 0.33, "volume_db": -16.0, "mood": "机械推进"},
+	"phase_dodge": {"track": "extraction", "pitch": 1.0, "start_ratio": 0.12, "loop_ratio": 0.12, "volume_db": -16.0, "mood": "裂隙疾走"},
+	"crimson_circulation": {"track": "extraction_hold", "pitch": 1.0, "start_ratio": 0.22, "loop_ratio": 0.22, "volume_db": -16.0, "mood": "血色循环"},
+	"winter_return": {"track": "combat", "pitch": 1.0, "start_ratio": 0.46, "loop_ratio": 0.46, "volume_db": -16.0, "mood": "寒林低鸣"},
+	"moonhunt": {"track": "extraction_hold", "pitch": 1.0, "start_ratio": 0.30, "loop_ratio": 0.30, "volume_db": -16.0, "mood": "月下猎杀"},
+	"flame_calamity": {"track": "extraction", "pitch": 1.0, "start_ratio": 0.40, "loop_ratio": 0.40, "volume_db": -16.0, "mood": "灼热灾厄"},
 	"zero_supply": {"track": "extraction", "pitch": 1.0, "start_ratio": 0.05, "loop_ratio": 0.05, "volume_db": -16.0, "mood": "空手撤离"},
-	"high_risk_recovery": {"track": "extraction_hold", "pitch": 1.0595, "start_ratio": 0.50, "loop_ratio": 0.50, "volume_db": -16.0, "mood": "高危回收"},
-	"signal_silence": {"track": "extraction", "pitch": 0.9439, "start_ratio": 0.62, "loop_ratio": 0.62, "volume_db": -16.0, "mood": "信号静默"}
+	"high_risk_recovery": {"track": "extraction_hold", "pitch": 1.0, "start_ratio": 0.50, "loop_ratio": 0.50, "volume_db": -16.0, "mood": "高危回收"},
+	"signal_silence": {"track": "extraction", "pitch": 1.0, "start_ratio": 0.62, "loop_ratio": 0.62, "volume_db": -16.0, "mood": "信号静默"}
 }
 
-## 每张地图的环境底噪：同一条设施低频嗡鸣（batch 13 重制，谱心 91 Hz），
-## 按地图移调，音量压到 -24 dB。
+## 每张地图的环境底噪表（batch 26 起不再由音频导演常驻播放）：
+## 实机反馈“所有模式都有高频电子音”，常驻嗡鸣是主要嫌疑之一。
+## 保留表供 LoopAmbience 就地声源使用，导演不再全模式铺底。
 const AMBIENT_PATHS := {
 	"industrial": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 1.0},
 	"city": {"path": "res://assets/audio/sfx/world_facility_hum.ogg", "pitch": 0.96},

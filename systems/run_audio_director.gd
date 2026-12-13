@@ -9,13 +9,14 @@ extends Node
 ##     重新装载段落与循环点，而不改 main 的播放状态机。
 ##
 ## 约束：只用仓库已有 OGG（CC0 素材包采样 + 原曲），不下载、不新增第三方素材包。
+## batch 26：删掉全模式常驻的设施嗡鸣底噪——实机反馈所有模式都有“高频电子音”，
+## 那条 -24 dB 的循环嗡鸣是唯一常驻音源；环境声改由 main.gd 的 LoopAmbience
+## 按距离触发（只有靠近设施时才响）。移调也一并取消，详见 run_audio_1_2.gd。
 ## 五条 BGM 是 Juhani Junkala 原曲（tools/audio_1_2/import_bgm.py 母带）；
 ## 设施底噪/刃爆/收刃/挥砍是素材包采样（tools/audio_1_2/pack_sfx.py）。
 
 const RunAudio = preload("res://systems/run_audio_1_2.gd")
 
-var _ambient: AudioStreamPlayer = null
-var _ambient_path := ""
 var _applied_key := ""
 var _registered_main := -1
 var _main: Node = null
@@ -25,12 +26,6 @@ var _last_marks := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_ambient = AudioStreamPlayer.new()
-	_ambient.name = "AmbientLoop"
-	_ambient.volume_db = -24.0
-	if AudioServer.get_bus_index("Music") >= 0:
-		_ambient.bus = "Music"
-	add_child(_ambient)
 
 
 func _process(delta: float) -> void:
@@ -49,7 +44,6 @@ func _process(delta: float) -> void:
 	RunAudio.tick(scene, delta)
 	_watch_blade_hits(scene)
 	_watch_marks(scene)
-	_sync_pause(scene)
 
 
 func _register_policy(scene: Node) -> void:
@@ -91,7 +85,6 @@ func _apply_run_bgm(scene: Node, bgm) -> void:
 		_applied_key = ""
 		_last_streak = 0
 		_last_marks = 0
-		_stop_ambient()
 		return
 	var cfg = scene.get("run_config")
 	var run_id := ""
@@ -106,11 +99,9 @@ func _apply_run_bgm(scene: Node, bgm) -> void:
 			_applied_key = key
 			_last_streak = 0
 			_last_marks = 0
-			_start_ambient(profile)
 		return
-	# 常规生存/无限/普通撤离：只补环境底噪，不改变 1.1 的曲目。
-	var ambient: Dictionary = RunAudio.ambient_profile(map_id)
-	_start_ambient({"ambient": str(ambient.get("path", "")), "ambient_pitch": float(ambient.get("pitch", 1.0))})
+	# 常规生存/无限/普通撤离：沿用 1.1 曲目，不再叠任何常驻底噪。
+	# 环境声只在靠近设施时由 main.gd 的 LoopAmbience 触发。
 
 
 func _play_profile(bgm, profile: Dictionary) -> bool:
@@ -130,36 +121,12 @@ func _play_profile(bgm, profile: Dictionary) -> bool:
 		var loop_ratio: float = clampf(float(profile.get("loop_ratio", 0.0)), 0.0, 0.85)
 		stream.loop_offset = length * loop_ratio
 	bgm.stream = stream
-	bgm.pitch_scale = clampf(float(profile.get("pitch", 1.0)), 0.75, 1.25)
+	# batch 26 起禁止移调：+1 半音就会把芯片泛音推到刺耳区，实机听起来就是“高频电子音”。
+	bgm.pitch_scale = clampf(float(profile.get("pitch", 1.0)), 0.99, 1.01)
 	bgm.volume_db = float(profile.get("volume_db", -16.0))
 	var start_ratio: float = clampf(float(profile.get("start_ratio", 0.0)), 0.0, 0.85)
 	bgm.play(stream.get_length() * start_ratio)
 	return true
-
-
-func _start_ambient(profile: Dictionary) -> void:
-	var path := str(profile.get("ambient", ""))
-	if path == "" or not ResourceLoader.exists(path):
-		_stop_ambient()
-		return
-	if _ambient == null:
-		return
-	if _ambient.stream == null or _ambient_path != path:
-		var stream = load(path)
-		if stream is AudioStreamOggVorbis:
-			stream = stream.duplicate()
-			stream.loop = true
-		_ambient.stream = stream
-		_ambient_path = path
-	_ambient.pitch_scale = clampf(float(profile.get("ambient_pitch", 1.0)), 0.75, 1.25)
-	_ambient.stream_paused = false
-	if not _ambient.playing:
-		_ambient.play()
-
-
-func _stop_ambient() -> void:
-	if _ambient != null and _ambient.playing:
-		_ambient.stop()
 
 
 ## 四刃刃痕增长即命中；只在总值上升时触发，节流交给 SFX_POLICY。
@@ -187,9 +154,3 @@ func _watch_marks(scene: Node) -> void:
 	if size > _last_marks:
 		scene.sfx("peschta_mark")
 	_last_marks = size
-
-
-func _sync_pause(scene: Node) -> void:
-	if _ambient == null:
-		return
-	_ambient.stream_paused = bool(scene.get("paused"))
