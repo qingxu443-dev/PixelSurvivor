@@ -8,6 +8,27 @@ FILES = sorted(ROOT.rglob('*.gd'))
 PAIRS = {')': '(', ']': '[', '}': '{'}
 errors = []
 
+
+def strip_comment(line: str) -> str:
+    """Drop a trailing # comment, ignoring # inside string literals."""
+    quote = None
+    escaped = False
+    for index, ch in enumerate(line):
+        if quote:
+            if escaped:
+                escaped = False
+            elif ch == '\\':
+                escaped = True
+            elif ch == quote:
+                quote = None
+            continue
+        if ch in ('"', "'"):
+            quote = ch
+        elif ch == '#':
+            return line[:index]
+    return line
+
+
 for path in FILES:
     text = path.read_text(encoding='utf-8')
     stack = []
@@ -55,7 +76,7 @@ for path in FILES:
         # Check block indentation only for complete statements outside multiline expressions.
         if depth_at_start == 0 and len(stack) == 0 and not stripped.startswith('#'):
             indent = prefix.count('\t')
-            code = stripped.split('#', 1)[0].rstrip()
+            code = strip_comment(stripped).rstrip()
             if previous_code is None:
                 if indent != 0:
                     errors.append(f'{path}:{line_no}: top-level statement is indented')
@@ -75,7 +96,7 @@ for path in FILES:
         elif depth_at_start > 0 and len(stack) == 0:
             # This line closed a multiline array / dictionary / call expression.
             previous_indent = prefix.count('\t')
-            previous_code = stripped.split('#', 1)[0].rstrip()
+            previous_code = strip_comment(stripped).rstrip()
         elif len(stack) > 0:
             previous_code = None
 
