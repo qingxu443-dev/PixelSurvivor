@@ -1,26 +1,31 @@
 diff --git a/tests/peschta_r9_gaps_regression.gd b/tests/peschta_r9_gaps_regression.gd
-index c72ef46..7d4a8b8 100644
+index 7d4a8b8..81bd80d 100644
 --- a/tests/peschta_r9_gaps_regression.gd
 +++ b/tests/peschta_r9_gaps_regression.gd
-@@ -120,6 +120,10 @@ func _test_red_fruit_lure() -> void:
+@@ -120,10 +120,11 @@ func _test_red_fruit_lure() -> void:
  	skills_map["red_fruit_lure"] = true
  	skills_map["lure_path_03"] = true
  	game.call("peschta_skills", 0.016)
-+	# 不依赖技能字典到伙伴节点的同步顺序，直接给伙伴写入红果诱引节点。
-+	var companion_now: Dictionary = game.get("peschta_companion")
-+	if not companion_now.is_empty():
-+		PeschtaCompanion.sync(companion_now, companion_now.get("levels", {}), companion_now.get("evolutions", {}), {"lure_path_03": true})
+-	# 不依赖技能字典到伙伴节点的同步顺序，直接给伙伴写入红果诱引节点。
+-	var companion_now: Dictionary = game.get("peschta_companion")
+-	if not companion_now.is_empty():
+-		PeschtaCompanion.sync(companion_now, companion_now.get("levels", {}), companion_now.get("evolutions", {}), {"lure_path_03": true})
++	# 直接构造带红果诱引节点的伙伴，避免依赖开局是否创建伙伴或同步顺序。
++	var companion_fixed := PeschtaCompanion.create(100.0, {}, {}, {"lure_path_03": true})
++	companion_fixed["entity_count"] = 1
++	companion_fixed["dormant"] = false
++	game.set("peschta_companion", companion_fixed)
  	var at: Vector2 = game.get("pos")
  	# 清空开局波次，避免别的敌人抢走「最近目标」导致断言依赖刷新顺序。
  	game.set("enemies", [])
-@@ -141,6 +145,10 @@ func _test_red_fruit_lure() -> void:
+@@ -145,10 +146,6 @@ func _test_red_fruit_lure() -> void:
  	expect(float(neighbour.get("hp", 0.0)) < before, "the marked target death bursts nearby enemies")
  	# 转移目标是「离死者最近的存活敌人」，不保证是数组里的下一只；
  	# 只要求附近某个存活敌人确实接到了猎印。
-+	var companion_debug: Dictionary = game.get("peschta_companion")
-+	print("R9 DEBUG lure_node=%s marks=%s enemies=%d" % [str(PeschtaCompanion.has_node(companion_debug, "lure_path_03")), str((game.get("peschta_marked") as Dictionary).keys()), (game.get("enemies") as Array).size()])
-+	for e in game.get("enemies"):
-+		print("R9 DEBUG enemy uid=%d hp=%.1f dist=%.1f" % [int(e.get("uid", -1)), float(e.get("hp", 0.0)), (e.pos as Vector2).distance_to(victim.pos)])
+-	var companion_debug: Dictionary = game.get("peschta_companion")
+-	print("R9 DEBUG lure_node=%s marks=%s enemies=%d" % [str(PeschtaCompanion.has_node(companion_debug, "lure_path_03")), str((game.get("peschta_marked") as Dictionary).keys()), (game.get("enemies") as Array).size()])
+-	for e in game.get("enemies"):
+-		print("R9 DEBUG enemy uid=%d hp=%.1f dist=%.1f" % [int(e.get("uid", -1)), float(e.get("hp", 0.0)), (e.pos as Vector2).distance_to(victim.pos)])
  	var marks_now: Dictionary = game.get("peschta_marked")
  	var transferred := false
  	for e in game.get("enemies"):
