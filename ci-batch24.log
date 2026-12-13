@@ -1,46 +1,14 @@
 Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
-SCRIPT ERROR: Invalid access to property or key 'SKILLS' on a base object of type 'GDScript'.
-          at: _test_evolution_data (res://tests/peschta_r9_gaps_regression.gd:78)
-          GDScript backtrace (most recent call first):
-              [0] _test_evolution_data (res://tests/peschta_r9_gaps_regression.gd:78)
-              [1] _run (res://tests/peschta_r9_gaps_regression.gd:28)
-ERROR: PESCHTA R9 GAPS FAILURE: an enemy exists for the shockwave
+ERROR: PESCHTA R9 GAPS FAILURE: red fruit lure passes the mark to one nearby enemy
    at: push_error (core/variant/variant_utility.cpp:1023)
    GDScript backtrace (most recent call first):
-       [0] expect (res://tests/peschta_r9_gaps_regression.gd:19)
-       [1] _test_shockwave (res://tests/peschta_r9_gaps_regression.gd:90)
+       [0] expect (res://tests/peschta_r9_gaps_regression.gd:20)
+       [1] _test_red_fruit_lure (res://tests/peschta_r9_gaps_regression.gd:140)
        [2] _spawn_game (res://tests/peschta_r9_gaps_regression.gd:55)
-ERROR: PESCHTA R9 GAPS FAILURE: an enemy exists for the blood counter
-   at: push_error (core/variant/variant_utility.cpp:1023)
-   GDScript backtrace (most recent call first):
-       [0] expect (res://tests/peschta_r9_gaps_regression.gd:19)
-       [1] _test_blood_counter (res://tests/peschta_r9_gaps_regression.gd:114)
-       [2] _spawn_game (res://tests/peschta_r9_gaps_regression.gd:55)
-ERROR: PESCHTA R9 GAPS FAILURE: the hunt mark survives four hits
-   at: push_error (core/variant/variant_utility.cpp:1023)
-   GDScript backtrace (most recent call first):
-       [0] expect (res://tests/peschta_r9_gaps_regression.gd:19)
-       [1] _test_mark_and_hunt (res://tests/peschta_r9_gaps_regression.gd:144)
-       [2] _spawn_game (res://tests/peschta_r9_gaps_regression.gd:55)
-SCRIPT ERROR: Invalid call. Nonexistent function 'peschta_recall (via call)' in base 'Node2D (main.gd)'.
-          at: _test_recall_damage_reduction (res://tests/peschta_r9_gaps_regression.gd:153)
-          GDScript backtrace (most recent call first):
-              [0] _test_recall_damage_reduction (res://tests/peschta_r9_gaps_regression.gd:153)
-              [1] _spawn_game (res://tests/peschta_r9_gaps_regression.gd:55)
-ERROR: PESCHTA R9 GAPS FAILURE: red fruit lure passes the mark to a living enemy
-   at: push_error (core/variant/variant_utility.cpp:1023)
-   GDScript backtrace (most recent call first):
-       [0] expect (res://tests/peschta_r9_gaps_regression.gd:19)
-       [1] _test_red_fruit_lure (res://tests/peschta_r9_gaps_regression.gd:186)
-       [2] _spawn_game (res://tests/peschta_r9_gaps_regression.gd:55)
-SCRIPT ERROR: Invalid call. Nonexistent function 'peschta_cycle_form (via call)' in base 'Node2D (main.gd)'.
-          at: _test_cycle_without_resourcestacking (res://tests/peschta_r9_gaps_regression.gd:200)
-          GDScript backtrace (most recent call first):
-              [0] _test_cycle_without_resourcestacking (res://tests/peschta_r9_gaps_regression.gd:200)
-              [1] _spawn_game (res://tests/peschta_r9_gaps_regression.gd:55)
-PESCHTA R9 GAPS REGRESSION FAILED: 4
-  - an enemy exists for the shockwave
-  - an enemy exists for the blood counter
-  - the hunt mark survives four hits
-  - red fruit lure passes the mark to a living enemy
+PESCHTA R9 GAPS REGRESSION FAILED: 1
+  - red fruit lure passes the mark to one nearby enemy
+WARNING: 8 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 4 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
