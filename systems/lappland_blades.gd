@@ -67,6 +67,10 @@ static func create(levels: Dictionary = {}, evolutions: Dictionary = {}) -> Dict
 	return {
 		"schema_version": 1,
 		"blades": blades,
+		"chase_time": 0.0,
+		"breaking_cd": 0.0,
+		"burst_hits": 0,
+		"endless_pending": false,
 		"focus_id": "",
 		"marks": {},
 		"mark_hits": {},
@@ -91,12 +95,18 @@ static func moon_trace_cap(state: Dictionary) -> float:
 static func validate(state: Dictionary) -> Array:
 	var problems: Array = []
 	var blades: Array = state.get("blades", [])
-	if blades.size() != BLADE_COUNT:
-		problems.append("Lappland must have exactly four blades")
+	var phantom_count := 0
+	for blade in blades:
+		if bool(blade.get("phantom", false)):
+			phantom_count += 1
+	if blades.size() != BLADE_COUNT + phantom_count:
+		problems.append("Lappland must have four blades plus at most one phantom")
+	if phantom_count > 1:
+		problems.append("only one phantom blade may exist")
 	var ids: Dictionary = {}
 	for blade in blades:
 		var id := int(blade.get("blade_id", -1))
-		if id < 0 or id >= BLADE_COUNT or ids.has(id):
+		if id < 0 or id >= BLADE_COUNT + 1 or ids.has(id):
 			problems.append("unstable or duplicate blade id")
 		ids[id] = true
 	if float(state.get("moon_trace", 0.0)) < 0.0 or float(state.get("moon_trace", 0.0)) > moon_trace_cap(state) + 0.001:
@@ -108,7 +118,7 @@ static func validate(state: Dictionary) -> Array:
 static func assign_targets(state: Dictionary, candidates: Array, focus_id: String) -> Array:
 	var blades: Array = state.get("blades", [])
 	var out: Array = []
-	if blades.size() != BLADE_COUNT:
+	if blades.size() < BLADE_COUNT:
 		return out
 	var pool: Array = candidates.duplicate()
 	var focus := focus_id
@@ -136,7 +146,7 @@ static func attack_interval(state: Dictionary) -> float:
 	var burst := float(state.get("burst_time", 0.0)) > 0.0
 	var base := BURST_ATTACK_INTERVAL if burst else BASE_ATTACK_INTERVAL
 	var speed := 1.0 - 0.04 * float(int(levels.get("blades", 0)))
-	if bool((state.get("evolutions", {}) as Dictionary).get("star_chase", false)) and int(state.get("chase_bonus", 0)) > 0:
+	if bool((state.get("evolutions", {}) as Dictionary).get("star_chase", false)) and float(state.get("chase_time", 0.0)) > 0.0:
 		speed *= 0.85
 	return maxf(0.4, base * speed)
 
@@ -204,10 +214,14 @@ static func on_hit(state: Dictionary, blade_id: int, target_id: String, is_boss:
 		result["refreshed"] = true
 		result["marked"] = true
 	var full := int(blade["hit_streak"]) >= cap
-	if bool(evo.get("moonlit_combo", false)) and full:
+	# 月下连斩：刃痕达到 6 层后追加一击，每刃每 2 秒一次。
+	if bool(evo.get("moonlit_combo", false)) and int(blade["hit_streak"]) >= 6 and float(blade.get("combo_cd", 0.0)) <= 0.0:
 		result["moonlit_combo"] = true
-	if bool(evo.get("breaking_point", false)) and full:
+		blade["combo_cd"] = 2.0
+	# 破碎临界：满层后下一击追加 0.75×BP 并清空，1.5 秒冷却。
+	if bool(evo.get("breaking_point", false)) and full and float(state.get("breaking_cd", 0.0)) <= 0.0:
 		result["breaking_point"] = true
+		state["breaking_cd"] = 1.5
 		blade["hit_streak"] = 0
 		blade["last_target"] = ""
 	# 月痕：命中 +1；群刃解放期间暂停获取，避免自循环。
@@ -238,8 +252,11 @@ static func on_kill(state: Dictionary, blade_id: int = -1, marked: bool = false,
 	if gain > 0.0 and float(state.get("burst_time", 0.0)) <= 0.0:
 		gain *= 1.0 + 0.03 * float(int(levels.get("moon_trace", 0)))
 		state["moon_trace"] = minf(float(state.get("moon_trace", 0.0)) + gain, moon_trace_cap(state))
-	if bool((state.get("evolutions", {}) as Dictionary).get("endless_chase", false)):
-		state["chase_bonus"] = 1
+	var evo: Dictionary = state.get("evolutions", {})
+	if bool(evo.get("star_chase", false)):
+		state["chase_time"] = 2.0
+	if bool(evo.get("endless_chase", false)) and float(state.get("burst_time", 0.0)) > 0.0:
+		state["endless_pending"] = true
 	return float(state["moon_trace"])
 
 
@@ -278,8 +295,11 @@ static func start_burst(state: Dictionary) -> bool:
 	if bool(evo.get("eternal_hunt", false)):
 		duration += 2.0
 	state["burst_time"] = duration
+	state["burst_hits"] = 0
 	var cooldown := 12.0
 	if bool(evo.get("lingering_moon", false)):
+		cooldown *= 1.2
+	if bool(evo.get("eternal_hunt", false)):
 		cooldown += 4.0
 	state["burst_cd"] = cooldown
 	(state["events"] as Array).append("blade_burst")
@@ -294,14 +314,19 @@ static func spawn_phantom(state: Dictionary) -> bool:
 	for blade in blades:
 		if bool(blade.get("phantom", false)):
 			return false
-	for blade in blades:
-		if not bool(blade.get("phantom", false)):
-			blade["phantom"] = true
-			blade["target_id"] = ""
-			state["phantom_time"] = 4.0
-			(state["events"] as Array).append("phantom_blade")
-			return true
-	return false
+	# 额外生成第五枚限时幻刃，不改写四枚基础刃的层数与目标。
+	blades.append({
+		"blade_id": BLADE_COUNT,
+		"target_id": "",
+		"hit_streak": 0,
+		"last_target": "",
+		"pending_streak": 0,
+		"timer": 0.0,
+		"phantom": true,
+	})
+	state["phantom_time"] = 4.0
+	(state["events"] as Array).append("phantom_blade")
+	return true
 
 
 ## 每帧推进：爆发计时、冷却、猎印过期、幻刃消失。
@@ -314,12 +339,14 @@ static func tick(state: Dictionary, delta: float) -> Array:
 			(state["events"] as Array).append("burst_ended")
 	if float(state.get("burst_cd", 0.0)) > 0.0:
 		state["burst_cd"] = maxf(0.0, float(state["burst_cd"]) - delta)
+	state["chase_time"] = maxf(0.0, float(state.get("chase_time", 0.0)) - delta)
+	state["breaking_cd"] = maxf(0.0, float(state.get("breaking_cd", 0.0)) - delta)
+	for blade in state.get("blades", []):
+		blade["combo_cd"] = maxf(0.0, float(blade.get("combo_cd", 0.0)) - delta)
 	if float(state.get("phantom_time", 0.0)) > 0.0:
 		state["phantom_time"] = maxf(0.0, float(state["phantom_time"]) - delta)
 		if float(state["phantom_time"]) == 0.0:
-			for blade in state.get("blades", []):
-				blade["phantom"] = false
-				blade["target_id"] = ""
+			state["blades"] = (state.get("blades", []) as Array).filter(func(blade): return not bool(blade.get("phantom", false)))
 			emitted.append("phantom_expired")
 	var marks: Dictionary = state.get("marks", {})
 	for target_id in marks.keys():
@@ -350,3 +377,22 @@ static func finale_target(state: Dictionary, candidates: Array) -> String:
 	if candidates.is_empty():
 		return ""
 	return str(candidates[0])
+
+
+## 月蚀反噬：爆发结束时按有效命中次数结算一次范围伤害，总上限 3.0×BP。
+static func backlash_damage(state: Dictionary, base_power: float) -> float:
+	if not bool((state.get("evolutions", {}) as Dictionary).get("eclipse_backlash", false)):
+		return 0.0
+	return minf(float(state.get("burst_hits", 0)) * 0.12, 3.0) * base_power
+
+
+## 无尽追逐：爆发期击杀储存一次强化，下一次出击消耗。
+static func consume_endless(state: Dictionary) -> bool:
+	if not bool(state.get("endless_pending", false)):
+		return false
+	state["endless_pending"] = false
+	return true
+
+
+## 幻刃伤害系数：基础刃的 35%。
+const PHANTOM_COEFFICIENT := 0.35

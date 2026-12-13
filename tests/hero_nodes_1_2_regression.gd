@@ -42,12 +42,17 @@ func _run() -> void:
 
 
 func _test_threefold_rotation() -> void:
-	var c := PeschtaCompanion.create(6.0, {}, {"threefold_rotation": true})
-	expect(not PeschtaCompanion.consume_rotation_bonus(c), "no bonus before a full cycle")
+	var c := PeschtaCompanion.create(6.0, {}, {"threefold_rotation": true, "winter_hunt": true})
+	expect(not PeschtaCompanion.rotation_active(c), "no tri-form buff before a full cycle")
 	for i in 3:
 		PeschtaCompanion.auto_cycle(c)
-	expect(PeschtaCompanion.consume_rotation_bonus(c), "a full cycle arms the rotation bonus")
-	expect(not PeschtaCompanion.consume_rotation_bonus(c), "the rotation bonus is consumed once")
+	expect(PeschtaCompanion.rotation_active(c), "a full cycle opens the six second tri-form buff")
+	expect(PeschtaCompanion.winter_hunt_active(c), "a full cycle also opens the four second multi-target hunt")
+	PeschtaCompanion.tick_boosts(c, 4.1)
+	expect(not PeschtaCompanion.winter_hunt_active(c), "the multi-target hunt ends after four seconds")
+	expect(PeschtaCompanion.rotation_active(c), "the tri-form buff outlives the hunt")
+	PeschtaCompanion.tick_boosts(c, 2.0)
+	expect(not PeschtaCompanion.rotation_active(c), "the tri-form buff ends after six seconds")
 
 
 func _test_node_table() -> void:
@@ -73,7 +78,7 @@ func _test_node_table() -> void:
 	expect(HeroSpec.next_node("vow_guard", 3) == "", "a maxed branch offers no more nodes")
 	# 节点文本必须带实际数值，不能是空泛描述。
 	var node := HeroSpec.node_data("thorn_hunt_02")
-	expect(str(node.get("desc", "")).contains("30%"), "node text carries concrete numbers")
+	expect(str(node.get("desc", "")).contains("+1"), "node text carries concrete numbers")
 
 
 func _test_spec_authority() -> void:

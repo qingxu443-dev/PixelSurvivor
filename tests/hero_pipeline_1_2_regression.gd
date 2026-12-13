@@ -205,13 +205,16 @@ func _test_branch_levels_are_live() -> void:
 	_boot("peschta")
 	var companion: Dictionary = game.get("peschta_companion")
 	var base_damage := PeschtaCompanion.attack_damage(companion, 12.0)
-	companion["levels"]["thorn_hunt"] = 5
+	PeschtaCompanion.sync(companion, {"thorn_hunt": 1}, {}, {"thorn_hunt_01": true})
 	var raised_damage := PeschtaCompanion.attack_damage(companion, 12.0)
-	_expect(raised_damage > base_damage, "thorn hunt levels raise companion damage")
-	companion["levels"]["blood_echo"] = 4
-	_expect(PeschtaCompanion.resource_cap(companion) > 100.0, "blood echo levels raise the resource cap")
-	companion["levels"]["nameless_vessel"] = 3
-	_expect(PeschtaCompanion.recall_cost(companion) < 45, "nameless vessel levels lower the recall cost")
+	_expect(raised_damage > base_damage, "thorn hunt node raises companion damage")
+	var base_gain := PeschtaCompanion.resource_from_companion_damage(50.0, companion)
+	PeschtaCompanion.sync(companion, {"blood_echo": 1}, {}, {"blood_echo_01": true})
+	_expect(PeschtaCompanion.resource_from_companion_damage(50.0, companion) > base_gain,
+		"blood echo node raises the resource per damage")
+	var base_cost := PeschtaCompanion.recall_cost(companion)
+	PeschtaCompanion.sync(companion, {"nameless_vessel": 1}, {}, {"nameless_vessel_02": true})
+	_expect(PeschtaCompanion.recall_cost(companion) < base_cost, "nameless vessel node lowers the recall cost")
 
 	_boot("lappland")
 	var state: Dictionary = game.get("lappland_state")

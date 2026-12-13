@@ -1629,8 +1629,25 @@ func hurt_player(amount: int, source_id: String = "enemy_contact", attack_id: St
 		amount = int(absorbed["to_player"])
 		if float(absorbed["to_companion"]) > 0.0:
 			sfx("extraction_beacon_interrupt")
+			# 白枝反击：伙伴承接伤害后回敬最近敌人 0.35×BP，0.5 秒一次。
+			if PeschtaCompanion.vg_counter_ready(peschta_companion):
+				var attacker = nearest(pos, 150.0)
+				if attacker != null:
+					PeschtaCompanion.mark_vg_counter(peschta_companion)
+					hit(attacker, power() * 0.35, "peschta_vow_counter", false, false)
+			# 替我受苦：每累计承接 25 点触发一次 0.60×BP 反击并转 2 点雪恨。
+			if PeschtaCompanion.try_suffer_counter(peschta_companion):
+				var suffer_target = nearest(pos, 150.0)
+				if suffer_target != null:
+					hit(suffer_target, power() * PeschtaCompanion.SUFFER_COUNTER_COEFFICIENT, "peschta_suffer_counter", false, false)
+				PeschtaCompanion.add_resource(peschta_companion, 2.0)
 			if bool(peschta_companion.get("dormant", false)):
 				say("旅伴倒下了，雪恨可用于召回。")
+				_peschta_on_companion_dormant()
+		# 誓约屏障：伙伴生命 >50% 时玩家剩下的伤害再降 5%。
+		var barrier := PeschtaCompanion.barrier_reduction(peschta_companion)
+		if barrier > 0.0 and amount > 0:
+			amount = maxi(1, int(ceil(float(amount) * (1.0 - barrier))))
 	if lv("guard") > 0:
 		for e in enemies:
 			if e.pos.distance_to(pos) < 50.0 + 20.0 * lv("guard"):
@@ -2503,8 +2520,14 @@ func _shot_collide(s: Dictionary) -> void:
 					var blade_hit := lappland_on_hit(int(s.get("blade_id", 0)), int(e.get("uid", -1)), bool(e.get("boss", false)))
 					if bool(blade_hit.get("marked", false)) and not bool(e.get("boss", false)):
 						slow(e, 0.05 if bool(e.get("elite", false)) else 0.10, 2.0, "lappland_mark")
+					if bool(blade_hit.get("marked", false)):
+						_lappland_mark_side_effects(e, true)
+					if float(lappland_state.get("burst_time", 0.0)) > 0.0:
+						lappland_state["burst_hits"] = int(lappland_state.get("burst_hits", 0)) + 1
 					if float(e.get("hp", 0.0)) <= 0.0:
-						lappland_on_kill(int(s.get("blade_id", 0)), LapplandBlades.is_marked(lappland_state, str(int(e.get("uid", -1)))), bool(e.get("elite", false)))
+						var was_marked := LapplandBlades.is_marked(lappland_state, str(int(e.get("uid", -1))))
+						lappland_on_kill(int(s.get("blade_id", 0)), was_marked, bool(e.get("elite", false)))
+						_lappland_kill_side_effects(e, was_marked)
 				if hero == "semmelweis" and bool(s.get("sem_bolt", false)):
 					_sem_bolt_landed(e, s.amount)
 				if hero == "phase" and skills.has("evo_voidpierce"):
@@ -2700,6 +2723,40 @@ func peschta_evolutions() -> Dictionary:
 		"winter_hunt": skills.has("winter_hunt"),
 	}
 
+## 佩施塔 18 个普通节点：以 skills 里的节点 ID 作为本局持有标记。
+func peschta_nodes() -> Dictionary:
+	var out := {}
+	for node_id in HeroSpec.PESCHTA_NODE_TABLE.keys():
+		out[str(node_id)] = skills.has(str(node_id))
+	return out
+
+
+## 伙伴击杀后的节点/进化结算：群猎本能、红果诱引、红果诱饵。
+func _peschta_on_companion_kill(target: Dictionary) -> void:
+	var at := Vector2(target.pos)
+	if PeschtaCompanion.has_node(peschta_companion, "thorn_hunt_03"):
+		# 群猎本能：击杀后 0.25 秒内就能重新出手，不等完整攻击周期。
+		peschta_companion["attack_timer"] = minf(float(peschta_companion.get("attack_timer", 0.0)), 0.25)
+	if PeschtaCompanion.has_node(peschta_companion, "lure_path_03"):
+		# 红果诱引：同一次死亡只把猎印转给最近一名敌人（排除死者本身）。
+		var next := {}
+		var best_distance := 160.0
+		for e in enemies:
+			if float(e.get("hp", 0.0)) <= 0.0 or int(e.get("uid", -1)) == int(target.get("uid", -1)):
+				continue
+			var distance := (e.pos as Vector2).distance_to(at)
+			if distance < best_distance:
+				best_distance = distance
+				next = e
+		if not next.is_empty():
+			peschta_marked[int(next.get("uid", -1))] = PeschtaCompanion.mark_seconds(peschta_companion)
+			next["mark_fx_time"] = 0.4
+	if skills.has("red_fruit_lure"):
+		# 红果诱饵（伤害版）：猎印目标死亡时 0.80×BP 小范围伤害，不触发自身连锁。
+		hurt_area(at, 80.0, power() * 0.80, 0.0, 0.0, "peschta_red_fruit_burst")
+		fx.append({"type": "ring", "pos": at, "radius": 80.0, "life": 0.28, "color": Color("e0503c", 0.6)})
+
+
 func lappland_levels() -> Dictionary:
 	return {
 		"blades": lv("blades"),
@@ -2846,6 +2903,8 @@ func peschta_skills(delta: float) -> void:
 	peschta_form_cooldown = maxf(0.0, peschta_form_cooldown - delta)
 	if peschta_companion.is_empty(): return
 	var companion := peschta_companion
+	# 18 节点 / 12 进化都是本局可变的：每帧同步，升级立即生效。
+	PeschtaCompanion.sync(companion, peschta_levels(), peschta_evolutions(), peschta_nodes())
 	if bool(companion.get("dormant", false)):
 		PeschtaCompanion.dormant_regen(companion, delta)
 		# 休眠只提供长时间兜底召回；主路径是玩家点「召回」。兜底前给出明确倒计时提示。
@@ -2857,6 +2916,7 @@ func peschta_skills(delta: float) -> void:
 		return
 	peschta_dormant_time = 0.0
 	PeschtaCompanion.tick_boosts(companion, delta)
+	companion["pack_pending_time"] = maxf(0.0, float(companion.get("pack_pending_time", 0.0)) - delta)
 	# 跟随：守誓与引猎保持距离，猎杀略微前压。
 	companion["follow_angle"] = float(companion.get("follow_angle", 0.0)) + delta * 0.7
 	var reach := 70.0 if str(companion.get("form", "")) != PeschtaCompanion.FORM_HUNT else 105.0
@@ -2868,30 +2928,48 @@ func peschta_skills(delta: float) -> void:
 		var companion_pos: Vector2 = companion["pos"]
 		var target := _peschta_companion_target(companion_pos)
 		if not target.is_empty():
+			var target_uid := int(target.get("uid", -1))
+			var marked_target := peschta_marked.has(target_uid)
 			var companion_damage := PeschtaCompanion.attack_damage(companion, power())
-			if PeschtaCompanion.consume_rotation_bonus(companion):
-				companion_damage *= 2.0
+			# 引路追击：伙伴打猎印目标 +10%。
+			if marked_target and PeschtaCompanion.has_node(companion, "lure_path_02"):
+				companion_damage *= 1.10
+			# 终曲猎杀：共鸣后伙伴下一击 +25%，只吃一次。
+			if PeschtaCompanion.consume_finale_hunt(companion):
+				companion_damage *= 1.25
 			hit(target, companion_damage, "peschta_companion", false, false)
 			PeschtaCompanion.register_hunt_hit(companion)
-			# 雪恨来源：伙伴每 100 点有效伤害 +2（追加伤害不重复计入）。
-			PeschtaCompanion.add_resource(companion, PeschtaCompanion.resource_from_companion_damage(companion_damage))
+			# 雪恨来源：伙伴每 100 点有效伤害 +2（血色积怨再 +1）。
+			PeschtaCompanion.add_resource(companion, PeschtaCompanion.resource_from_companion_damage(companion_damage, companion))
 
 			if float(target.get("hp", 0.0)) <= 0.0:
 				# 雪恨：伙伴击杀 +2，击杀猎印目标再 +3。
 				PeschtaCompanion.on_kill(companion)
 				var kill_gain := 2.0
-				if peschta_marked.has(int(target.get("uid", -1))):
+				if marked_target:
 					kill_gain += 3.0
 				PeschtaCompanion.add_resource(companion, kill_gain)
-			# 群猎：命中猎印目标时向 120 px 内第二名敌人弹射一次。
-			if skills.has("pack_hunt") and peschta_marked.has(int(target.get("uid", -1))):
+				_peschta_on_companion_kill(target)
+			# 群狼围猎：伙伴命中猎印目标后，本体下一击追加 0.50×BP（2 秒窗口）。
+			if marked_target and skills.has("pack_hunt"):
+				companion["pack_pending_uid"] = target_uid
+				companion["pack_pending_time"] = 2.0
+			# 碎枝飞散：1 秒冷却的 35% 溅射，不产资源、不触发击杀连锁。
+			if PeschtaCompanion.splinter_ready(companion):
+				PeschtaCompanion.mark_splinter(companion)
+				hurt_area(Vector2(target.pos), 60.0, companion_damage * 0.35, 0.12, 0.0, "peschta_splinter")
+			# 冬林猎杀：4 秒内依次追击额外的合法目标（55% 伤害，不产资源）。
+			if PeschtaCompanion.winter_hunt_active(companion):
+				var chained := 0
 				for e in enemies:
-					if int(e.get("uid", -1)) != int(target.get("uid", -1)) and (e.pos as Vector2).distance_to(target.pos) <= 120.0:
-						hit(e, companion_damage * 0.45, "peschta_companion_splash", false, false)
+					if chained >= 2:
 						break
-			# 裂枝：每第三次有效攻击追加一次穿刺。
-			if PeschtaCompanion.consume_thorn(companion):
-				hit(target, companion_damage * 0.60, "peschta_thorn_pierce", false, false)
+					if int(e.get("uid", -1)) == target_uid or float(e.get("hp", 0.0)) <= 0.0:
+						continue
+					if (e.pos as Vector2).distance_to(target.pos) > 140.0:
+						continue
+					hit(e, companion_damage * 0.55, "peschta_winter_hunt", false, false)
+					chained += 1
 	# 守誓：守护冲击，3.5 秒一次，命中者挂「守誓仇敌」标记。
 	var guard_shock_ready := str(companion.get("form", "")) == PeschtaCompanion.FORM_GUARD and ready_timer("peschta_guard_shock", PeschtaCompanion.GUARD_SHOCK_COOLDOWN, delta)
 	if guard_shock_ready:
@@ -2902,7 +2980,7 @@ func peschta_skills(delta: float) -> void:
 	# R2：形态轮转。玩家手动切换优先；连续 6 秒没有指令时按 守誓→引猎→猎杀
 	# 自动推进，完整一圈触发「七友人共鸣」。手动操作会把计时归零。
 	peschta_form_timer += delta
-	if peschta_form_timer >= PeschtaCompanion.CYCLE_SECONDS:
+	if peschta_form_timer >= PeschtaCompanion.cycle_seconds(companion):
 		peschta_form_timer = 0.0
 		var cycles_before := int(companion.get("completed_cycles", 0))
 		PeschtaCompanion.auto_cycle(companion)
@@ -2976,12 +3054,39 @@ func _peschta_companion_target(at: Vector2) -> Dictionary:
 	return best
 
 
+## 伙伴倒下：无名替身给护盾；最后的伙伴每 Run 一次守护爆发（减伤 + 击退普通敌人）。
+func _peschta_on_companion_dormant() -> void:
+	if PeschtaCompanion.has_node(peschta_companion, "nameless_vessel_03") and not bool(peschta_companion.get("dormant_shield_used", false)):
+		peschta_companion["dormant_shield_used"] = true
+		chest_shields.append(3.0)
+		say("无名替身挡下一击。")
+	if skills.has("last_companion") and not bool(peschta_companion.get("last_companion_used", false)):
+		peschta_companion["last_companion_used"] = true
+		invincible = maxf(invincible, 1.6)
+		chest_shields.append(4.0)
+		for e in enemies:
+			if bool(e.get("boss", false)):
+				continue
+			if (e.pos as Vector2).distance_to(pos) <= 160.0:
+				e.pos += pos.direction_to(e.pos) * 70.0
+				if not bool(e.get("elite", false)):
+					e["stun_time"] = maxf(float(e.get("stun_time", 0.0)), 0.8)
+		skill_fx("thorn", pos, 160.0, 0.45)
+		say("最后的伙伴：守护爆发！")
+		sfx("companion_recalled")
+
+
 ## 七友人共鸣：完整一圈后回血 8% 并打出一次范围伤害。
 func _peschta_resonance() -> void:
 	if peschta_companion.is_empty() or bool(peschta_companion.get("dormant", false)):
 		return
 	var at := Vector2(peschta_companion.get("pos", pos))
-	PeschtaCompanion.heal_companion(peschta_companion, float(peschta_companion["max_hp"]) * 0.08)
+	var heal_ratio := 0.08
+	if PeschtaCompanion.has_node(peschta_companion, "winter_finale_02"):
+		heal_ratio += 0.05
+	PeschtaCompanion.heal_companion(peschta_companion, float(peschta_companion["max_hp"]) * heal_ratio)
+	if PeschtaCompanion.has_node(peschta_companion, "winter_finale_03"):
+		peschta_companion["finale_hunt_pending"] = true
 	hurt_area(at, 110.0, power() * 0.60, 0.0, 0.0, "peschta_resonance")
 	add_zone(at, 110.0, 0.0, 0.5, 0.0, 0.0, Color("bfe4ff"), "peschta_resonance")
 	say("七友人共鸣！")
@@ -3036,7 +3141,11 @@ func peschta_release_grudge() -> void:
 	if peschta_companion.is_empty():
 		return
 	if PeschtaCompanion.try_grudge_burst(peschta_companion):
-		hurt_area(pos, 130.0, power() * 2.5, 0.0, 0.0, "peschta_grudge_burst")
+		# 百重怨恨：250% 总额拆成三段环形，共享同一事件，不重复发资源。
+		for segment in 3:
+			var radius := 90.0 + 20.0 * float(segment)
+			hurt_area(pos, radius, power() * 2.5 / 3.0, 0.0, 0.0, "peschta_grudge_burst")
+			fx.append({"type": "ring", "pos": pos, "radius": radius, "life": 0.30 + 0.06 * float(segment), "color": Color("d24a5a", 0.5)})
 		say("百怨归林！")
 
 ## 佩施塔：血色反击（雪恨 ≥ 30，消耗 30，2.0×BP 范围）。
@@ -3044,9 +3153,27 @@ func peschta_release_counter() -> void:
 	if peschta_companion.is_empty():
 		return
 	if PeschtaCompanion.try_blood_counter(peschta_companion):
-		hurt_area(pos, 130.0, power() * PeschtaCompanion.COUNTER_COEFFICIENT, 0.0, 0.0, "peschta_blood_counter")
-		fx.append({"type": "ring", "pos": pos, "radius": 130.0, "life": 0.28, "color": Color("d24a5a", 0.6)})
-		say("血色反击！")
+		var coefficient := PeschtaCompanion.COUNTER_COEFFICIENT * PeschtaCompanion.counter_damage_multiplier(peschta_companion)
+		if skills.has("resentment_blade"):
+			# 怨念之刃：改为对集火目标的 3.0×BP 单体强击，目标无效时回退最近敌人。
+			var victim: Dictionary = {}
+			if lappland_focus_id != "":
+				for e in enemies:
+					if str(int(e.get("uid", -1))) == lappland_focus_id and float(e.get("hp", 0.0)) > 0.0:
+						victim = e
+						break
+			if victim.is_empty():
+				var fallback = nearest(pos, 320.0)
+				if fallback != null:
+					victim = fallback
+			if not victim.is_empty():
+				hit(victim, power() * PeschtaCompanion.RESENTMENT_COEFFICIENT * PeschtaCompanion.counter_damage_multiplier(peschta_companion), "peschta_resentment_blade")
+				fx.append({"type": "beam", "pos": pos, "to": Vector2(victim.pos), "width": 3.0, "life": 0.16, "total": 0.16})
+			say("怨念之刃！")
+		else:
+			hurt_area(pos, 130.0, power() * coefficient, 0.0, 0.0, "peschta_blood_counter")
+			fx.append({"type": "ring", "pos": pos, "radius": 130.0, "life": 0.28, "color": Color("d24a5a", 0.6)})
+			say("血色反击！")
 
 
 ## 佩施塔：猎杀强化（雪恨 ≥ 25，消耗 25，伙伴 4 秒 +35% 攻速 / +20% 伤害）。
@@ -3241,6 +3368,7 @@ func lappland_skills(delta: float) -> void:
 		lappland_state["burst_active"] = true
 	if bool(lappland_state.get("burst_active", false)) and float(lappland_state.get("burst_time", 0.0)) <= 0.0:
 		lappland_state["burst_active"] = false
+		_lappland_burst_end()
 	# 群刃解放改为玩家主动释放（HUD「群刃」按钮）；月痕满只做提示，不抢操作。
 	if not bool(lappland_state.get("burst_active", false)) and float(lappland_state.get("burst_time", 0.0)) <= 0.0 and float(lappland_state.get("moon_trace", 0.0)) >= LapplandBlades.moon_trace_cap(lappland_state) and float(lappland_state.get("burst_hint_cd", 0.0)) <= 0.0:
 		say("月痕已满：可释放群刃解放。")
@@ -3331,6 +3459,10 @@ func _lappland_fire_blade(blade: Dictionary, target: Dictionary, burst: bool) ->
 		dir = Vector2.RIGHT
 	blade["target_id"] = str(uid)
 	var damage := LapplandBlades.blade_damage(lappland_state, bp("blades"), int(blade.get("blade_id", 0)))
+	if bool(blade.get("phantom", false)):
+		damage *= LapplandBlades.PHANTOM_COEFFICIENT
+	if LapplandBlades.consume_endless(lappland_state):
+		damage *= 1.5
 	add_shot(pos, dir, damage, {"pierce": 1, "vel": dir * 320.0, "color": Color("bfe4ff"), "blade_id": int(blade.get("blade_id", 0)), "target_uid": uid}, "lappland_blade")
 	if burst:
 		# 群刃解放：落点 70 px 内持续伤害与减速，同一敌人不叠四层。
@@ -3352,13 +3484,61 @@ func lappland_release_burst() -> void:
 		sfx("extraction_elite")
 
 
+## 群刃解放结束：月蚀反噬（按命中次数）+ 群刃终幕（四刃各补一刀）。
+func _lappland_burst_end() -> void:
+	var backlash := LapplandBlades.backlash_damage(lappland_state, power())
+	if backlash > 0.0:
+		hurt_area(pos, 130.0, backlash, 0.0, 0.0, "lappland_eclipse_backlash")
+		fx.append({"type": "ring", "pos": pos, "radius": 130.0, "life": 0.35, "color": Color("8f7bff", 0.5)})
+	if skills.has("blade_finale"):
+		var target := _enemy_by_uid(int(lappland_focus_id))
+		if target.is_empty():
+			var fallback = nearest(pos, LapplandBlades.FOCUS_RANGE)
+			if fallback != null:
+				target = fallback
+		if not target.is_empty():
+			for blade in lappland_state.get("blades", []):
+				if bool(blade.get("phantom", false)):
+					continue
+				var damage := LapplandBlades.blade_damage(lappland_state, bp("blades"), int(blade.get("blade_id", 0))) * 0.75
+				hit(target, damage, "lappland_blade_finale", false, false)
+			fx.append({"type": "ring", "pos": Vector2(target.pos), "radius": 46.0, "life": 0.25, "color": Color("bfe4ff", 0.6)})
+
+
+## 拉普兰德进化在命中/击杀事件上的额外结算。
+func _lappland_mark_side_effects(target: Dictionary, marked_now: bool) -> void:
+	if not marked_now:
+		return
+	# 静默领域：猎印目标周围普通敌人 15% / 精英 5% 减速，Boss 不吃控制。
+	if skills.has("silent_domain"):
+		var at := Vector2(target.pos)
+		for e in enemies:
+			if float(e.get("hp", 0.0)) <= 0.0 or bool(e.get("boss", false)):
+				continue
+			if int(e.get("uid", -1)) == int(target.get("uid", -1)):
+				continue
+			if (e.pos as Vector2).distance_to(at) > 90.0:
+				continue
+			slow(e, 0.05 if bool(e.get("elite", false)) else 0.15, LapplandBlades.mark_seconds(lappland_state), "lappland_silent_domain")
+
+
+func _lappland_kill_side_effects(target: Dictionary, marked: bool) -> void:
+	# 血色回响：猎印目标死亡时 100 px 内 0.80×BP，一次死亡只结算一次。
+	if marked and skills.has("blood_echo_field"):
+		var at := Vector2(target.pos)
+		hurt_area(at, 100.0, power() * 0.80, 0.0, 0.0, "lappland_blood_echo_field")
+		fx.append({"type": "ring", "pos": at, "radius": 100.0, "life": 0.28, "color": Color("d24a5a", 0.55)})
+
+
 ## 浮游刃命中结算：叠刃痕、判猎印、累积月痕（返回结果供调用方处理减速/击杀）。
 func lappland_on_hit(blade_id: int, target_id: int, is_boss: bool) -> Dictionary:
 	var result := LapplandBlades.on_hit(lappland_state, blade_id, str(target_id), is_boss)
 	if bool(result.get("moonlit_combo", false)):
-		hurt_area(pos, 90.0, power() * 0.6, 0.0, 0.0, "lappland_moonlit_combo")
+		# 月下连斩：对当前目标追加 0.35×BP（小范围，不产资源）。
+		hurt_area(target_pos_for(target_id), 60.0, power() * 0.35, 0.0, 0.0, "lappland_moonlit_combo")
 	if bool(result.get("breaking_point", false)):
-		hurt_area(target_pos_for(target_id), 70.0, power() * 1.1, 0.0, 0.0, "lappland_breaking_point")
+		# 破碎临界：满层破裂追加 0.75×BP，1.5 秒冷却由数据层控制。
+		hurt_area(target_pos_for(target_id), 70.0, power() * 0.75, 0.0, 0.0, "lappland_breaking_point")
 	# 月下狩场的「猎迹直觉」：刃痕命中后向最近另一名敌人弹射一次，属于机制而非加成。
 	if float(trial_buff_mods.get("blade_ricochet", 0.0)) > 0.0 and not is_boss:
 		_trial_blade_ricochet(target_id)
@@ -3484,11 +3664,26 @@ func main_attack(dir: Vector2) -> void:
 			if target == null: return
 			var blade_dir := pos.direction_to(target.pos)
 			var thorn_amount := power()
-			if peschta_marked.has(int(target.get("uid", -1))):
+			var target_uid := int(target.get("uid", -1))
+			if peschta_marked.has(target_uid):
 				thorn_amount *= 1.0 + 0.15
+			# 百重回响：雪恨 ≥80 时本体下一击 +50%，只吃一次。
+			var echo_bonus := PeschtaCompanion.echo_attack_bonus(peschta_companion)
+			if echo_bonus > 0.0:
+				thorn_amount *= 1.0 + echo_bonus
+				fx.append({"type": "ring", "pos": pos, "radius": 40.0, "life": 0.25, "color": Color("e0503c", 0.6)})
+				sfx("form_changed")
+			# 群狼围猎：伙伴刚打过猎印目标，本体这一击追加 0.50×BP 协同伤害。
+			var pack_uid := int(peschta_companion.get("pack_pending_uid", -1))
+			var pack_time := float(peschta_companion.get("pack_pending_time", 0.0))
 			add_shot(pos, blade_dir, thorn_amount,
-				{"pierce": PeschtaCompanion.thorn_pierce(peschta_companion), "vel": blade_dir * 500.0, "color": Color("c25a5a")},
+				{"pierce": 1, "vel": blade_dir * 500.0, "color": Color("c25a5a")},
 				"peschta_thorn")
+			if pack_uid == target_uid and pack_time > 0.0 and skills.has("pack_hunt"):
+				peschta_companion["pack_pending_uid"] = -1
+				peschta_companion["pack_pending_time"] = 0.0
+				hit(target, power() * 0.50, "peschta_pack_hunt", false, false)
+				fx.append({"type": "beam", "pos": pos, "to": Vector2(target.pos), "width": 2.0, "life": 0.12, "total": 0.12})
 		"lappland":
 			# R3：四刃各自计时，出手已在 lappland_skills 的独立时钟里结算。
 			# 这里只保留角色本体的攻击动作，不再一次性齐射四发。

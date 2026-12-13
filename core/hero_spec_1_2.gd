@@ -67,27 +67,52 @@ const PESCHTA_BRANCHES := {
 	},
 }
 
-## 佩施塔 18 个普通节点：每分支 3 阶，第 3 阶正好是进化开放线。
-## 文本里的数字必须与 systems/peschta_companion.gd 的公式一致，改公式要同步改这里。
+## 佩施塔 18 个普通节点（规格 2.7）：每个节点是独立效果，不再共用一个「每阶 +X%」的线性成长。
+## 效果键放在 effects 里，由 systems/peschta_companion.gd 与 main.gd 读取；desc 必须与该实现一致。
+## 文本里的数字必须与实装公式一致，改公式要同步改这里。
 const PESCHTA_NODE_TABLE := {
-	"vow_guard_01": {"branch": "vow_guard", "tier": 1, "name": "白枝守誓·初誓", "desc": "伙伴最大生命 +0.15×玩家生命（伙伴生命约 +8%）；守誓承伤比例 50%→55%"},
-	"vow_guard_02": {"branch": "vow_guard", "tier": 2, "name": "白枝守誓·坚誓", "desc": "伙伴最大生命 +0.30×玩家生命（伙伴生命约 +17%）；守誓承伤比例 →60%"},
-	"vow_guard_03": {"branch": "vow_guard", "tier": 3, "name": "白枝守誓·终誓", "desc": "伙伴最大生命 +0.45×玩家生命（伙伴生命约 +25%）；守誓承伤比例 →65%，开放该分支进化"},
-	"lure_path_01": {"branch": "lure_path", "tier": 1, "name": "迷途引路·引灯", "desc": "诱饵半径 +15 px；猎印持续 4→5 秒"},
-	"lure_path_02": {"branch": "lure_path", "tier": 2, "name": "迷途引路·照径", "desc": "诱饵半径 +30 px；猎印持续 6 秒"},
-	"lure_path_03": {"branch": "lure_path", "tier": 3, "name": "迷途引路·归途", "desc": "诱饵半径 +45 px；猎印持续 7 秒，开放该分支进化"},
-	"thorn_hunt_01": {"branch": "thorn_hunt", "tier": 1, "name": "荆棘猎手·棘刺", "desc": "伙伴伤害 +15%；攻击间隔 1.00→0.90 秒"},
-	"thorn_hunt_02": {"branch": "thorn_hunt", "tier": 2, "name": "荆棘猎手·裂枝", "desc": "伙伴伤害 +30%；攻击间隔 0.80 秒"},
-	"thorn_hunt_03": {"branch": "thorn_hunt", "tier": 3, "name": "荆棘猎手·断林", "desc": "伙伴伤害 +45%；攻击间隔 0.70 秒，开放该分支进化"},
-	"blood_echo_01": {"branch": "blood_echo", "tier": 1, "name": "血色回响·余响", "desc": "雪恨上限 100→115"},
-	"blood_echo_02": {"branch": "blood_echo", "tier": 2, "name": "血色回响·回声", "desc": "雪恨上限 →130"},
-	"blood_echo_03": {"branch": "blood_echo", "tier": 3, "name": "血色回响·长鸣", "desc": "雪恨上限 →145，开放该分支进化"},
-	"nameless_vessel_01": {"branch": "nameless_vessel", "tier": 1, "name": "无名替身·代形", "desc": "伙伴最大生命 +0.20×玩家生命（伙伴生命约 +11%）；召回花费 45→40，召回初始生命 65%→75%"},
-	"nameless_vessel_02": {"branch": "nameless_vessel", "tier": 2, "name": "无名替身·代命", "desc": "伙伴最大生命 +0.40×玩家生命（伙伴生命约 +22%）；召回花费 35，召回初始生命 85%"},
-	"nameless_vessel_03": {"branch": "nameless_vessel", "tier": 3, "name": "无名替身·代终", "desc": "伙伴最大生命 +0.60×玩家生命（伙伴生命约 +33%）；召回花费 30（召回生命已封顶 85%），开放该分支进化"},
-	"winter_finale_01": {"branch": "winter_finale", "tier": 1, "name": "冬林终曲·初雪", "desc": "完整循环 +8 雪恨，节点额外 +6"},
-	"winter_finale_02": {"branch": "winter_finale", "tier": 2, "name": "冬林终曲·深雪", "desc": "完整循环 +8 雪恨，节点额外 +12"},
-	"winter_finale_03": {"branch": "winter_finale", "tier": 3, "name": "冬林终曲·永冬", "desc": "完整循环 +8 雪恨，节点额外 +18，开放该分支进化"},
+	# 分支 1：白枝守誓（承伤 / 反击 / 屏障）
+	"vow_guard_01": {"branch": "vow_guard", "tier": 1, "name": "白枝守誓·坚定守护",
+		"desc": "守誓承伤比例 +5 个百分点", "effects": {"transfer": 0.05}},
+	"vow_guard_02": {"branch": "vow_guard", "tier": 2, "name": "白枝守誓·白枝反击",
+		"desc": "伙伴承伤后反击最近敌人 0.35×BP，0.5 秒一次", "effects": {"counter": 0.35}},
+	"vow_guard_03": {"branch": "vow_guard", "tier": 3, "name": "白枝守誓·誓约屏障",
+		"desc": "伙伴生命>50% 时玩家承伤再降 5%", "effects": {"barrier": 0.05}},
+	# 分支 2：迷途引路（猎印 / 易伤 / 协同）
+	"lure_path_01": {"branch": "lure_path", "tier": 1, "name": "迷途引路·迷途印记",
+		"desc": "猎印持续 +1 秒", "effects": {"mark_seconds": 1.0}},
+	"lure_path_02": {"branch": "lure_path", "tier": 2, "name": "迷途引路·引路追击",
+		"desc": "伙伴攻击猎印目标伤害 +10%", "effects": {"marked_damage": 0.10}},
+	"lure_path_03": {"branch": "lure_path", "tier": 3, "name": "迷途引路·红果诱引",
+		"desc": "猎印目标死亡时把猎印转给附近一名敌人", "effects": {"mark_spread": 1.0}},
+	# 分支 3：荆棘猎手（伙伴输出 / 追猎）
+	"thorn_hunt_01": {"branch": "thorn_hunt", "tier": 1, "name": "荆棘猎手·荆棘利爪",
+		"desc": "伙伴基础攻击伤害 +10%", "effects": {"attack_damage": 0.10}},
+	"thorn_hunt_02": {"branch": "thorn_hunt", "tier": 2, "name": "荆棘猎手·不息追猎",
+		"desc": "猎杀形态追猎层上限 +1", "effects": {"hunt_stack": 1}},
+	"thorn_hunt_03": {"branch": "thorn_hunt", "tier": 3, "name": "荆棘猎手·群猎本能",
+		"desc": "伙伴击杀后 0.25 秒内立刻重选目标", "effects": {"kill_refocus": 0.25}},
+	# 分支 4：血色回响（雪恨 → 主动伤害）
+	"blood_echo_01": {"branch": "blood_echo", "tier": 1, "name": "血色回响·血色积怨",
+		"desc": "伙伴每 100 点伤害额外换 1 点雪恨", "effects": {"damage_resource": 1.0}},
+	"blood_echo_02": {"branch": "blood_echo", "tier": 2, "name": "血色回响·怨念反击",
+		"desc": "血色反击伤害 +15%", "effects": {"counter_damage": 0.15}},
+	"blood_echo_03": {"branch": "blood_echo", "tier": 3, "name": "血色回响·百重回响",
+		"desc": "雪恨≥80 时本体下一击 +50%（一次）", "effects": {"echo_attack": 0.50}},
+	# 分支 5：无名替身（耐久 / 召回）
+	"nameless_vessel_01": {"branch": "nameless_vessel", "tier": 1, "name": "无名替身·替身之躯",
+		"desc": "伙伴最大生命 +10%", "effects": {"max_hp": 0.10}},
+	"nameless_vessel_02": {"branch": "nameless_vessel", "tier": 2, "name": "无名替身·余烬守护",
+		"desc": "召回消耗 -5（最低 25）", "effects": {"recall_cost": 5.0}},
+	"nameless_vessel_03": {"branch": "nameless_vessel", "tier": 3, "name": "无名替身·无名替身",
+		"desc": "伙伴休眠时给玩家 3 点限时护盾", "effects": {"dormant_shield": 3.0}},
+	# 分支 6：冬林终曲（轮转 / 共鸣）
+	"winter_finale_01": {"branch": "winter_finale", "tier": 1, "name": "冬林终曲·三重轮转",
+		"desc": "每种形态持续 -0.5 秒（最低 4 秒）", "effects": {"cycle_seconds": 0.5}},
+	"winter_finale_02": {"branch": "winter_finale", "tier": 2, "name": "冬林终曲·冬林回响",
+		"desc": "完整循环共鸣额外回复伙伴 5% 生命", "effects": {"resonance_heal": 0.05}},
+	"winter_finale_03": {"branch": "winter_finale", "tier": 3, "name": "冬林终曲·终曲猎杀",
+		"desc": "共鸣后伙伴下一击 +25%（一次）", "effects": {"finale_hunt": 0.25}},
 }
 
 const PESCHTA_NODE_CAP := 3

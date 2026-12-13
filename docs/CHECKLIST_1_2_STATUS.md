@@ -101,3 +101,12 @@
 
 - 分支：`dev/1.2`；本轮提交与 CI 结论以仓库 `ci-status` 分支的 `status.txt` 为准（`sha=` / `conclusion=`）。
 - 新增测试已进 `godot-validation.yml`：`facility_sites_1_2`、`numbers_baseline_1_2`、`city_route_1_2`（全量步骤 59 → 62）。
+
+## batch 24 状态更新（2026-12-13）
+
+| 项目 | 状态 | 证据 | 剩余 |
+| --- | --- | --- | --- |
+| 佩施塔 18 个节点拆独立效果 | **完成** | `core/hero_spec_1_2.gd` 18 条 `effects`；`tests/peschta_batch24_regression.gd` 42 断言 | 无 |
+| 佩施塔进化语义对齐 Notion | **完成** | 10 条进化实现 + `data.gd` 文案；`peschta_r9_gaps_regression` 73 断言 | 无 |
+| 拉普兰德 12 进化逐条核验 | **完成** | `systems/lappland_blades.gd` + `main.gd` 全接入；`tests/lappland_batch24_regression.gd` 29 断言 | 无 |
+| 数值平衡验证 | **静态探针通过，实机待测** | `tests/balance_probe_1_2.gd` 8 断言；TTK 76.4/92.8/69.4/84.4 s；`docs/BALANCE_1_2_PROBE.md` | Android 真机长局数据，`BALANCE_VERIFIED` 保持 false |

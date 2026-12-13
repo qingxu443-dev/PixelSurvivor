@@ -881,3 +881,15 @@ batch 22 之后继续把规格里可独立验证、且不需要重跑数值校�
 
 仍在 1.3：18 节点独立效果、佩施塔 6 条进化语义重写、拉普兰德 12 条进化逐条举证、
 升级卡「当前值→升级后值」的逐卡数值行、数值探针与 Android 真机。
+
+
+## batch 24：佩施塔 18 节点、进化语义、拉普兰德 12 进化、平衡探针
+
+- 新增/改写：`core/hero_spec_1_2.gd`（18 节点独立 `effects`）、`systems/peschta_companion.gd`
+  （节点同步、承伤/反击/屏障/召回/形态计时）、`systems/lappland_blades.gd`（月下连斩阈值与冷却、
+  破碎临界、星之追猎计时、残月/永猎冷却、额外幻刃、反噬与无尽追逐）、`main.gd`（节点效果接线、
+  拉普兰德命中/击杀/爆发结束链路）、`data.gd`（10 条佩施塔进化文案）。
+- 新增测试：`tests/peschta_batch24_regression.gd`（42）、`tests/lappland_batch24_regression.gd`（29）、
+  `tests/balance_probe_1_2.gd`（8）。
+- 全量验证：80/80 GDScript 套件 PASS；5 项 Python 审计 rc=0。
+- 平衡：静态 TTK 探针通过，`BALANCE_VERIFIED` 仍为 `false`；真机数据待补，不虚报为已验证。

@@ -66,10 +66,10 @@ func _test_cycle_base_resource() -> void:
 	for i in PeschtaCompanion.FORMS.size() - 1:
 		PeschtaCompanion.cycle_form(c)
 	expect(is_equal_approx(float(c["resource"]), 16.0), "a second full cycle grants another 8")
-	var warm := PeschtaCompanion.create(100.0, {"winter_finale": 3}, {})
+	var warm := PeschtaCompanion.create(100.0, {"winter_finale": 1}, {}, {"winter_finale_01": true})
 	for i in PeschtaCompanion.FORMS.size():
 		PeschtaCompanion.cycle_form(warm)
-	expect(is_equal_approx(float(warm["resource"]), 26.0), "winter finale tier 3 adds 18 on top of the base 8")
+	expect(is_equal_approx(float(warm["resource"]), 8.0), "winter finale nodes no longer print extra snow hatred")
 
 
 ## 规格 2.6：伙伴每 100 点有效伤害 +2。
@@ -80,76 +80,69 @@ func _test_companion_damage_resource() -> void:
 		"negative damage never feeds snow hatred")
 
 
-## 替我受难：伙伴自身承伤 +20%，玩家承担部分不变。
+## 替我受苦：每累计承接 25 点触发一次反击，1 秒冷却。
 func _test_suffer_for_me_multiplier() -> void:
-	var plain := PeschtaCompanion.create(200.0, {}, {})
-	var boosted := PeschtaCompanion.create(200.0, {}, {"suffer_for_me": true})
-	var a := PeschtaCompanion.damage_companion(plain, 100.0)
-	var b := PeschtaCompanion.damage_companion(boosted, 100.0)
-	expect(is_equal_approx(float(b["applied"]), float(a["applied"]) * 1.2),
-		"damage_companion applies +20% when suffer_for_me is taken")
-	expect(is_equal_approx(PeschtaCompanion.damage_taken_multiplier(boosted), 1.2),
-		"damage multiplier is exposed for callers")
-	# 额外测试吸收路径：玩家承担不变，伙伴多掉 20%。
-	var p1 := PeschtaCompanion.create(200.0, {}, {})
-	var p2 := PeschtaCompanion.create(200.0, {}, {"suffer_for_me": true})
-	var r1 := PeschtaCompanion.absorb_player_damage(p1, 40, 1.0)
-	var r2 := PeschtaCompanion.absorb_player_damage(p2, 40, 1.0)
-	expect(int(r1["to_player"]) == int(r2["to_player"]), "the player keeps paying the same share")
-	expect(is_equal_approx(float(r2["to_companion"]), float(r1["to_companion"]) * 1.2),
-		"companion damage taken rises by 20% on the absorb path")
+	var c := PeschtaCompanion.create(200.0, {}, {"suffer_for_me": true})
+	var first := PeschtaCompanion.absorb_player_damage(c, 40, 1.0)
+	expect(float(first["to_companion"]) > 0.0, "the companion still takes its share")
+	expect(not PeschtaCompanion.try_suffer_counter(c), "below the 25-point threshold no counter fires")
+	PeschtaCompanion.absorb_player_damage(c, 40, 1.0)
+	expect(PeschtaCompanion.try_suffer_counter(c), "25 cumulative points arm the counter")
+	expect(not PeschtaCompanion.try_suffer_counter(c), "the counter has a one second cooldown")
+	expect(is_equal_approx(PeschtaCompanion.damage_taken_multiplier(c), 1.0),
+		"suffer_for_me no longer inflates damage taken")
 
 
-## 节点文案必须与 create() 的 max_hp 公式一致。
+## 18 个节点必须是独立效果：文案带数值、效果键存在、不再有「每阶 +HP」的线性文案。
 func _test_node_desc_matches_formula() -> void:
-	for pair in [[1, "0.15"], [2, "0.30"], [3, "0.45"]]:
-		var tier := int(pair[0])
-		var node := HeroSpec.node_data("vow_guard_0%d" % tier)
+	var branches := {}
+	for node_id in HeroSpec.PESCHTA_NODE_TABLE:
+		var node: Dictionary = HeroSpec.PESCHTA_NODE_TABLE[node_id]
 		var desc := str(node.get("desc", ""))
-		expect(desc.contains("+%s×玩家生命" % str(pair[1])), "vow_guard tier %d states the real player-HP ratio" % tier)
-		var nameless := HeroSpec.node_data("nameless_vessel_0%d" % tier)
-		var ndesc := str(nameless.get("desc", ""))
-		expect(ndesc.contains("玩家生命"), "nameless_vessel tier %d states the player-HP ratio" % tier)
-	for seed_hp in [100.0, 260.0]:
-		var base := PeschtaCompanion.create(seed_hp, {}, {})
-		var tier3 := PeschtaCompanion.create(seed_hp, {"vow_guard": 3}, {})
-		var ratio := float(tier3["max_hp"]) / float(base["max_hp"])
-		expect(ratio < 1.26, "three vow_guard tiers stay near the documented +25% companion HP")
-		expect(ratio > 1.24, "three vow_guard tiers do not fall short of the documented +25%")
+		var effects: Dictionary = node.get("effects", {})
+		expect(not desc.contains("×玩家生命"), "%s no longer claims a linear player-HP bonus" % str(node_id))
+		expect(not effects.is_empty(), "%s carries an explicit effect payload" % str(node_id))
+		expect(desc.length() <= 30, "%s text fits the card" % str(node_id))
+		var branch := str(node.get("branch", ""))
+		branches[branch] = int(branches.get(branch, 0)) + 1
+	expect(branches.size() == 6, "the 18 nodes still spread over six branches")
+	# 替身之躯是唯一改伙伴生命的节点：+10%。
+	var plain := PeschtaCompanion.create(100.0, {}, {})
+	var tanky := PeschtaCompanion.create(100.0, {}, {}, {"nameless_vessel_01": true})
+	expect(is_equal_approx(float(tanky["max_hp"]), float(plain["max_hp"]) * 1.10),
+		"nameless vessel 1 raises companion HP by exactly 10%")
 
 
-## 红果幻象：2 秒内把诱饵点附近的普通敌人牵过去。
+## 红果诱饵（伤害版）+ 红果诱引：猎印目标死亡时小范围爆发，并把猎印转给一名敌人。
 func _test_red_fruit_lure() -> void:
 	await _spawn_game()
-	game.set("peschta_companion", PeschtaCompanion.create(100.0, {}, {}))
-	var near := {"hp": 30.0, "pos": (game.get("pos") as Vector2) + Vector2(70, 0),
-		"uid": 101, "boss": false, "elite": false, "slow": 0.0, "slow_time": 0.0}
-	var far := {"hp": 30.0, "pos": (game.get("pos") as Vector2) + Vector2(900, 0),
-		"uid": 102, "boss": false, "elite": false, "slow": 0.0, "slow_time": 0.0}
-	game.set("enemies", [near, far])
-	(game.get("skills") as Dictionary)["red_fruit_lure"] = true
-	game.call("_peschta_apply_lure")
-	expect(float(game.get("peschta_red_fruit_time")) > 0.0, "red fruit illusion is armed on lure")
-	expect(float(near.get("taunt_time", 0.0)) == 0.0, "taunt is applied by the per-frame pull, not on cast")
-	game.call("_peschta_update_red_fruit", 0.2)
-	expect(float(near.get("taunt_time", 0.0)) > 0.0, "enemy inside the illusion gets pulled")
-	expect((near.get("taunt_pos", Vector2.ZERO) as Vector2).is_equal_approx(game.get("peschta_red_fruit_pos")),
-		"the pull target is the fruit position")
-	expect(float(far.get("taunt_time", 0.0)) == 0.0, "enemies far away are not pulled")
-	game.call("_peschta_update_red_fruit", 2.0)
-	expect(is_equal_approx(float(game.get("peschta_red_fruit_time")), 0.0), "the illusion expires after 2 seconds")
-	var boss := {"hp": 300.0, "pos": (game.get("pos") as Vector2) + Vector2(40, 0),
-		"uid": 103, "boss": true, "elite": false, "slow": 0.0, "slow_time": 0.0}
-	game.set("enemies", [boss])
-	game.call("_peschta_apply_lure")
-	game.call("_peschta_update_red_fruit", 0.2)
-	expect(float(boss.get("taunt_time", 0.0)) == 0.0, "bosses ignore the red fruit illusion")
+	var skills_map: Dictionary = game.get("skills")
+	skills_map["red_fruit_lure"] = true
+	skills_map["lure_path_03"] = true
+	game.call("peschta_skills", 0.016)
+	var at: Vector2 = game.get("pos")
+	game.call("spawn_enemy", "runner", at + Vector2(200, 0), false)
+	game.call("spawn_enemy", "runner", at + Vector2(250, 0), false)
+	var enemies: Array = game.get("enemies")
+	expect(enemies.size() >= 2, "two enemies exist for the death burst")
+	var victim: Dictionary = enemies[0]
+	var neighbour: Dictionary = enemies[1]
+	neighbour["hp"] = 5000.0
+	neighbour["max_life"] = 5000.0
+	var before := float(neighbour.get("hp", 0.0))
+	(game.get("peschta_marked") as Dictionary)[int(victim.get("uid", -1))] = 4.0
+	victim["hp"] = 0.0
+	game.call("_peschta_on_companion_kill", victim)
+	expect(float(neighbour.get("hp", 0.0)) < before, "the marked target death bursts nearby enemies")
+	expect((game.get("peschta_marked") as Dictionary).has(int(neighbour.get("uid", -1))),
+		"red fruit lure passes the mark to one nearby enemy")
 
 
 ## 百怨归林：雪恨到 100 自动消耗 30 爆发，不需要玩家点按钮。
 func _test_grudge_auto_burst() -> void:
 	var c := PeschtaCompanion.create(100.0, {}, {"hundred_grudges": true})
 	c["resource"] = 100.0
+	(game.get("skills") as Dictionary)["hundred_grudges"] = true
 	game.set("peschta_companion", c)
 	game.set("enemies", [])
 	game.call("peschta_skills", 0.016)
